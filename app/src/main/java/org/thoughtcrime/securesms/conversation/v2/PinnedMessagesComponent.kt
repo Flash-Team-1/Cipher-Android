@@ -131,7 +131,7 @@ fun PinnedMessagesBanner(
               },
               indication = null,
               interactionSource = remember { MutableInteractionSource() },
-              onClickLabel = stringResource(R.string.SignalCheckbox_accessibility_on_click_label),
+              onClickLabel = stringResource(R.string.CipherCheckbox_accessibility_on_click_label),
               enabled = true
             )
             .padding(vertical = 7.dp)
