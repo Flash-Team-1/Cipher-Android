@@ -485,16 +485,16 @@ public final class Megaphones {
   public static @NonNull Megaphone buildBackupGenericUpsellMegaphone() {
     return new Megaphone.Builder(Event.BACKUPS_GENERIC_UPSELL, Megaphone.Style.BASIC)
         .setImage(R.drawable.backups_megaphone_image)
-        .setTitle(R.string.TurnOnSignalBackups__title)
-        .setBody(R.string.TurnOnSignalBackups__body)
-        .setActionButton(R.string.TurnOnSignalBackups__turn_on, (megaphone, controller) -> {
+        .setTitle(R.string.TurnOnCipherBackups__title)
+        .setBody(R.string.TurnOnCipherBackups__body)
+        .setActionButton(R.string.TurnOnCipherBackups__turn_on, (megaphone, controller) -> {
           Intent intent = AppSettingsActivity.backupsSettings(controller.getMegaphoneActivity(), true);
 
           controller.onMegaphoneNavigationRequested(intent);
           controller.onMegaphoneSnooze(Event.BACKUPS_GENERIC_UPSELL);
         })
-        .setSecondaryButton(R.string.TurnOnSignalBackups__not_now, (megaphone, controller) -> {
-          controller.onMegaphoneToastRequested(controller.getMegaphoneActivity().getString(R.string.TurnOnSignalBackups__toast_not_now));
+        .setSecondaryButton(R.string.TurnOnCipherBackups__not_now, (megaphone, controller) -> {
+          controller.onMegaphoneToastRequested(controller.getMegaphoneActivity().getString(R.string.TurnOnCipherBackups__toast_not_now));
           controller.onMegaphoneSnooze(Event.BACKUPS_GENERIC_UPSELL);
         })
         .build();
@@ -546,16 +546,16 @@ public final class Megaphones {
   public static @NonNull Megaphone buildSignalLoginReminderMegaphone() {
     Megaphone.Builder builder = new Megaphone.Builder(Event.SIGNAL_LOGIN_REMINDER, Megaphone.Style.BASIC)
         .setImage(org.signal.registration.R.drawable.image_signal_login_ring)
-        .setTitle(R.string.SignalLoginReminderMegaphone__verify_your_signal_login)
-        .setBody(R.string.SignalLoginReminderMegaphone__well_occasionally_ask_you_to_verify)
-        .setActionButton(R.string.SignalLoginReminderMegaphone__verify, (megaphone, controller) -> {
+        .setTitle(R.string.CipherLoginReminderMegaphone__verify_your_signal_login)
+        .setBody(R.string.CipherLoginReminderMegaphone__well_occasionally_ask_you_to_verify)
+        .setActionButton(R.string.CipherLoginReminderMegaphone__verify, (megaphone, controller) -> {
           Intent intent = SignalLoginVerifyActivity.createIntent(controller.getMegaphoneActivity());
 
           controller.onMegaphoneNavigationRequested(intent, SignalLoginVerifyActivity.REQUEST_CODE);
         });
 
     if (!SignalStore.uiHints().hasSnoozedSignalLoginReminder()) {
-      builder.setSecondaryButton(R.string.SignalLoginReminderMegaphone__not_now, (megaphone, controller) -> {
+      builder.setSecondaryButton(R.string.CipherLoginReminderMegaphone__not_now, (megaphone, controller) -> {
         SignalStore.uiHints().setHasSnoozedSignalLoginReminder(true);
         controller.onMegaphoneSnooze(Event.SIGNAL_LOGIN_REMINDER);
       });
