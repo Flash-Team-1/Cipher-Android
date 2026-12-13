@@ -1,0 +1,431 @@
+package org.thoughtcrime.securesms.supabase
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONArray
+import org.json.JSONObject
+import org.thoughtcrime.securesms.BuildConfig
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/**
+ * Cipher backend adapter for the dedicated Cipher Supabase project (AG Chat).
+ *
+ * This is intentionally separate from CodeFlash's Supabase project and from
+ * Signal's production services. Supabase provides Auth, Postgres (PostgREST),
+ * Storage and Realtime for Cipher's encrypted payloads. It does not replace
+ * Signal calling, CDN, key-transparency or TURN/SFU infrastructure.
+ *
+ * Only the publishable (anon) key is used on the client. Row Level Security
+ * in supabase/migrations is the authorization boundary. Never put a
+ * service-role/secret key in the app.
+ */
+object CipherSupabaseConfig {
+  val url: String get() = BuildConfig.SUPABASE_URL.trimEnd('/')
+  val publishableKey: String get() = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+  val projectRef: String
+    get() = url.removePrefix("https://").substringBefore('.')
+  val isConfigured: Boolean
+    get() = url.startsWith("https://") && publishableKey.startsWith("sb_publishable_")
+}
+
+data class CipherSession(
+  val accessToken: String,
+  val refreshToken: String,
+  val userId: String,
+  val expiresAtEpochSeconds: Long,
+)
+
+class CipherSupabaseException(val statusCode: Int, message: String) : IOException(message)
+
+class CipherSupabaseClient(context: Context) {
+
+  private val prefs: SharedPreferences =
+    context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+  private val http: OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(20, TimeUnit.SECONDS)
+    .readTimeout(60, TimeUnit.SECONDS)
+    .writeTimeout(60, TimeUnit.SECONDS)
+    .build()
+
+  @Volatile
+  var session: CipherSession? = loadSession()
+    private set
+
+  val isSignedIn: Boolean get() = session != null
+
+  // ------------------------------------------------------------------ Auth
+
+  suspend fun signUp(email: String, password: String): JSONObject =
+    authRequest("signup", JSONObject().put("email", email).put("password", password))
+
+  suspend fun signIn(email: String, password: String): CipherSession {
+    val body = JSONObject().put("email", email).put("password", password)
+    val json = authRequest("token?grant_type=password", body)
+    return saveSession(json)
+  }
+
+  suspend fun refreshSession(): CipherSession {
+    val current = session ?: throw CipherSupabaseException(401, "No Cipher Supabase session")
+    val body = JSONObject().put("refresh_token", current.refreshToken)
+    val json = authRequest("token?grant_type=refresh_token", body)
+    return saveSession(json)
+  }
+
+  suspend fun signOut() {
+    val current = session
+    if (current != null) {
+      runCatching {
+        request(
+          method = "POST",
+          path = "/auth/v1/logout",
+          body = JSONObject(),
+          accessToken = current.accessToken,
+        )
+      }
+    }
+    session = null
+    prefs.edit().clear().apply()
+  }
+
+  private suspend fun authRequest(path: String, body: JSONObject): JSONObject =
+    request(method = "POST", path = "/auth/v1/$path", body = body, accessToken = null)
+
+  private fun saveSession(json: JSONObject): CipherSession {
+    val user = json.optJSONObject("user")
+    val created = CipherSession(
+      accessToken = json.getString("access_token"),
+      refreshToken = json.getString("refresh_token"),
+      userId = user?.optString("id").orEmpty(),
+      expiresAtEpochSeconds = json.optLong("expires_at", 0L),
+    )
+    session = created
+    prefs.edit()
+      .putString(KEY_ACCESS_TOKEN, created.accessToken)
+      .putString(KEY_REFRESH_TOKEN, created.refreshToken)
+      .putString(KEY_USER_ID, created.userId)
+      .putLong(KEY_EXPIRES_AT, created.expiresAtEpochSeconds)
+      .apply()
+    return created
+  }
+
+  private fun loadSession(): CipherSession? {
+    val access = prefs.getString(KEY_ACCESS_TOKEN, null) ?: return null
+    val refresh = prefs.getString(KEY_REFRESH_TOKEN, null) ?: return null
+    val userId = prefs.getString(KEY_USER_ID, null) ?: return null
+    return CipherSession(access, refresh, userId, prefs.getLong(KEY_EXPIRES_AT, 0L))
+  }
+
+  private suspend fun validAccessToken(): String {
+    val current = session ?: throw CipherSupabaseException(401, "Sign in to Cipher Supabase first")
+    val nowSeconds = System.currentTimeMillis() / 1000
+    return if (current.expiresAtEpochSeconds in 1..(nowSeconds + 60)) {
+      refreshSession().accessToken
+    } else {
+      current.accessToken
+    }
+  }
+
+  // ------------------------------------------------------------- PostgREST
+
+  suspend fun upsertProfile(username: String?, displayName: String?, about: String?): JSONArray {
+    val userId = session?.userId ?: throw CipherSupabaseException(401, "Sign in first")
+    val row = JSONObject()
+      .put("user_id", userId)
+      .put("username", username ?: JSONObject.NULL)
+      .put("display_name", displayName ?: JSONObject.NULL)
+      .put("about", about ?: JSONObject.NULL)
+    return restArray(
+      method = "POST",
+      path = "/rest/v1/cipher_profiles?on_conflict=user_id",
+      body = JSONArray().put(row),
+      prefer = "resolution=merge-duplicates,return=representation",
+    )
+  }
+
+  suspend fun registerDevice(
+    deviceId: Int,
+    registrationId: Int,
+    identityKeyPublic: String,
+    signedPreKeyId: Int,
+    signedPreKeyPublic: String,
+    signedPreKeySignature: String,
+  ): JSONArray {
+    val userId = session?.userId ?: throw CipherSupabaseException(401, "Sign in first")
+    val row = JSONObject()
+      .put("user_id", userId)
+      .put("device_id", deviceId)
+      .put("registration_id", registrationId)
+      .put("identity_key_public", identityKeyPublic)
+      .put("signed_prekey_id", signedPreKeyId)
+      .put("signed_prekey_public", signedPreKeyPublic)
+      .put("signed_prekey_signature", signedPreKeySignature)
+    return restArray(
+      method = "POST",
+      path = "/rest/v1/cipher_devices?on_conflict=user_id,device_id",
+      body = JSONArray().put(row),
+      prefer = "resolution=merge-duplicates,return=representation",
+    )
+  }
+
+  /** Atomically claims one one-time prekey for a peer device via RPC. */
+  suspend fun claimPreKeyBundle(peerUserId: String, peerDeviceId: Int): JSONObject =
+    rpc(
+      "cipher_claim_prekey_bundle",
+      JSONObject().put("p_user_id", peerUserId).put("p_device_id", peerDeviceId),
+    )
+
+  suspend fun createConversation(
+    kind: String,
+    title: String?,
+    memberUserIds: List<String>,
+  ): String {
+    val result = rpcRaw(
+      "cipher_create_conversation",
+      JSONObject()
+        .put("p_kind", kind)
+        .put("p_title", title ?: JSONObject.NULL)
+        .put("p_member_ids", JSONArray(memberUserIds)),
+    )
+    return result.trim().trim('"')
+  }
+
+  /** Sends an already-encrypted payload. Plaintext must never reach Supabase. */
+  suspend fun sendEncryptedMessage(
+    conversationId: String,
+    senderDeviceId: Int,
+    clientMessageId: String,
+    ciphertextBase64: String,
+    protocolVersion: Int = 1,
+  ): JSONArray {
+    val userId = session?.userId ?: throw CipherSupabaseException(401, "Sign in first")
+    val row = JSONObject()
+      .put("conversation_id", conversationId)
+      .put("sender_id", userId)
+      .put("sender_device_id", senderDeviceId)
+      .put("client_message_id", clientMessageId)
+      .put("ciphertext", ciphertextBase64)
+      .put("protocol_version", protocolVersion)
+    return restArray(
+      method = "POST",
+      path = "/rest/v1/cipher_messages",
+      body = JSONArray().put(row),
+      prefer = "return=representation",
+    )
+  }
+
+  suspend fun fetchMessages(conversationId: String, limit: Int = 100): JSONArray =
+    restArray(
+      method = "GET",
+      path = "/rest/v1/cipher_messages?conversation_id=eq.$conversationId" +
+        "&select=*&order=sent_at.desc&limit=$limit",
+      body = null,
+    )
+
+  suspend fun markReceipt(messageId: String, delivered: Boolean, read: Boolean): JSONArray {
+    val userId = session?.userId ?: throw CipherSupabaseException(401, "Sign in first")
+    val now = java.time.Instant.now().toString()
+    val row = JSONObject()
+      .put("message_id", messageId)
+      .put("user_id", userId)
+      .put("delivered_at", if (delivered) now else JSONObject.NULL)
+      .put("read_at", if (read) now else JSONObject.NULL)
+    return restArray(
+      method = "POST",
+      path = "/rest/v1/cipher_message_receipts?on_conflict=message_id,user_id",
+      body = JSONArray().put(row),
+      prefer = "resolution=merge-duplicates,return=representation",
+    )
+  }
+
+  suspend fun registerPushToken(deviceId: Int, provider: String, token: String): JSONArray {
+    val userId = session?.userId ?: throw CipherSupabaseException(401, "Sign in first")
+    val row = JSONObject()
+      .put("user_id", userId)
+      .put("device_id", deviceId)
+      .put("provider", provider)
+      .put("token", token)
+    return restArray(
+      method = "POST",
+      path = "/rest/v1/cipher_push_tokens?on_conflict=user_id,device_id,provider",
+      body = JSONArray().put(row),
+      prefer = "resolution=merge-duplicates,return=representation",
+    )
+  }
+
+  suspend fun rpc(functionName: String, args: JSONObject): JSONObject =
+    JSONObject(rpcRaw(functionName, args).ifBlank { "{}" })
+
+  private suspend fun rpcRaw(functionName: String, args: JSONObject): String =
+    requestRaw(
+      method = "POST",
+      path = "/rest/v1/rpc/$functionName",
+      body = args.toString(),
+      accessToken = validAccessToken(),
+    )
+
+  private suspend fun restArray(
+    method: String,
+    path: String,
+    body: JSONArray?,
+    prefer: String? = null,
+  ): JSONArray {
+    val text = requestRaw(
+      method = method,
+      path = path,
+      body = body?.toString(),
+      accessToken = validAccessToken(),
+      prefer = prefer,
+    )
+    return if (text.isBlank()) JSONArray() else JSONArray(text)
+  }
+
+  // --------------------------------------------------------------- Storage
+
+  /** Uploads encrypted attachment bytes to the private Cipher bucket. */
+  suspend fun uploadEncryptedAttachment(
+    conversationId: String,
+    objectName: String,
+    encryptedBytes: ByteArray,
+  ): JSONObject {
+    val path = "$conversationId/$objectName"
+    val text = withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-encrypted-media/$path")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer ${validAccessToken()}")
+        .header("x-upsert", "false")
+        .post(encryptedBytes.toRequestBody(OCTET_STREAM))
+        .build()
+      executeForText(request)
+    }
+    return JSONObject(text.ifBlank { "{}" })
+  }
+
+  suspend fun downloadEncryptedAttachment(conversationId: String, objectName: String): ByteArray =
+    withContext(Dispatchers.IO) {
+      val path = "$conversationId/$objectName"
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-encrypted-media/$path")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer ${validAccessToken()}")
+        .get()
+        .build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) {
+          throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        }
+        response.body?.bytes() ?: ByteArray(0)
+      }
+    }
+
+  // -------------------------------------------------------------- Realtime
+
+  /**
+   * Opens a Realtime websocket for new encrypted messages in one conversation.
+   * Caller owns the returned socket and must close it. Payloads stay encrypted.
+   */
+  suspend fun subscribeToMessages(
+    conversationId: String,
+    onMessage: (JSONObject) -> Unit,
+    onFailure: (Throwable) -> Unit,
+  ): WebSocket {
+    val token = validAccessToken()
+    val wsUrl = CipherSupabaseConfig.url.replaceFirst("https://", "wss://") +
+      "/realtime/v1/websocket?apikey=${CipherSupabaseConfig.publishableKey}&vsn=1.0.0"
+    val request = Request.Builder().url(wsUrl).build()
+    val joinPayload = JSONObject()
+      .put("topic", "realtime:public:cipher_messages:conversation_id=eq.$conversationId")
+      .put("event", "phx_join")
+      .put(
+        "payload",
+        JSONObject()
+          .put("config", JSONObject().put("broadcast", JSONObject().put("self", false)))
+          .put("access_token", token),
+      )
+      .put("ref", "1")
+    return http.newWebSocket(request, object : WebSocketListener() {
+      override fun onOpen(webSocket: WebSocket, response: Response) {
+        webSocket.send(joinPayload.toString())
+      }
+
+      override fun onMessage(webSocket: WebSocket, text: String) {
+        runCatching { JSONObject(text) }.getOrNull()?.let(onMessage)
+      }
+
+      override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+        onFailure(t)
+      }
+    })
+  }
+
+  // ------------------------------------------------------------------ HTTP
+
+  private suspend fun request(
+    method: String,
+    path: String,
+    body: JSONObject?,
+    accessToken: String?,
+  ): JSONObject {
+    val text = requestRaw(method, path, body?.toString(), accessToken)
+    return JSONObject(text.ifBlank { "{}" })
+  }
+
+  private suspend fun requestRaw(
+    method: String,
+    path: String,
+    body: String?,
+    accessToken: String?,
+    prefer: String? = null,
+  ): String = withContext(Dispatchers.IO) {
+    val builder = Request.Builder()
+      .url(CipherSupabaseConfig.url + path)
+      .header("apikey", CipherSupabaseConfig.publishableKey)
+      .header("Content-Type", "application/json")
+    if (accessToken != null) {
+      builder.header("Authorization", "Bearer $accessToken")
+    }
+    if (prefer != null) {
+      builder.header("Prefer", prefer)
+    }
+    val requestBody = body?.toRequestBody(JSON_MEDIA_TYPE)
+    when (method) {
+      "GET" -> builder.get()
+      "POST" -> builder.post(requestBody ?: "{}".toRequestBody(JSON_MEDIA_TYPE))
+      "PATCH" -> builder.patch(requestBody ?: "{}".toRequestBody(JSON_MEDIA_TYPE))
+      "DELETE" -> builder.delete(requestBody)
+      else -> builder.method(method, requestBody)
+    }
+    executeForText(builder.build())
+  }
+
+  private fun executeForText(request: Request): String {
+    http.newCall(request).execute().use { response ->
+      val text = response.body?.string().orEmpty()
+      if (!response.isSuccessful) {
+        throw CipherSupabaseException(response.code, text.ifBlank { response.message })
+      }
+      return text
+    }
+  }
+
+  companion object {
+    private const val PREFS_NAME = "cipher_supabase_session"
+    private const val KEY_ACCESS_TOKEN = "access_token"
+    private const val KEY_REFRESH_TOKEN = "refresh_token"
+    private const val KEY_USER_ID = "user_id"
+    private const val KEY_EXPIRES_AT = "expires_at"
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    private val OCTET_STREAM = "application/octet-stream".toMediaType()
+  }
+}

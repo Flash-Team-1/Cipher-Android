@@ -1,0 +1,25 @@
+# Cipher Supabase project (AG Chat). Separate from CodeFlash.
+project_id = "xxudoqsgbmdjguagnlnq"
+
+[api]
+enabled = true
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "https://xxudoqsgbmdjguagnlnq.supabase.co"
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "100MiB"
+
+[realtime]
+enabled = true
