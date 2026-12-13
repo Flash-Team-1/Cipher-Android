@@ -86,8 +86,8 @@ class CheckoutFlowActivityTest__RecurringDonations {
   @Test
   fun givenNoCurrentDonation_whenILoadScreen_thenIExpectContinueButton() {
     ActivityScenario.launch<CheckoutFlowActivity>(intent)
-    scrollToDescendant(R.id.recycler, withText(R.string.DonateToSignalFragment__continue), rxRule.defaultTestScheduler)
-    onView(withText(R.string.DonateToSignalFragment__continue)).check(matches(isDisplayed()))
+    scrollToDescendant(R.id.recycler, withText(R.string.DonateToCipherFragment__continue), rxRule.defaultTestScheduler)
+    onView(withText(R.string.DonateToCipherFragment__continue)).check(matches(isDisplayed()))
   }
 
   @Test
@@ -139,8 +139,8 @@ class CheckoutFlowActivityTest__RecurringDonations {
     val scenario = ActivityScenario.launch<CheckoutFlowActivity>(intent)
     rxRule.defaultTestScheduler.triggerActions()
 
-    scrollToDescendant(R.id.recycler, withText(R.string.DonateToSignalFragment__continue), rxRule.defaultTestScheduler)
-    onView(withText(R.string.DonateToSignalFragment__continue)).perform(ViewActions.click())
+    scrollToDescendant(R.id.recycler, withText(R.string.DonateToCipherFragment__continue), rxRule.defaultTestScheduler)
+    onView(withText(R.string.DonateToCipherFragment__continue)).perform(ViewActions.click())
     rxRule.defaultTestScheduler.triggerActions()
 
     scenario.selectGooglePay(composeRule, rxRule.defaultTestScheduler, InAppPaymentType.RECURRING_DONATION)
@@ -159,8 +159,8 @@ class CheckoutFlowActivityTest__RecurringDonations {
     val scenario = ActivityScenario.launch<CheckoutFlowActivity>(intent)
     rxRule.defaultTestScheduler.triggerActions()
 
-    scrollToDescendant(R.id.recycler, withText(R.string.DonateToSignalFragment__continue), rxRule.defaultTestScheduler)
-    onView(withText(R.string.DonateToSignalFragment__continue)).perform(ViewActions.click())
+    scrollToDescendant(R.id.recycler, withText(R.string.DonateToCipherFragment__continue), rxRule.defaultTestScheduler)
+    onView(withText(R.string.DonateToCipherFragment__continue)).perform(ViewActions.click())
     rxRule.defaultTestScheduler.triggerActions()
 
     scenario.selectGooglePay(composeRule, rxRule.defaultTestScheduler, InAppPaymentType.RECURRING_DONATION)
