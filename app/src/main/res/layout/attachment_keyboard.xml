@@ -64,7 +64,7 @@
             android:layout_marginStart="12dp"
             android:layout_marginEnd="12dp"
             android:gravity="center"
-            android:text="@string/AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos"
+            android:text="@string/AttachmentKeyboard_Cipher_needs_permission_to_show_your_photos_and_videos"
             android:textColor="@color/attachment_keyboard_button_foreground"
             android:visibility="gone"
             app:layout_constraintBottom_toTopOf="@id/attachment_keyboard_permission_button"
