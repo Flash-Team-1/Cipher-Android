@@ -48,10 +48,10 @@ public class Dialogs {
 
   public static void showUpgradeSignalDialog(@NonNull Context context) {
     new MaterialAlertDialogBuilder(context)
-        .setTitle(R.string.UpdateSignalExpiredDialog__title)
-        .setMessage(R.string.UpdateSignalExpiredDialog__message)
-        .setNegativeButton(R.string.UpdateSignalExpiredDialog__cancel_action, null)
-        .setPositiveButton(R.string.UpdateSignalExpiredDialog__update_action, (d, w) -> {
+        .setTitle(R.string.UpdateCipherExpiredDialog__title)
+        .setMessage(R.string.UpdateCipherExpiredDialog__message)
+        .setNegativeButton(R.string.UpdateCipherExpiredDialog__cancel_action, null)
+        .setPositiveButton(R.string.UpdateCipherExpiredDialog__update_action, (d, w) -> {
           PlayStoreUtil.openPlayStoreOrOurApkDownloadPage(context);
         })
         .show();
@@ -59,10 +59,10 @@ public class Dialogs {
 
   public static void showReregisterSignalDialog(@NonNull Context context) {
     new MaterialAlertDialogBuilder(context)
-        .setTitle(R.string.ReregisterSignalDialog__title)
-        .setMessage(R.string.ReregisterSignalDialog__message)
-        .setNegativeButton(R.string.ReregisterSignalDialog__cancel_action, null)
-        .setPositiveButton(R.string.ReregisterSignalDialog__reregister_action, (d, w) -> {
+        .setTitle(R.string.ReregisterCipherDialog__title)
+        .setMessage(R.string.ReregisterCipherDialog__message)
+        .setNegativeButton(R.string.ReregisterCipherDialog__cancel_action, null)
+        .setPositiveButton(R.string.ReregisterCipherDialog__reregister_action, (d, w) -> {
           context.startActivity(RegistrationIntents.newIntentForReRegistration(context));
         })
         .show();
