@@ -252,7 +252,7 @@ class MediaGalleryFragment : Fragment(R.layout.v2_media_gallery_fragment) {
       } else {
         binding.mediaGalleryMissingPermissions.visible = true
         binding.mediaGalleryManageContainer.visible = false
-        binding.mediaGalleryPermissionText.text = getString(R.string.AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos)
+        binding.mediaGalleryPermissionText.text = getString(R.string.AttachmentKeyboard_Cipher_needs_permission_to_show_your_photos_and_videos)
         binding.mediaGalleryAllowAccess.text = getString(R.string.AttachmentKeyboard_allow_access)
         binding.mediaGalleryAllowAccess.setOnClickListener { requestRequiredPermissions() }
         shouldEnableScrolling = false
