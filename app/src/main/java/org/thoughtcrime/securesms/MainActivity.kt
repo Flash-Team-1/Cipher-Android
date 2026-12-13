@@ -838,7 +838,7 @@ class MainActivity :
     if (resultCode == RESULT_OK && requestCode == SignalLoginVerifyActivity.REQUEST_CODE) {
       mainNavigationViewModel.snackbarRegistry.emit(
         SnackbarState(
-          message = getString(R.string.SignalLoginReminderMegaphone__thanks_for_confirming_your_signal_login),
+          message = getString(R.string.CipherLoginReminderMegaphone__thanks_for_confirming_your_signal_login),
           duration = Snackbars.Duration.SHORT,
           hostKey = MainSnackbarHostKey.MainChrome
         )
