@@ -125,7 +125,7 @@ class SignalBottomActionBar(context: Context, attributeSet: AttributeSet?) : Lin
         view,
         ActionItem(
           iconRes = R.drawable.ic_more_horiz_24,
-          title = context.getString(R.string.SignalBottomActionBar_more),
+          title = context.getString(R.string.CipherBottomActionBar_more),
           action = {
             SignalContextMenu.Builder(view, parent as ViewGroup)
               .preferredHorizontalPosition(SignalContextMenu.HorizontalPosition.END)
