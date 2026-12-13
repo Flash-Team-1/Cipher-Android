@@ -84,7 +84,7 @@ class DisabledInputView @JvmOverloads constructor(
           }
 
           else -> {
-            message.setText(R.string.UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device)
+            message.setText(R.string.UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Cipher_on_a_different_device)
             actionButton.setText(R.string.ConversationFragment__reregister_signal)
             actionButton.setOnClickListener { listener?.onReRegisterClicked() }
           }
