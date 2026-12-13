@@ -58,9 +58,9 @@ fun RoundCheckbox(
   checkedColor: Color = MaterialTheme.colorScheme.primary
 ) {
   val contentDescription = if (checked) {
-    stringResource(R.string.SignalCheckbox_accessibility_checked_description)
+    stringResource(R.string.CipherCheckbox_accessibility_checked_description)
   } else {
-    stringResource(R.string.SignalCheckbox_accessibility_unchecked_description)
+    stringResource(R.string.CipherCheckbox_accessibility_unchecked_description)
   }
 
   Box(
@@ -80,7 +80,7 @@ fun RoundCheckbox(
         interactionSource = remember { MutableInteractionSource() },
         indication = null,
         onClick = { onCheckedChange(!checked) },
-        onClickLabel = stringResource(R.string.SignalCheckbox_accessibility_on_click_label),
+        onClickLabel = stringResource(R.string.CipherCheckbox_accessibility_on_click_label),
         enabled = enabled
       )
       .semantics(mergeDescendants = true) {
