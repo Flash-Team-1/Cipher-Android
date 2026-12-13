@@ -88,8 +88,8 @@ class CheckoutFlowActivityTest__Redemption {
     onView(allOf(withId(R.id.boost_1), isClickable())).perform(ViewActions.click())
     rxRule.defaultTestScheduler.triggerActions()
 
-    scrollToDescendant(R.id.recycler, withText(R.string.DonateToSignalFragment__continue), rxRule.defaultTestScheduler)
-    onView(withText(R.string.DonateToSignalFragment__continue)).perform(ViewActions.click())
+    scrollToDescendant(R.id.recycler, withText(R.string.DonateToCipherFragment__continue), rxRule.defaultTestScheduler)
+    onView(withText(R.string.DonateToCipherFragment__continue)).perform(ViewActions.click())
     rxRule.defaultTestScheduler.triggerActions()
 
     scenario.selectGooglePay(composeRule, rxRule.defaultTestScheduler, InAppPaymentType.ONE_TIME_DONATION)
