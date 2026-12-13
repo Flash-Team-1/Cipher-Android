@@ -100,7 +100,7 @@ class DonateToSignalFragment :
   private val binding by ViewBinderDelegate(DonateToSignalFragmentBinding::bind)
 
   private val supportTechSummary: CharSequence by lazy {
-    SpannableStringBuilder(SpanUtil.color(ContextCompat.getColor(requireContext(), CoreUiR.color.signal_colorOnSurfaceVariant), requireContext().getString(R.string.DonateToSignalFragment__private_messaging)))
+    SpannableStringBuilder(SpanUtil.color(ContextCompat.getColor(requireContext(), CoreUiR.color.signal_colorOnSurfaceVariant), requireContext().getString(R.string.DonateToCipherFragment__private_messaging)))
       .append("\n")
       .append(
         SpanUtil.readMore(requireContext(), ContextCompat.getColor(requireContext(), CoreUiR.color.signal_colorPrimary)) {
@@ -236,7 +236,7 @@ class DonateToSignalFragment :
 
       noPadTextPref(
         title = DSLSettingsText.from(
-          R.string.DonateToSignalFragment__privacy_over_profit,
+          R.string.DonateToCipherFragment__privacy_over_profit,
           DSLSettingsText.CenterModifier,
           DSLSettingsText.TitleLargeModifier
         )
@@ -332,7 +332,7 @@ class DonateToSignalFragment :
         )
       } else {
         primaryButton(
-          text = DSLSettingsText.from(R.string.DonateToSignalFragment__continue),
+          text = DSLSettingsText.from(R.string.DonateToCipherFragment__continue),
           isEnabled = state.continueEnabled,
           onClick = {
             if (state.canContinue) {
@@ -352,24 +352,24 @@ class DonateToSignalFragment :
   private fun showDonationPendingDialog(state: DonateToSignalState) {
     val message = if (state.inAppPaymentType == InAppPaymentType.ONE_TIME_DONATION) {
       if (state.oneTimeDonationState.isOneTimeDonationLongRunning) {
-        R.string.DonateToSignalFragment__bank_transfers_usually_take_1_business_day_to_process_onetime
+        R.string.DonateToCipherFragment__bank_transfers_usually_take_1_business_day_to_process_onetime
       } else if (state.oneTimeDonationState.isNonVerifiedIdeal) {
-        R.string.DonateToSignalFragment__your_ideal_wero_payment_is_still_processing
+        R.string.DonateToCipherFragment__your_ideal_wero_payment_is_still_processing
       } else {
-        R.string.DonateToSignalFragment__your_payment_is_still_being_processed_onetime
+        R.string.DonateToCipherFragment__your_payment_is_still_being_processed_onetime
       }
     } else {
       if (state.monthlyDonationState.activeSubscription?.paymentMethod == ActiveSubscription.PaymentMethod.SEPA_DEBIT) {
-        R.string.DonateToSignalFragment__bank_transfers_usually_take_1_business_day_to_process_monthly
+        R.string.DonateToCipherFragment__bank_transfers_usually_take_1_business_day_to_process_monthly
       } else if (state.monthlyDonationState.nonVerifiedMonthlyDonation != null) {
-        R.string.DonateToSignalFragment__your_ideal_wero_payment_is_still_processing
+        R.string.DonateToCipherFragment__your_ideal_wero_payment_is_still_processing
       } else {
-        R.string.DonateToSignalFragment__your_payment_is_still_being_processed_monthly
+        R.string.DonateToCipherFragment__your_payment_is_still_being_processed_monthly
       }
     }
 
     MaterialAlertDialogBuilder(requireContext())
-      .setTitle(R.string.DonateToSignalFragment__you_have_a_donation_pending)
+      .setTitle(R.string.DonateToCipherFragment__you_have_a_donation_pending)
       .setMessage(message)
       .setPositiveButton(android.R.string.ok, null)
       .show()
@@ -470,8 +470,8 @@ class DonateToSignalFragment :
   private fun showSepaEuroMaximumDialog(sepaEuroMaximum: FiatMoney) {
     val max = FiatMoneyUtil.format(resources, sepaEuroMaximum, FiatMoneyUtil.formatOptions().trimZerosAfterDecimal())
     MaterialAlertDialogBuilder(requireContext())
-      .setTitle(R.string.DonateToSignal__donation_amount_too_high)
-      .setMessage(getString(R.string.DonateToSignalFragment__you_can_send_up_to_s_via_bank_transfer, max))
+      .setTitle(R.string.DonateToCipher__donation_amount_too_high)
+      .setMessage(getString(R.string.DonateToCipherFragment__you_can_send_up_to_s_via_bank_transfer, max))
       .setPositiveButton(android.R.string.ok, null)
       .show()
   }
