@@ -165,6 +165,6 @@ include(":baseline-profile")
 include(":microbenchmark")
 include(":language-split-tests")
 // App project name
-project(":app").name = "Signal-Android"
+project(":app").name = "Cipher-Android"
 
-rootProject.name = "Signal"
+rootProject.name = "Cipher"
