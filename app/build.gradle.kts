@@ -158,7 +158,7 @@ screenshotTests {
 val languageSplits = true
 
 android {
-  namespace = "org.thoughtcrime.securesms"
+  namespace = "org.thoughtcrime.securesms" // Keep source namespace to avoid breaking upstream package references.
 
   experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
@@ -261,16 +261,20 @@ android {
       applicationIdSuffix = ".test_run"
     }
 
+    applicationId = "org.flash.cipher"
     minSdk = libs.versions.minSdk.get().toInt()
     targetSdk = libs.versions.targetSdk.get().toInt()
 
     vectorDrawables.useSupportLibrary = true
-    project.ext.set("archivesBaseName", "Signal")
+    project.ext.set("archivesBaseName", "Cipher")
 
     manifestPlaceholders["mapsKey"] = "AIzaSyCSx9xea86GwDKGznCAULE9Y5a8b-TfN9U"
 
     buildConfigField("long", "BUILD_TIMESTAMP", getLastCommitTimestamp() + "L")
     buildConfigField("String", "GIT_HASH", "\"${getGitHash()}\"")
+    buildConfigField("String", "SUPABASE_URL", "\"https://xxudoqsgbmdjguagnlnq.supabase.co\"")
+    buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_uJveNqOA2OXtoo6roVyrkg_y2WOZ_93\"")
+    // Signal protocol endpoints remain unchanged until the compatible Cipher service adapter is implemented.
     buildConfigField("String", "SIGNAL_URL", "\"https://chat.signal.org\"")
     buildConfigField("String", "STORAGE_URL", "\"https://storage.signal.org\"")
     buildConfigField("String", "SIGNAL_CDN_URL", "\"https://cdn.signal.org\"")
