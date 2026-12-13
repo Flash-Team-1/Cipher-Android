@@ -175,7 +175,7 @@ private fun PollOption(
         },
         interactionSource = remember { MutableInteractionSource() },
         indication = null,
-        onClickLabel = stringResource(R.string.SignalCheckbox_accessibility_on_click_label),
+        onClickLabel = stringResource(R.string.CipherCheckbox_accessibility_on_click_label),
         enabled = true
       )
   ) {
@@ -200,7 +200,7 @@ private fun PollOption(
               )
               Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.symbol_check_compact_bold_16),
-                contentDescription = stringResource(R.string.SignalCheckbox_accessibility_unchecked_description),
+                contentDescription = stringResource(R.string.CipherCheckbox_accessibility_unchecked_description),
                 tint = pollColors.checkbox,
                 modifier = Modifier.padding(top = 4.dp, end = 8.dp).align(Alignment.Center)
               )
