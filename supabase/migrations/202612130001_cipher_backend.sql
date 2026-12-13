@@ -1,4 +1,4 @@
--- Cipher backend schema for the AG Chat Supabase project.
+-- Cipher backend schema for the Cipher Supabase project.
 -- The client must encrypt message bodies and attachments before upload.
 create schema if not exists private;
 revoke all on schema private from public, anon;

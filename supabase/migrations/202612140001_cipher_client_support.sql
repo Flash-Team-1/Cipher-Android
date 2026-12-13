@@ -1,5 +1,5 @@
 -- Cipher client support additions (additive only).
--- Apply to the Cipher Supabase project (AG Chat, ref xxudoqsgbmdjguagnlnq),
+-- Apply to the Cipher Supabase project (Cipher, ref eeupzggcyoivbgnzpfwm),
 -- never to CodeFlash's project.
 
 -- Keep updated_at fresh on profiles/devices/conversations.

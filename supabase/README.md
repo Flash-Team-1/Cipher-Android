@@ -1,6 +1,6 @@
 # Cipher Supabase backend
 
-Cipher has its **own** Supabase project ("AG Chat", ref `xxudoqsgbmdjguagnlnq`).
+Cipher has its **own** Supabase project ("Cipher", ref `eeupzggcyoivbgnzpfwm`).
 It must never share CodeFlash's Supabase project.
 
 ## What lives where
@@ -21,10 +21,10 @@ It must never share CodeFlash's Supabase project.
 The connected Muse Supabase account does not include the Cipher project, so apply
 from the Cipher project dashboard or CLI:
 
-1. Open https://supabase.com/dashboard/project/xxudoqsgbmdjguagnlnq
+1. Open https://supabase.com/dashboard/project/eeupzggcyoivbgnzpfwm
 2. SQL Editor → run `202612130001_cipher_backend.sql`, then
    `202612140001_cipher_client_support.sql` (in order), or with the CLI:
-   `supabase link --project-ref xxudoqsgbmdjguagnlnq && supabase db push`
+   `supabase link --project-ref eeupzggcyoivbgnzpfwm && supabase db push`
 3. Authentication → Providers: enable Email (and phone/OTP if desired).
    Set Site URL / redirect URLs for the app if using email confirmation links.
 4. Storage: confirm private bucket `cipher-encrypted-media` exists (migration creates it).
@@ -45,3 +45,9 @@ backend foundation. It is **not** a drop-in replacement for Signal's calling
 (TURN/SFU), CDN, key-transparency, SVR, or CDSI services; those Signal endpoints
 in the app remain until dedicated Cipher services exist. The adapter above is the
 integration point for migrating registration and message transport onto Supabase.
+
+## Live status (2026-12-14)
+Migrations `202612130001_cipher_backend` and `202612140001_cipher_client_support`
+were applied to the Cipher project (`eeupzggcyoivbgnzpfwm`, eu-west-1) and verified:
+9 cipher tables with RLS enabled, private bucket `cipher-encrypted-media`,
+Realtime on messages/members/receipts, Email auth enabled.

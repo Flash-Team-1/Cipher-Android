@@ -1,5 +1,5 @@
-# Cipher Supabase project (AG Chat). Separate from CodeFlash.
-project_id = "xxudoqsgbmdjguagnlnq"
+# Cipher Supabase project (Cipher). Separate from CodeFlash.
+project_id = "eeupzggcyoivbgnzpfwm"
 
 [api]
 enabled = true
@@ -9,7 +9,7 @@ max_rows = 1000
 
 [auth]
 enabled = true
-site_url = "https://xxudoqsgbmdjguagnlnq.supabase.co"
+site_url = "https://eeupzggcyoivbgnzpfwm.supabase.co"
 enable_signup = true
 
 [auth.email]
