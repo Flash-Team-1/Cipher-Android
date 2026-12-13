@@ -31,7 +31,7 @@ android {
     }
   }
 
-  targetProjectPath = ":Signal-Android"
+  targetProjectPath = ":Cipher-Android"
 
   flavorDimensions += listOf("distribution", "environment")
   productFlavors {

@@ -127,9 +127,9 @@ tasks.register("ciRemote") {
 
 // Wire up QA dependencies after all projects are evaluated
 gradle.projectsEvaluated {
-  val appTestTask = tasks.findByPath(":Signal-Android:testPlayProdDebugUnitTest")!!
-  val appLintTask = tasks.findByPath(":Signal-Android:lintPlayProdDebug")!!
-  val appCompileInstrumentationTask = tasks.findByPath(":Signal-Android:compilePlayProdDebugAndroidTestSources")
+  val appTestTask = tasks.findByPath(":Cipher-Android:testPlayProdDebugUnitTest")!!
+  val appLintTask = tasks.findByPath(":Cipher-Android:lintPlayProdDebug")!!
+  val appCompileInstrumentationTask = tasks.findByPath(":Cipher-Android:compilePlayProdDebugAndroidTestSources")
 
   tasks.named("qa") {
     dependsOn("ktlintCheck")
@@ -149,7 +149,7 @@ gradle.projectsEvaluated {
     }
 
     // Library module tasks
-    subprojects.filter { it.name != "Signal-Android" }.forEach { subproject ->
+    subprojects.filter { it.name != "Cipher-Android" }.forEach { subproject ->
       val testTask = subproject.tasks.findByName("testDebugUnitTest") ?: subproject.tasks.findByName("test")
       testTask?.let { dependsOn(it) }
 
@@ -161,7 +161,7 @@ gradle.projectsEvaluated {
   // So we just filter out the modules that have no tests ourselves.
   val screenshotTestTargets = subprojects
     .filter { it.file("src/screenshotTest").isDirectory }
-    .map { it to if (it.name == "Signal-Android") "PlayProdDebug" else "Debug" }
+    .map { it to if (it.name == "Cipher-Android") "PlayProdDebug" else "Debug" }
 
   tasks.named("validateScreenshots") {
     screenshotTestTargets.forEach { (subproject, variant) ->
@@ -189,7 +189,7 @@ gradle.projectsEvaluated {
       subproject.tasks.findByName("ktlintCheck")?.let { dependsOn(it) }
     }
 
-    subprojects.filter { it.name != "Signal-Android" }.forEach { subproject ->
+    subprojects.filter { it.name != "Cipher-Android" }.forEach { subproject ->
       val testTask = subproject.tasks.findByName("testDebugUnitTest") ?: subproject.tasks.findByName("test")
       testTask?.let { dependsOn(it) }
     }
@@ -204,7 +204,7 @@ gradle.projectsEvaluated {
 
   // If you let all of these things run in parallel, gradle will likely OOM.
   // To avoid this, we put non-app tests and lints behind the much heavier app tests and lints.
-  subprojects.filter { it.name != "Signal-Android" }.forEach { subproject ->
+  subprojects.filter { it.name != "Cipher-Android" }.forEach { subproject ->
     appTestTask.let { task ->
       subproject.tasks.findByName("testDebugUnitTest")?.mustRunAfter(task)
       subproject.tasks.findByName("test")?.mustRunAfter(task)

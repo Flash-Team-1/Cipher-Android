@@ -40,7 +40,7 @@ android {
     missingDimensionStrategy("distribution", "play")
   }
 
-  targetProjectPath = ":Signal-Android"
+  targetProjectPath = ":Cipher-Android"
   experimentalProperties["android.experimental.self-instrumenting"] = true
 }
 
