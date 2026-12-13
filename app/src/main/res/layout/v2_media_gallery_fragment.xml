@@ -84,7 +84,7 @@
             android:id="@+id/media_gallery_permission_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos"
+            android:text="@string/AttachmentKeyboard_Cipher_needs_permission_to_show_your_photos_and_videos"
             android:textAppearance="@style/Signal.Text.BodyLarge"
             android:gravity="center"
             android:layout_marginTop="20dp"
