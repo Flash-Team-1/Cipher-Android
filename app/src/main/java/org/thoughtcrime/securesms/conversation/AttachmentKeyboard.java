@@ -150,7 +150,7 @@ public class AttachmentKeyboard extends FrameLayout implements InputAwareLayout.
       permissionButton.setVisibility(VISIBLE);
       permissionButton.setText(getContext().getString(R.string.AttachmentKeyboard_allow_access));
       permissionText.setVisibility(VISIBLE);
-      permissionText.setText(getContext().getString(R.string.AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos));
+      permissionText.setText(getContext().getString(R.string.AttachmentKeyboard_Cipher_needs_permission_to_show_your_photos_and_videos));
       permissionButton.setOnClickListener(v -> {
         if (callback != null) {
           callback.onAttachmentPermissionsRequested();
