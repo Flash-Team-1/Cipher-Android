@@ -91,8 +91,8 @@ class CheckoutFlowDriver(
   }
 
   private fun proceedToGateway() {
-    scrollToDescendant(R.id.recycler, withText(R.string.DonateToSignalFragment__continue), scheduler)
-    onView(withText(R.string.DonateToSignalFragment__continue)).perform(ViewActions.click())
+    scrollToDescendant(R.id.recycler, withText(R.string.DonateToCipherFragment__continue), scheduler)
+    onView(withText(R.string.DonateToCipherFragment__continue)).perform(ViewActions.click())
     scheduler.triggerActions()
   }
 
