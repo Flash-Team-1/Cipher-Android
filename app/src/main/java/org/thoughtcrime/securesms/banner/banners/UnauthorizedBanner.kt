@@ -64,7 +64,7 @@ private fun Banner(contentPadding: PaddingValues, isLinkedDevice: Boolean) {
       id = if (isLinkedDevice) {
         R.string.UnauthorizedReminder_this_device_is_no_longer_linked_relink_to_continue_messaging
       } else {
-        R.string.UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device
+        R.string.UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Cipher_on_a_different_device
       }
     ),
     importance = Importance.ERROR,
