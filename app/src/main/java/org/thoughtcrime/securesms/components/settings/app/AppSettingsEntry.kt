@@ -31,7 +31,15 @@ import org.thoughtcrime.securesms.banner.banners.UnauthorizedBanner
 import org.thoughtcrime.securesms.components.settings.app.subscription.BadgeImageMedium
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.rememberRecipientField
+import org.thoughtcrime.securesms.supabase.CipherAdminReportsActivity
+import org.thoughtcrime.securesms.supabase.CipherAuthActivity
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherChatsActivity
+import org.thoughtcrime.securesms.supabase.CipherStickersActivity
 import org.thoughtcrime.securesms.util.CommunicationActions
+import android.content.Intent
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Hosts [AppSettingsScreen] and carries out its [AppSettingsAction]s. The view model navigates by sending events to
@@ -57,9 +65,18 @@ fun AppSettingsEntry(
   }
 
   val donateUrl = stringResource(R.string.donate_url)
+  val scope = rememberCoroutineScope()
   CollectActions(viewModel.actions) { action ->
     when (action) {
       AppSettingsAction.OpenDonateUrl -> CommunicationActions.openBrowserLink(context, donateUrl)
+      AppSettingsAction.OpenCipherChats -> context.startActivity(Intent(context, CipherChatsActivity::class.java))
+      AppSettingsAction.OpenCipherStickers -> context.startActivity(Intent(context, CipherStickersActivity::class.java))
+      AppSettingsAction.OpenCipherAdmin -> context.startActivity(Intent(context, CipherAdminReportsActivity::class.java))
+      AppSettingsAction.CipherLogout -> scope.launch {
+        runCatching { CipherBackend.client(context).signOut() }
+        context.startActivity(Intent(context, CipherAuthActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))
+      }
     }
   }
 

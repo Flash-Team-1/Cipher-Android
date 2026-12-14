@@ -22,6 +22,9 @@ import org.signal.core.ui.compose.EventDrivenViewModel
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.database.model.InAppPaymentSubscriberRecord
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import android.content.Context
+import org.thoughtcrime.securesms.supabase.CipherMode
 
 /**
  * Drives [org.signal.appsettings.home.AppSettingsScreen]. Navigation goes straight to [parentEventEmitter].
@@ -100,6 +103,10 @@ class AppSettingsViewModel(
       AppSettingsEvent.InviteClicked -> parentEventEmitter.openSection(AppSettingsRoute.Invite)
       AppSettingsEvent.LabsClicked -> parentEventEmitter.openSection(AppSettingsRoute.LabsRoute.Labs)
       AppSettingsEvent.InternalClicked -> parentEventEmitter.openSection(AppSettingsRoute.InternalRoute.Internal)
+      AppSettingsEvent.CipherChatsClicked -> _actions.send(AppSettingsAction.OpenCipherChats)
+      AppSettingsEvent.CipherStickersClicked -> _actions.send(AppSettingsAction.OpenCipherStickers)
+      AppSettingsEvent.CipherAdminClicked -> _actions.send(AppSettingsAction.OpenCipherAdmin)
+      AppSettingsEvent.CipherLogoutClicked -> _actions.send(AppSettingsAction.CipherLogout)
       AppSettingsEvent.SnackbarDismissed -> _state.update { it.copy(snackbar = Snackbar.None) }
     }
   }
@@ -127,7 +134,11 @@ class AppSettingsViewModel(
         hasExpiredGiftBadge = AppSettingsRepository.hasExpiredGiftBadge(),
         backupFailureState = AppSettingsRepository.getBackupFailureState(),
         clientDeprecated = AppSettingsRepository.isClientDeprecated(),
-        userUnregistered = AppSettingsRepository.isUserUnregistered()
+        userUnregistered = AppSettingsRepository.isUserUnregistered(),
+        showCipher = CipherMode.isCipherAccount(),
+        showCipherAdmin = CipherMode.isCipherAccount() &&
+          AppDependencies.application.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+            .getBoolean("is_official", false)
       )
     }
   }

@@ -20,8 +20,6 @@ import org.signal.core.ui.navigation.NavRouter
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
 import org.thoughtcrime.securesms.profiles.manage.editprofile.EditProfileNavigation
-import org.thoughtcrime.securesms.supabase.CipherBackend
-import org.thoughtcrime.securesms.supabase.CipherProfileActivity
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.thoughtcrime.securesms.util.DynamicTheme
 
@@ -59,13 +57,6 @@ class EditProfileActivity : PassphraseRequiredActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
-    // Cipher accounts live on the owner's Supabase; the Signal-local profile is
-    // empty for them, so route to the Cipher profile instead of showing blanks.
-    if (CipherBackend.client(this).isSignedIn) {
-      startActivity(Intent(this, CipherProfileActivity::class.java))
-      finish()
-      return
-    }
     dynamicTheme.onCreate(this)
 
     if (savedInstanceState == null) {

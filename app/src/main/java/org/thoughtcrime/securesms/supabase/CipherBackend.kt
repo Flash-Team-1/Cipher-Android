@@ -88,10 +88,18 @@ object CipherBackend {
         ?: profile?.optString("display_name")?.ifBlank { null }
         ?: profile?.optString("username")?.ifBlank { null }
         ?: username?.trim()?.ifBlank { null }
+      val selfId = Recipient.self().id
       if (!display.isNullOrBlank()) {
-        val selfId = Recipient.self().id
         SignalDatabase.recipients.setProfileName(selfId, ProfileName.fromParts(display, ""))
       }
+      profile?.optString("about")?.ifBlank { null }?.let {
+        runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
+      }
+      context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE).edit()
+        .putBoolean("is_official", profile?.optBoolean("is_official") == true)
+        .putBoolean("is_verified", profile?.optBoolean("is_verified") == true)
+        .putString("cipher_username", profile?.optString("username"))
+        .apply()
     }
 
     val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)

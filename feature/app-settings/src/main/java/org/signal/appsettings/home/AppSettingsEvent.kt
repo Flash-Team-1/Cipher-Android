@@ -80,5 +80,9 @@ sealed interface AppSettingsEvent {
   data object InternalClicked : AppSettingsEvent
 
   /** The snackbar in [AppSettingsState.snackbar] has gone away. */
+  data object CipherChatsClicked : AppSettingsEvent
+  data object CipherStickersClicked : AppSettingsEvent
+  data object CipherAdminClicked : AppSettingsEvent
+  data object CipherLogoutClicked : AppSettingsEvent
   data object SnackbarDismissed : AppSettingsEvent
 }

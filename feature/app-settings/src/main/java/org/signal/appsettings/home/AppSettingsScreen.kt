@@ -230,7 +230,7 @@ fun AppSettingsScreen(
         item {
           Rows.TextRow(
             text = stringResource(R.string.preferences_chats__chats),
-            icon = SignalIcons.Chat.painter,
+            icon = SignalIcons.Edit.painter,
             onClick = { onEvent(AppSettingsEvent.ChatsClicked) },
             enabled = state.isRegisteredAndUpToDate,
             modifier = Modifier
@@ -350,6 +350,39 @@ fun AppSettingsScreen(
               .selectionHighlight(selectedRoute == AppSettingsRoute.Invite)
               .testTag(AppSettingsTestTags.ROW_INVITE)
           )
+        }
+
+        if (state.showCipher) {
+          item {
+            Rows.TextRow(
+              text = "Cipher chats • محادثات Cipher",
+              icon = SignalIcons.Edit.painter,
+              onClick = { onEvent(AppSettingsEvent.CipherChatsClicked) }
+            )
+          }
+          item {
+            Rows.TextRow(
+              text = "My stickers • ملصقاتي",
+              icon = SignalIcons.Invite.painter,
+              onClick = { onEvent(AppSettingsEvent.CipherStickersClicked) }
+            )
+          }
+          if (state.showCipherAdmin) {
+            item {
+              Rows.TextRow(
+                text = "Admin • قسم الإدارة",
+                icon = SignalIcons.Key.painter,
+                onClick = { onEvent(AppSettingsEvent.CipherAdminClicked) }
+              )
+            }
+          }
+          item {
+            Rows.TextRow(
+              text = "Log out • تسجيل الخروج",
+              icon = SignalIcons.Help.painter,
+              onClick = { onEvent(AppSettingsEvent.CipherLogoutClicked) }
+            )
+          }
         }
 
         if (state.showInternalPreferences) {
