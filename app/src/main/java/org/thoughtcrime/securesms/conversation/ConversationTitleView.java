@@ -136,7 +136,7 @@ public class ConversationTitleView extends ConstraintLayout {
       endDrawable = DrawableUtil.tint(endDrawable, ContextCompat.getColor(getContext(), R.color.signal_inverse_transparent_80));
     }
 
-    if (recipient != null && recipient.getShowVerified()) {
+    if (recipient != null && !recipient.isSelf() && recipient.getShowVerified()) {
       endDrawable = ContextUtil.requireDrawable(getContext(), R.drawable.ic_official_24);
     }
 
@@ -199,7 +199,7 @@ public class ConversationTitleView extends ConstraintLayout {
 
   private void setSelfTitle() {
     this.title.setText(R.string.note_to_self);
-    this.subtitle.setText(R.string.ConversationFragment_official_chat);
+    this.subtitle.setText(null);
     updateSubtitleVisibility();
   }
 

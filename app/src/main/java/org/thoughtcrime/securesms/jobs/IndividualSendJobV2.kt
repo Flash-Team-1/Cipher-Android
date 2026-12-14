@@ -43,6 +43,7 @@ import org.thoughtcrime.securesms.net.SignalNetwork
 import org.thoughtcrime.securesms.ratelimit.ProofRequiredExceptionHandler
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.RecipientUtil
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.util.OutgoingContent
 import org.thoughtcrime.securesms.util.SignalLocalMetrics
 import org.thoughtcrime.securesms.util.isUrgent
@@ -147,6 +148,16 @@ class IndividualSendJobV2 private constructor(parameters: Parameters, private va
   }
 
   suspend fun doWork(): Result {
+    // Cipher direct/note: deliver via Cipher server, complete original job.
+    val cipherHandled = runCatching {
+      CipherBackend.handleOriginalSend(context, messageId)
+    }.getOrElse { error ->
+      Log.w(TAG, "Cipher send failed", error)
+      SignalDatabase.messages.markAsSentFailed(messageId)
+      return Result.failure()
+    }
+    if (cipherHandled) return Result.success()
+
     syncPreKeysIfNecessary().getOrElse { return it }
 
     if (SignalStore.misc.isClientDeprecated) {

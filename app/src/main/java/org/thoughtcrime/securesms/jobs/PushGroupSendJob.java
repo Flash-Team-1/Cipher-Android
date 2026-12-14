@@ -45,6 +45,7 @@ import org.thoughtcrime.securesms.ratelimit.ProofRequiredExceptionHandler;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.recipients.RecipientIds;
 import org.thoughtcrime.securesms.recipients.RecipientUtil;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 import org.thoughtcrime.securesms.sms.GroupV2UpdateMessageUtil;
 import org.thoughtcrime.securesms.transport.RetryLaterException;
 import org.thoughtcrime.securesms.transport.UndeliverableMessageException;
@@ -210,6 +211,20 @@ public final class PushGroupSendJob extends PushSendJob {
 
     if (database.isSent(messageId)) {
       log(TAG, String.valueOf(message.getSentTimeMillis()), "Message " + messageId + " was already sent. Ignoring.");
+      return;
+    }
+
+    // Cipher group: deliver via Cipher server, complete original job.
+    try {
+      if (CipherBackend.handleOriginalSendBlocking(context, messageId)) {
+        SignalLocalMetrics.GroupMessageSend.onJobFinished(messageId);
+        return;
+      }
+    } catch (Exception e) {
+      warn(TAG, String.valueOf(message.getSentTimeMillis()), e);
+      database.markAsSentFailed(messageId);
+      notifyMediaMessageDeliveryFailed(context, messageId);
+      SignalLocalMetrics.GroupMessageSend.onJobFinished(messageId);
       return;
     }
 
