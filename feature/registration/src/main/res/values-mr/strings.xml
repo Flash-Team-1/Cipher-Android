@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">गोपनीयता आपल्यासोबत न्या.\nप्रत्येक संदेशात आपण स्वतः रहा.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Cipher एक ना-नफा संस्था आहे\nअटी व गोपनीयता धोरण</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher by Flash Team\nTerms &amp; Privacy Policy</string>
     <string name="RegistrationActivity_continue">सुरू ठेवा</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">परत मिळवा किंवा हस्तांतरण करा</string>

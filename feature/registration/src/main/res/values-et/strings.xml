@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Võta privaatsus endaga kaasa.\nJää iga sõnumiga iseendaks.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Cipher on mittetulundusühing\nTingimused ja privaatsuseeskirjad</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher by Flash Team\nTerms &amp; Privacy Policy</string>
     <string name="RegistrationActivity_continue">Jätka</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Taasta või edasta</string>
