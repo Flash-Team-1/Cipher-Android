@@ -587,6 +587,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
       peerUsername = intent.getStringExtra("peer_username"),
       isOfficial = intent.getBooleanExtra("is_official", false),
       isVerified = intent.getBooleanExtra("is_verified", false),
+      isOfficialLabel = intent.getBooleanExtra("is_official_label", false),
       avatarPath = intent.getStringExtra("avatar_path")
     )
     val mutedPrefs = getSharedPreferences("cipher_muted", MODE_PRIVATE)
@@ -596,7 +597,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
       orientation = LinearLayout.VERTICAL; setBackgroundColor(bg())
     }
     val subtitle = when {
-      conversation.isOfficial -> listOfNotNull(
+      conversation.isOfficialLabel -> listOfNotNull(
         conversation.peerUsername?.let { "@$it" },
         t("حساب رسمي", "Official account")
       ).joinToString(" • ")
@@ -707,6 +708,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
         .putExtra("peer_username", conversation.peerUsername)
         .putExtra("avatar_path", conversation.avatarPath)
         .putExtra("is_official", conversation.isOfficial)
+        .putExtra("is_official_label", conversation.isOfficialLabel)
         .putExtra("is_verified", conversation.isVerified)
         .putExtra("conversation_id", conversation.id)
         .putExtra("kind", conversation.kind)
@@ -940,6 +942,7 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
     val title = intent.getStringExtra("title") ?: "Cipher"
     val username = intent.getStringExtra("peer_username")
     val official = intent.getBooleanExtra("is_official", false)
+    val officialLabel = intent.getBooleanExtra("is_official_label", false)
     val verified = intent.getBooleanExtra("is_verified", false)
     val avatarPath = intent.getStringExtra("avatar_path")
     val conversationId = intent.getStringExtra("conversation_id") ?: ""
@@ -972,7 +975,7 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
         setPadding(0, dp(4), 0, 0)
       })
     }
-    if (official) {
+    if (officialLabel) {
       root.addView(TextView(this).apply {
         text = t("حساب رسمي", "Official account")
         textSize = 15f; gravity = Gravity.CENTER; setTextColor(muted())
