@@ -1304,7 +1304,6 @@
     <!-- Button in a dialog that throws away unsaved edits and leaves the screen they were made on in settings -->
     <string name="AppSettingsNavigation__discard">Discard</string>
     <string name="cipher_my_stickers">My stickers</string>
-    <string name="cipher_admin">Admin</string>
     <string name="cipher_log_out">Log out</string>
     <string name="cipher_official">Official</string>
     <string name="cipher_verified">Verified</string>

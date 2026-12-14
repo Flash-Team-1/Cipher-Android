@@ -25,7 +25,6 @@ data class AppSettingsState(
   val showAppUpdates: Boolean = false,
   val backupFailureState: BackupFailureState = BackupFailureState.NONE,
   val showCipher: Boolean = false,
-  val showCipherAdmin: Boolean = false,
   val snackbar: Snackbar = Snackbar.None
 ) {
 

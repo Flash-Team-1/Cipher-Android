@@ -16,6 +16,5 @@ sealed interface AppSettingsAction {
   /** Open the donation page in the browser, for users who can't donate in the app. */
   data object OpenDonateUrl : AppSettingsAction
   data object OpenCipherStickers : AppSettingsAction
-  data object OpenCipherAdmin : AppSettingsAction
   data object CipherLogout : AppSettingsAction
 }

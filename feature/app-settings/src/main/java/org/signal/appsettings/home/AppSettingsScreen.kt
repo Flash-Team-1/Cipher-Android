@@ -352,15 +352,6 @@ fun AppSettingsScreen(
           )
         }
 
-        if (state.showCipherAdmin) {
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.cipher_admin),
-              icon = SignalIcons.Key.painter,
-              onClick = { onEvent(AppSettingsEvent.CipherAdminClicked) }
-            )
-          }
-        }
 
         if (state.showInternalPreferences) {
           item {

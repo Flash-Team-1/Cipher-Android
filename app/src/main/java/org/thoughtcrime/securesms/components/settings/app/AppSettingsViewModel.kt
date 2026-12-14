@@ -105,7 +105,6 @@ class AppSettingsViewModel(
       AppSettingsEvent.LabsClicked -> parentEventEmitter.openSection(AppSettingsRoute.LabsRoute.Labs)
       AppSettingsEvent.InternalClicked -> parentEventEmitter.openSection(AppSettingsRoute.InternalRoute.Internal)
       AppSettingsEvent.CipherStickersClicked -> _actions.send(AppSettingsAction.OpenCipherStickers)
-      AppSettingsEvent.CipherAdminClicked -> _actions.send(AppSettingsAction.OpenCipherAdmin)
       AppSettingsEvent.CipherLogoutClicked -> _actions.send(AppSettingsAction.CipherLogout)
       AppSettingsEvent.SnackbarDismissed -> _state.update { it.copy(snackbar = Snackbar.None) }
     }
@@ -130,15 +129,12 @@ class AppSettingsViewModel(
 
   private fun refresh() {
     if (CipherMode.isCipherAccount()) {
-      // Fresh server check (official/verified/name/about/ban) on settings resume;
-      // admin visibility must not rely on a stale pref from a previous account.
+      // Fresh server check (official/verified/name/about/ban) on settings resume.
       viewModelScope.launch {
         runCatching { CipherBackend.syncProfile(AppDependencies.application, force = true) }
         _state.update {
           it.copy(
-            showCipher = CipherMode.isCipherAccount(),
-            showCipherAdmin = CipherMode.isCipherAccount() &&
-              CipherBackend.cachedOfficial(AppDependencies.application)
+            showCipher = CipherMode.isCipherAccount()
           )
         }
       }
@@ -149,10 +145,7 @@ class AppSettingsViewModel(
         backupFailureState = AppSettingsRepository.getBackupFailureState(),
         clientDeprecated = AppSettingsRepository.isClientDeprecated(),
         userUnregistered = AppSettingsRepository.isUserUnregistered(),
-        showCipher = CipherMode.isCipherAccount(),
-        showCipherAdmin = CipherMode.isCipherAccount() &&
-          AppDependencies.application.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
-            .getBoolean("is_official", false)
+        showCipher = CipherMode.isCipherAccount()
       )
     }
   }

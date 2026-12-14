@@ -31,7 +31,6 @@ import org.thoughtcrime.securesms.banner.banners.UnauthorizedBanner
 import org.thoughtcrime.securesms.components.settings.app.subscription.BadgeImageMedium
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.rememberRecipientField
-import org.thoughtcrime.securesms.supabase.CipherAdminReportsActivity
 import org.thoughtcrime.securesms.supabase.CipherAuthActivity
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherMode
@@ -75,7 +74,6 @@ fun AppSettingsEntry(
       AppSettingsAction.OpenDonateUrl -> CommunicationActions.openBrowserLink(context, donateUrl)
       AppSettingsAction.OpenCipherStickers -> context.startActivity(
         Intent(context, CipherStickersActivity::class.java).putExtra("manage_mode", true))
-      AppSettingsAction.OpenCipherAdmin -> context.startActivity(Intent(context, CipherAdminReportsActivity::class.java))
       AppSettingsAction.CipherLogout -> scope.launch {
         runCatching { CipherBackend.logout(context) }
         context.startActivity(Intent(context, CipherAuthActivity::class.java)

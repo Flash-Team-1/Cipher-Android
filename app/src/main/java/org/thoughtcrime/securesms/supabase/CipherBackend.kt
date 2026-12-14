@@ -1190,14 +1190,7 @@ object CipherBackend {
     runCatching { SignalDatabase.recipients.setUsername(Recipient.self().id, null) }
   }
 
-  suspend fun adminSetCanContactOfficial(context: Context, userId: String, allowed: Boolean) {
-    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_can_contact_official",
-      JSONObject().put("p_user_id", userId).put("p_allowed", allowed).toString())
-  }
 
-  suspend fun announce(context: Context, text: String): String =
-    rest(context, "POST", "/rest/v1/rpc/cipher_official_announce",
-      JSONObject().put("p_text", text).toString())
 
   // ------------------------------------------------------------ attachments
 
@@ -1288,30 +1281,6 @@ object CipherBackend {
       JSONArray().put(JSONObject().put("reporter_id", uid).put("target_type", targetType)
         .put("target_id", targetId).put("reason", reason)).toString(),
       "resolution=ignore-duplicates,return=minimal")
-  }
-
-  /** Official account only (RLS): admin reports inbox. */
-  suspend fun listReports(context: Context): JSONArray =
-    JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,reason,status,created_at&order=created_at.desc&limit=100", null))
-
-  suspend fun adminSetReportStatus(context: Context, reportId: String, status: String) {
-    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_report_status",
-      JSONObject().put("p_report_id", reportId).put("p_status", status).toString())
-  }
-
-  suspend fun adminSetBanned(context: Context, userId: String, banned: Boolean) {
-    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_banned",
-      JSONObject().put("p_user_id", userId).put("p_banned", banned).toString())
-  }
-
-  suspend fun adminSetVerified(context: Context, userId: String, verified: Boolean) {
-    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_verified",
-      JSONObject().put("p_user_id", userId).put("p_verified", verified).toString())
-  }
-
-  suspend fun adminRemoveStickerPack(context: Context, packId: String) {
-    rest(context, "DELETE", "/rest/v1/cipher_sticker_packs?id=eq.$packId", null)
   }
 
   suspend fun downloadAttachment(context: Context, conversationId: String, payload: JSONObject): ByteArray {
