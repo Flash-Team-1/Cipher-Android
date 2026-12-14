@@ -119,7 +119,7 @@ public class RecipientUtil {
 
   public static boolean isBlockable(@NonNull Recipient recipient) {
     Recipient resolved = recipient.resolve();
-    return !resolved.isMmsGroup();
+    return !resolved.isMmsGroup() && !resolved.isReleaseNotes();
   }
 
   public static List<Recipient> getEligibleForSending(@NonNull List<Recipient> recipients) {

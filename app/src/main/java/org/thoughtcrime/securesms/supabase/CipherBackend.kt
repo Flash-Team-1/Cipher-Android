@@ -202,17 +202,21 @@ object CipherBackend {
   suspend fun findProfileByUsername(context: Context, username: String): JSONObject? {
     val clean = username.trim().lowercase().removePrefix("@")
     if (!isValidUsername(clean)) return null
-    val encoded = URLEncoder.encode(clean, "UTF-8")
-    val text = rest(context, "GET",
-      "/rest/v1/cipher_profiles?username=eq.$encoded&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null)
-    val arr = JSONArray(text)
+    // Server search RPC: any signed-in Cipher user can find any Cipher
+    // username (exact first, then prefix), case/@ insensitive.
+    val arr = JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_search_profiles",
+      JSONObject().put("p_query", clean).toString()))
+    for (i in 0 until arr.length()) {
+      val row = arr.getJSONObject(i)
+      if (row.optString("username").equals(clean, ignoreCase = true)) return row
+    }
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
 
   suspend fun myProfile(context: Context): JSONObject? {
     val uid = client(context).session?.userId ?: return null
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null))
+      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned,can_contact_official", null))
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
 
@@ -312,6 +316,12 @@ object CipherBackend {
         runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
       }
       runCatching { SignalDatabase.recipients.setUsername(selfId, profile.optString("username").ifBlank { null }) }
+      runCatching {
+        SignalStore.account.username = profile.optString("username").ifBlank { null }
+        if (!profile.optString("username").isNullOrBlank()) {
+          SignalStore.uiHints.markHasDismissedSetUpUsernameBanner()
+        }
+      }
       // Original Note to Self: ensure the self thread exists and is visible.
       runCatching {
         val selfThreadId = SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.self())
@@ -600,11 +610,56 @@ object CipherBackend {
     }
   }
 
+  /** Pull official welcome/announcements into the original local thread. */
+  suspend fun syncOfficialThread(context: Context, convId: String, threadId: Long) {
+    val conv = listConversations(context).firstOrNull { it.id == convId } ?: return
+    mirrorConversations(context, listOf(conv))
+    val seen = context.getSharedPreferences("cipher_official_seen", Context.MODE_PRIVATE)
+    for (msg in fetchMessages(context, conv)) {
+      if (msg.mine || seen.getBoolean(msg.id, false)) continue
+      val sentAt = runCatching {
+        java.time.Instant.parse(msg.sentAt).toEpochMilli()
+      }.getOrDefault(System.currentTimeMillis())
+      withContext(Dispatchers.IO) {
+        val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId))
+        SignalDatabase.messages.insertMessageInbox(
+          IncomingMessage(
+            type = MessageType.NORMAL,
+            from = author.id,
+            sentTimeMillis = sentAt,
+            serverTimeMillis = sentAt,
+            receivedTimeMillis = System.currentTimeMillis(),
+            body = msg.text,
+            serverGuid = msg.id
+          ),
+          candidateThreadId = threadId
+        )
+      }
+      seen.edit().putBoolean(msg.id, true).apply()
+    }
+  }
+
   /** ConversationList click intercept. Returns true if [threadId] is a mirrored Cipher chat. */
   @JvmStatic
   fun openMirroredChat(context: Context, threadId: Long): Boolean {
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
     val convId = prefs.getString("thread_$threadId", null) ?: return false
+    if (prefs.getBoolean("official_$convId", false)) {
+      // Official chat lives in the original conversation UI/thread.
+      Thread {
+        runCatching {
+          kotlinx.coroutines.runBlocking { syncOfficialThread(context.applicationContext, convId, threadId) }
+        }
+      }.start()
+      val peerId = prefs.getString("peer_$convId", null)
+      if (peerId != null) {
+        val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
+        val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
+          .createBuilderSync(context, recipient.id, threadId).build()
+        context.startActivity(intent)
+        return true
+      }
+    }
     val intent = Intent(context, CipherChatActivity::class.java)
       .putExtra("conversation_id", convId)
       .putExtra("kind", prefs.getString("kind_$convId", "direct"))
@@ -641,7 +696,14 @@ object CipherBackend {
     val profile = findProfileByUsername(context, username) ?: return null
     if (profile.optBoolean("is_banned")) return null
     val peerId = profile.getString("user_id")
-    if (peerId == client(context).session?.userId) return null
+    if (peerId == client(context).session?.userId) {
+      return withContext(Dispatchers.IO) {
+        val self = Recipient.self()
+        val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(self)
+        SignalDatabase.threads.unarchiveConversation(threadId)
+        self.id
+      }
+    }
     return withContext(Dispatchers.IO) {
       val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
       val name = profile.optString("display_name").ifBlank { profile.optString("username") }
@@ -972,6 +1034,11 @@ object CipherBackend {
 
   private fun cachedPlaintext(context: Context, messageId: String): String? =
     context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).getString(messageId, null)
+
+  suspend fun adminSetCanContactOfficial(context: Context, userId: String, allowed: Boolean) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_can_contact_official",
+      JSONObject().put("p_user_id", userId).put("p_allowed", allowed).toString())
+  }
 
   suspend fun announce(context: Context, text: String): String =
     rest(context, "POST", "/rest/v1/rpc/cipher_official_announce",

@@ -1357,6 +1357,34 @@ private fun CipherAdminScreen(onBack: () -> Unit) {
                 }
               }
             )
+            Rows.TextRow(
+              text = t("السماح بالتواصل مع Cipher", "Allow contacting Cipher"),
+              label = t(
+                "باسم المستخدم اللي فوق: يقدر يبعتلك في المحادثة الرسمية وترد عليه.",
+                "For the username above: they can message you in the official chat and you can reply."
+              ),
+              onClick = {
+                act {
+                  val profile = CipherBackend.findProfileByUsername(context, verifyName)
+                    ?: throw IllegalStateException(
+                      t("مفيش مستخدم بالاسم ده", "No user with that username"))
+                  CipherBackend.adminSetCanContactOfficial(
+                    context, profile.getString("user_id"), true)
+                }
+              }
+            )
+            Rows.TextRow(
+              text = t("منع التواصل مع Cipher", "Disallow contacting Cipher"),
+              onClick = {
+                act {
+                  val profile = CipherBackend.findProfileByUsername(context, verifyName)
+                    ?: throw IllegalStateException(
+                      t("مفيش مستخدم بالاسم ده", "No user with that username"))
+                  CipherBackend.adminSetCanContactOfficial(
+                    context, profile.getString("user_id"), false)
+                }
+              }
+            )
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
           }
           item {

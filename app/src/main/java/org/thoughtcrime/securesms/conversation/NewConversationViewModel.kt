@@ -28,6 +28,8 @@ import org.thoughtcrime.securesms.recipients.PhoneNumber
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.RecipientRepository
 import org.thoughtcrime.securesms.recipients.ui.RecipientSelection
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 
 class NewConversationViewModel : ViewModel() {
   companion object {
@@ -38,6 +40,8 @@ class NewConversationViewModel : ViewModel() {
     NewConversationUiState(
       showSetUpUsernameBanner = SignalStore.account.isPhoneNumberless &&
         SignalStore.account.username == null &&
+        CipherBackend.cachedUsername(AppDependencies.application) == null &&
+        !CipherSupabaseClient(AppDependencies.application).isSignedIn &&
         !SignalStore.uiHints.hasDismissedSetUpUsernameBanner()
     )
   )
