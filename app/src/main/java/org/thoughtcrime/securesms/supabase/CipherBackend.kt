@@ -2,6 +2,10 @@ package org.thoughtcrime.securesms.supabase
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import java.io.ByteArrayOutputStream
+import org.thoughtcrime.securesms.R
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -249,6 +253,53 @@ object CipherBackend {
   fun avatarPublicUrl(avatarPath: String?): String? =
     avatarPath?.ifBlank { null }?.let { "${CipherSupabaseConfig.url}/storage/v1/object/public/cipher-avatars/$it" }
 
+  /** Download a server avatar and register it as the recipient's profile
+   *  avatar. Writing the file alone is not enough: the original UI only
+   *  renders it when profileAvatar is set in the recipient row, otherwise
+   *  it falls back to the plain initial (the plain "C" bug). Official
+   *  accounts fall back to the bundled Cipher logo when no photo is set. */
+  fun syncRecipientAvatar(context: Context, recipientId: RecipientId, profile: JSONObject) {
+    val avatarPath = profile.optString("avatar_path").ifBlank { null }
+    val isOfficial = profile.optBoolean("is_official")
+    if (avatarPath == null && !isOfficial) return
+    val cacheKey = avatarPath ?: "bundled-cipher-logo-v1"
+    val prefs = context.getSharedPreferences("cipher_avatar_sync", Context.MODE_PRIVATE)
+    if (prefs.getString(recipientId.serialize(), null) == cacheKey &&
+      AvatarHelper.hasAvatar(context, recipientId)
+    ) {
+      runCatching { SignalDatabase.recipients.setProfileAvatar(recipientId, cacheKey, true) }
+      return
+    }
+    val bytes = if (avatarPath != null) {
+      avatarPublicUrl(avatarPath)?.let { url ->
+        runCatching {
+          http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+            if (r.isSuccessful) r.body?.bytes() else null
+          }
+        }.getOrNull()
+      }
+    } else {
+      runCatching {
+        val drawable = context.getDrawable(R.mipmap.ic_launcher) ?: return@runCatching null
+        val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        ByteArrayOutputStream().use { out ->
+          bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+          out.toByteArray()
+        }
+      }.getOrNull()
+    }
+    if (bytes == null || bytes.isEmpty()) return
+    runCatching {
+      AvatarHelper.setAvatar(context, recipientId, ByteArrayInputStream(bytes))
+      SignalDatabase.recipients.setProfileAvatar(recipientId, cacheKey, true)
+      Recipient.resolved(recipientId).live().refresh()
+      prefs.edit().putString(recipientId.serialize(), cacheKey).apply()
+    }
+  }
+
   /** Upload avatar to the public cipher-avatars bucket, save avatar_path, mirror locally. */
   suspend fun uploadMyAvatar(context: Context, data: ByteArray, contentType: String?) {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
@@ -272,6 +323,7 @@ object CipherBackend {
         if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
       }
       AvatarHelper.setAvatar(context, Recipient.self().id, ByteArrayInputStream(data))
+      SignalDatabase.recipients.setProfileAvatar(Recipient.self().id, path, true)
       Recipient.self().live().refresh()
     }
     rest(context, "PATCH", "/rest/v1/cipher_profiles?user_id=eq.$uid",
@@ -284,7 +336,10 @@ object CipherBackend {
     rest(context, "PATCH", "/rest/v1/cipher_profiles?user_id=eq.$uid",
       JSONObject().put("avatar_path", JSONObject.NULL).toString(), "return=minimal")
     withContext(Dispatchers.IO) {
-      runCatching { AvatarHelper.delete(context, Recipient.self().id) }
+      runCatching {
+        AvatarHelper.delete(context, Recipient.self().id)
+        SignalDatabase.recipients.setProfileAvatar(Recipient.self().id, null, true)
+      }
       Recipient.self().live().refresh()
     }
     backendPrefs(context).edit().remove("avatar_path").apply()
@@ -346,19 +401,9 @@ object CipherBackend {
       .putString("cipher_username", fullUsername(profile))
       .putString("avatar_path", profile.optString("avatar_path").ifBlank { null })
       .apply()
-    // Avatar down-sync: fetch server avatar into the local recipient avatar.
-    avatarPublicUrl(profile.optString("avatar_path"))?.let { url ->
-      runCatching {
-        withContext(Dispatchers.IO) {
-          val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
-            if (r.isSuccessful) r.body?.bytes() else null
-          }
-          if (bytes != null && bytes.isNotEmpty()) {
-            AvatarHelper.setAvatar(context, Recipient.self().id, ByteArrayInputStream(bytes))
-            Recipient.self().live().refresh()
-          }
-        }
-      }
+    // Avatar down-sync into the original recipient profile avatar.
+    runCatching {
+      withContext(Dispatchers.IO) { syncRecipientAvatar(context, Recipient.self().id, profile) }
     }
     return profile
   }
@@ -582,16 +627,11 @@ object CipherBackend {
             runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
           }
           markVerified(context, recipient.id, conv.isOfficial || conv.isVerified)
-          avatarPublicUrl(conv.avatarPath)?.let { url ->
-            runCatching {
-              val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
-                if (r.isSuccessful) r.body?.bytes() else null
-              }
-              if (bytes != null && bytes.isNotEmpty()) {
-                AvatarHelper.setAvatar(context, recipient.id, ByteArrayInputStream(bytes))
-              }
-            }
-          }
+          syncRecipientAvatar(
+            context, recipient.id,
+            JSONObject().put("avatar_path", conv.avatarPath ?: JSONObject.NULL)
+              .put("is_official", conv.isOfficial)
+          )
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
           val snippet = conv.lastSnippet
           if (snippet != null) {
@@ -720,6 +760,7 @@ object CipherBackend {
     }
     markVerified(context, recipient.id,
       profile.optBoolean("is_official") || profile.optBoolean("is_verified"))
+    syncRecipientAvatar(context, recipient.id, profile)
     return recipient
   }
 
@@ -754,18 +795,6 @@ object CipherBackend {
       }
     }
     val recipient = withContext(Dispatchers.IO) { materializeProfileRecipient(context, profile) }
-    avatarPublicUrl(profile.optString("avatar_path"))?.let { url ->
-      runCatching {
-        val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
-          if (r.isSuccessful) r.body?.bytes() else null
-        }
-        if (bytes != null && bytes.isNotEmpty()) {
-          withContext(Dispatchers.IO) {
-            AvatarHelper.setAvatar(context, recipient.id, ByteArrayInputStream(bytes))
-          }
-        }
-      }
-    }
     return recipient.id
   }
 
@@ -954,16 +983,7 @@ object CipherBackend {
           }
           markVerified(context, author.id,
             authorProfile.optBoolean("is_official") || authorProfile.optBoolean("is_verified"))
-          avatarPublicUrl(authorProfile.optString("avatar_path"))?.let { url ->
-            runCatching {
-              val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
-                if (r.isSuccessful) r.body?.bytes() else null
-              }
-              if (bytes != null) {
-                AvatarHelper.setAvatar(context, author.id, ByteArrayInputStream(bytes))
-              }
-            }
-          }
+          syncRecipientAvatar(context, author.id, authorProfile)
         }
         val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)
         SignalDatabase.messages.insertMessageInbox(
