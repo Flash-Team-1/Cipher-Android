@@ -48,6 +48,11 @@ object ContactDiscovery {
   @Throws(IOException::class)
   @WorkerThread
   fun refreshAll(context: Context, notifyOfNewUsers: Boolean) {
+    // Cipher accounts: contacts live on the Cipher server, never Signal CDS.
+    if (org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()) {
+      org.thoughtcrime.securesms.supabase.CipherBackend.refreshContactsBlocking(context)
+      return
+    }
     if (TextUtils.isEmpty(SignalStore.account.e164) && !SignalStore.account.isPhoneNumberless) {
       Log.w(TAG, "Have not yet set our own local number. Skipping.")
       return
@@ -87,6 +92,10 @@ object ContactDiscovery {
   @Throws(IOException::class)
   @WorkerThread
   fun refresh(context: Context, recipients: List<Recipient>, notifyOfNewUsers: Boolean, timeoutMs: Long? = null) {
+    if (org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()) {
+      org.thoughtcrime.securesms.supabase.CipherBackend.refreshContactsBlocking(context)
+      return
+    }
     refreshRecipients(
       context = context,
       descriptor = "refresh-multiple",
@@ -101,6 +110,10 @@ object ContactDiscovery {
   @Throws(IOException::class)
   @WorkerThread
   fun refresh(context: Context, recipient: Recipient, notifyOfNewUsers: Boolean, timeoutMs: Long? = null): RecipientTable.RegisteredState {
+    if (org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()) {
+      org.thoughtcrime.securesms.supabase.CipherBackend.refreshContactsBlocking(context)
+      return RecipientTable.RegisteredState.REGISTERED
+    }
     val result: RefreshResult = refreshRecipients(
       context = context,
       descriptor = "refresh-single",

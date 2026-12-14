@@ -107,10 +107,10 @@ public final class PushDistributionListSendJob extends PushSendJob {
         throw new AssertionError("Only story messages are currently supported! MessageId: " + messageId);
       }
 
-      if (message.getStoryType().isTextStory() && new CipherSupabaseClient(context).isSignedIn()) {
-        // Cipher story: original composer/UI, owner's Supabase backend.
+      if (new CipherSupabaseClient(context).isSignedIn()) {
+        // Cipher story (text/photo/video): original composer/UI, owner's server.
         SignalDatabase.messages().markAsSending(messageId);
-        CipherBackend.postTextStoryAsync(context, message.getBody(), ok -> {
+        CipherBackend.postStoryAsync(context, messageId, ok -> {
           if (ok) {
             SignalDatabase.messages().markAsSent(messageId);
           } else {

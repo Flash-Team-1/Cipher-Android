@@ -628,6 +628,7 @@ object CipherBackend {
           else -> "📎 ${first?.optString("name")?.ifBlank { "ملف" } ?: "ملف"}"
         }
       }
+      parsed?.optBoolean("cipher_story_reply") == true -> parsed.optString("text")
       parsed?.optBoolean("cipher_poll") == true -> "📊 ${parsed.optString("question")}"
       parsed?.optBoolean("cipher_poll_vote") == true -> "📊 تصويت"
       parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
@@ -701,6 +702,15 @@ object CipherBackend {
           }
           if (conv.isOfficial) {
             runCatching { SignalDatabase.threads.pinConversations(listOf(threadId)) }
+          }
+          // Dedupe: drop stale thread mappings for this conversation
+          // (legacy V1/pseudo threads from older installs).
+          for ((key, value) in context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).all) {
+            if (key.startsWith("thread_") && value == conv.id &&
+              key.removePrefix("thread_").toLongOrNull() != threadId
+            ) {
+              map.remove(key)
+            }
           }
           map.putString("thread_$threadId", conv.id)
             .putString("kind_${conv.id}", conv.kind)
@@ -814,6 +824,7 @@ object CipherBackend {
       parsed.optBoolean("cipher_attachment") || parsed.optBoolean("cipher_attachments") ->
         parsed.optString("caption")
       parsed.optBoolean("cipher_poll") -> parsed.optString("question")
+      parsed.optBoolean("cipher_story_reply") -> parsed.optString("text")
       parsed.optBoolean("cipher_sticker") -> "ملصق"
       else -> text
     }
@@ -964,6 +975,10 @@ object CipherBackend {
       val attachments = if (payloads.isEmpty()) emptyList() else runCatching {
         materializeAttachments(context, conv, payloads)
       }.getOrNull() ?: continue
+      val isStoryReply = parsed?.optBoolean("cipher_story_reply") == true
+      val storyReplyLocalId = if (isStoryReply) {
+        storyMap(context).getLong("s_${parsed?.optString("story")}", -1L)
+      } else -1L
       val isTerminate = parsed?.optBoolean("cipher_poll_terminate") == true
       val terminateTargetLocalId = if (isTerminate) {
         seen.getLong("s_${parsed?.optString("target")}", -1L)
@@ -979,6 +994,9 @@ object CipherBackend {
               isSecure = true,
               isGroup = conv.kind == "group",
               attachments = attachments,
+              parentStoryId = if (storyReplyLocalId > 0)
+                org.thoughtcrime.securesms.database.model.ParentStoryId.DirectReply(storyReplyLocalId)
+                else null,
               poll = pollFromPayload(msg.text, Recipient.self().id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
                 pollTerminate = PollTerminate(
@@ -1003,6 +1021,10 @@ object CipherBackend {
               body = displayBody(msg.text),
               serverGuid = msg.id,
               attachments = attachments,
+              parentStoryId = if (storyReplyLocalId > 0)
+                org.thoughtcrime.securesms.database.model.ParentStoryId.DirectReply(storyReplyLocalId)
+                else null,
+              isStoryReaction = isStoryReply && parsed?.optBoolean("reaction") == true,
               poll = pollFromPayload(msg.text, author.id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
                 pollTerminate = PollTerminate(
@@ -1110,6 +1132,19 @@ recipient.groupId.orElse(null)?.let {
     prefs.edit().putString("thread_${record.threadId}", conv.id)
       .putString("kind_${conv.id}", conv.kind).apply()
     val serverIds = mutableListOf<String>()
+    val parentStoryLocalId = outgoing.parentStoryId?.asMessageId()?.id ?: -1L
+    val parentStoryServerId = if (parentStoryLocalId > 0) {
+      storyMap(context).getString("l_$parentStoryLocalId", null)
+    } else null
+    fun wrapStoryReply(text: String): String {
+      if (parentStoryServerId == null) return text
+      return JSONObject()
+        .put("cipher_story_reply", true)
+        .put("story", parentStoryServerId)
+        .put("reaction", outgoing.isStoryReaction)
+        .put("text", text)
+        .toString()
+    }
     val terminate = outgoing.messageExtras?.pollTerminate
     if (outgoing.poll != null) {
       val poll = outgoing.poll
@@ -1157,7 +1192,7 @@ recipient.groupId.orElse(null)?.let {
         .put("caption", expandMentions(context, outgoing))
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment"))
     } else {
-      serverIds.add(sendMessage(context, conv, expandMentions(context, outgoing)))
+      serverIds.add(sendMessage(context, conv, wrapStoryReply(expandMentions(context, outgoing))))
     }
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
     for (serverId in serverIds) {
@@ -1257,7 +1292,14 @@ recipient.groupId.orElse(null)?.let {
     syncConversationMessages(context, conv, threadId)
   }
 
-  /** ConversationList click intercept. Returns true if [threadId] is a mirrored Cipher chat. */
+  /**
+   * ConversationList click intercept. Returns true if [threadId] is a
+   * mirrored Cipher chat. The recipient/thread pair is always resolved from
+   * the database after mirroring, so legacy V1/pseudo threads left over from
+   * older installs can never open a conversation with a mismatched
+   * recipient (the "Thread X belongs to RecipientIdA, opened for
+   * RecipientIdB" crash).
+   */
   @JvmStatic
   fun openMirroredChat(context: Context, threadId: Long): Boolean {
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
@@ -1265,44 +1307,20 @@ recipient.groupId.orElse(null)?.let {
     Thread {
       runCatching {
         runBlocking {
-          val conv = listConversations(context.applicationContext)
+          val appContext = context.applicationContext
+          val conv = listConversations(appContext)
             .firstOrNull { it.id == convId } ?: return@runBlocking
-          mirrorConversations(context.applicationContext, listOf(conv))
-          syncConversationMessages(context.applicationContext, conv, threadId)
-        }
-      }
-    }.start()
-    val recipientId = prefs.getString("recipient_$convId", null)
-      ?.let { runCatching { RecipientId.from(it) }.getOrNull() }
-    if (recipientId != null) {
-      val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
-        .createBuilderSync(context, recipientId, threadId).build()
-      context.startActivity(intent)
-      return true
-    }
-    val peerId = prefs.getString("peer_$convId", null)
-    if (peerId != null && prefs.getString("kind_$convId", "direct") != "group") {
-      val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
-      val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
-        .createBuilderSync(context, recipient.id, threadId).build()
-      context.startActivity(intent)
-      return true
-    }
-    // Group thread not mirrored yet: mirror first, then open original UI.
-    Thread {
-      runCatching {
-        runBlocking {
-          val conv = listConversations(context.applicationContext)
-            .firstOrNull { it.id == convId } ?: return@runBlocking
-          mirrorConversations(context.applicationContext, listOf(conv))
-          val rid = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+          mirrorConversations(appContext, listOf(conv))
+          val rid = appContext.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
             .getString("recipient_$convId", null)
-            ?.let { runCatching { RecipientId.from(it) }.getOrNull() } ?: return@runBlocking
-          val newThreadId = withContext(Dispatchers.IO) {
+            ?.let { runCatching { RecipientId.from(it) }.getOrNull() }
+            ?: return@runBlocking
+          val correctThreadId = withContext(Dispatchers.IO) {
             SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.resolved(rid))
           }
+          syncConversationMessages(appContext, conv, correctThreadId)
           val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
-            .createBuilderSync(context, rid, newThreadId).build()
+            .createBuilderSync(context, rid, correctThreadId).build()
           context.startActivity(intent)
         }
       }
@@ -1383,6 +1401,17 @@ recipient.groupId.orElse(null)?.let {
         val profile = rows.getJSONObject(i)
         if (profile.optString("user_id") == uid) continue
         runCatching { materializeProfileRecipient(context, profile) }
+      }
+    }
+  }
+
+  /** Refresh contacts from the Cipher server (original refresh UI, no Signal CDS). */
+  @JvmStatic
+  fun refreshContactsBlocking(context: Context) {
+    runBlocking {
+      syncCipherContacts(context.applicationContext)
+      runCatching {
+        mirrorConversations(context.applicationContext, listConversations(context.applicationContext))
       }
     }
   }
@@ -1520,23 +1549,93 @@ recipient.groupId.orElse(null)?.let {
 
   // ---- Stories (original Stories UI, Cipher Supabase backend) ----
 
-  /** Publish a text story created in the original story composer. */
-  suspend fun postTextStory(context: Context, bodyProtoBase64: String) {
-    val uid = client(context).session?.userId ?: return
-    val row = JSONObject()
-      .put("author_id", uid)
-      .put("kind", "text")
-      .put("body", bodyProtoBase64)
-    rest(context, "POST", "/rest/v1/cipher_stories", row.toString(), "return=minimal")
+  private fun storyMap(context: Context) =
+    context.getSharedPreferences("cipher_story_map", Context.MODE_PRIVATE)
+
+  /** Publish a story (text/photo/video) from the original composer to Cipher. */
+  suspend fun postStory(context: Context, localMessageId: Long): Boolean {
+    val uid = client(context).session?.userId ?: return false
+    val outgoing = withContext(Dispatchers.IO) {
+      SignalDatabase.messages.getOutgoingMessageOrNull(localMessageId)
+    } ?: return false
+    val row = JSONObject().put("author_id", uid)
+    if (outgoing.storyType.isTextStory || outgoing.attachments.isEmpty()) {
+      row.put("kind", "text").put("body", outgoing.body)
+    } else {
+      val attachment = outgoing.attachments.first()
+      val uri = attachment.uri ?: return false
+      val bytes = withContext(Dispatchers.IO) {
+        runCatching { PartAuthority.getAttachmentStream(context, uri).use { it.readBytes() } }
+          .getOrNull() ?: context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+      } ?: return false
+      if (bytes.size > 95 * 1024 * 1024) return false
+      val mime = attachment.contentType ?: "application/octet-stream"
+      val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
+      val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+      val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+      cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+      val encrypted = cipher.doFinal(bytes)
+      val objectName = UUID.randomUUID().toString()
+      val token = client(context).session?.accessToken ?: return false
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/$uid/$objectName")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .header("Content-Type", "application/octet-stream")
+          .post(encrypted.toRequestBody("application/octet-stream".toMediaType()))
+          .build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        }
+      }
+      val payload = JSONObject()
+        .put("cipher_story_media", true)
+        .put("name", sanitizeFileName(attachment.fileName ?: "story"))
+        .put("mime", mime).put("object", objectName)
+        .put("key", b64(key)).put("iv", b64(iv))
+        .put("width", attachment.width).put("height", attachment.height)
+        .put("caption", outgoing.body)
+      row.put("kind", if (mime.startsWith("video/")) "video" else "image")
+        .put("body", payload.toString())
+        .put("media_path", "$uid/$objectName")
+    }
+    val inserted = JSONArray(rest(context, "POST", "/rest/v1/cipher_stories",
+      row.toString(), "return=representation"))
+    val serverId = inserted.optJSONObject(0)?.optString("id").orEmpty()
+    if (serverId.isNotBlank()) {
+      storyMap(context).edit()
+        .putLong("s_$serverId", localMessageId)
+        .putString("l_$localMessageId", serverId)
+        .apply()
+    }
+    return true
   }
 
   @JvmStatic
-  fun postTextStoryAsync(context: Context, bodyProtoBase64: String, onDone: (Boolean) -> Unit) {
+  fun postStoryAsync(context: Context, localMessageId: Long, onDone: (Boolean) -> Unit) {
     Thread {
       val ok = runCatching {
-        runBlocking { postTextStory(context.applicationContext, bodyProtoBase64) }
-      }.isSuccess
+        runBlocking { postStory(context.applicationContext, localMessageId) }
+      }.getOrDefault(false)
       onDone(ok)
+    }.start()
+  }
+
+  /** Record an actual story view on the Cipher server (original viewer). */
+  @JvmStatic
+  fun recordStoryViewAsync(context: Context, localStoryMessageId: Long) {
+    Thread {
+      runCatching {
+        runBlocking {
+          val uid = client(context).session?.userId ?: return@runBlocking
+          val serverId = storyMap(context).getString("l_$localStoryMessageId", null)
+            ?: return@runBlocking
+          rest(context, "POST", "/rest/v1/cipher_story_views",
+            JSONObject().put("story_id", serverId).put("viewer_id", uid).toString(),
+            "resolution=ignore-duplicates,return=minimal")
+        }
+      }
     }.start()
   }
 
@@ -1545,76 +1644,192 @@ recipient.groupId.orElse(null)?.let {
     Thread { runCatching { runBlocking { syncStories(context.applicationContext) } } }.start()
   }
 
-  /** Pull unexpired Cipher stories into the local DB so the original
-   *  Stories landing/viewer render them. Text stories today; media rows
-   *  are stored server-side for the media adapter. */
+  /**
+   * Pull unexpired Cipher stories (text/photo/video, mine and others) into
+   * the local DB for the original Stories UI, and sync my story viewers
+   * into original group-receipt viewed rows (count + viewers list).
+   */
   suspend fun syncStories(context: Context) {
     val uid = client(context).session?.userId ?: return
     val rows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at" +
         "&expires_at=gt.now()&order=created_at.desc&limit=200", null))
-    if (rows.length() == 0) return
     val seen = context.getSharedPreferences("cipher_stories_seen", Context.MODE_PRIVATE)
     val editor = seen.edit()
+    val map = storyMap(context)
     for (i in 0 until rows.length()) {
       val row = rows.getJSONObject(i)
       val storyId = row.getString("id")
       val authorId = row.getString("author_id")
-      if (authorId == uid || seen.getBoolean(storyId, false)) continue
-      if (row.optString("kind") != "text") continue
+      val kind = row.optString("kind")
       val body = row.optString("body")
       if (body.isBlank()) continue
-      // Validate the original StoryTextPost proto before inserting.
-      runCatching { StoryTextPost.ADAPTER.decode(Base64.decode(body, Base64.NO_WRAP)) }
-        .getOrNull() ?: continue
+      if (seen.getBoolean(storyId, false) && map.getLong("s_$storyId", -1L) > 0) continue
       val sentAt = runCatching {
         java.time.Instant.parse(row.getString("created_at")).toEpochMilli()
       }.getOrDefault(System.currentTimeMillis())
-      val authorProfile = runCatching {
+      val isMine = authorId == uid
+      // Media payload -> original attachment file.
+      var attachments: List<Attachment> = emptyList()
+      var displayBody = body
+      if (kind == "image" || kind == "video") {
+        val payload = runCatching { JSONObject(body) }.getOrNull() ?: continue
+        if (!payload.optBoolean("cipher_story_media")) continue
+        displayBody = payload.optString("caption")
+        if (!isMine || map.getLong("s_$storyId", -1L) <= 0) {
+          attachments = runCatching {
+            val token = client(context).session?.accessToken ?: error("no session")
+            val encrypted = withContext(Dispatchers.IO) {
+              val request = Request.Builder()
+                .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/${row.optString("media_path")}")
+                .header("apikey", CipherSupabaseConfig.publishableKey)
+                .header("Authorization", "Bearer $token")
+                .get().build()
+              http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw CipherSupabaseException(response.code, "")
+                response.body?.bytes() ?: ByteArray(0)
+              }
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE,
+              SecretKeySpec(unb64(payload.getString("key")), "AES"),
+              GCMParameterSpec(128, unb64(payload.getString("iv"))))
+            val bytes = cipher.doFinal(encrypted)
+            val name = sanitizeFileName(payload.optString("name").ifBlank { "story" })
+            val file = withContext(Dispatchers.IO) {
+              val dir = File(context.cacheDir, "cipher_stories").apply { mkdirs() }
+              File(dir, "${UUID.randomUUID()}-$name").apply { writeBytes(bytes) }
+            }
+            listOf<Attachment>(UriAttachment(
+              dataUri = android.net.Uri.fromFile(file),
+              contentType = payload.optString("mime").ifBlank { "image/jpeg" },
+              transferState = AttachmentTable.TRANSFER_PROGRESS_DONE,
+              size = bytes.size.toLong(),
+              width = payload.optInt("width"), height = payload.optInt("height"),
+              fileName = name, fastPreflightId = null,
+              voiceNote = false, borderless = false, videoGif = false,
+              quote = false, quoteTargetContentType = null,
+              caption = displayBody.ifBlank { null },
+              stickerLocator = null, blurHash = null, audioHash = null,
+              transformProperties = null
+            ))
+          }.getOrNull() ?: continue
+        }
+      } else {
+        runCatching { StoryTextPost.ADAPTER.decode(Base64.decode(body, Base64.NO_WRAP)) }
+          .getOrNull() ?: continue
+      }
+      val authorProfile = if (isMine) null else runCatching {
         JSONArray(rest(context, "GET",
           "/rest/v1/cipher_profiles?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
           .optJSONObject(0)
       }.getOrNull()
-      withContext(Dispatchers.IO) {
-        val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId))
-        if (authorProfile != null) {
-          val name = authorProfile.optString("display_name")
-            .ifBlank { authorProfile.optString("username") }
-          if (name.isNotBlank()) {
-            SignalDatabase.recipients.setProfileName(author.id, ProfileName.fromParts(name, ""))
+      val localId = withContext(Dispatchers.IO) {
+        if (isMine) {
+          val existing = map.getLong("s_$storyId", -1L)
+          if (existing > 0 && SignalDatabase.messages.getMessageRecordOrNull(existing) != null) {
+            existing
+          } else {
+            val self = Recipient.self()
+            val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(self)
+            val result = SignalDatabase.messages.insertMessageOutbox(
+              OutgoingMessage(
+                threadRecipient = self,
+                sentTimeMillis = sentAt,
+                body = displayBody,
+                isSecure = true,
+                attachments = attachments,
+                storyType = if (kind == "text") StoryType.TEXT_STORY_WITH_REPLIES
+                  else StoryType.STORY_WITH_REPLIES
+              ), threadId, false, null
+            )
+            SignalDatabase.messages.markAsSent(result.messageId)
+            result.messageId
           }
-          runCatching { SignalDatabase.recipients.setUsername(author.id, fullUsername(authorProfile)) }
-          if (authorProfile.optBoolean("is_official")) {
-            runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(author.id) }
+        } else {
+          val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId))
+          if (authorProfile != null) {
+            val name = authorProfile.optString("display_name")
+              .ifBlank { authorProfile.optString("username") }
+            if (name.isNotBlank()) {
+              SignalDatabase.recipients.setProfileName(author.id, ProfileName.fromParts(name, ""))
+            }
+            runCatching { SignalDatabase.recipients.setUsername(author.id, fullUsername(authorProfile)) }
+            if (authorProfile.optBoolean("is_official")) {
+              runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(author.id) }
+            }
+            markVerified(context, author.id, authorProfile.optBoolean("is_verified"))
+            markOfficial(context, author.id, authorProfile.optBoolean("is_official_label"))
+            syncRecipientAvatar(context, author.id, authorProfile)
           }
-          markVerified(context, author.id, authorProfile.optBoolean("is_verified"))
-          markOfficial(context, author.id, authorProfile.optBoolean("is_official_label"))
-          syncRecipientAvatar(context, author.id, authorProfile)
+          val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)
+          SignalDatabase.messages.insertMessageInbox(
+            IncomingMessage(
+              type = MessageType.NORMAL,
+              from = author.id,
+              sentTimeMillis = sentAt,
+              serverTimeMillis = sentAt,
+              receivedTimeMillis = System.currentTimeMillis(),
+              body = displayBody,
+              storyType = if (kind == "text") StoryType.TEXT_STORY_WITH_REPLIES
+                else StoryType.STORY_WITH_REPLIES,
+              serverGuid = storyId,
+              attachments = attachments
+            ),
+            candidateThreadId = threadId
+          ).orElse(null)?.messageId ?: -1L
         }
-        val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)
-        SignalDatabase.messages.insertMessageInbox(
-          IncomingMessage(
-            type = MessageType.NORMAL,
-            from = author.id,
-            sentTimeMillis = sentAt,
-            serverTimeMillis = sentAt,
-            receivedTimeMillis = System.currentTimeMillis(),
-            body = body,
-            storyType = StoryType.TEXT_STORY_WITH_REPLIES,
-            serverGuid = storyId
-          ),
-          candidateThreadId = threadId
-        )
       }
-      editor.putBoolean(storyId, true)
-      // Record the view server-side (viewers list for the author).
-      runCatching {
-        rest(context, "POST", "/rest/v1/cipher_story_views",
-          JSONObject().put("story_id", storyId).put("viewer_id", uid).toString(),
-          "resolution=ignore-duplicates,return=minimal")
+      if (localId > 0) {
+        editor.putBoolean(storyId, true)
+        map.edit().putLong("s_$storyId", localId)
+          .putString("l_$localId", storyId).apply()
       }
     }
     editor.apply()
+    syncStoryViewers(context, uid)
+  }
+
+  /** Server story views -> original viewed receipts on my story messages. */
+  private suspend fun syncStoryViewers(context: Context, uid: String) {
+    val map = storyMap(context)
+    val myStoryIds = map.all.entries
+      .filter { it.key.startsWith("s_") }
+      .map { it.key.removePrefix("s_") }
+    if (myStoryIds.isEmpty()) return
+    val views = runCatching {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_story_views?story_id=in.(${myStoryIds.joinToString(",")})" +
+          "&select=story_id,viewer_id,viewed_at&limit=1000", null))
+    }.getOrNull() ?: return
+    withContext(Dispatchers.IO) {
+      for (i in 0 until views.length()) {
+        val view = views.getJSONObject(i)
+        val viewerId = view.optString("viewer_id")
+        if (viewerId == uid || viewerId.isBlank()) continue
+        val localId = map.getLong("s_${view.optString("story_id")}", -1L)
+        if (localId <= 0) continue
+        val viewer = Recipient.externalPush(ServiceId.ACI.parseOrThrow(viewerId))
+        val viewedAt = runCatching {
+          java.time.Instant.parse(view.optString("viewed_at")).toEpochMilli()
+        }.getOrDefault(System.currentTimeMillis())
+        val existing = SignalDatabase.groupReceipts.getGroupReceiptInfo(localId)
+        if (existing.none { it.recipientId == viewer.id }) {
+          SignalDatabase.groupReceipts.insert(
+            listOf(viewer.id), localId,
+            org.thoughtcrime.securesms.database.GroupReceiptTable.STATUS_VIEWED, viewedAt
+          )
+        } else {
+          SignalDatabase.groupReceipts.update(
+            viewer.id, localId,
+            org.thoughtcrime.securesms.database.GroupReceiptTable.STATUS_VIEWED, viewedAt
+          )
+        }
+        runCatching {
+          AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(localId))
+        }
+      }
+    }
   }
 
   private val nameCache = mutableMapOf<String, String>()

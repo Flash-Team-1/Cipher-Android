@@ -191,6 +191,9 @@ open class StoryViewerPageRepository(context: Context, private val storyViewStat
   }
 
   fun markViewed(storyPost: StoryPost) {
+    // Cipher: record the real view on the Cipher server / refresh my viewers.
+    org.thoughtcrime.securesms.supabase.CipherBackend.recordStoryViewAsync(context, storyPost.id)
+    org.thoughtcrime.securesms.supabase.CipherBackend.syncStoriesAsync(context)
     if (!storyPost.conversationMessage.messageRecord.isOutgoing) {
       SignalExecutors.SERIAL.execute {
         val markedMessageInfo = SignalDatabase.messages.setIncomingMessageViewed(storyPost.id)
