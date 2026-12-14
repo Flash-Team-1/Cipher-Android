@@ -72,6 +72,12 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import android.app.PendingIntent
+import org.thoughtcrime.securesms.notifications.NotificationChannels
 
 /**
  * Cipher account + messaging layer on the owner's Supabase project.
@@ -85,6 +91,21 @@ object CipherBackend {
   private val jsonType = "application/json; charset=utf-8".toMediaType()
 
   fun client(context: Context) = CipherSupabaseClient(context)
+
+  private val storySyncMutex = Mutex()
+  private val storyPostMutex = Mutex()
+  private val messageSyncMutex = Mutex()
+
+  /** PostgREST timestamps carry a +00:00 offset, which Instant.parse rejects;
+   *  falling back to "now" made every story sync insert a fresh duplicate. */
+  private fun parseInstantMillis(value: String?): Long {
+    if (value.isNullOrBlank()) return System.currentTimeMillis()
+    return runCatching { java.time.Instant.parse(value).toEpochMilli() }
+      .getOrElse {
+        runCatching { java.time.OffsetDateTime.parse(value).toInstant().toEpochMilli() }
+          .getOrDefault(System.currentTimeMillis())
+      }
+  }
 
   private fun b64(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
   private fun unb64(text: String): ByteArray = Base64.decode(text, Base64.NO_WRAP)
@@ -443,6 +464,71 @@ object CipherBackend {
     runCatching { mirrorConversations(context, listConversations(context)) }
   }
 
+  @Volatile private var notificationLoopStarted = false
+
+  /**
+   * Keep Cipher in sync while the app process is alive so new messages and
+   * stories surface as original Android notifications. True killed-app push
+   * needs FCM (google-services.json + server key), which is not configured;
+   * this loop is the realtime/local path until those credentials exist.
+   */
+  @JvmStatic
+  fun startNotificationSync(context: Context) {
+    if (notificationLoopStarted) return
+    notificationLoopStarted = true
+    val appContext = context.applicationContext
+    Thread {
+      while (true) {
+        runCatching {
+          if (client(appContext).session != null) {
+            runBlocking {
+              runCatching { syncProfile(appContext) }
+              runCatching { syncStories(appContext) }
+            }
+          }
+        }
+        Thread.sleep(30_000)
+      }
+    }.apply { isDaemon = true; name = "cipher-notification-sync" }.start()
+  }
+
+  /** Original-channel Android notification for a newly synced Cipher item. */
+  private fun notifyCipherItem(
+    context: Context, notificationId: Int, title: String, text: String,
+    threadId: Long? = null, recipientId: RecipientId? = null
+  ) {
+    runCatching {
+      if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        androidx.core.content.ContextCompat.checkSelfPermission(
+          context, android.Manifest.permission.POST_NOTIFICATIONS
+        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+      ) return
+      val intent = if (threadId != null && recipientId != null) {
+        org.thoughtcrime.securesms.conversation.ConversationIntents
+          .createBuilderSync(context, recipientId, threadId).build()
+      } else {
+        Intent(context, org.thoughtcrime.securesms.MainActivity::class.java)
+      }.apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP }
+      val pending = PendingIntent.getActivity(
+        context, notificationId, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      )
+      val notification = NotificationCompat.Builder(
+        context, NotificationChannels.getInstance().messagesChannel
+      )
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(title.ifBlank { "Cipher" })
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setAutoCancel(true)
+        .setContentIntent(pending)
+        .build()
+      NotificationManagerCompat.from(context).notify(notificationId, notification)
+    }
+  }
+
   @JvmStatic
   fun syncProfileAsync(context: Context) {
     Thread { runCatching { runBlocking { syncProfile(context.applicationContext) } } }.start()
@@ -509,7 +595,8 @@ object CipherBackend {
     val readOnly: Boolean = false, val peerId: String? = null, val peerUsername: String? = null,
     val isOfficial: Boolean = false, val isVerified: Boolean = false,
     val isOfficialLabel: Boolean = false, val avatarPath: String? = null,
-    val lastSnippet: String? = null, val lastAtMillis: Long = 0L, val unread: Int = 0
+    val lastSnippet: String? = null, val lastAtMillis: Long = 0L, val unread: Int = 0,
+    val createdBy: String? = null, val adminIds: Set<String> = emptySet()
   )
 
   suspend fun listConversations(context: Context): List<Conversation> {
@@ -521,14 +608,19 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by", null))
     val memberRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id", null))
+      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role", null))
     val membersByConv = mutableMapOf<String, MutableList<String>>()
+    val adminsByConv = mutableMapOf<String, MutableSet<String>>()
     val allUserIds = mutableSetOf<String>()
     for (i in 0 until memberRows.length()) {
       val row = memberRows.getJSONObject(i)
       membersByConv.getOrPut(row.getString("conversation_id")) { mutableListOf() }.add(row.getString("user_id"))
+      if (row.optString("role") in setOf("owner", "admin")) {
+        adminsByConv.getOrPut(row.getString("conversation_id")) { mutableSetOf() }
+          .add(row.getString("user_id"))
+      }
       allUserIds.add(row.getString("user_id"))
     }
     val profiles = mutableMapOf<String, JSONObject>()
@@ -585,7 +677,7 @@ object CipherBackend {
       var snippet: String? = null
       var lastAt = 0L
       if (last != null) {
-        lastAt = runCatching { java.time.Instant.parse(last.optString("sent_at")).toEpochMilli() }.getOrDefault(0L)
+        lastAt = parseInstantMillis(last.optString("sent_at"))
         snippet = snippetFor(context, last, uid)
       }
       val unread = recentByConv[cid].orEmpty().count {
@@ -598,7 +690,9 @@ object CipherBackend {
           isOfficial = isOfficialPeer, isVerified = peer?.optBoolean("is_verified") == true,
           isOfficialLabel = peer?.optBoolean("is_official_label") == true,
           avatarPath = peer?.optString("avatar_path")?.ifBlank { null },
-          lastSnippet = snippet, lastAtMillis = lastAt, unread = unread
+          lastSnippet = snippet, lastAtMillis = lastAt, unread = unread,
+          createdBy = row.optString("created_by").ifBlank { null },
+          adminIds = adminsByConv[cid].orEmpty()
         )
       )
     }
@@ -786,10 +880,14 @@ object CipherBackend {
     val masterKey = cipherGroupMasterKey(conv.id)
     val groupId = GroupId.v2(masterKey)
     val uid = client(context).session?.userId
+    // Creator/owner identity comes from the server, never from "self":
+    // the signed-in account is admin only when it actually created/owns
+    // the group. groups.update below rewrites existing local groups too.
+    val adminIds = conv.adminIds + listOfNotNull(conv.createdBy)
     val members = conv.memberIds.distinct().map { memberId ->
       DecryptedMember(
         aciBytes = ServiceId.ACI.parseOrThrow(memberId).toByteString(),
-        role = if (memberId == uid) Member.Role.ADMINISTRATOR else Member.Role.DEFAULT,
+        role = if (memberId in adminIds) Member.Role.ADMINISTRATOR else Member.Role.DEFAULT,
         joinedAtRevision = 0
       )
     }
@@ -968,9 +1066,7 @@ object CipherBackend {
         }
         continue
       }
-      val sentAt = runCatching {
-        java.time.Instant.parse(msg.sentAt).toEpochMilli()
-      }.getOrDefault(System.currentTimeMillis())
+      val sentAt = parseInstantMillis(msg.sentAt)
       // Download/decrypt first; on failure leave unseen so a later sync retries.
       val attachments = if (payloads.isEmpty()) emptyList() else runCatching {
         materializeAttachments(context, conv, payloads)
@@ -1041,7 +1137,22 @@ object CipherBackend {
       if (localId <= 0) continue
       seen.edit().putLong("s_${msg.id}", localId)
         .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt)
-        .putBoolean("a_${msg.id}", payloads.isNotEmpty()).apply()
+        .putBoolean("a_${msg.id}", payloads.isNotEmpty()).commit()
+      if (!msg.mine && System.currentTimeMillis() - sentAt < 10 * 60_000 &&
+        !recipient.isMuted
+      ) {
+        val senderName = runCatching { profileName(context, msg.senderId) }
+          .getOrDefault(conv.title)
+        val title = if (conv.kind == "group") conv.title else senderName
+        val text = displayBody(msg.text).ifBlank {
+          if (payloads.isNotEmpty()) "📎 مرفق" else "رسالة جديدة"
+        }
+        notifyCipherItem(
+          context, (threadId and 0x3fffffff).toInt(), title,
+          if (conv.kind == "group") "$senderName: $text" else text,
+          threadId, recipient.id
+        )
+      }
     }
     syncReceipts(context, conv)
   }
@@ -1553,12 +1664,22 @@ recipient.groupId.orElse(null)?.let {
     context.getSharedPreferences("cipher_story_map", Context.MODE_PRIVATE)
 
   /** Publish a story (text/photo/video) from the original composer to Cipher. */
-  suspend fun postStory(context: Context, localMessageId: Long): Boolean {
+  suspend fun postStory(context: Context, localMessageId: Long): Boolean =
+    storyPostMutex.withLock { postStoryLocked(context, localMessageId) }
+
+  private suspend fun postStoryLocked(context: Context, localMessageId: Long): Boolean {
     val uid = client(context).session?.userId ?: return false
+    // Idempotent: a send-job retry for an already-posted story is a no-op.
+    if (!storyMap(context).getString("l_$localMessageId", null).isNullOrBlank()) return true
     val outgoing = withContext(Dispatchers.IO) {
       SignalDatabase.messages.getOutgoingMessageOrNull(localMessageId)
     } ?: return false
-    val row = JSONObject().put("author_id", uid)
+    val pendingPrefs = context.getSharedPreferences("cipher_story_pending", Context.MODE_PRIVATE)
+    val clientStoryId = pendingPrefs.getString("p_$localMessageId", null)
+      ?: UUID.randomUUID().toString().also {
+        pendingPrefs.edit().putString("p_$localMessageId", it).commit()
+      }
+    val row = JSONObject().put("author_id", uid).put("client_story_id", clientStoryId)
     if (outgoing.storyType.isTextStory || outgoing.attachments.isEmpty()) {
       row.put("kind", "text").put("body", outgoing.body)
     } else {
@@ -1600,14 +1721,16 @@ recipient.groupId.orElse(null)?.let {
         .put("body", payload.toString())
         .put("media_path", "$uid/$objectName")
     }
-    val inserted = JSONArray(rest(context, "POST", "/rest/v1/cipher_stories",
-      row.toString(), "return=representation"))
+    val inserted = JSONArray(rest(context, "POST",
+      "/rest/v1/cipher_stories?on_conflict=author_id,client_story_id",
+      row.toString(), "resolution=merge-duplicates,return=representation"))
     val serverId = inserted.optJSONObject(0)?.optString("id").orEmpty()
     if (serverId.isNotBlank()) {
       storyMap(context).edit()
         .putLong("s_$serverId", localMessageId)
         .putString("l_$localMessageId", serverId)
-        .apply()
+        .commit()
+      pendingPrefs.edit().remove("p_$localMessageId").commit()
     }
     return true
   }
@@ -1650,7 +1773,62 @@ recipient.groupId.orElse(null)?.let {
    * into original group-receipt viewed rows (count + viewers list).
    */
   suspend fun syncStories(context: Context) {
+    storySyncMutex.withLock { syncStoriesLocked(context) }
+  }
+
+  /** Remove local story duplicates created by earlier racy syncs. Rows that
+   *  share a server story id collapse to one; unmapped copies of my own
+   *  mapped story (same body) are dropped. Distinct server stories keep
+   *  distinct guids and are never touched. */
+  private fun cleanupDuplicateStories(context: Context) {
+    runCatching {
+      val map = storyMap(context)
+      val mappedLocalIds = map.all.entries
+        .filter { it.key.startsWith("s_") }
+        .mapNotNull { (it.value as? Long)?.takeIf { id -> id > 0 } }.toSet()
+      data class Row(val id: Long, val guid: String?, val from: Long, val body: String?)
+      val rows = mutableListOf<Row>()
+      SignalDatabase.rawDatabase.rawQuery(
+        "SELECT _id, server_guid, from_recipient_id, body FROM message " +
+          "WHERE story_type > 0 AND parent_story_id <= 0 ORDER BY _id ASC", null
+      ).use { cursor ->
+        while (cursor.moveToNext()) {
+          rows.add(Row(cursor.getLong(0),
+            if (cursor.isNull(1)) null else cursor.getString(1),
+            cursor.getLong(2), if (cursor.isNull(3)) null else cursor.getString(3)))
+        }
+      }
+      val keep = mutableSetOf<Long>()
+      val byGuid = rows.filter { !it.guid.isNullOrBlank() }.groupBy { it.guid }
+      for ((_, group) in byGuid) {
+        keep.add(group.firstOrNull { it.id in mappedLocalIds }?.id ?: group.first().id)
+      }
+      val selfId = Recipient.self().id.toLong()
+      val mappedOwnBodies = rows.filter { it.id in mappedLocalIds && it.from == selfId }
+        .mapNotNull { it.body }.toSet()
+      val toDelete = rows.filter { row ->
+        when {
+          row.id in keep -> false
+          !row.guid.isNullOrBlank() -> true
+          row.from == selfId && row.id !in mappedLocalIds &&
+            row.body != null && row.body in mappedOwnBodies -> true
+          else -> false
+        }
+      }
+      for (row in toDelete) {
+        runCatching { SignalDatabase.messages.deleteMessage(row.id) }
+      }
+      if (toDelete.isNotEmpty()) {
+        runCatching {
+          AppDependencies.databaseObserver.notifyStoryObservers(Recipient.self().id)
+        }
+      }
+    }
+  }
+
+  private suspend fun syncStoriesLocked(context: Context) {
     val uid = client(context).session?.userId ?: return
+    withContext(Dispatchers.IO) { cleanupDuplicateStories(context) }
     val rows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at" +
         "&expires_at=gt.now()&order=created_at.desc&limit=200", null))
@@ -1665,9 +1843,7 @@ recipient.groupId.orElse(null)?.let {
       val body = row.optString("body")
       if (body.isBlank()) continue
       if (seen.getBoolean(storyId, false) && map.getLong("s_$storyId", -1L) > 0) continue
-      val sentAt = runCatching {
-        java.time.Instant.parse(row.getString("created_at")).toEpochMilli()
-      }.getOrDefault(System.currentTimeMillis())
+      val sentAt = parseInstantMillis(row.optString("created_at"))
       val isMine = authorId == uid
       // Media payload -> original attachment file.
       var attachments: List<Attachment> = emptyList()
@@ -1763,6 +1939,13 @@ recipient.groupId.orElse(null)?.let {
             syncRecipientAvatar(context, author.id, authorProfile)
           }
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)
+          val existingByGuid = runCatching {
+            SignalDatabase.rawDatabase.rawQuery(
+              "SELECT _id FROM message WHERE server_guid = ? AND story_type > 0 LIMIT 1",
+              arrayOf(storyId)
+            ).use { if (it.moveToFirst()) it.getLong(0) else -1L }
+          }.getOrDefault(-1L)
+          if (existingByGuid > 0) existingByGuid else
           SignalDatabase.messages.insertMessageInbox(
             IncomingMessage(
               type = MessageType.NORMAL,
@@ -1781,12 +1964,24 @@ recipient.groupId.orElse(null)?.let {
         }
       }
       if (localId > 0) {
+        val alreadyKnown = seen.getBoolean(storyId, false)
         editor.putBoolean(storyId, true)
         map.edit().putLong("s_$storyId", localId)
-          .putString("l_$localId", storyId).apply()
+          .putString("l_$localId", storyId).commit()
+        if (!isMine && !alreadyKnown &&
+          System.currentTimeMillis() - sentAt < 10 * 60_000
+        ) {
+          val authorName = authorProfile?.optString("display_name")
+            ?.ifBlank { authorProfile.optString("username") }
+            ?: runCatching { profileName(context, authorId) }.getOrDefault("Cipher")
+          notifyCipherItem(
+            context, ("story-$storyId").hashCode() and 0x3fffffff,
+            authorName, "نشر استوري جديد"
+          )
+        }
       }
     }
-    editor.apply()
+    editor.commit()
     syncStoryViewers(context, uid)
   }
 
@@ -1810,9 +2005,7 @@ recipient.groupId.orElse(null)?.let {
         val localId = map.getLong("s_${view.optString("story_id")}", -1L)
         if (localId <= 0) continue
         val viewer = Recipient.externalPush(ServiceId.ACI.parseOrThrow(viewerId))
-        val viewedAt = runCatching {
-          java.time.Instant.parse(view.optString("viewed_at")).toEpochMilli()
-        }.getOrDefault(System.currentTimeMillis())
+        val viewedAt = parseInstantMillis(view.optString("viewed_at"))
         val existing = SignalDatabase.groupReceipts.getGroupReceiptInfo(localId)
         if (existing.none { it.recipientId == viewer.id }) {
           SignalDatabase.groupReceipts.insert(

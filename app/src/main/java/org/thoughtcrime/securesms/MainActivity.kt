@@ -729,6 +729,7 @@ class MainActivity :
     super.onResume()
     if (CipherMode.isCipherAccount()) {
       CipherBackend.syncProfileAsync(this)
+      CipherBackend.startNotificationSync(this)
     }
     if (coverHold == CoverHold.AWAITING_STOP) {
       coverHold = CoverHold.NONE
