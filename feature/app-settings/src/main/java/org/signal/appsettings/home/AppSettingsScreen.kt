@@ -156,7 +156,7 @@ fun AppSettingsScreen(
           }
         }
 
-        item {
+        if (!state.showCipher) item {
           Rows.TextRow(
             text = stringResource(R.string.AccountSettingsFragment__account),
             icon = SignalIcons.PersonCircle.painter,
@@ -167,7 +167,7 @@ fun AppSettingsScreen(
           )
         }
 
-        if (state.isPrimaryDevice) {
+        if (state.isPrimaryDevice && !state.showCipher) {
           item {
             Rows.TextRow(
               text = stringResource(R.string.AppSettingsScreen__linked_devices),
@@ -181,7 +181,7 @@ fun AppSettingsScreen(
           }
         }
 
-        item {
+        if (!state.showCipher) item {
           Rows.TextRow(
             text = {
               Text(
@@ -275,7 +275,7 @@ fun AppSettingsScreen(
           )
         }
 
-        item {
+        if (!state.showCipher) item {
           Rows.TextRow(
             icon = SignalIcons.Backup.imageVector,
             text = stringResource(R.string.AppSettingsScreen__backups),
@@ -312,7 +312,7 @@ fun AppSettingsScreen(
           }
         }
 
-        if (state.isPrimaryDevice && state.showPayments) {
+        if (state.isPrimaryDevice && state.showPayments && !state.showCipher) {
           item {
             Dividers.Default()
           }
@@ -330,7 +330,7 @@ fun AppSettingsScreen(
           Dividers.Default()
         }
 
-        item {
+        if (!state.showCipher) item {
           Rows.TextRow(
             text = stringResource(R.string.preferences__help),
             icon = SignalIcons.Help.painter,
@@ -341,7 +341,7 @@ fun AppSettingsScreen(
           )
         }
 
-        item {
+        if (!state.showCipher) item {
           Rows.TextRow(
             text = stringResource(R.string.AppSettingsFragment__invite_your_friends),
             icon = SignalIcons.Invite.painter,
@@ -565,6 +565,14 @@ private fun ProfileRow(
         )
       }
 
+      if (profile.isOfficial || profile.isVerified) {
+        Text(
+          text = if (profile.isOfficial) "✓ Official • رسمي" else "✓ Verified • موثق",
+          color = colorResource(CoreUiR.color.signal_accent_primary),
+          style = MaterialTheme.typography.labelLarge
+        )
+      }
+
       if (hasUsername) {
         Text(
           text = profile.username,
@@ -589,7 +597,7 @@ private fun ProfileRow(
       }
     }
 
-    if (hasUsername) {
+    if (hasUsername && !profile.username.startsWith("@")) {
       IconButtons.IconButton(
         onClick = { onEvent(AppSettingsEvent.UsernameLinkClicked) },
         size = 36.dp,

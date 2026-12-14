@@ -35,6 +35,7 @@ import org.thoughtcrime.securesms.supabase.CipherAdminReportsActivity
 import org.thoughtcrime.securesms.supabase.CipherAuthActivity
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherChatsActivity
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.supabase.CipherStickersActivity
 import org.thoughtcrime.securesms.util.CommunicationActions
 import android.content.Intent
@@ -57,10 +58,14 @@ fun AppSettingsEntry(
 
   val bannerManager = remember {
     BannerManager(
-      banners = listOf(
-        DeprecatedBuildBanner(),
-        UnauthorizedBanner(context)
-      )
+      banners = if (CipherMode.isCipherAccount()) {
+        listOf(DeprecatedBuildBanner())
+      } else {
+        listOf(
+          DeprecatedBuildBanner(),
+          UnauthorizedBanner(context)
+        )
+      }
     )
   }
 
@@ -70,12 +75,13 @@ fun AppSettingsEntry(
     when (action) {
       AppSettingsAction.OpenDonateUrl -> CommunicationActions.openBrowserLink(context, donateUrl)
       AppSettingsAction.OpenCipherChats -> context.startActivity(Intent(context, CipherChatsActivity::class.java))
-      AppSettingsAction.OpenCipherStickers -> context.startActivity(Intent(context, CipherStickersActivity::class.java))
+      AppSettingsAction.OpenCipherStickers -> context.startActivity(
+        Intent(context, CipherStickersActivity::class.java).putExtra("manage_mode", true))
       AppSettingsAction.OpenCipherAdmin -> context.startActivity(Intent(context, CipherAdminReportsActivity::class.java))
       AppSettingsAction.CipherLogout -> scope.launch {
-        runCatching { CipherBackend.client(context).signOut() }
+        runCatching { CipherBackend.logout(context) }
         context.startActivity(Intent(context, CipherAuthActivity::class.java)
-          .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))
+          .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
       }
     }
   }

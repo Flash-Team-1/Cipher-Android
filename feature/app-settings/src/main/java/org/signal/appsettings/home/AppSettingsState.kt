@@ -38,7 +38,9 @@ data class AppSettingsState(
     val name: String,
     val formattedPhoneNumber: String = "",
     val username: String = "",
-    val about: String? = null
+    val about: String? = null,
+    val isOfficial: Boolean = false,
+    val isVerified: Boolean = false
   ) {
     override fun toString(): String = "Profile(name=${name.censor()}, formattedPhoneNumber=${formattedPhoneNumber.censor()}, username=${username.censor()}, about=${about?.censor()})"
   }

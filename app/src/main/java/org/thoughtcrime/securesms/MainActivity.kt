@@ -105,6 +105,8 @@ import org.signal.core.util.getSerializableCompat
 import org.signal.core.util.logging.Log
 import org.signal.donations.StripeApi
 import org.thoughtcrime.securesms.backup.v2.ArchiveRestoreProgress
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.backup.v2.ArchiveRestoreProgressState
 import org.thoughtcrime.securesms.backup.v2.ui.CouldNotCompleteBackupRestoreSheet
 import org.thoughtcrime.securesms.backup.v2.ui.verify.VerifyBackupKeyActivity
@@ -725,6 +727,9 @@ class MainActivity :
 
   override fun onResume() {
     super.onResume()
+    if (CipherMode.isCipherAccount()) {
+      CipherBackend.syncProfileAsync(this)
+    }
     if (coverHold == CoverHold.AWAITING_STOP) {
       coverHold = CoverHold.NONE
     }

@@ -1,6 +1,7 @@
 package org.thoughtcrime.securesms.supabase
 
 import android.content.Context
+import android.content.Intent
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,14 +31,20 @@ import org.signal.libsignal.protocol.SessionCipher
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.crypto.ProfileKeyUtil
+import org.thoughtcrime.securesms.database.MessageTypes
+import org.thoughtcrime.securesms.profiles.AvatarHelper
 import org.thoughtcrime.securesms.profiles.ProfileName
 import org.thoughtcrime.securesms.recipients.Recipient
+import java.io.ByteArrayInputStream
+import java.net.URLEncoder
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.runBlocking
 
 /**
  * Cipher account + messaging layer on the owner's Supabase project.
@@ -66,40 +73,43 @@ object CipherBackend {
     val client = client(context)
     val session = client.session ?: throw IllegalStateException("Not signed in")
     val account = SignalStore.account
+    // Account switch on same install: previous Cipher identity must not leak
+    // into the new account (self recipient, caches, official flag).
+    val previousAci = account.aci?.toString()
+    if (previousAci != null && previousAci != session.userId && account.e164 == null) {
+      clearLocalCipherState(context, keepSession = true)
+    }
     account.generateAciIdentityKeyIfNecessary()
     account.generatePniIdentityKeyIfNecessary()
     if (account.registrationId == 0) account.registrationId = SecureRandom().nextInt(16380) + 1
     if (account.pniRegistrationId == 0) account.pniRegistrationId = SecureRandom().nextInt(16380) + 1
     account.deviceId = DEVICE_ID
     runCatching { account.setAci(ServiceId.ACI.parseOrThrow(session.userId)) }
+    runCatching { account.isUnauthorizedReceived = false }
     SignalStore.registration.hasPromptedPushRegistration = true
     runCatching { SignalStore.registration.markRegistrationComplete() }
     if (!account.isRegistered) account.setRegistered(true)
 
     if (!username.isNullOrBlank() || !displayName.isNullOrBlank()) {
-      runCatching { client.upsertProfile(username?.trim()?.lowercase(), displayName?.trim(), null) }
+      // Surface username conflicts instead of silently keeping a wrong profile.
+      try {
+        client.upsertProfile(username?.trim()?.lowercase()?.ifBlank { null }, displayName?.trim()?.ifBlank { null }, null)
+      } catch (e: Exception) {
+        val msg = e.message.orEmpty()
+        if (msg.contains("duplicate", true) || msg.contains("unique", true) || msg.contains("23505")) {
+          throw IllegalStateException("اسم المستخدم ده محجوز، اختار اسم تاني • Username already taken")
+        }
+        throw e
+      }
     }
 
     // Provision local self so the real main UI (ConversationList/settings/
     // profile) opens with the Cipher profile instead of an empty Signal one.
+    runCatching { syncProfileInternal(context, displayName, username) }
+    // ProfileKey: create + persist + refresh self so group/profile flows never NPE.
     runCatching {
-      val profile = myProfile(context)
-      val display = displayName?.trim()?.ifBlank { null }
-        ?: profile?.optString("display_name")?.ifBlank { null }
-        ?: profile?.optString("username")?.ifBlank { null }
-        ?: username?.trim()?.ifBlank { null }
-      val selfId = Recipient.self().id
-      if (!display.isNullOrBlank()) {
-        SignalDatabase.recipients.setProfileName(selfId, ProfileName.fromParts(display, ""))
-      }
-      profile?.optString("about")?.ifBlank { null }?.let {
-        runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
-      }
-      context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE).edit()
-        .putBoolean("is_official", profile?.optBoolean("is_official") == true)
-        .putBoolean("is_verified", profile?.optBoolean("is_verified") == true)
-        .putString("cipher_username", profile?.optString("username"))
-        .apply()
+      ProfileKeyUtil.getSelfProfileKey()
+      Recipient.self().live().refresh()
     }
 
     val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
@@ -152,9 +162,7 @@ object CipherBackend {
 
   suspend fun rest(context: Context, method: String, path: String, body: String?, prefer: String? = null): String {
     val client = client(context)
-    val token = try { client.refreshSession().accessToken } catch (e: Exception) {
-      client.session?.accessToken ?: throw IllegalStateException("Not signed in")
-    }
+    val token = client.validAccessToken()
     return withContext(Dispatchers.IO) {
       val builder = Request.Builder().url(CipherSupabaseConfig.url + path)
         .header("apikey", CipherSupabaseConfig.publishableKey)
@@ -179,8 +187,10 @@ object CipherBackend {
 
   suspend fun findProfileByUsername(context: Context, username: String): JSONObject? {
     val clean = username.trim().lowercase().removePrefix("@")
+    if (!isValidUsername(clean)) return null
+    val encoded = URLEncoder.encode(clean, "UTF-8")
     val text = rest(context, "GET",
-      "/rest/v1/cipher_profiles?username=eq.$clean&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null)
+      "/rest/v1/cipher_profiles?username=eq.$encoded&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null)
     val arr = JSONArray(text)
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
@@ -200,37 +210,388 @@ object CipherBackend {
     nameCache.remove(uid)
   }
 
-  data class Conversation(val id: String, val kind: String, val title: String, val memberIds: List<String>, val readOnly: Boolean = false)
+  /** Partial profile update from the real EditProfile screens (name/about/avatar). */
+  suspend fun updateMyProfileFields(context: Context, displayName: String? = null, about: String? = null) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    val body = JSONObject()
+    if (displayName != null) body.put("display_name", displayName.trim())
+    if (about != null) body.put("about", about.trim())
+    if (body.length() == 0) return
+    rest(context, "PATCH", "/rest/v1/cipher_profiles?user_id=eq.$uid", body.toString(), "return=minimal")
+    nameCache.remove(uid)
+    withContext(Dispatchers.IO) {
+      val selfId = Recipient.self().id
+      if (displayName != null) SignalDatabase.recipients.setProfileName(selfId, ProfileName.fromParts(displayName.trim(), ""))
+      if (about != null) runCatching { SignalDatabase.recipients.setAbout(selfId, about.trim(), null) }
+      Recipient.self().live().refresh()
+    }
+  }
+
+  fun avatarPublicUrl(avatarPath: String?): String? =
+    avatarPath?.ifBlank { null }?.let { "${CipherSupabaseConfig.url}/storage/v1/object/public/cipher-avatars/$it" }
+
+  /** Upload avatar to the public cipher-avatars bucket, save avatar_path, mirror locally. */
+  suspend fun uploadMyAvatar(context: Context, data: ByteArray, contentType: String?) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    val ext = when {
+      contentType?.contains("png") == true -> "png"
+      contentType?.contains("webp") == true -> "webp"
+      else -> "jpg"
+    }
+    val path = "$uid/avatar.$ext"
+    val token = client(context).validAccessToken()
+    withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$path")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token")
+        .header("x-upsert", "true")
+        .header("Content-Type", contentType ?: "image/jpeg")
+        .post(data.toRequestBody((contentType ?: "image/jpeg").toMediaType()))
+        .build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+      }
+      AvatarHelper.setAvatar(context, Recipient.self().id, ByteArrayInputStream(data))
+      Recipient.self().live().refresh()
+    }
+    rest(context, "PATCH", "/rest/v1/cipher_profiles?user_id=eq.$uid",
+      JSONObject().put("avatar_path", path).toString(), "return=minimal")
+    backendPrefs(context).edit().putString("avatar_path", path).apply()
+  }
+
+  suspend fun clearMyAvatar(context: Context) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    rest(context, "PATCH", "/rest/v1/cipher_profiles?user_id=eq.$uid",
+      JSONObject().put("avatar_path", JSONObject.NULL).toString(), "return=minimal")
+    withContext(Dispatchers.IO) {
+      runCatching { AvatarHelper.delete(context, Recipient.self().id) }
+      Recipient.self().live().refresh()
+    }
+    backendPrefs(context).edit().remove("avatar_path").apply()
+  }
+
+  fun backendPrefs(context: Context) =
+    context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+
+  fun cachedUsername(context: Context): String? = backendPrefs(context).getString("cipher_username", null)?.ifBlank { null }
+  fun cachedOfficial(context: Context): Boolean = backendPrefs(context).getBoolean("is_official", false)
+  fun cachedVerified(context: Context): Boolean = backendPrefs(context).getBoolean("is_verified", false)
+  fun cachedAvatarPath(context: Context): String? = backendPrefs(context).getString("avatar_path", null)
+
+  fun isValidUsername(username: String): Boolean =
+    username.length in 3..32 && username.all { it.isLetterOrDigit() || it == '_' || it == '.' } &&
+      username.first().isLetterOrDigit()
+
+  private suspend fun syncProfileInternal(context: Context, displayName: String? = null, username: String? = null): JSONObject? {
+    val profile = myProfile(context) ?: return null
+    val display = displayName?.trim()?.ifBlank { null }
+      ?: profile.optString("display_name").ifBlank { null }
+      ?: profile.optString("username").ifBlank { null }
+      ?: username?.trim()?.ifBlank { null }
+    withContext(Dispatchers.IO) {
+      val selfId = Recipient.self().id
+      if (!display.isNullOrBlank()) {
+        SignalDatabase.recipients.setProfileName(selfId, ProfileName.fromParts(display, ""))
+      }
+      profile.optString("about").ifBlank { null }?.let {
+        runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
+      }
+      runCatching { SignalDatabase.recipients.setUsername(selfId, profile.optString("username").ifBlank { null }) }
+      Recipient.self().live().refresh()
+    }
+    backendPrefs(context).edit()
+      .putBoolean("is_official", profile.optBoolean("is_official"))
+      .putBoolean("is_verified", profile.optBoolean("is_verified"))
+      .putBoolean("is_banned", profile.optBoolean("is_banned"))
+      .putString("cipher_username", profile.optString("username").ifBlank { null })
+      .putString("avatar_path", profile.optString("avatar_path").ifBlank { null })
+      .apply()
+    // Avatar down-sync: fetch server avatar into the local recipient avatar.
+    avatarPublicUrl(profile.optString("avatar_path"))?.let { url ->
+      runCatching {
+        withContext(Dispatchers.IO) {
+          val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+            if (r.isSuccessful) r.body?.bytes() else null
+          }
+          if (bytes != null && bytes.isNotEmpty()) {
+            AvatarHelper.setAvatar(context, Recipient.self().id, ByteArrayInputStream(bytes))
+            Recipient.self().live().refresh()
+          }
+        }
+      }
+    }
+    return profile
+  }
+
+  private var lastSyncAt = 0L
+
+  /** Lightweight resync on cold start / Main / settings resume (throttled). */
+  suspend fun syncProfile(context: Context, force: Boolean = false) {
+    if (!CipherMode.isCipherAccount() && client(context).session == null) return
+    val now = System.currentTimeMillis()
+    if (!force && now - lastSyncAt < 60_000) return
+    lastSyncAt = now
+    val profile = syncProfileInternal(context)
+    if (profile?.optBoolean("is_banned") == true) {
+      throw IllegalStateException("الحساب ده محظور من إدارة Cipher")
+    }
+    runCatching { replenishPrekeysIfLow(context) }
+    runCatching { mirrorConversations(context, listConversations(context)) }
+  }
+
+  @JvmStatic
+  fun syncProfileAsync(context: Context) {
+    Thread { runCatching { runBlocking { syncProfile(context.applicationContext) } } }.start()
+  }
+
+  private suspend fun replenishPrekeysIfLow(context: Context) {
+    val uid = client(context).session?.userId ?: return
+    val devices = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_devices?user_id=eq.$uid&device_id=eq.$DEVICE_ID&select=id", null))
+    if (devices.length() == 0) return
+    val deviceRef = devices.getJSONObject(0).getString("id")
+    val remaining = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_one_time_prekeys?device_ref=eq.$deviceRef&consumed_at=is.null&select=id&limit=100", null))
+    if (remaining.length() >= 20) return
+    val store = AppDependencies.protocolStore.aci()
+    val prekeys = JSONArray()
+    repeat(50) {
+      val id = SecureRandom().nextInt(1_000_000) + 1
+      val pair = ECKeyPair.generate()
+      store.storePreKey(id, PreKeyRecord(id, pair))
+      prekeys.put(JSONObject().put("device_ref", deviceRef).put("prekey_id", id)
+        .put("public_key", b64(pair.publicKey.serialize())))
+    }
+    rest(context, "POST", "/rest/v1/cipher_one_time_prekeys?on_conflict=device_ref,prekey_id",
+      prekeys.toString(), "resolution=ignore-duplicates,return=minimal")
+  }
+
+  /** Clear every local trace of the Cipher account (logout / account switch). */
+  fun clearLocalCipherState(context: Context, keepSession: Boolean = false) {
+    runCatching { backendPrefs(context).edit().clear().apply() }
+    runCatching { context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).edit().clear().apply() }
+    runCatching { context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE).edit().clear().apply() }
+    runCatching { context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit().clear().apply()
+    runCatching { context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE).edit().clear().apply() } }
+    nameCache.clear()
+    lastSyncAt = 0L
+    runCatching {
+      val account = SignalStore.account
+      if (account.e164 == null) account.clearCipherLocalAccount()
+    }
+    runCatching { AppDependencies.recipientCache.clearSelf() }
+    if (!keepSession) {
+      // Session prefs cleared by CipherSupabaseClient.signOut()
+    }
+  }
+
+  suspend fun logout(context: Context) {
+    runCatching { client(context).signOut() }
+    clearLocalCipherState(context)
+  }
+
+  @JvmStatic
+  fun logoutAsync(context: Context, after: Runnable) {
+    Thread {
+      runCatching { runBlocking { logout(context.applicationContext) } }
+      android.os.Handler(android.os.Looper.getMainLooper()).post(after)
+    }.start()
+  }
+
+  data class Conversation(
+    val id: String, val kind: String, val title: String, val memberIds: List<String>,
+    val readOnly: Boolean = false, val peerId: String? = null, val peerUsername: String? = null,
+    val isOfficial: Boolean = false, val isVerified: Boolean = false, val avatarPath: String? = null,
+    val lastSnippet: String? = null, val lastAtMillis: Long = 0L, val unread: Int = 0
+  )
 
   suspend fun listConversations(context: Context): List<Conversation> {
     val uid = client(context).session?.userId ?: return emptyList()
     val mine = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_conversation_members?user_id=eq.$uid&select=conversation_id", null))
-    val result = mutableListOf<Conversation>()
-    for (i in 0 until mine.length()) {
-      val cid = mine.getJSONObject(i).getString("conversation_id")
-      val conv = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_conversations?id=eq.$cid&select=id,kind,title", null))
-      if (conv.length() == 0) continue
-      val members = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_conversation_members?conversation_id=eq.$cid&select=user_id", null))
-      val ids = (0 until members.length()).map { members.getJSONObject(it).getString("user_id") }
-      val kind = conv.getJSONObject(0).optString("kind", "direct")
-      var title = conv.getJSONObject(0).optString("title", "")
-      if (title.isBlank()) {
-        val others = ids.filter { it != uid }
-        title = others.map { profileName(context, it) }.joinToString(", ").ifBlank { "Cipher" }
-      }
-      val officialIds = runCatching {
-        val arr = JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_profiles?is_official=eq.true&select=user_id", null))
-        (0 until arr.length()).map { arr.getJSONObject(it).getString("user_id") }.toSet()
-      }.getOrDefault(emptySet())
-      val readOnly = ids.any { it in officialIds && it != uid }
-      if (readOnly && !title.contains("رسمي")) title = "$title ✓ رسمي"
-      result.add(Conversation(cid, kind, title, ids, readOnly))
+    val convIds = (0 until mine.length()).map { mine.getJSONObject(it).getString("conversation_id") }
+    if (convIds.isEmpty()) return emptyList()
+    val inList = convIds.joinToString(",")
+    // Batched queries (no per-conversation N+1, official ids resolved once).
+    val convRows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title", null))
+    val memberRows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id", null))
+    val membersByConv = mutableMapOf<String, MutableList<String>>()
+    val allUserIds = mutableSetOf<String>()
+    for (i in 0 until memberRows.length()) {
+      val row = memberRows.getJSONObject(i)
+      membersByConv.getOrPut(row.getString("conversation_id")) { mutableListOf() }.add(row.getString("user_id"))
+      allUserIds.add(row.getString("user_id"))
     }
-    return result
+    val profiles = mutableMapOf<String, JSONObject>()
+    if (allUserIds.isNotEmpty()) {
+      val rows = JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_profiles?user_id=in.(${allUserIds.joinToString(",")})&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null))
+      for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        profiles[row.getString("user_id")] = row
+      }
+    }
+    // Latest messages + unread estimate in two batched queries.
+    val lastByConv = mutableMapOf<String, JSONObject>()
+    val recentByConv = mutableMapOf<String, MutableList<JSONObject>>()
+    runCatching {
+      val rows = JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_messages?conversation_id=in.($inList)&select=id,conversation_id,sender_id,ciphertext,sent_at,kind&order=sent_at.desc&limit=500", null))
+      for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        val cid = row.getString("conversation_id")
+        if (cid !in lastByConv) lastByConv[cid] = row
+        recentByConv.getOrPut(cid) { mutableListOf() }.add(row)
+      }
+    }
+    val readIds = mutableSetOf<String>()
+    runCatching {
+      val rows = JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_message_receipts?user_id=eq.$uid&select=message_id&limit=1000", null))
+      for (i in 0 until rows.length()) readIds.add(rows.getJSONObject(i).getString("message_id"))
+    }
+
+    val result = mutableListOf<Conversation>()
+    for (i in 0 until convRows.length()) {
+      val row = convRows.getJSONObject(i)
+      val cid = row.getString("id")
+      val kind = row.optString("kind", "direct")
+      val ids = membersByConv[cid].orEmpty()
+      val others = ids.filter { it != uid }
+      val peerId = if (kind == "direct") others.firstOrNull() else null
+      val peer = peerId?.let { profiles[it] }
+      val isOfficialPeer = peer?.optBoolean("is_official") == true
+      // One-way only for the direct official chat, never a group containing official.
+      val readOnly = kind == "direct" && isOfficialPeer
+      var title = row.optString("title", "")
+      if (title.isBlank()) {
+        title = others.map { id ->
+          val prof = profiles[id]
+          prof?.optString("display_name")?.ifBlank { null }
+            ?: prof?.optString("username")?.ifBlank { null }
+            ?: id.take(8)
+        }.joinToString(", ").ifBlank { "Cipher" }
+      }
+      val last = lastByConv[cid]
+      var snippet: String? = null
+      var lastAt = 0L
+      if (last != null) {
+        lastAt = runCatching { java.time.Instant.parse(last.optString("sent_at")).toEpochMilli() }.getOrDefault(0L)
+        snippet = snippetFor(context, last, uid)
+      }
+      val unread = recentByConv[cid].orEmpty().count {
+        it.optString("sender_id") != uid && it.optString("id") !in readIds
+      }
+      result.add(
+        Conversation(
+          id = cid, kind = kind, title = title, memberIds = ids, readOnly = readOnly,
+          peerId = peerId, peerUsername = peer?.optString("username")?.ifBlank { null },
+          isOfficial = isOfficialPeer, isVerified = peer?.optBoolean("is_verified") == true,
+          avatarPath = peer?.optString("avatar_path")?.ifBlank { null },
+          lastSnippet = snippet, lastAtMillis = lastAt, unread = unread
+        )
+      )
+    }
+    return result.sortedWith(compareByDescending<Conversation> { it.isOfficial }.thenByDescending { it.lastAtMillis })
+  }
+
+  private fun snippetFor(context: Context, row: JSONObject, uid: String): String {
+    val kind = row.optString("kind")
+    val text = when {
+      kind == "welcome" -> runCatching {
+        JSONObject(String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)).optString("text")
+      }.getOrNull()
+      else -> cachedPlaintext(context, row.optString("id"))
+        ?: decryptRow(context, row.optString("sender_id"), row.optString("ciphertext"), uid)
+          ?.also { cachePlaintext(context, row.optString("id"), it) }
+    } ?: return "🔒 رسالة مشفرة"
+    val parsed = runCatching { JSONObject(text) }.getOrNull()
+    return when {
+      parsed?.optBoolean("cipher_attachment") == true -> "📎 ${parsed.optString("name").ifBlank { "ملف" }}"
+      parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
+      else -> text.take(120)
+    }
+  }
+
+  /**
+   * Mirror Supabase conversations into the local thread DB so the real
+   * ConversationList renders them. Direct: recipient ACI = peer Supabase id.
+   * Group: recipient ACI = conversation id (pseudo-recipient named as group;
+   * clicking is intercepted to the Cipher chat). Official chat pinned.
+   */
+  suspend fun mirrorConversations(context: Context, conversations: List<Conversation>) {
+    if (conversations.isEmpty()) return
+    withContext(Dispatchers.IO) {
+      val map = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit()
+      for (conv in conversations) {
+        runCatching {
+          val recipientKey = if (conv.kind == "direct" && conv.peerId != null) conv.peerId else conv.id
+          val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(recipientKey))
+          SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(conv.title, ""))
+          if (conv.peerUsername != null) {
+            runCatching { SignalDatabase.recipients.setUsername(recipient.id, conv.peerUsername) }
+          }
+          if (conv.isOfficial) {
+            runCatching { SignalDatabase.recipients.setAbout(recipient.id, "Official chat", null) }
+          }
+          avatarPublicUrl(conv.avatarPath)?.let { url ->
+            runCatching {
+              val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+                if (r.isSuccessful) r.body?.bytes() else null
+              }
+              if (bytes != null && bytes.isNotEmpty()) {
+                AvatarHelper.setAvatar(context, recipient.id, ByteArrayInputStream(bytes))
+              }
+            }
+          }
+          val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
+          val snippet = conv.lastSnippet ?: if (conv.isOfficial) "The only official chat from Cipher" else null
+          if (snippet != null) {
+            SignalDatabase.threads.updateSnippet(
+              threadId, snippet, null,
+              if (conv.lastAtMillis > 0) conv.lastAtMillis else System.currentTimeMillis(),
+              MessageTypes.BASE_INBOX_TYPE.toLong(), true
+            )
+          }
+          if (conv.isOfficial) {
+            runCatching { SignalDatabase.threads.pinConversations(listOf(threadId)) }
+          }
+          map.putString("thread_$threadId", conv.id)
+            .putString("kind_${conv.id}", conv.kind)
+            .putString("title_${conv.id}", conv.title)
+            .putString("members_${conv.id}", conv.memberIds.joinToString(","))
+            .putBoolean("readonly_${conv.id}", conv.readOnly)
+            .putBoolean("official_${conv.id}", conv.isOfficial)
+            .putString("peer_${conv.id}", conv.peerId)
+            .putString("peer_username_${conv.id}", conv.peerUsername)
+            .putString("avatar_${conv.id}", conv.avatarPath)
+        }
+      }
+      map.apply()
+    }
+  }
+
+  /** ConversationList click intercept. Returns true if [threadId] is a mirrored Cipher chat. */
+  @JvmStatic
+  fun openMirroredChat(context: Context, threadId: Long): Boolean {
+    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+    val convId = prefs.getString("thread_$threadId", null) ?: return false
+    val intent = Intent(context, CipherChatActivity::class.java)
+      .putExtra("conversation_id", convId)
+      .putExtra("kind", prefs.getString("kind_$convId", "direct"))
+      .putExtra("title", prefs.getString("title_$convId", "Cipher"))
+      .putStringArrayListExtra("members",
+        ArrayList(prefs.getString("members_$convId", "").orEmpty().split(",").filter { it.isNotBlank() }))
+      .putExtra("read_only", prefs.getBoolean("readonly_$convId", false))
+      .putExtra("is_official", prefs.getBoolean("official_$convId", false))
+      .putExtra("peer_id", prefs.getString("peer_$convId", null))
+      .putExtra("peer_username", prefs.getString("peer_username_$convId", null))
+      .putExtra("avatar_path", prefs.getString("avatar_$convId", null))
+    context.startActivity(intent)
+    return true
   }
 
   private val nameCache = mutableMapOf<String, String>()
@@ -243,7 +604,7 @@ object CipherBackend {
     val name = if (arr != null && arr.length() > 0) {
       val o = arr.getJSONObject(0)
       val base = o.optString("display_name").ifBlank { o.optString("username").ifBlank { userId.take(8) } }
-      when { o.optBoolean("is_official") -> "$base ✓ رسمي"; o.optBoolean("is_verified") -> "$base ✓ موثق"; else -> base }
+      base
     } else userId.take(8)
     nameCache[userId] = name
     return name
@@ -272,7 +633,6 @@ object CipherBackend {
   private suspend fun ensureSession(context: Context, peerId: String) {
     val store = AppDependencies.protocolStore.aci()
     val remote = SignalProtocolAddress(peerId, DEVICE_ID)
-    if (store.containsSession(remote)) return
     val bundleJson = client(context).claimPreKeyBundle(peerId, DEVICE_ID)
     val device = bundleJson.optJSONObject("device")
       ?: throw IllegalStateException("الطرف التاني لسه ما سجلش جهازه على Cipher")
@@ -291,6 +651,17 @@ object CipherBackend {
       KEMPublicKey(unb64(kyberPublic), 0, unb64(kyberPublic).size),
       unb64(device.getString("kyber_prekey_signature"))
     )
+    // Identity-change reset: peer reinstalled / new identity key -> archive old session.
+    val newIdentity = IdentityKey(unb64(device.getString("identity_key_public")))
+    val knownIdentity = runCatching { store.getIdentity(remote) }.getOrNull()
+    if (store.containsSession(remote)) {
+      if (knownIdentity != null &&
+        !knownIdentity.publicKey.serialize().contentEquals(newIdentity.publicKey.serialize())) {
+        runCatching { store.archiveSession(remote) }
+      } else {
+        return
+      }
+    }
     SessionBuilder(store, remote, localAddress(context)).process(bundle)
   }
 
@@ -323,15 +694,17 @@ object CipherBackend {
     cachePlaintext(context, messageId, plaintext)
   }
 
-  data class ChatMessage(val id: String, val senderId: String, val text: String, val mine: Boolean, val sentAt: String)
+  data class ChatMessage(val id: String, val senderId: String, val text: String, val mine: Boolean, val sentAt: String, val senderName: String = "")
 
   suspend fun fetchMessages(context: Context, conversation: Conversation): List<ChatMessage> {
     val uid = client(context).session?.userId ?: return emptyList()
+    // Latest 200 (desc + reverse), not the oldest 200.
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,sender_id,ciphertext,sent_at,kind&order=sent_at.asc&limit=200", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,sender_id,ciphertext,sent_at,kind&order=sent_at.desc&limit=200", null))
+    val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
+    val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
     val out = mutableListOf<ChatMessage>()
-    for (i in 0 until arr.length()) {
-      val row = arr.getJSONObject(i)
+    for (row in rows) {
       val id = row.getString("id")
       val sender = row.getString("sender_id")
       val cached = if (row.optString("kind") == "welcome") {
@@ -343,9 +716,11 @@ object CipherBackend {
       val text = cached ?: decryptRow(context, sender, row.getString("ciphertext"), uid)
         ?.also { cachePlaintext(context, id, it) }
         ?: "🔒 رسالة مشفرة (مش قادر أفكها على الجهاز ده)"
-      out.add(ChatMessage(id, sender, text, sender == uid, row.optString("sent_at")))
-      if (sender != uid) {
+      val senderName = if (sender == uid) "" else runCatching { profileName(context, sender) }.getOrDefault("")
+      out.add(ChatMessage(id, sender, text, sender == uid, row.optString("sent_at"), senderName))
+      if (sender != uid && !receipted.getBoolean(id, false)) {
         runCatching { client(context).markReceipt(id, delivered = true, read = true) }
+          .onSuccess { receipted.edit().putBoolean(id, true).apply() }
       }
     }
     return out
@@ -382,6 +757,10 @@ object CipherBackend {
   // ------------------------------------------------------------ attachments
 
   /** AES-GCM encrypts bytes, uploads to private bucket, returns payload JSON for E2E message. */
+  fun sanitizeFileName(name: String): String =
+    name.substringAfterLast('/').substringAfterLast('\\')
+      .replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifBlank { "file" }.take(120)
+
   suspend fun uploadAttachment(context: Context, conversationId: String, name: String, mime: String, bytes: ByteArray): String {
     val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
     val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
@@ -391,7 +770,7 @@ object CipherBackend {
     val objectName = UUID.randomUUID().toString()
     client(context).uploadEncryptedAttachment(conversationId, objectName, encrypted)
     return JSONObject()
-      .put("cipher_attachment", true).put("name", name).put("mime", mime)
+      .put("cipher_attachment", true).put("name", sanitizeFileName(name)).put("mime", mime)
       .put("object", objectName).put("key", b64(key)).put("iv", b64(iv))
       .put("size", bytes.size).toString()
   }
@@ -423,7 +802,7 @@ object CipherBackend {
   /** Official account only (RLS): upload sticker image + register row. */
   suspend fun uploadSticker(context: Context, packId: String, packSlug: String, name: String, mime: String, bytes: ByteArray) {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    val objectPath = "$uid/$packSlug/${java.util.UUID.randomUUID()}-$name"
+    val objectPath = "$uid/${sanitizeFileName(packSlug)}/${java.util.UUID.randomUUID()}-${sanitizeFileName(name)}"
     val token = client(context).session?.accessToken ?: throw IllegalStateException("Not signed in")
     withContext(Dispatchers.IO) {
       val request = Request.Builder()

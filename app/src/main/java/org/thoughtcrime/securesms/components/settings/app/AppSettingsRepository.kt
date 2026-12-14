@@ -25,6 +25,8 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.util.Environment
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.util.SignalE164Util
 
 /**
@@ -38,12 +40,24 @@ object AppSettingsRepository {
 
   fun observeProfile(): Flow<AppSettingsState.Profile> {
     return observeSelf().map { self ->
-      AppSettingsState.Profile(
-        name = self.profileName.toString(),
-        formattedPhoneNumber = self.e164.map { SignalE164Util.prettyPrint(it) }.orElse(""),
-        username = self.username.orElse(""),
-        about = self.combinedAboutAndEmoji
-      )
+      if (CipherMode.isCipherAccount()) {
+        val app = AppDependencies.application
+        AppSettingsState.Profile(
+          name = self.profileName.toString(),
+          formattedPhoneNumber = "",
+          username = CipherBackend.cachedUsername(app)?.let { "@$it" } ?: self.username.orElse(""),
+          about = self.combinedAboutAndEmoji,
+          isOfficial = CipherBackend.cachedOfficial(app),
+          isVerified = CipherBackend.cachedVerified(app)
+        )
+      } else {
+        AppSettingsState.Profile(
+          name = self.profileName.toString(),
+          formattedPhoneNumber = self.e164.map { SignalE164Util.prettyPrint(it) }.orElse(""),
+          username = self.username.orElse(""),
+          about = self.combinedAboutAndEmoji
+        )
+      }
     }
   }
 
@@ -53,7 +67,7 @@ object AppSettingsRepository {
 
   fun isPrimaryDevice(): Boolean = SignalStore.account.isPrimaryDevice
 
-  fun isUserUnregistered(): Boolean = SignalStore.account.isUnauthorizedReceived || !SignalStore.account.isRegistered
+  fun isUserUnregistered(): Boolean = !CipherMode.isCipherAccount() && (SignalStore.account.isUnauthorizedReceived || !SignalStore.account.isRegistered)
 
   fun isClientDeprecated(): Boolean = SignalStore.misc.isClientDeprecated
 
@@ -61,7 +75,7 @@ object AppSettingsRepository {
 
   fun showInternalPreferences(): Boolean = RemoteConfig.internalUser
 
-  fun showPayments(): Boolean = SignalStore.payments.paymentsAvailability.showPaymentsMenu()
+  fun showPayments(): Boolean = !CipherMode.isCipherAccount() && SignalStore.payments.paymentsAvailability.showPaymentsMenu()
 
   fun showAppUpdates(): Boolean = Environment.IS_NIGHTLY
 
@@ -70,6 +84,7 @@ object AppSettingsRepository {
 
   /** Whether the user can manage donations in the app, or null if their subscription couldn't be fetched. */
   suspend fun canManageDonations(): Boolean? {
+    if (CipherMode.isCipherAccount()) return false
     return withContext(SignalDispatchers.IO) {
       RecurringInAppPaymentRepository.getActiveSubscriptionSync(InAppPaymentSubscriberRecord.Type.DONATION).successOrNull()?.let { activeSubscription ->
         SignalStore.account.isRegistered && (activeSubscription.isActive || InAppDonations.hasAtLeastOnePaymentMethodAvailable())

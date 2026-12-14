@@ -27,6 +27,7 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.net.DeviceTransferBlockingInterceptor
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.registration.ui.RegistrationIntents
+import org.thoughtcrime.securesms.supabase.CipherMode
 
 /**
  * A banner displayed when the client is unauthorized (deregistered).
@@ -34,7 +35,7 @@ import org.thoughtcrime.securesms.registration.ui.RegistrationIntents
 class UnauthorizedBanner(val context: Context) : Banner<Unit>() {
 
   override val enabled: Boolean
-    get() = SignalStore.account.isUnauthorizedReceived || !SignalStore.account.isRegistered
+    get() = !CipherMode.isCipherAccount() && (SignalStore.account.isUnauthorizedReceived || !SignalStore.account.isRegistered)
 
   override val dataFlow: Flow<Unit>
     get() = flowOf(Unit)

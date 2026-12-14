@@ -27,6 +27,8 @@ import org.thoughtcrime.securesms.profiles.AvatarHelper
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository.UsernameDeleteResult
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.util.ProfileUtil
 import org.whispersystems.signalservice.api.util.StreamDetails
 import java.io.ByteArrayInputStream
@@ -44,7 +46,10 @@ object EditProfileRepository {
   }
 
   /** The user's username, written `nickname.discriminator`, or null if they don't have one. */
-  fun getUsername(): String? = SignalStore.account.username
+  fun getUsername(): String? =
+    if (CipherMode.isCipherAccount()) {
+      CipherBackend.cachedUsername(AppDependencies.application)?.let { "@$it" }
+    } else SignalStore.account.username
 
   fun getUsernameSyncState(): EditProfileState.UsernameSyncState {
     return when (SignalStore.account.usernameSyncState) {
@@ -56,6 +61,7 @@ object EditProfileRepository {
 
   /** False while the account is unregistered or this version of the app has expired. */
   fun canEdit(): Boolean {
+    if (CipherMode.isCipherAccount()) return !SignalStore.misc.isClientDeprecated
     return !SignalStore.account.isUnauthorizedReceived && SignalStore.account.isRegistered && !SignalStore.misc.isClientDeprecated
   }
 
@@ -71,6 +77,7 @@ object EditProfileRepository {
 
   /** The badge a monthly donor gets, or null if the donation configuration couldn't be loaded. */
   suspend fun getSustainerBadge(): Badge? {
+    if (CipherMode.isCipherAccount()) return null
     return try {
       RecurringInAppPaymentRepository.getSubscriptions().await().firstOrNull()?.badge
     } catch (e: CancellationException) {
@@ -83,6 +90,10 @@ object EditProfileRepository {
 
   /** Fetches the user's own profile, in case it changed on another device. */
   fun refreshOwnProfile() {
+    if (CipherMode.isCipherAccount()) {
+      CipherBackend.syncProfileAsync(AppDependencies.application)
+      return
+    }
     AppDependencies.jobManager.add(RefreshOwnProfileJob())
   }
 
@@ -93,7 +104,7 @@ object EditProfileRepository {
     return withContext(Dispatchers.Default) {
       try {
         AppDependencies.blobs.getStream(AppDependencies.application, media.uri).use { StreamUtil.readFully(it) }
-      } catch (e: IOException) {
+      } catch (e: Exception) {
         Log.w(TAG, "Failed to read avatar!", e)
         null
       }
@@ -104,13 +115,19 @@ object EditProfileRepository {
   suspend fun setAvatar(data: ByteArray, contentType: String?): SaveResult {
     return withContext(SignalDispatchers.IO) {
       try {
+        if (CipherMode.isCipherAccount()) {
+          CipherBackend.uploadMyAvatar(AppDependencies.application, data, contentType)
+          SignalStore.misc.hasEverHadAnAvatar = true
+          Recipient.self().live().refresh()
+          return@withContext SaveResult.SUCCESS
+        }
         ProfileUtil.uploadProfileWithAvatar(StreamDetails(ByteArrayInputStream(data), contentType, data.size.toLong()))
         AvatarHelper.setAvatar(AppDependencies.application, Recipient.self().id, ByteArrayInputStream(data))
         SignalStore.misc.hasEverHadAnAvatar = true
         AppDependencies.jobManager.add(MultiDeviceProfileContentUpdateJob())
         Recipient.self().live().refresh()
         SaveResult.SUCCESS
-      } catch (e: IOException) {
+      } catch (e: Exception) {
         Log.w(TAG, "Failed to upload profile during avatar change.", e)
         SaveResult.NETWORK_FAILURE
       }
@@ -121,11 +138,15 @@ object EditProfileRepository {
   suspend fun clearAvatar(): SaveResult {
     return withContext(SignalDispatchers.IO) {
       try {
+        if (CipherMode.isCipherAccount()) {
+          CipherBackend.clearMyAvatar(AppDependencies.application)
+          return@withContext SaveResult.SUCCESS
+        }
         ProfileUtil.uploadProfileWithAvatar(null)
         AvatarHelper.delete(AppDependencies.application, Recipient.self().id)
         AppDependencies.jobManager.add(MultiDeviceProfileContentUpdateJob())
         SaveResult.SUCCESS
-      } catch (e: IOException) {
+      } catch (e: Exception) {
         Log.w(TAG, "Failed to upload profile during avatar removal.", e)
         SaveResult.NETWORK_FAILURE
       }

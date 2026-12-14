@@ -18,7 +18,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Cipher backend adapter for the dedicated Cipher Supabase project (AG Chat).
+ * Cipher backend adapter for the dedicated Cipher Supabase project.
  *
  * This is intentionally separate from CodeFlash's Supabase project and from
  * Signal's production services. Supabase provides Auth, Postgres (PostgREST),
@@ -52,11 +52,8 @@ class CipherSupabaseClient(context: Context) {
   private val prefs: SharedPreferences =
     context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-  private val http: OkHttpClient = OkHttpClient.Builder()
-    .connectTimeout(20, TimeUnit.SECONDS)
-    .readTimeout(60, TimeUnit.SECONDS)
-    .writeTimeout(60, TimeUnit.SECONDS)
-    .build()
+  // Shared client: one connection pool for every CipherSupabaseClient instance.
+  private val http: OkHttpClient = SHARED_HTTP
 
   @Volatile
   var session: CipherSession? = loadSession()
@@ -77,9 +74,23 @@ class CipherSupabaseClient(context: Context) {
 
   suspend fun refreshSession(): CipherSession {
     val current = session ?: throw CipherSupabaseException(401, "No Cipher Supabase session")
+    // Refresh only near expiry: polling must not storm the auth endpoint
+    // (refresh-token rotation makes parallel refreshes fail each other).
+    val nowSeconds = System.currentTimeMillis() / 1000
+    if (current.expiresAtEpochSeconds > nowSeconds + 120) return current
     val body = JSONObject().put("refresh_token", current.refreshToken)
     val json = authRequest("token?grant_type=refresh_token", body)
     return saveSession(json)
+  }
+
+  /** Forgot password: Supabase sends a reset email. */
+  suspend fun requestPasswordReset(email: String) {
+    request(
+      method = "POST",
+      path = "/auth/v1/recover",
+      body = JSONObject().put("email", email.trim()),
+      accessToken = null,
+    )
   }
 
   suspend fun signOut() {
@@ -126,7 +137,7 @@ class CipherSupabaseClient(context: Context) {
     return CipherSession(access, refresh, userId, prefs.getLong(KEY_EXPIRES_AT, 0L))
   }
 
-  private suspend fun validAccessToken(): String {
+  suspend fun validAccessToken(): String {
     val current = session ?: throw CipherSupabaseException(401, "Sign in to Cipher Supabase first")
     val nowSeconds = System.currentTimeMillis() / 1000
     return if (current.expiresAtEpochSeconds in 1..(nowSeconds + 60)) {
@@ -140,11 +151,11 @@ class CipherSupabaseClient(context: Context) {
 
   suspend fun upsertProfile(username: String?, displayName: String?, about: String?): JSONArray {
     val userId = session?.userId ?: throw CipherSupabaseException(401, "Sign in first")
-    val row = JSONObject()
-      .put("user_id", userId)
-      .put("username", username ?: JSONObject.NULL)
-      .put("display_name", displayName ?: JSONObject.NULL)
-      .put("about", about ?: JSONObject.NULL)
+    // Only non-null fields: a merge-upsert with about:null would wipe the bio.
+    val row = JSONObject().put("user_id", userId)
+    if (username != null) row.put("username", username)
+    if (displayName != null) row.put("display_name", displayName)
+    if (about != null) row.put("about", about)
     return restArray(
       method = "POST",
       path = "/rest/v1/cipher_profiles?on_conflict=user_id",
@@ -425,6 +436,11 @@ class CipherSupabaseClient(context: Context) {
     private const val KEY_REFRESH_TOKEN = "refresh_token"
     private const val KEY_USER_ID = "user_id"
     private const val KEY_EXPIRES_AT = "expires_at"
+    private val SHARED_HTTP: OkHttpClient = OkHttpClient.Builder()
+      .connectTimeout(20, TimeUnit.SECONDS)
+      .readTimeout(60, TimeUnit.SECONDS)
+      .writeTimeout(60, TimeUnit.SECONDS)
+      .build()
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private val OCTET_STREAM = "application/octet-stream".toMediaType()
   }

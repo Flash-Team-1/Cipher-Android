@@ -12,6 +12,8 @@ import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.MultiDeviceProfileContentUpdateJob
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.util.ProfileUtil
 import java.io.IOException
 
@@ -27,11 +29,16 @@ object EditAboutRepository {
   suspend fun setAbout(about: String, emoji: String): SaveResult {
     return withContext(SignalDispatchers.IO) {
       try {
+        if (CipherMode.isCipherAccount()) {
+          CipherBackend.updateMyProfileFields(AppDependencies.application, about = about)
+          SignalDatabase.recipients.setAbout(Recipient.self().id, about, emoji)
+          return@withContext SaveResult.SUCCESS
+        }
         ProfileUtil.uploadProfileWithAbout(AppDependencies.application, about, emoji)
         SignalDatabase.recipients.setAbout(Recipient.self().id, about, emoji)
         AppDependencies.jobManager.add(MultiDeviceProfileContentUpdateJob())
         SaveResult.SUCCESS
-      } catch (e: IOException) {
+      } catch (e: Exception) {
         Log.w(TAG, "Failed to upload profile during about change.", e)
         SaveResult.NETWORK_FAILURE
       }

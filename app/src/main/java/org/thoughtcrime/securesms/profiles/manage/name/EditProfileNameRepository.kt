@@ -13,6 +13,8 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.MultiDeviceProfileContentUpdateJob
 import org.thoughtcrime.securesms.profiles.ProfileName
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.util.ProfileUtil
 import java.io.IOException
 
@@ -26,11 +28,16 @@ object EditProfileNameRepository {
   suspend fun setProfileName(profileName: ProfileName): SaveResult {
     return withContext(SignalDispatchers.IO) {
       try {
+        if (CipherMode.isCipherAccount()) {
+          // Cipher accounts: name lives on the owner's Supabase, never Signal.
+          CipherBackend.updateMyProfileFields(AppDependencies.application, displayName = profileName.toString())
+          return@withContext SaveResult.SUCCESS
+        }
         ProfileUtil.uploadProfileWithName(AppDependencies.application, profileName)
         SignalDatabase.recipients.setProfileName(Recipient.self().id, profileName)
         AppDependencies.jobManager.add(MultiDeviceProfileContentUpdateJob())
         SaveResult.SUCCESS
-      } catch (e: IOException) {
+      } catch (e: Exception) {
         Log.w(TAG, "Failed to upload profile during name change.", e)
         SaveResult.NETWORK_FAILURE
       }

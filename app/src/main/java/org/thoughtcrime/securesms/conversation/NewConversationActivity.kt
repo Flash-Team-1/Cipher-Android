@@ -90,7 +90,7 @@ class NewConversationActivity : PassphraseRequiredActivity() {
     super.onCreate(savedInstanceState, ready)
     if (CipherSupabaseClient(this).isSignedIn) {
       // Cipher accounts chat by username on the owner's Supabase.
-      startActivity(Intent(this, CipherComposeActivity::class.java))
+      startActivity(Intent(this, CipherComposeActivity::class.java).putExtra("mode", "direct"))
       finish()
       return
     }

@@ -235,6 +235,15 @@ class AccountValues internal constructor(store: KeyValueStore, context: Context)
     RegisteredConstraint.Observer.notifyListeners()
   }
 
+  /** Cipher logout/account-switch: drop local ACI + registration + username. Identity keys stay for re-login on this device. */
+  fun clearCipherLocalAccount() {
+    putString(KEY_ACI, null)
+    putString(KEY_USERNAME, null)
+    putBoolean(KEY_IS_UNAUTHORIZED_RECEIVED, false)
+    putBoolean(KEY_IS_REGISTERED, false)
+    RegisteredConstraint.Observer.notifyListeners()
+  }
+
   /** The local user's [PNI]. */
   val pni: PNI?
     get() = PNI.parseOrNull(getString(KEY_PNI, null))

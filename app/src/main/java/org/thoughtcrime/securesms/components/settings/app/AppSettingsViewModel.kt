@@ -24,6 +24,7 @@ import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.database.model.InAppPaymentSubscriberRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import android.content.Context
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherMode
 
 /**
@@ -129,6 +130,20 @@ class AppSettingsViewModel(
   }
 
   private fun refresh() {
+    if (CipherMode.isCipherAccount()) {
+      // Fresh server check (official/verified/name/about/ban) on settings resume;
+      // admin visibility must not rely on a stale pref from a previous account.
+      viewModelScope.launch {
+        runCatching { CipherBackend.syncProfile(AppDependencies.application, force = true) }
+        _state.update {
+          it.copy(
+            showCipher = CipherMode.isCipherAccount(),
+            showCipherAdmin = CipherMode.isCipherAccount() &&
+              CipherBackend.cachedOfficial(AppDependencies.application)
+          )
+        }
+      }
+    }
     _state.update {
       it.copy(
         hasExpiredGiftBadge = AppSettingsRepository.hasExpiredGiftBadge(),

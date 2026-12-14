@@ -77,7 +77,7 @@ class CreateGroupActivity : PassphraseRequiredActivity() {
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
     if (CipherSupabaseClient(this).isSignedIn) {
-      startActivity(Intent(this, CipherComposeActivity::class.java))
+      startActivity(Intent(this, CipherComposeActivity::class.java).putExtra("mode", "group"))
       finish()
       return
     }

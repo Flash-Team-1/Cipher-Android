@@ -177,10 +177,16 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       return STATE_PROMPT_PASSPHRASE;
     } else if (ApplicationMigrations.isUpdate(this) && ApplicationMigrations.isUiBlockingMigrationRunning()) {
       return STATE_UI_BLOCKING_UPGRADE;
+    } else if (getClass() == CipherAuthActivity.class) {
+      // The auth screen itself renders (with retry/sign-out) instead of routing to itself.
+      return STATE_NORMAL;
     } else if (!new CipherSupabaseClient(this).isSignedIn()) {
       // Cipher accounts live on the owner's Supabase, not Signal registration.
       return STATE_CIPHER_AUTH;
-    } else if (!SignalStore.account().isRegistered() || SignalStore.account().getAci() == null) {
+    } else if (!SignalStore.account().isRegistered() || SignalStore.account().getAci() == null
+        || (SignalStore.account().getE164() == null
+            && !SignalStore.account().getAci().toString().equals(new CipherSupabaseClient(this).getSession() != null
+                ? new CipherSupabaseClient(this).getSession().getUserId() : ""))) {
       // Cipher session exists but local self was not provisioned yet (e.g. first
       // launch after update): re-run Cipher auth screen, which provisions local
       // self/profile and then opens the real main UI. Never a custom home.

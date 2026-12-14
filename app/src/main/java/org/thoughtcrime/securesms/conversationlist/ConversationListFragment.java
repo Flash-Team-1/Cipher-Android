@@ -146,6 +146,7 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.jobs.RefreshOwnProfileJob;
 import org.thoughtcrime.securesms.keyvalue.AccountValues;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 import org.thoughtcrime.securesms.supabase.CipherMode;
 import org.thoughtcrime.securesms.main.MainListRoute;
 import org.thoughtcrime.securesms.main.MainNavigationEvents;
@@ -551,6 +552,10 @@ public class ConversationListFragment extends MainFragment implements Conversati
   public void onResume() {
     super.onResume();
 
+    if (CipherMode.isCipherAccount()) {
+      // Resync profile + mirror Supabase conversations into this real list.
+      CipherBackend.syncProfileAsync(requireContext());
+    }
     initializeSearchListener();
     initializeFilterListener();
     SpoilerAnnotation.resetRevealedSpoilers();
@@ -694,6 +699,9 @@ public class ConversationListFragment extends MainFragment implements Conversati
 
   private void onConversationClicked(@NonNull ThreadWithRecipient threadRecord) {
     hideKeyboard();
+    if (CipherMode.isCipherAccount() && CipherBackend.openMirroredChat(requireContext(), threadRecord.getThreadId())) {
+      return;
+    }
     getNavigator().goToConversation(threadRecord.getRecipient().getId(),
                                     threadRecord.getThreadId(),
                                     threadRecord.getDistributionType(),
@@ -1382,6 +1390,11 @@ public class ConversationListFragment extends MainFragment implements Conversati
 
   @Override
   public void onConversationClick(@NonNull Conversation conversation) {
+    if (!mainToolbarViewModel.isInActionMode()
+        && CipherMode.isCipherAccount()
+        && CipherBackend.openMirroredChat(requireContext(), conversation.getThreadRecord().getThreadId())) {
+      return;
+    }
     if (!mainToolbarViewModel.isInActionMode()) {
       handleCreateConversation(conversation.getThreadRecord().getThreadId(), conversation.getThreadRecord().getRecipient(), conversation.getThreadRecord().getDistributionType());
     } else {
