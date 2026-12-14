@@ -22,6 +22,8 @@ import org.thoughtcrime.securesms.groups.ui.creategroup.CreateGroupUiState.UserM
 import org.thoughtcrime.securesms.recipients.PhoneNumber
 import org.thoughtcrime.securesms.recipients.RecipientRepository
 import org.thoughtcrime.securesms.recipients.ui.RecipientSelection
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 
 class CreateGroupViewModel : ViewModel() {
   companion object {
@@ -87,6 +89,17 @@ class CreateGroupViewModel : ViewModel() {
       internalUiState.update { it.copy(isLookingUpRecipient = true) }
 
       val selectedRecipientIds = uiState.value.newSelections.map { it.orCreateRecipientId }
+      // Cipher members live on the Cipher server, not Signal CDSI: the
+      // original registration lookup would drop them before group details.
+      if (CipherSupabaseClient(AppDependencies.application).isSignedIn) {
+        internalUiState.update {
+          it.copy(
+            isLookingUpRecipient = false,
+            pendingDestination = NavTarget.AddGroupDetails(recipientIds = selectedRecipientIds)
+          )
+        }
+        return@launch
+      }
       when (val lookupResult = RecipientRepository.lookup(recipientIds = selectedRecipientIds)) {
         is RecipientRepository.IdLookupResult.FoundAll -> {
           internalUiState.update {

@@ -324,8 +324,14 @@ object CipherBackend {
           SignalStore.uiHints.markHasDismissedSetUpUsernameBanner()
         }
       }
-      // Original Note to Self: ensure the self thread exists and is visible.
+      // Original Note to Self: self must look like a registered original
+      // contact (registered + profile sharing) or the original picker
+      // query hides it, and its thread must exist unarchived.
       runCatching {
+        client(context).session?.userId?.let { uid ->
+          SignalDatabase.recipients.markRegistered(selfId, ServiceId.ACI.parseOrThrow(uid))
+        }
+        SignalDatabase.recipients.setProfileSharing(selfId, true)
         val selfThreadId = SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.self())
         SignalDatabase.threads.unarchiveConversation(selfThreadId)
       }
@@ -370,6 +376,7 @@ object CipherBackend {
       throw IllegalStateException("الحساب ده محظور من إدارة Cipher")
     }
     runCatching { replenishPrekeysIfLow(context) }
+    runCatching { syncCipherContacts(context) }
     runCatching { mirrorConversations(context, listConversations(context)) }
   }
 
@@ -462,7 +469,7 @@ object CipherBackend {
     val profiles = mutableMapOf<String, JSONObject>()
     if (allUserIds.isNotEmpty()) {
       val rows = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_profiles?user_id=in.(${allUserIds.joinToString(",")})&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null))
+        "/rest/v1/cipher_profiles?user_id=in.(${allUserIds.joinToString(",")})&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_banned", null))
       for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
         profiles[row.getString("user_id")] = row
@@ -522,7 +529,7 @@ object CipherBackend {
       result.add(
         Conversation(
           id = cid, kind = kind, title = title, memberIds = ids, readOnly = readOnly,
-          peerId = peerId, peerUsername = peer?.optString("username")?.ifBlank { null },
+          peerId = peerId, peerUsername = peer?.let { fullUsername(it) },
           isOfficial = isOfficialPeer, isVerified = peer?.optBoolean("is_verified") == true,
           avatarPath = peer?.optString("avatar_path")?.ifBlank { null },
           lastSnippet = snippet, lastAtMillis = lastAt, unread = unread
@@ -564,6 +571,7 @@ object CipherBackend {
         runCatching {
           val recipientKey = if (conv.kind == "direct" && conv.peerId != null) conv.peerId else conv.id
           val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(recipientKey))
+          runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
           SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(conv.title, ""))
           if (conv.peerUsername != null) {
             runCatching { SignalDatabase.recipients.setUsername(recipient.id, conv.peerUsername) }
@@ -693,6 +701,45 @@ object CipherBackend {
     runCatching { Recipient.resolved(id).live().refresh() }
   }
 
+  /** Materialize a Cipher profile as a fully-formed original contact:
+   *  registered + profile-sharing + full username, so the original
+   *  NewConversation/CreateGroup picker search and selection keep it. */
+  private fun materializeProfileRecipient(context: Context, profile: JSONObject): Recipient {
+    val peerId = profile.getString("user_id")
+    val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
+    val name = profile.optString("display_name").ifBlank { profile.optString("username") }
+    if (name.isNotBlank()) {
+      SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(name, ""))
+    }
+    runCatching { SignalDatabase.recipients.setUsername(recipient.id, fullUsername(profile)) }
+    val about = profile.optString("about")
+    if (about.isNotBlank()) runCatching { SignalDatabase.recipients.setAbout(recipient.id, about, null) }
+    runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
+    if (profile.optBoolean("is_official")) {
+      runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
+    }
+    markVerified(context, recipient.id,
+      profile.optBoolean("is_official") || profile.optBoolean("is_verified"))
+    return recipient
+  }
+
+  /** Sync Cipher profiles into original contacts so picker search/selection
+   *  in NewConversation and CreateGroup finds Cipher users (and keeps the
+   *  selection through to group details). */
+  suspend fun syncCipherContacts(context: Context) {
+    val uid = client(context).session?.userId ?: return
+    val rows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_banned" +
+        "&is_banned=eq.false&order=is_official.desc,username.asc&limit=500", null))
+    withContext(Dispatchers.IO) {
+      for (i in 0 until rows.length()) {
+        val profile = rows.getJSONObject(i)
+        if (profile.optString("user_id") == uid) continue
+        runCatching { materializeProfileRecipient(context, profile) }
+      }
+    }
+  }
+
   /** FindBy-username on Cipher Supabase; materializes a local recipient row. */
   suspend fun resolveUsernameRecipient(context: Context, username: String): RecipientId? {
     val profile = findProfileByUsername(context, username) ?: return null
@@ -706,42 +753,77 @@ object CipherBackend {
         self.id
       }
     }
-    return withContext(Dispatchers.IO) {
-      val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
-      val name = profile.optString("display_name").ifBlank { profile.optString("username") }
-      SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(name, ""))
-      runCatching { SignalDatabase.recipients.setUsername(recipient.id, profile.optString("username")) }
-      val about = profile.optString("about")
-      if (about.isNotBlank()) runCatching { SignalDatabase.recipients.setAbout(recipient.id, about, null) }
-      if (profile.optBoolean("is_official")) {
-        runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
-      }
-      markVerified(context, recipient.id,
-        profile.optBoolean("is_official") || profile.optBoolean("is_verified"))
-      avatarPublicUrl(profile.optString("avatar_path"))?.let { url ->
-        runCatching {
-          val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
-            if (r.isSuccessful) r.body?.bytes() else null
-          }
-          if (bytes != null && bytes.isNotEmpty()) {
+    val recipient = withContext(Dispatchers.IO) { materializeProfileRecipient(context, profile) }
+    avatarPublicUrl(profile.optString("avatar_path"))?.let { url ->
+      runCatching {
+        val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+          if (r.isSuccessful) r.body?.bytes() else null
+        }
+        if (bytes != null && bytes.isNotEmpty()) {
+          withContext(Dispatchers.IO) {
             AvatarHelper.setAvatar(context, recipient.id, ByteArrayInputStream(bytes))
           }
         }
       }
-      recipient.id
     }
+    return recipient.id
   }
 
   /** Original NewConversation selection -> Cipher direct conversation. */
   suspend fun openDirectForRecipient(context: Context, recipientId: RecipientId): Boolean {
+    val selfId = client(context).session?.userId ?: return false
     val recipient = withContext(Dispatchers.IO) { Recipient.resolved(recipientId) }
-    val peerId = recipient.aci.orElse(null)?.toString() ?: return false
-    if (peerId == client(context).session?.userId) return false
-    val convId = directConversation(context, peerId)
+    val ownUsername = cachedUsername(context)
+    val recipientUsername = recipient.username.orElse(null)?.removePrefix("@")
+    // Note to Self: self row, own ACI, or own username all open the
+    // original self thread instead of a server direct conversation.
+    if (recipient.isSelf || recipient.aci.orElse(null)?.toString() == selfId ||
+      (!ownUsername.isNullOrBlank() && recipientUsername.equals(ownUsername, ignoreCase = true))
+    ) {
+      val threadId = withContext(Dispatchers.IO) {
+        val self = Recipient.self()
+        SignalDatabase.recipients.setProfileSharing(self.id, true)
+        SignalDatabase.threads.getOrCreateThreadIdFor(self).also {
+          SignalDatabase.threads.unarchiveConversation(it)
+        }
+      }
+      val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
+        .createBuilderSync(context, Recipient.self().id, threadId).build()
+      context.startActivity(intent)
+      return true
+    }
+    // Resolve the selected row to a real Cipher profile. A stale local
+    // recipient (old account / non-Cipher contact / group pseudo-row) has
+    // an ACI the server does not know; sending it as the peer is what
+    // raised P0001. Validate by ACI, then fall back to stored username.
+    var peerId: String? = null
+    var peerRecipient = recipient
+    val aci = recipient.aci.orElse(null)?.toString()
+    if (aci != null && aci != selfId) {
+      val profile = runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_banned", null))
+          .optJSONObject(0)
+      }.getOrNull()
+      if (profile != null && !profile.optBoolean("is_banned")) {
+        peerId = aci
+        peerRecipient = withContext(Dispatchers.IO) { materializeProfileRecipient(context, profile) }
+      }
+    }
+    if (peerId == null && !recipientUsername.isNullOrBlank()) {
+      val profile = runCatching { findProfileByUsername(context, recipientUsername) }.getOrNull()
+      val foundId = profile?.optString("user_id")?.ifBlank { null }
+      if (profile != null && foundId != null && foundId != selfId && !profile.optBoolean("is_banned")) {
+        peerId = foundId
+        peerRecipient = withContext(Dispatchers.IO) { materializeProfileRecipient(context, profile) }
+      }
+    }
+    val resolvedPeerId = peerId ?: return false
+    val convId = directConversation(context, resolvedPeerId)
     val conv = listConversations(context).firstOrNull { it.id == convId } ?: return false
     mirrorConversations(context, listOf(conv))
     val threadId = withContext(Dispatchers.IO) {
-      SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
+      SignalDatabase.threads.getOrCreateThreadIdFor(peerRecipient)
     }
     return openMirroredChat(context, threadId)
   }
@@ -785,7 +867,7 @@ object CipherBackend {
       }
     }
     val memberIds = resolved.toList()
-    if (memberIds.isEmpty()) {
+    if (memberIds.isEmpty() && memberRecipientIds.isNotEmpty()) {
       throw IllegalStateException(
         if (context.resources.configuration.locales[0].language == "ar") "اختار عضو واحد على الأقل عنده حساب Cipher"
         else "Select at least one member with a Cipher account"

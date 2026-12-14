@@ -180,10 +180,13 @@ private suspend fun openConversation(
   activityIntent: Intent? = null,
   onComplete: () -> Unit = {}
 ) {
-  if (CipherSupabaseClient(context).isSignedIn &&
-    CipherBackend.openDirectForRecipient(context, recipientId)
-  ) {
-    onComplete()
+  if (CipherSupabaseClient(context).isSignedIn) {
+    // Cipher chat opening must never crash the original screen on a
+    // server/identity error; stay on the picker if it cannot resolve.
+    val opened = runCatching {
+      CipherBackend.openDirectForRecipient(context, recipientId)
+    }.getOrDefault(false)
+    if (opened) onComplete()
     return
   }
 
