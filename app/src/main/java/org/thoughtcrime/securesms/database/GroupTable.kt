@@ -583,6 +583,14 @@ class GroupTable(context: Context?, databaseHelper: SignalDatabase?) :
       .run()
   }
 
+  fun setVerifiedGroupNameHash(groupId: GroupId, verifiedNameHash: ByteArray?) {
+    writableDatabase
+      .update(TABLE_NAME)
+      .values(V2_VERIFIED_NAME_HASH to verifiedNameHash)
+      .where("$GROUP_ID = ?", groupId)
+      .run()
+  }
+
   fun setVerifiedGroupNameHash(groupId: GroupId.V2, verifiedNameHash: ByteArray?) {
     writableDatabase
       .update(TABLE_NAME)

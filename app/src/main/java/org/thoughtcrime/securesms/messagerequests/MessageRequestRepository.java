@@ -80,7 +80,9 @@ public final class MessageRequestRepository {
 
         groupInfo = new GroupInfo(decryptedGroup.members.size(), decryptedGroup.pendingMembers.size(), decryptedGroup.description, groupHasExistingContacts, membersPreview, groupRecord.get().isMember(), groupRecord.get().isTerminated(), nameVerified);
       } else {
-        groupInfo = new GroupInfo(memberIds.size(), 0, "", false, membersPreview, groupRecord.get().isActive(), false, false);
+        boolean cipherNameVerified = org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()
+            && groupRecord.get().getTitle() != null && !groupRecord.get().getTitle().isEmpty();
+        groupInfo = new GroupInfo(memberIds.size(), 0, "", false, membersPreview, groupRecord.get().isActive(), false, cipherNameVerified);
       }
     }
 

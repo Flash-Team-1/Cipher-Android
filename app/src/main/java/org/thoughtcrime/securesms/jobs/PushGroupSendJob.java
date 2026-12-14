@@ -222,10 +222,13 @@ public final class PushGroupSendJob extends PushSendJob {
       }
     } catch (Exception e) {
       warn(TAG, String.valueOf(message.getSentTimeMillis()), e);
-      database.markAsSentFailed(messageId);
-      notifyMediaMessageDeliveryFailed(context, messageId);
       SignalLocalMetrics.GroupMessageSend.onJobFinished(messageId);
-      return;
+      if (e.getMessage() != null && e.getMessage().contains("أكبر من")) {
+        database.markAsSentFailed(messageId);
+        notifyMediaMessageDeliveryFailed(context, messageId);
+        return;
+      }
+      throw new RetryLaterException(e);
     }
 
     Recipient groupRecipient = message.getThreadRecipient().resolve();

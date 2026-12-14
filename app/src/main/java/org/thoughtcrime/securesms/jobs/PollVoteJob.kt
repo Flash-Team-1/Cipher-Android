@@ -119,6 +119,19 @@ class PollVoteJob(
       return Result.failure()
     }
 
+    // Cipher chats: vote travels via the Cipher server, original UI only.
+    val cipherHandled = runCatching {
+      org.thoughtcrime.securesms.supabase.CipherBackend.handlePollVoteBlocking(
+        context, messageId, voteCount, isRemoval, optionId)
+    }
+    if (cipherHandled.isFailure) {
+      Log.w(TAG, "Cipher poll vote failed, retrying", cipherHandled.exceptionOrNull())
+      return Result.retry(defaultBackoff())
+    }
+    if (cipherHandled.getOrDefault(false)) {
+      return Result.success()
+    }
+
     val targetAuthor = message.fromRecipient
     if (targetAuthor == null || !targetAuthor.hasServiceId) {
       Log.w(TAG, "Unable to find target author")

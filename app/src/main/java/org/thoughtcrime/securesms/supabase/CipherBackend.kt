@@ -47,7 +47,17 @@ import org.thoughtcrime.securesms.attachments.Attachment
 import org.thoughtcrime.securesms.attachments.UriAttachment
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.mms.IncomingMessage
+import org.thoughtcrime.securesms.database.model.MessageId
+import org.thoughtcrime.securesms.database.model.databaseprotos.MessageExtras
+import org.thoughtcrime.securesms.database.model.databaseprotos.PollTerminate
 import org.thoughtcrime.securesms.mms.PartAuthority
+import org.thoughtcrime.securesms.polls.Poll
+import org.signal.libsignal.zkgroup.groups.GroupMasterKey
+import org.signal.storageservice.storage.protos.groups.AccessControl
+import org.signal.storageservice.storage.protos.groups.Member
+import org.signal.storageservice.storage.protos.groups.local.DecryptedGroup
+import org.signal.storageservice.storage.protos.groups.local.DecryptedMember
+import org.signal.storageservice.storage.protos.groups.local.DecryptedTimer
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.groups.GroupId
 import java.nio.ByteBuffer
@@ -618,6 +628,8 @@ object CipherBackend {
           else -> "📎 ${first?.optString("name")?.ifBlank { "ملف" } ?: "ملف"}"
         }
       }
+      parsed?.optBoolean("cipher_poll") == true -> "📊 ${parsed.optString("question")}"
+      parsed?.optBoolean("cipher_poll_vote") == true -> "📊 تصويت"
       parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
       else -> text.take(120)
     }
@@ -630,6 +642,7 @@ object CipherBackend {
    * clicking is intercepted to the Cipher chat). Official chat pinned.
    */
   suspend fun mirrorConversations(context: Context, conversations: List<Conversation>) {
+    runCatching { cleanSelfIdentityAndStuckMessages(context) }
     if (conversations.isEmpty()) return
     val syncPairs = mutableListOf<Pair<Conversation, Long>>()
     withContext(Dispatchers.IO) {
@@ -661,11 +674,20 @@ object CipherBackend {
           )
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
           if (conv.kind == "group") {
-            // Archive the old pseudo-recipient thread from the removed custom chat.
+            // Archive old pseudo-recipient and legacy V1 group threads;
+            // history re-syncs into the V2 thread (thread-mismatch check).
             val pseudo = Recipient.externalPush(ServiceId.ACI.parseOrThrow(conv.id))
-            val oldThreadId = SignalDatabase.threads.getThreadIdFor(pseudo.id)
-            if (oldThreadId != null && oldThreadId != threadId) {
-              runCatching { SignalDatabase.threads.archiveConversation(oldThreadId) }
+            val pseudoThreadId = SignalDatabase.threads.getThreadIdFor(pseudo.id)
+            if (pseudoThreadId != null && pseudoThreadId != threadId) {
+              runCatching { SignalDatabase.threads.archiveConversation(pseudoThreadId) }
+            }
+            val uuid = UUID.fromString(conv.id)
+            val v1Bytes = ByteBuffer.allocate(16)
+              .putLong(uuid.mostSignificantBits).putLong(uuid.leastSignificantBits).array()
+            val legacyRecipient = Recipient.externalGroupExact(GroupId.v1(v1Bytes))
+            val legacyThreadId = SignalDatabase.threads.getThreadIdFor(legacyRecipient.id)
+            if (legacyThreadId != null && legacyThreadId != threadId) {
+              runCatching { SignalDatabase.threads.archiveConversation(legacyThreadId) }
             }
           }
           syncPairs.add(conv to threadId)
@@ -701,21 +723,85 @@ object CipherBackend {
     }
   }
 
-  /** Original local group recipient for a Cipher server group. */
+  /**
+   * Note to Self must never carry the official badge/label (the official
+   * account may be the signed-in account itself, and stale state can persist
+   * across account switches), and any self messages stuck in sending state
+   * from before the send-constraint fix complete immediately.
+   */
+  private suspend fun cleanSelfIdentityAndStuckMessages(context: Context) {
+    withContext(Dispatchers.IO) {
+      val self = Recipient.self()
+      markVerified(context, self.id, false)
+      markOfficial(context, self.id, false)
+      if (SignalStore.releaseChannel.releaseChannelRecipientId == self.id) {
+        SignalStore.releaseChannel.clearReleaseChannelRecipientId()
+      }
+      val about = self.about
+      if (about == officialLabel(context) || about == "Official account" || about == "حساب رسمي") {
+        runCatching { SignalDatabase.recipients.setAbout(self.id, null, null) }
+      }
+      val selfThreadId = SignalDatabase.threads.getThreadIdFor(self.id)
+      if (selfThreadId != null) {
+        for (messageId in SignalDatabase.messages.getPendingOutgoingMessageIds(selfThreadId)) {
+          val outgoing = SignalDatabase.messages.getOutgoingMessageOrNull(messageId) ?: continue
+          SignalDatabase.messages.markAsSent(messageId)
+          SignalDatabase.messages.incrementDeliveryReceiptCount(
+            outgoing.sentTimeMillis, self.id, System.currentTimeMillis())
+          SignalDatabase.messages.incrementReadReceiptCount(
+            outgoing.sentTimeMillis, self.id, System.currentTimeMillis())
+          SignalDatabase.messages.incrementViewedReceiptCount(
+            outgoing.sentTimeMillis, self.id, System.currentTimeMillis())
+        }
+      }
+      runCatching { self.live().refresh() }
+    }
+  }
+
+  /** Deterministic V2 master key for a Cipher server group (same on all devices). */
+  private fun cipherGroupMasterKey(convId: String): GroupMasterKey {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+      .digest("cipher-group-v2:$convId".toByteArray(Charsets.UTF_8))
+    return GroupMasterKey(digest)
+  }
+
+  fun cipherGroupId(convId: String): GroupId.V2 = GroupId.v2(cipherGroupMasterKey(convId))
+
+  /**
+   * Original Groups V2 recipient for a Cipher server group: real V2 type
+   * (no Legacy label), members/roles/access control from the server state,
+   * original group settings/permissions UI. Server remains source of truth.
+   */
   private fun ensureGroupRecipient(context: Context, conv: Conversation): Recipient {
-    val uuid = UUID.fromString(conv.id)
-    val bytes = ByteBuffer.allocate(16)
-      .putLong(uuid.mostSignificantBits).putLong(uuid.leastSignificantBits).array()
-    val groupId = GroupId.v1(bytes)
+    val masterKey = cipherGroupMasterKey(conv.id)
+    val groupId = GroupId.v2(masterKey)
     val uid = client(context).session?.userId
-    val memberIds = conv.memberIds.map { memberId ->
-      if (memberId == uid) Recipient.self().id
-      else Recipient.externalPush(ServiceId.ACI.parseOrThrow(memberId)).id
-    }.distinct()
+    val members = conv.memberIds.distinct().map { memberId ->
+      DecryptedMember(
+        aciBytes = ServiceId.ACI.parseOrThrow(memberId).toByteString(),
+        role = if (memberId == uid) Member.Role.ADMINISTRATOR else Member.Role.DEFAULT,
+        joinedAtRevision = 0
+      )
+    }
+    val state = DecryptedGroup(
+      title = conv.title,
+      disappearingMessagesTimer = DecryptedTimer(duration = 0),
+      accessControl = AccessControl(
+        attributes = AccessControl.AccessRequired.MEMBER,
+        members = AccessControl.AccessRequired.MEMBER,
+        addFromInviteLink = AccessControl.AccessRequired.UNSATISFIABLE,
+        memberLabel = AccessControl.AccessRequired.MEMBER
+      ),
+      revision = 0,
+      members = members
+    )
     if (!SignalDatabase.groups.groupExists(groupId)) {
-      SignalDatabase.groups.create(groupId, conv.title, memberIds, null)
+      SignalDatabase.groups.create(
+        masterKey, state, null,
+        org.thoughtcrime.securesms.database.GroupTable.computeVerifiedNameHash(conv.title)
+      )
     } else {
-      SignalDatabase.groups.update(groupId, conv.title, null)
+      SignalDatabase.groups.update(groupId, state, null, null, true)
     }
     val recipient = Recipient.externalGroupExact(groupId)
     runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
@@ -727,9 +813,22 @@ object CipherBackend {
     return when {
       parsed.optBoolean("cipher_attachment") || parsed.optBoolean("cipher_attachments") ->
         parsed.optString("caption")
+      parsed.optBoolean("cipher_poll") -> parsed.optString("question")
       parsed.optBoolean("cipher_sticker") -> "ملصق"
       else -> text
     }
+  }
+
+  private fun pollFromPayload(text: String, authorId: Long): Poll? {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null
+    if (!parsed.optBoolean("cipher_poll")) return null
+    val options = parsed.optJSONArray("options") ?: return null
+    return Poll(
+      question = parsed.optString("question"),
+      allowMultipleVotes = parsed.optBoolean("allow_multiple"),
+      pollOptions = (0 until options.length()).map { options.optString(it) },
+      authorId = authorId
+    )
   }
 
   /** Attachment payloads in a decrypted message (v2 bundle or legacy single). */
@@ -801,8 +900,42 @@ object CipherBackend {
       SignalDatabase.threads.getRecipientForThreadId(threadId)
     } ?: return
     for (msg in fetchMessages(context, conv)) {
+      val parsed = runCatching { JSONObject(msg.text) }.getOrNull()
+      if (parsed?.optBoolean("cipher_poll_vote") == true) {
+        if (!seen.contains("s_${msg.id}")) {
+          val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
+          if (targetLocalId > 0) {
+            runCatching {
+              withContext(Dispatchers.IO) {
+                val pollId = SignalDatabase.polls.getPollId(targetLocalId)
+                if (pollId != null) {
+                  val voter = if (msg.mine) Recipient.self()
+                    else Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId))
+                  val voteCount = parsed.optLong("vote_count")
+                  if (voteCount > SignalDatabase.polls.getCurrentPollVoteCount(pollId, voter.id.toLong())) {
+                    val allOptionIds = SignalDatabase.polls.getPollOptionIds(pollId)
+                    val indexes = parsed.optJSONArray("options") ?: JSONArray()
+                    val optionIds = (0 until indexes.length())
+                      .map { indexes.optInt(it) }
+                      .filter { it in allOptionIds.indices }
+                      .map { allOptionIds[it] }
+                    SignalDatabase.polls.insertVotes(
+                      pollId, optionIds, voter.id.toLong(), voteCount, MessageId(targetLocalId))
+                  }
+                }
+              }
+            }
+            seen.edit().putLong("s_${msg.id}", targetLocalId).apply()
+          }
+        }
+        continue
+      }
       val payloads = attachmentPayloads(msg.text)
-      if (seen.contains("s_${msg.id}")) {
+      val seenLocalId = seen.getLong("s_${msg.id}", -1L)
+      val seenInThisThread = seenLocalId > 0 && withContext(Dispatchers.IO) {
+        SignalDatabase.messages.getMessageRecordOrNull(seenLocalId)?.threadId == threadId
+      }
+      if (seen.contains("s_${msg.id}") && seenInThisThread) {
         // Upgrade legacy filename-text bubbles to real original attachments.
         val localId = seen.getLong("s_${msg.id}", -1L)
         if (payloads.isNotEmpty() && localId > 0 && !seen.getBoolean("a_${msg.id}", false)) {
@@ -831,6 +964,11 @@ object CipherBackend {
       val attachments = if (payloads.isEmpty()) emptyList() else runCatching {
         materializeAttachments(context, conv, payloads)
       }.getOrNull() ?: continue
+      val isTerminate = parsed?.optBoolean("cipher_poll_terminate") == true
+      val terminateTargetLocalId = if (isTerminate) {
+        seen.getLong("s_${parsed?.optString("target")}", -1L)
+      } else -1L
+      if (isTerminate && terminateTargetLocalId <= 0) continue
       val localId = withContext(Dispatchers.IO) {
         if (msg.mine) {
           val result = SignalDatabase.messages.insertMessageOutbox(
@@ -840,7 +978,15 @@ object CipherBackend {
               body = displayBody(msg.text),
               isSecure = true,
               isGroup = conv.kind == "group",
-              attachments = attachments
+              attachments = attachments,
+              poll = pollFromPayload(msg.text, Recipient.self().id.toLong()),
+              messageExtras = if (isTerminate) MessageExtras(
+                pollTerminate = PollTerminate(
+                  question = parsed?.optString("question") ?: "",
+                  messageId = terminateTargetLocalId,
+                  targetTimestamp = seen.getLong("t_${parsed?.optString("target")}", sentAt)
+                )
+              ) else null
             ), threadId, false, null
           )
           SignalDatabase.messages.markAsSent(result.messageId)
@@ -849,14 +995,22 @@ object CipherBackend {
           val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId))
           SignalDatabase.messages.insertMessageInbox(
             IncomingMessage(
-              type = MessageType.NORMAL,
+              type = if (isTerminate) MessageType.POLL_TERMINATE else MessageType.NORMAL,
               from = author.id,
               sentTimeMillis = sentAt,
               serverTimeMillis = sentAt,
               receivedTimeMillis = System.currentTimeMillis(),
               body = displayBody(msg.text),
               serverGuid = msg.id,
-              attachments = attachments
+              attachments = attachments,
+              poll = pollFromPayload(msg.text, author.id.toLong()),
+              messageExtras = if (isTerminate) MessageExtras(
+                pollTerminate = PollTerminate(
+                  question = parsed?.optString("question") ?: "",
+                  messageId = terminateTargetLocalId,
+                  targetTimestamp = seen.getLong("t_${parsed?.optString("target")}", sentAt)
+                )
+              ) else null
             ),
             candidateThreadId = threadId
           ).orElse(null)?.messageId ?: -1L
@@ -932,11 +1086,49 @@ object CipherBackend {
       return true
     }
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-    val convId = prefs.getString("thread_${record.threadId}", null) ?: return false
-    val conv = listConversations(context).firstOrNull { it.id == convId }
-      ?: throw IllegalStateException("Cipher conversation not found")
+    val convId = prefs.getString("thread_${record.threadId}", null)
+    val conversations = listConversations(context)
+    val conv = conversations.firstOrNull { it.id == convId }
+      ?: conversations.firstOrNull { candidate ->
+        // Fallback when the thread map is missing (e.g. group created locally
+        // before first mirror): match deterministic group id or direct peer.
+        val recipient = outgoing.threadRecipient
+        if (candidate.kind == "group") {
+          val uuid = UUID.fromString(candidate.id)
+          val bytes = ByteBuffer.allocate(16)
+            .putLong(uuid.mostSignificantBits).putLong(uuid.leastSignificantBits).array()
+recipient.groupId.orElse(null)?.let {
+            it == GroupId.v1(bytes) || it == cipherGroupId(candidate.id)
+          } == true
+        } else {
+          candidate.peerId != null &&
+            recipient.serviceId.orElse(null)?.toString() == candidate.peerId
+        }
+      }
+      ?: return false
+    // Repair the thread map so future sends/syncs resolve directly.
+    prefs.edit().putString("thread_${record.threadId}", conv.id)
+      .putString("kind_${conv.id}", conv.kind).apply()
     val serverIds = mutableListOf<String>()
-    if (outgoing.attachments.isNotEmpty()) {
+    val terminate = outgoing.messageExtras?.pollTerminate
+    if (outgoing.poll != null) {
+      val poll = outgoing.poll
+      val payload = JSONObject()
+        .put("cipher_poll", true)
+        .put("question", poll.question)
+        .put("allow_multiple", poll.allowMultipleVotes)
+        .put("options", JSONArray(poll.pollOptions))
+      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll"))
+    } else if (terminate != null) {
+      val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+      val targetServerId = seenPrefs.getString("l_${terminate.messageId}", null)
+        ?: throw IllegalStateException("الاستطلاع مش متزامن مع السيرفر لسه")
+      val payload = JSONObject()
+        .put("cipher_poll_terminate", true)
+        .put("target", targetServerId)
+        .put("question", terminate.question ?: "")
+      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll_terminate"))
+    } else if (outgoing.attachments.isNotEmpty()) {
       val items = JSONArray()
       for (attachment in outgoing.attachments) {
         val uri = attachment.uri ?: continue
@@ -962,10 +1154,10 @@ object CipherBackend {
       val bundle = JSONObject()
         .put("cipher_attachments", true)
         .put("items", items)
-        .put("caption", outgoing.body)
+        .put("caption", expandMentions(context, outgoing))
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment"))
     } else {
-      serverIds.add(sendMessage(context, conv, outgoing.body))
+      serverIds.add(sendMessage(context, conv, expandMentions(context, outgoing)))
     }
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
     for (serverId in serverIds) {
@@ -979,9 +1171,84 @@ object CipherBackend {
     return true
   }
 
+  /** Expand original mention placeholders to @name for Cipher transport. */
+  private fun expandMentions(context: Context, outgoing: OutgoingMessage): String {
+    var body = outgoing.body
+    if (outgoing.mentions.isEmpty()) return body
+    for (mention in outgoing.mentions.sortedByDescending { it.start }) {
+      val name = runCatching {
+        Recipient.resolved(mention.recipientId).getDisplayName(context)
+      }.getOrDefault("Cipher")
+      val start = mention.start.coerceIn(0, body.length)
+      val end = (mention.start + mention.length).coerceIn(start, body.length)
+      body = body.replaceRange(start, end, "@$name")
+    }
+    return body
+  }
+
   @JvmStatic
   fun handleOriginalSendBlocking(context: Context, messageId: Long): Boolean =
     runBlocking { handleOriginalSend(context.applicationContext, messageId) }
+
+  /**
+   * Original PollVoteJob intercept: votes in Cipher direct/group chats are
+   * sent as E2E Cipher server messages; original poll UI/results update from
+   * the local poll tables. Returns false when not a Cipher/self poll.
+   */
+  suspend fun handlePollVote(
+    context: Context, messageId: Long, voteCount: Int, isRemoval: Boolean, optionId: Long
+  ): Boolean {
+    val record = withContext(Dispatchers.IO) {
+      SignalDatabase.messages.getMessageRecordOrNull(messageId)
+    } ?: return false
+    val poll = withContext(Dispatchers.IO) { SignalDatabase.polls.getPoll(messageId) }
+      ?: return false
+    val recipient = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getRecipientForThreadId(record.threadId)
+    }
+    if (recipient?.isSelf == true) {
+      withContext(Dispatchers.IO) {
+        if (isRemoval) {
+          SignalDatabase.polls.markPendingAsRemoved(poll.id, Recipient.self().id.toLong(), voteCount, poll.messageId, optionId)
+        } else {
+          SignalDatabase.polls.markPendingAsAdded(poll.id, Recipient.self().id.toLong(), voteCount, poll.messageId, optionId)
+        }
+      }
+      return true
+    }
+    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+    val convId = prefs.getString("thread_${record.threadId}", null) ?: return false
+    val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val targetServerId = seenPrefs.getString("l_$messageId", null)
+      ?: throw IllegalStateException("الاستطلاع مش متزامن مع السيرفر لسه")
+    val conv = listConversations(context).firstOrNull { it.id == convId }
+      ?: throw IllegalStateException("Cipher conversation not found")
+    val indexes = withContext(Dispatchers.IO) {
+      SignalDatabase.polls.getVotes(poll.id, poll.allowMultipleVotes, voteCount)
+    }
+    val payload = JSONObject()
+      .put("cipher_poll_vote", true)
+      .put("target", targetServerId)
+      .put("options", JSONArray(indexes))
+      .put("vote_count", voteCount)
+    val serverId = sendMessage(context, conv, payload.toString(), kind = "poll_vote")
+    seenPrefs.edit().putLong("s_$serverId", messageId).apply()
+    withContext(Dispatchers.IO) {
+      if (isRemoval) {
+        SignalDatabase.polls.markPendingAsRemoved(poll.id, Recipient.self().id.toLong(), voteCount, poll.messageId, optionId)
+      } else {
+        SignalDatabase.polls.markPendingAsAdded(poll.id, Recipient.self().id.toLong(), voteCount, poll.messageId, optionId)
+      }
+    }
+    return true
+  }
+
+  @JvmStatic
+  fun handlePollVoteBlocking(
+    context: Context, messageId: Long, voteCount: Int, isRemoval: Boolean, optionId: Long
+  ): Boolean = runBlocking {
+    handlePollVote(context.applicationContext, messageId, voteCount, isRemoval, optionId)
+  }
 
   /** Pull official welcome/announcements into the original local thread. */
   suspend fun syncOfficialThread(context: Context, convId: String, threadId: Long) {
@@ -1049,8 +1316,9 @@ object CipherBackend {
   /** RecipientIds Cipher verified/official (drives original ic_official rendering). */
   @JvmStatic
   fun isVerifiedRecipient(context: Context, id: RecipientId): Boolean =
-    context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE)
-      .getBoolean(id.serialize(), false)
+    id != Recipient.self().id &&
+      context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE)
+        .getBoolean(id.serialize(), false)
 
   fun markVerified(context: Context, id: RecipientId, verified: Boolean) {
     context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit()
@@ -1063,8 +1331,9 @@ object CipherBackend {
    *  is_verified (server) drives the blue badge only. */
   @JvmStatic
   fun isOfficialRecipient(context: Context, id: RecipientId): Boolean =
-    context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE)
-      .getBoolean(id.serialize(), false)
+    id != Recipient.self().id &&
+      context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE)
+        .getBoolean(id.serialize(), false)
 
   fun markOfficial(context: Context, id: RecipientId, official: Boolean) {
     context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE).edit()

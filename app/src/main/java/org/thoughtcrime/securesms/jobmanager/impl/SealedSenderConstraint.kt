@@ -25,7 +25,11 @@ object SealedSenderConstraint : Constraint {
   @Volatile
   private var expiresAt: Long = 0
 
-  override fun isMet(): Boolean = System.currentTimeMillis() < expiresAt
+  override fun isMet(): Boolean =
+    // Cipher accounts send via their own server and have no Signal sealed-sender
+    // certificate; without this every send job (incl. Note to Self) hangs forever.
+    org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount() ||
+      System.currentTimeMillis() < expiresAt
 
   override fun getFactoryKey(): String = KEY
 

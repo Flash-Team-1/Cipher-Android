@@ -73,6 +73,11 @@ abstract class PushSendJob protected constructor(parameters: Parameters) : BaseJ
 
     @JvmStatic
     fun enqueueCompressingAndUploadAttachmentsChains(jobManager: JobManager, message: OutgoingMessage): Set<String> {
+      // Cipher: attachments upload encrypted to the Cipher server inside the
+      // send job; the Signal CDN upload chain would hang the message forever.
+      if (org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()) {
+        return emptySet()
+      }
       val attachments: MutableList<Attachment> = mutableListOf()
 
       attachments += message.attachments

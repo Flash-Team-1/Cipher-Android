@@ -153,8 +153,11 @@ class IndividualSendJobV2 private constructor(parameters: Parameters, private va
       CipherBackend.handleOriginalSend(context, messageId)
     }.getOrElse { error ->
       Log.w(TAG, "Cipher send failed", error)
-      SignalDatabase.messages.markAsSentFailed(messageId)
-      return Result.failure()
+      if (error.message?.contains("أكبر من") == true) {
+        SignalDatabase.messages.markAsSentFailed(messageId)
+        return Result.failure()
+      }
+      return Result.retry(defaultBackoff())
     }
     if (cipherHandled) return Result.success()
 

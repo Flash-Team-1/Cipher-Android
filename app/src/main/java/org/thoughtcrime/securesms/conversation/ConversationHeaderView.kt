@@ -238,7 +238,6 @@ private fun ConversationHeaderContent(
       )
 
       if (isSelf) {
-        OfficialChatPill()
         Text(
           text = stringResource(R.string.ConversationFragment__you_can_add_notes_for_yourself_in_this_conversation),
           style = MaterialTheme.typography.bodyMedium,

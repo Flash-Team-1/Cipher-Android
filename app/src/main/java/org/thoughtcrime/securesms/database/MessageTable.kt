@@ -817,6 +817,19 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     )
   }
 
+  /** Outgoing messages still in sending state in a thread (Cipher stuck-send sweep). */
+  fun getPendingOutgoingMessageIds(threadId: Long): List<Long> {
+    return readableDatabase
+      .select(ID)
+      .from(TABLE_NAME)
+      .where(
+        "$THREAD_ID = ? AND ($TYPE & ${MessageTypes.BASE_TYPE_MASK}) IN (${MessageTypes.BASE_SENDING_TYPE}, ${MessageTypes.BASE_OUTBOX_TYPE})",
+        threadId
+      )
+      .run()
+      .readToList { it.requireLong(ID) }
+  }
+
   /** Update only the body, preserving the message type (Cipher attachment upgrade). */
   fun updateMessageBody(messageId: Long, body: String): InsertResult {
     return updateMessageBodyAndType(messageId, body, 0, 0)
