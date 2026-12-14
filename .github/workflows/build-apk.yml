@@ -68,7 +68,7 @@ jobs:
         SIGNAL_BUILD_CACHE_PASSWORD: ${{ secrets.SIGNAL_BUILD_CACHE_PASSWORD }}
         SIGNAL_BUILD_CACHE_PUSH: ${{ startsWith(github.ref, 'refs/heads/8.') }}
       run: |
-        if [ "${{ github.event.inputs.build_type }}" == "release" ]; then
+        if [ "${{ github.event.inputs.build_type }}" == "release" ] || [ "${{ github.event_name }}" == "push" ]; then
           ./gradlew assemblePlayProdRelease \
             --no-daemon \
             --max-workers=1 \
@@ -82,12 +82,47 @@ jobs:
             --stacktrace
         fi
 
+    - name: توقيع Release APK
+      if: ${{ github.event_name == 'push' || github.event.inputs.build_type == 'release' }}
+      env:
+        KEYSTORE_BASE64: ${{ secrets.CIPHER_KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.CIPHER_KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.CIPHER_KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.CIPHER_KEY_PASSWORD }}
+      run: |
+        set -e
+        KS="$RUNNER_TEMP/cipher-release.jks"
+        if [ -n "$KEYSTORE_BASE64" ]; then
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          echo "Using owner release keystore from secrets"
+        else
+          echo "::warning::No CIPHER_KEYSTORE_BASE64 secret; signing with an ephemeral CI keystore (installable, but updates need the same key - add release keystore secrets for production)"
+          KEYSTORE_PASSWORD="cipher-ci"
+          KEY_ALIAS="cipher"
+          KEY_PASSWORD="cipher-ci"
+          keytool -genkeypair -keystore "$KS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
+            -dname "CN=Cipher CI, O=Flash Team, C=EG"
+        fi
+        APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+        ZIPALIGN=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
+        echo "apksigner: $APKSIGNER"
+        find . -path "*/build/outputs/apk/playProd/release/*.apk" | while read -r apk; do
+          echo "Signing $apk"
+          "$ZIPALIGN" -f -p 4 "$apk" "$apk.aligned"
+          mv "$apk.aligned" "$apk"
+          "$APKSIGNER" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" "$apk"
+          "$APKSIGNER" verify --verbose "$apk" | head -5
+          ls -lh "$apk"
+        done
+
     - name: رفع APK
       uses: actions/upload-artifact@v7
       with:
-        name: signal-${{ github.event.inputs.build_type || 'debug' }}-apk
+        name: signal-${{ github.event.inputs.build_type || 'release' }}-apk
         path: |
-          **/build/outputs/apk/playProd/${{ github.event.inputs.build_type || 'debug' }}/*.apk
+          **/build/outputs/apk/playProd/${{ github.event.inputs.build_type || 'release' }}/*.apk
           **/build/outputs/apk/*/debug/*.apk
         if-no-files-found: warn
 
