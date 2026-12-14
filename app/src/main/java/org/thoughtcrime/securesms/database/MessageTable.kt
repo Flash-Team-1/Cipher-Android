@@ -817,6 +817,11 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     )
   }
 
+  /** Update only the body, preserving the message type (Cipher attachment upgrade). */
+  fun updateMessageBody(messageId: Long, body: String): InsertResult {
+    return updateMessageBodyAndType(messageId, body, 0, 0)
+  }
+
   fun updateBundleMessageBody(messageId: Long, body: String): InsertResult {
     val type = MessageTypes.BASE_INBOX_TYPE or MessageTypes.SECURE_MESSAGE_BIT or MessageTypes.PUSH_MESSAGE_BIT
     return updateMessageBodyAndType(messageId, body, MessageTypes.TOTAL_MASK, type)

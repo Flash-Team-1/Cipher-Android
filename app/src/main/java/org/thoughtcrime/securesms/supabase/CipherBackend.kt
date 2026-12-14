@@ -43,12 +43,17 @@ import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.database.MessageType
 import org.thoughtcrime.securesms.database.model.StoryType
 import org.thoughtcrime.securesms.database.model.databaseprotos.StoryTextPost
+import org.thoughtcrime.securesms.attachments.Attachment
+import org.thoughtcrime.securesms.attachments.UriAttachment
+import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.mms.IncomingMessage
+import org.thoughtcrime.securesms.mms.PartAuthority
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.groups.GroupId
 import java.nio.ByteBuffer
 import org.signal.core.models.recipients.RecipientId
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.net.URLEncoder
 import java.security.SecureRandom
 import java.util.UUID
@@ -603,6 +608,16 @@ object CipherBackend {
     val parsed = runCatching { JSONObject(text) }.getOrNull()
     return when {
       parsed?.optBoolean("cipher_attachment") == true -> "📎 ${parsed.optString("name").ifBlank { "ملف" }}"
+      parsed?.optBoolean("cipher_attachments") == true -> {
+        val first = parsed.optJSONArray("items")?.optJSONObject(0)
+        val mime = first?.optString("mime").orEmpty()
+        when {
+          first?.optBoolean("voice_note") == true -> "🎤 رسالة صوتية"
+          mime.startsWith("image/") -> "📷 صورة"
+          mime.startsWith("video/") -> "🎥 فيديو"
+          else -> "📎 ${first?.optString("name")?.ifBlank { "ملف" } ?: "ملف"}"
+        }
+      }
       parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
       else -> text.take(120)
     }
@@ -710,11 +725,73 @@ object CipherBackend {
   private fun displayBody(text: String): String {
     val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return text
     return when {
-      parsed.optBoolean("cipher_attachment") ->
-        "📎 " + sanitizeFileName(parsed.optString("name").ifBlank { "file" })
+      parsed.optBoolean("cipher_attachment") || parsed.optBoolean("cipher_attachments") ->
+        parsed.optString("caption")
       parsed.optBoolean("cipher_sticker") -> "ملصق"
       else -> text
     }
+  }
+
+  /** Attachment payloads in a decrypted message (v2 bundle or legacy single). */
+  private fun attachmentPayloads(text: String): List<JSONObject> {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return emptyList()
+    if (parsed.optBoolean("cipher_attachments")) {
+      val arr = parsed.optJSONArray("items") ?: return emptyList()
+      return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
+    return if (parsed.optBoolean("cipher_attachment")) listOf(parsed) else emptyList()
+  }
+
+  /**
+   * Download + decrypt Cipher attachments and materialize them as original
+   * local attachment files, so the original bubbles/viewer/player render
+   * them (photo/video/file/voice) with no filename-text substitute.
+   */
+  private suspend fun materializeAttachments(
+    context: Context, conv: Conversation, payloads: List<JSONObject>
+  ): List<Attachment> {
+    val result = mutableListOf<Attachment>()
+    for (payload in payloads) {
+      val bytes = downloadAttachment(context, conv.id, payload)
+      val name = sanitizeFileName(payload.optString("name").ifBlank { "file" })
+      val mime = payload.optString("mime").ifBlank { "application/octet-stream" }
+      val file = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "cipher_attachments").apply { mkdirs() }
+        File(dir, "${UUID.randomUUID()}-$name").apply { writeBytes(bytes) }
+      }
+      var width = payload.optInt("width")
+      var height = payload.optInt("height")
+      if ((width <= 0 || height <= 0) && mime.startsWith("image/")) {
+        runCatching {
+          val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+          android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+          width = opts.outWidth; height = opts.outHeight
+        }
+      }
+      result.add(
+        UriAttachment(
+          dataUri = android.net.Uri.fromFile(file),
+          contentType = mime,
+          transferState = AttachmentTable.TRANSFER_PROGRESS_DONE,
+          size = bytes.size.toLong(),
+          width = width.coerceAtLeast(0),
+          height = height.coerceAtLeast(0),
+          fileName = name,
+          fastPreflightId = null,
+          voiceNote = payload.optBoolean("voice_note"),
+          borderless = payload.optBoolean("borderless"),
+          videoGif = payload.optBoolean("video_gif"),
+          quote = false,
+          quoteTargetContentType = null,
+          caption = payload.optString("caption").ifBlank { null },
+          stickerLocator = null,
+          blurHash = null,
+          audioHash = null,
+          transformProperties = null
+        )
+      )
+    }
+    return result
   }
 
   /** Pull Cipher server messages into the original local thread (direct/group/official). */
@@ -724,10 +801,36 @@ object CipherBackend {
       SignalDatabase.threads.getRecipientForThreadId(threadId)
     } ?: return
     for (msg in fetchMessages(context, conv)) {
-      if (seen.contains("s_${msg.id}")) continue
+      val payloads = attachmentPayloads(msg.text)
+      if (seen.contains("s_${msg.id}")) {
+        // Upgrade legacy filename-text bubbles to real original attachments.
+        val localId = seen.getLong("s_${msg.id}", -1L)
+        if (payloads.isNotEmpty() && localId > 0 && !seen.getBoolean("a_${msg.id}", false)) {
+          val existing = withContext(Dispatchers.IO) {
+            SignalDatabase.attachments.getAttachmentsForMessage(localId)
+          }
+          if (existing.isEmpty()) {
+            runCatching {
+              val attachments = materializeAttachments(context, conv, payloads)
+              withContext(Dispatchers.IO) {
+                SignalDatabase.attachments.insertAttachmentsForMessage(localId, attachments, emptyList())
+                SignalDatabase.messages.updateMessageBody(localId, displayBody(msg.text))
+                SignalDatabase.threads.update(threadId, true)
+              }
+            }.onSuccess { seen.edit().putBoolean("a_${msg.id}", true).apply() }
+          } else {
+            seen.edit().putBoolean("a_${msg.id}", true).apply()
+          }
+        }
+        continue
+      }
       val sentAt = runCatching {
         java.time.Instant.parse(msg.sentAt).toEpochMilli()
       }.getOrDefault(System.currentTimeMillis())
+      // Download/decrypt first; on failure leave unseen so a later sync retries.
+      val attachments = if (payloads.isEmpty()) emptyList() else runCatching {
+        materializeAttachments(context, conv, payloads)
+      }.getOrNull() ?: continue
       val localId = withContext(Dispatchers.IO) {
         if (msg.mine) {
           val result = SignalDatabase.messages.insertMessageOutbox(
@@ -736,7 +839,8 @@ object CipherBackend {
               sentTimeMillis = sentAt,
               body = displayBody(msg.text),
               isSecure = true,
-              isGroup = conv.kind == "group"
+              isGroup = conv.kind == "group",
+              attachments = attachments
             ), threadId, false, null
           )
           SignalDatabase.messages.markAsSent(result.messageId)
@@ -751,14 +855,17 @@ object CipherBackend {
               serverTimeMillis = sentAt,
               receivedTimeMillis = System.currentTimeMillis(),
               body = displayBody(msg.text),
-              serverGuid = msg.id
+              serverGuid = msg.id,
+              attachments = attachments
             ),
             candidateThreadId = threadId
           ).orElse(null)?.messageId ?: -1L
         }
       }
+      if (localId <= 0) continue
       seen.edit().putLong("s_${msg.id}", localId)
-        .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt).apply()
+        .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt)
+        .putBoolean("a_${msg.id}", payloads.isNotEmpty()).apply()
     }
     syncReceipts(context, conv)
   }
@@ -829,19 +936,35 @@ object CipherBackend {
     val conv = listConversations(context).firstOrNull { it.id == convId }
       ?: throw IllegalStateException("Cipher conversation not found")
     val serverIds = mutableListOf<String>()
-    for (attachment in outgoing.attachments) {
-      val uri = attachment.uri ?: continue
-      val bytes = withContext(Dispatchers.IO) {
-        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-      } ?: throw IllegalStateException("مش قادر أقرأ الملف")
-      if (bytes.size > 50 * 1024 * 1024) throw IllegalStateException("الملف أكبر من ٥٠ ميجا")
-      val payload = uploadAttachment(
-        context, conv.id,
-        sanitizeFileName(attachment.fileName ?: "file"),
-        attachment.contentType ?: "application/octet-stream", bytes)
-      serverIds.add(sendMessage(context, conv, payload, kind = "attachment"))
-    }
-    if (outgoing.body.isNotBlank() || serverIds.isEmpty()) {
+    if (outgoing.attachments.isNotEmpty()) {
+      val items = JSONArray()
+      for (attachment in outgoing.attachments) {
+        val uri = attachment.uri ?: continue
+        val bytes = withContext(Dispatchers.IO) {
+          runCatching { PartAuthority.getAttachmentStream(context, uri).use { it.readBytes() } }
+            .getOrNull()
+            ?: context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        } ?: throw IllegalStateException("مش قادر أقرأ الملف")
+        if (bytes.size > 95 * 1024 * 1024) throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+        items.put(JSONObject(uploadAttachment(
+          context, conv.id,
+          sanitizeFileName(attachment.fileName ?: "file"),
+          attachment.contentType ?: "application/octet-stream", bytes,
+          voiceNote = attachment.voiceNote,
+          borderless = attachment.borderless,
+          videoGif = attachment.videoGif,
+          width = attachment.width,
+          height = attachment.height,
+          caption = attachment.caption
+        )))
+      }
+      if (items.length() == 0) throw IllegalStateException("مش قادر أقرأ الملف")
+      val bundle = JSONObject()
+        .put("cipher_attachments", true)
+        .put("items", items)
+        .put("caption", outgoing.body)
+      serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment"))
+    } else {
       serverIds.add(sendMessage(context, conv, outgoing.body))
     }
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
@@ -1414,7 +1537,11 @@ object CipherBackend {
     name.substringAfterLast('/').substringAfterLast('\\')
       .replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifBlank { "file" }.take(120)
 
-  suspend fun uploadAttachment(context: Context, conversationId: String, name: String, mime: String, bytes: ByteArray): String {
+  suspend fun uploadAttachment(
+    context: Context, conversationId: String, name: String, mime: String, bytes: ByteArray,
+    voiceNote: Boolean = false, borderless: Boolean = false, videoGif: Boolean = false,
+    width: Int = 0, height: Int = 0, caption: String? = null
+  ): String {
     val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
     val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -1425,7 +1552,10 @@ object CipherBackend {
     return JSONObject()
       .put("cipher_attachment", true).put("name", sanitizeFileName(name)).put("mime", mime)
       .put("object", objectName).put("key", b64(key)).put("iv", b64(iv))
-      .put("size", bytes.size).toString()
+      .put("size", bytes.size)
+      .put("voice_note", voiceNote).put("borderless", borderless)
+      .put("video_gif", videoGif).put("width", width).put("height", height)
+      .put("caption", caption ?: "").toString()
   }
 
   // -------------------------------------------------------------- stickers
