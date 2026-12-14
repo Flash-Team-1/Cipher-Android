@@ -41,6 +41,7 @@ import org.thoughtcrime.securesms.jobs.PushProcessMessageErrorJob
 import org.thoughtcrime.securesms.jobs.PushProcessMessageJob
 import org.thoughtcrime.securesms.jobs.RequestGroupV2InfoJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.messages.MessageDecryptor.FollowUpOperation
 import org.thoughtcrime.securesms.messages.protocol.BufferedProtocolStore
 import org.thoughtcrime.securesms.net.ConnectivityState
@@ -274,7 +275,7 @@ class IncomingMessageObserver(
     val clockSkew = ClockSkewDetector.skew
 
     val lastInteractionString = if (isForeground) "N/A" else timeIdle.toString() + " ms (" + (if (timeIdle < maxBackgroundTime) "within limit" else "over limit") + ")"
-    val conclusion = registered &&
+    val conclusion = !CipherMode.isCipherAccount() && registered &&
       !unauthorizedReceived &&
       !clockSkewDetected &&
       (isForeground || timeIdle < maxBackgroundTime || stayConnected) &&
@@ -291,7 +292,7 @@ class IncomingMessageObserver(
 
   private fun isConnectionAvailable(): Boolean {
     val hasNetwork = internetConnection.isAssumedOnline
-    return !SignalStore.account.isUnauthorizedReceived && SignalStore.account.isRegistered && (authWebSocket.stateSnapshot == WebSocketConnectionState.CONNECTED || (authWebSocket.hasKeepAliveTokens() && hasNetwork))
+    return !CipherMode.isCipherAccount() && !SignalStore.account.isUnauthorizedReceived && SignalStore.account.isRegistered && (authWebSocket.stateSnapshot == WebSocketConnectionState.CONNECTED || (authWebSocket.hasKeepAliveTokens() && hasNetwork))
   }
 
   /** Conditions are evaluated outside of [connectionLock] so notifiers never block on them. We only park if nothing signaled since the version we evaluated against. */

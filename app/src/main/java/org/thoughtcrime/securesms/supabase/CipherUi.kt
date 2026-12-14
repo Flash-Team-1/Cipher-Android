@@ -93,7 +93,8 @@ class CipherAuthActivity : Activity() {
     if (CipherBackend.client(this).isSignedIn) {
       scope.launch {
         runCatching { CipherBackend.provision(this@CipherAuthActivity, null, null) }
-        openHome()
+          .onSuccess { openHome() }
+          .onFailure { toast("خطأ في تجهيز حساب Cipher: ${it.message}") }
       }
       return
     }
@@ -232,246 +233,89 @@ class CipherAuthActivity : Activity() {
   }
 
   private fun openHome() {
-    startActivity(Intent(this, CipherHomeActivity::class.java))
+    // Real main UI (ConversationList/settings/profile/compose), no custom home.
+    startActivity(Intent(this, MainActivity::class.java)
+      .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     finish()
   }
 }
 
-/** Cipher home: Signal-style conversation list. All Cipher tools live inside
- *  the app (profile / stickers / admin); admin + announce only for official. */
-class CipherHomeActivity : Activity() {
+/** New Cipher chat/group by username, opened from the real compose flow.
+ *  Conversations live on the owner's Supabase; transport is CipherBackend. */
+class CipherComposeActivity : Activity() {
   private val scope = CoroutineScope(Dispatchers.Main + Job())
-  private lateinit var listLayout: LinearLayout
-  private lateinit var status: TextView
-  private lateinit var avatarBtn: TextView
-  private var conversations: List<CipherBackend.Conversation> = emptyList()
-  private var isOfficial = false
-  private var query = ""
-  private val blue = Color.rgb(44, 107, 237)
-  private val ink = Color.rgb(27, 27, 27)
-  private val muted = Color.rgb(110, 110, 110)
-  private val teal = Color.rgb(16, 122, 96)
-
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    setContentView(root)
-
-    // Top bar: avatar (profile) • Cipher • overflow menu
-    val bar = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-      setPadding(36, 48, 36, 20)
-    }
-    avatarBtn = TextView(this).apply {
-      text = "C"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-      setTypeface(typeface, android.graphics.Typeface.BOLD)
-      background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(teal) }
-      layoutParams = LinearLayout.LayoutParams(104, 104)
-      setOnClickListener { startActivity(Intent(this@CipherHomeActivity, CipherProfileActivity::class.java)) }
-    }
-    bar.addView(avatarBtn)
-    bar.addView(TextView(this).apply {
-      text = "Cipher"; textSize = 26f; setTextColor(ink)
-      setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(28, 0, 0, 0)
-      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-    })
-    bar.addView(TextView(this).apply {
-      text = "⋮"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(ink)
-      layoutParams = LinearLayout.LayoutParams(96, 104)
-      setOnClickListener { showMenu() }
-    })
-    root.addView(bar)
-
-    status = TextView(this).apply { textSize = 14f; setTextColor(muted); setPadding(40, 0, 40, 8) }
-    root.addView(status)
-
-    val search = EditText(this).apply {
-      hint = "بحث • Search"; textSize = 16f; setPadding(36, 30, 36, 30)
-      background = GradientDrawable().apply { cornerRadius = 999f; setColor(Color.rgb(242, 242, 242)) }
-      layoutParams = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        .apply { marginStart = 32; marginEnd = 32; bottomMargin = 16 }
-      addTextChangedListener(object : TextWatcher {
-        override fun afterTextChanged(e: Editable?) { query = e?.toString()?.trim()?.lowercase().orEmpty(); render() }
-        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-      })
-    }
-    root.addView(search)
-
-    val scroll = ScrollView(this).apply {
-      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-    }
-    listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 8, 16, 160) }
-    scroll.addView(listLayout)
-    root.addView(scroll)
-
-    // Floating new-chat button (Signal-style pencil FAB)
-    val fabRow = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, 0, 40, 48)
-    }
-    fabRow.addView(TextView(this).apply {
-      text = "✎"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-      background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(blue) }
-      elevation = 12f
-      layoutParams = LinearLayout.LayoutParams(144, 144)
-      setOnClickListener { showNewChat() }
-    })
-    root.addView(fabRow)
-  }
-
-  private fun showMenu() {
-    val items = mutableListOf("بروفايلي • My profile", "ملصقاتي • My stickers")
-    if (isOfficial) { items += "قسم الإدارة • Admin"; items += "نشر إعلان رسمي • Announce" }
-    items += "تسجيل الخروج • Log out"
-    android.app.AlertDialog.Builder(this).setItems(items.toTypedArray()) { _, which ->
-      when (items[which]) {
-        "بروفايلي • My profile" -> startActivity(Intent(this, CipherProfileActivity::class.java))
-        "ملصقاتي • My stickers" -> startActivity(Intent(this, CipherStickersActivity::class.java))
-        "قسم الإدارة • Admin" -> startActivity(Intent(this, CipherAdminReportsActivity::class.java))
-        "نشر إعلان رسمي • Announce" -> showAnnounce()
-        else -> scope.launch {
-          runCatching { CipherBackend.client(this@CipherHomeActivity).signOut() }
-          startActivity(Intent(this@CipherHomeActivity, CipherAuthActivity::class.java)); finish()
-        }
+    val root = column()
+    root.title("محادثة جديدة • New chat")
+    root.label("ابدأ محادثة أو مجموعة باسم مستخدم Cipher.")
+    val username = root.input("اسم المستخدم • Username")
+    root.action("بدء محادثة • Start chat") {
+      scope.launch {
+        runCatching {
+          val profile = CipherBackend.findProfileByUsername(this@CipherComposeActivity, username.text.toString())
+            ?: throw IllegalStateException("مفيش مستخدم بالاسم ده")
+          val cid = CipherBackend.directConversation(this@CipherComposeActivity, profile.getString("user_id"))
+          CipherBackend.listConversations(this@CipherComposeActivity).first { it.id == cid }
+        }.onSuccess { openChat(it) }.onFailure { toast("خطأ: ${it.message}") }
       }
-    }.show()
-  }
-
-  private fun dialogInput(hint: String) = EditText(this).apply { this.hint = hint; setPadding(48, 36, 48, 36) }
-
-  private fun showAnnounce() {
-    val input = dialogInput("نص الإعلان الرسمي")
-    android.app.AlertDialog.Builder(this).setTitle("إعلان رسمي 📣").setView(input)
-      .setPositiveButton("نشر") { _, _ ->
-        scope.launch {
-          runCatching { CipherBackend.announce(this@CipherHomeActivity, input.text.toString().trim()) }
-            .onSuccess { toast("اتنشر الإعلان لـ $it محادثة ✅") }
-            .onFailure { toast("خطأ: ${it.message}") }
-        }
-      }.setNegativeButton("إلغاء", null).show()
-  }
-
-  private fun showNewChat() {
-    android.app.AlertDialog.Builder(this).setTitle("محادثة جديدة")
-      .setItems(arrayOf("محادثة جديدة • New chat", "مجموعة جديدة • New group")) { _, which ->
-        if (which == 0) showDirect() else showGroup()
-      }.show()
-  }
-
-  private fun showDirect() {
-    val input = dialogInput("اسم المستخدم • Username")
-    android.app.AlertDialog.Builder(this).setTitle("محادثة جديدة").setView(input)
-      .setPositiveButton("بدء") { _, _ ->
-        scope.launch {
-          runCatching {
-            val profile = CipherBackend.findProfileByUsername(this@CipherHomeActivity, input.text.toString())
-              ?: throw IllegalStateException("مفيش مستخدم بالاسم ده")
-            val cid = CipherBackend.directConversation(this@CipherHomeActivity, profile.getString("user_id"))
-            CipherBackend.listConversations(this@CipherHomeActivity).first { it.id == cid }
-          }.onSuccess { openChat(it) }.onFailure { toast("خطأ: ${it.message}") }
-        }
-      }.setNegativeButton("إلغاء", null).show()
-  }
-
-  private fun showGroup() {
-    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    val title = dialogInput("اسم المجموعة • Group name").also { box.addView(it) }
-    val members = dialogInput("أسماء المستخدمين مفصولة بفاصلة").also { box.addView(it) }
-    android.app.AlertDialog.Builder(this).setTitle("مجموعة جديدة • New group").setView(box)
-      .setPositiveButton("إنشاء") { _, _ ->
-        scope.launch {
-          runCatching {
-            val ids = members.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
-              .map { name ->
-                CipherBackend.findProfileByUsername(this@CipherHomeActivity, name)?.getString("user_id")
-                  ?: throw IllegalStateException("مفيش مستخدم: $name")
-              }
-            val cid = CipherBackend.createGroup(this@CipherHomeActivity,
-              title.text.toString().trim().ifBlank { "مجموعة Cipher" }, ids)
-            CipherBackend.listConversations(this@CipherHomeActivity).first { it.id == cid }
-          }.onSuccess { openChat(it) }.onFailure { toast("خطأ: ${it.message}") }
-        }
-      }.setNegativeButton("إلغاء", null).show()
-  }
-
-  override fun onResume() { super.onResume(); refresh() }
-
-  private fun refresh() {
-    scope.launch {
-      runCatching {
-        val profile = CipherBackend.myProfile(this@CipherHomeActivity)
-        isOfficial = profile?.optBoolean("is_official") == true
-        val display = profile?.optString("display_name").orEmpty()
-          .ifBlank { profile?.optString("username").orEmpty() }
-        if (display.isNotBlank()) avatarBtn.text = display.take(1).uppercase()
-        val username = profile?.optString("username").orEmpty()
-        val badges = buildString {
-          if (isOfficial) append("  ✓ رسمي")
-          if (profile?.optBoolean("is_verified") == true) append("  ✓ موثق")
-        }
-        status.text = if (username.isNotBlank()) "$display  @$username$badges" else ""
-        conversations = CipherBackend.listConversations(this@CipherHomeActivity)
-        render()
-      }.onFailure { status.text = "خطأ: ${it.message}" }
     }
-  }
-
-  private fun render() {
-    listLayout.removeAllViews()
-    val shown = conversations.filter { query.isBlank() || it.title.lowercase().contains(query) }
-    if (shown.isEmpty()) {
-      listLayout.addView(TextView(this).apply {
-        text = if (conversations.isEmpty())
-          "💬\nلسه مفيش محادثات\nدوس على ✎ وابدأ محادثة أو مجموعة باسم المستخدم."
-        else "مفيش نتائج مطابقة للبحث."
-        textSize = 16f; gravity = Gravity.CENTER; setTextColor(muted); setPadding(48, 120, 48, 48)
-      })
-      return
-    }
-    for (conv in shown) {
-      val row = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        setPadding(24, 22, 24, 22)
-        setOnClickListener { openChat(conv) }
+    val groupTitle = root.input("اسم المجموعة • Group name")
+    val members = root.input("أسماء مستخدمي المجموعة مفصولة بفاصلة")
+    root.action("إنشاء مجموعة • Create group") {
+      scope.launch {
+        runCatching {
+          val ids = members.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            .map { name -> CipherBackend.findProfileByUsername(this@CipherComposeActivity, name)?.getString("user_id")
+              ?: throw IllegalStateException("مفيش مستخدم: $name") }
+          val cid = CipherBackend.createGroup(this@CipherComposeActivity,
+            groupTitle.text.toString().trim().ifBlank { "مجموعة Cipher" }, ids)
+          CipherBackend.listConversations(this@CipherComposeActivity).first { it.id == cid }
+        }.onSuccess { openChat(it) }.onFailure { toast("خطأ: ${it.message}") }
       }
-      row.addView(TextView(this).apply {
-        text = if (conv.kind == "group") "👥" else conv.title.take(1).uppercase()
-        textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-        setTypeface(typeface, android.graphics.Typeface.BOLD)
-        background = GradientDrawable().apply {
-          shape = GradientDrawable.OVAL; setColor(if (conv.readOnly) teal else blue)
-        }
-        layoutParams = LinearLayout.LayoutParams(116, 116)
-      })
-      val texts = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(28, 0, 0, 0)
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-      }
-      texts.addView(TextView(this).apply {
-        text = conv.title; textSize = 18f; setTextColor(ink)
-        setTypeface(typeface, android.graphics.Typeface.BOLD); maxLines = 1
-      })
-      texts.addView(TextView(this).apply {
-        text = when {
-          conv.readOnly -> "المحادثة الرسمية • للقراءة بس"
-          conv.kind == "group" -> "مجموعة • ${conv.memberIds.size} أعضاء"
-          else -> "محادثة مشفرة • Encrypted"
-        }
-        textSize = 14f; setTextColor(muted); maxLines = 1
-      })
-      row.addView(texts)
-      listLayout.addView(row)
     }
+    root.action("محادثاتي على Cipher • My Cipher chats") {
+      startActivity(Intent(this, CipherChatsActivity::class.java))
+    }
+    root.action("رجوع • Back") { finish() }
   }
-
   private fun openChat(conv: CipherBackend.Conversation) {
     startActivity(Intent(this, CipherChatActivity::class.java)
-      .putExtra("conversation_id", conv.id)
-      .putExtra("kind", conv.kind)
+      .putExtra("conversation_id", conv.id).putExtra("kind", conv.kind)
       .putExtra("title", conv.title)
       .putStringArrayListExtra("members", ArrayList(conv.memberIds))
       .putExtra("read_only", conv.readOnly))
+    finish()
+  }
+}
+
+/** Existing Cipher (Supabase) conversations. The real ConversationList shows
+ *  local threads; Supabase transport chats are listed here until local-thread
+ *  sync exists — stated honestly, not faked. */
+class CipherChatsActivity : Activity() {
+  private val scope = CoroutineScope(Dispatchers.Main + Job())
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    val root = column()
+    root.title("محادثات Cipher")
+    val state = TextView(this).apply { textSize = 15f; text = "جاري التحميل…" }
+    root.addView(state)
+    scope.launch {
+      runCatching { CipherBackend.listConversations(this@CipherChatsActivity) }
+        .onSuccess { convs ->
+          state.text = if (convs.isEmpty()) "لسه مفيش محادثات على Cipher." else ""
+          for (conv in convs) {
+            root.action(conv.title) {
+              startActivity(Intent(this@CipherChatsActivity, CipherChatActivity::class.java)
+                .putExtra("conversation_id", conv.id).putExtra("kind", conv.kind)
+                .putExtra("title", conv.title)
+                .putStringArrayListExtra("members", ArrayList(conv.memberIds))
+                .putExtra("read_only", conv.readOnly))
+            }
+          }
+        }.onFailure { state.text = "خطأ: ${it.message}" }
+    }
+    root.action("رجوع • Back") { finish() }
   }
 }
 
@@ -1054,8 +898,22 @@ class CipherProfileActivity : Activity() {
                 .onFailure { toast("خطأ: ${it.message}") }
             }
           }
+          content.action("محادثاتي على Cipher • My Cipher chats") {
+            startActivity(Intent(this@CipherProfileActivity, CipherChatsActivity::class.java))
+          }
+          content.action("ملصقاتي • My stickers") {
+            startActivity(Intent(this@CipherProfileActivity, CipherStickersActivity::class.java))
+          }
           if (official) content.action("قسم الإدارة • Admin dashboard") {
             startActivity(Intent(this@CipherProfileActivity, CipherAdminReportsActivity::class.java))
+          }
+          content.action("تسجيل الخروج • Log out") {
+            scope.launch {
+              runCatching { CipherBackend.client(this@CipherProfileActivity).signOut() }
+              startActivity(Intent(this@CipherProfileActivity, CipherAuthActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))
+              finish()
+            }
           }
           content.action("رجوع • Back") { finish() }
         }

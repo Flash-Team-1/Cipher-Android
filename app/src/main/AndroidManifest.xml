@@ -1655,7 +1655,11 @@
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
         <activity
-            android:name=".supabase.CipherHomeActivity"
+            android:name=".supabase.CipherComposeActivity"
+            android:exported="false"
+            android:theme="@style/Signal.DayNight.NoActionBar" />
+        <activity
+            android:name=".supabase.CipherChatsActivity"
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
         <activity

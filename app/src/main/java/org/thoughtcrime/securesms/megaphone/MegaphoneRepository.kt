@@ -8,6 +8,7 @@ import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.database.MegaphoneDatabase
 import org.thoughtcrime.securesms.database.model.MegaphoneRecord
 import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.supabase.CipherMode
 import java.util.concurrent.Executor
 import kotlin.time.Duration.Companion.days
 
@@ -60,7 +61,7 @@ class MegaphoneRepository(private val context: Application) {
   @AnyThread
   fun getNextMegaphone(callback: Callback<Megaphone?>) {
     executor.execute {
-      if (enabled && SignalStore.account.isRegistered) {
+      if (enabled && !CipherMode.isCipherAccount() && SignalStore.account.isRegistered) {
         init()
 
         val currentTime = System.currentTimeMillis()

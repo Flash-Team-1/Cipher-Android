@@ -146,6 +146,7 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.jobs.RefreshOwnProfileJob;
 import org.thoughtcrime.securesms.keyvalue.AccountValues;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
+import org.thoughtcrime.securesms.supabase.CipherMode;
 import org.thoughtcrime.securesms.main.MainListRoute;
 import org.thoughtcrime.securesms.main.MainNavigationEvents;
 import org.thoughtcrime.securesms.main.MainNavigationViewModel;
@@ -829,6 +830,13 @@ public class ConversationListFragment extends MainFragment implements Conversati
   }
 
   private void initializeBanners() {
+    if (CipherMode.isCipherAccount()) {
+      // Signal-service banners (unauthorized/outage/doze/CDS/username) are
+      // meaningless for Cipher accounts on the owner's Supabase.
+      this.bannerManager = new BannerManager(List.of(new LanguagePackReadyBanner(requireContext())));
+      this.bannerManager.updateContent(bannerView.get());
+      return;
+    }
     List<Banner<?>> bannerRepositories = List.of(
         new DeprecatedSdkBanner(),
         new DeprecatedBuildBanner(),

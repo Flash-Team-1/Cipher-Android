@@ -38,7 +38,6 @@ import org.thoughtcrime.securesms.registration.ui.RegistrationIntents;
 import org.thoughtcrime.securesms.service.KeyCachingService;
 import org.thoughtcrime.securesms.util.AppStartup;
 import org.thoughtcrime.securesms.supabase.CipherAuthActivity;
-import org.thoughtcrime.securesms.supabase.CipherHomeActivity;
 import org.thoughtcrime.securesms.supabase.CipherSupabaseClient;
 
 import java.util.Locale;
@@ -65,7 +64,6 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   private static final int STATE_CLOCK_SKEW          = 13;
   private static final int STATE_RESUME_REGISTRATION = 14;
   private static final int STATE_CIPHER_AUTH          = 15;
-  private static final int STATE_CIPHER_HOME          = 16;
 
   private SignalServiceNetworkAccess networkAccess;
   private BroadcastReceiver          clearKeyReceiver;
@@ -168,7 +166,6 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       case STATE_CLOCK_SKEW:          return getClockSkewIntent();
       case STATE_RESUME_REGISTRATION: return getResumeRegistrationIntent();
       case STATE_CIPHER_AUTH:         return new Intent(this, CipherAuthActivity.class);
-      case STATE_CIPHER_HOME:         return new Intent(this, CipherHomeActivity.class);
       default:                        return null;
     }
   }
@@ -183,13 +180,11 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
     } else if (!new CipherSupabaseClient(this).isSignedIn()) {
       // Cipher accounts live on the owner's Supabase, not Signal registration.
       return STATE_CIPHER_AUTH;
-    } else if (!SignalStore.account().isRegistered()) {
-      // No Signal local self exists; Signal UI would crash on Recipient.self().
-      return STATE_CIPHER_HOME;
-    } else if (getClass() == MainActivity.class
-               && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)
-               && !getIntent().getBooleanExtra("cipher_signal_ui", false)) {
-      return STATE_CIPHER_HOME;
+    } else if (!SignalStore.account().isRegistered() || SignalStore.account().getAci() == null) {
+      // Cipher session exists but local self was not provisioned yet (e.g. first
+      // launch after update): re-run Cipher auth screen, which provisions local
+      // self/profile and then opens the real main UI. Never a custom home.
+      return STATE_CIPHER_AUTH;
     } else if (!SignalStore.registration().getHasPromptedPushRegistration()) {
       return STATE_WELCOME_PUSH_SCREEN;
     } else if (shouldResumeLinkingRegistration()) {

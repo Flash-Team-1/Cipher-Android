@@ -28,7 +28,10 @@ import org.signal.libsignal.protocol.state.SignedPreKeyRecord
 import org.signal.libsignal.protocol.SessionBuilder
 import org.signal.libsignal.protocol.SessionCipher
 import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.profiles.ProfileName
+import org.thoughtcrime.securesms.recipients.Recipient
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -75,6 +78,20 @@ object CipherBackend {
 
     if (!username.isNullOrBlank() || !displayName.isNullOrBlank()) {
       runCatching { client.upsertProfile(username?.trim()?.lowercase(), displayName?.trim(), null) }
+    }
+
+    // Provision local self so the real main UI (ConversationList/settings/
+    // profile) opens with the Cipher profile instead of an empty Signal one.
+    runCatching {
+      val profile = myProfile(context)
+      val display = displayName?.trim()?.ifBlank { null }
+        ?: profile?.optString("display_name")?.ifBlank { null }
+        ?: profile?.optString("username")?.ifBlank { null }
+        ?: username?.trim()?.ifBlank { null }
+      if (!display.isNullOrBlank()) {
+        val selfId = Recipient.self().id
+        SignalDatabase.recipients.setProfileName(selfId, ProfileName.fromParts(display, ""))
+      }
     }
 
     val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
