@@ -100,6 +100,12 @@ class AddGroupDetailsRepository(
     } catch (e: IOException) {
       Log.w(TAG, "Unable to create group, unknown IO", e)
       GroupCreateResult.RetryableFailure
+    } catch (e: IllegalArgumentException) {
+      Log.w(TAG, "Unable to create group, invalid members", e)
+      GroupCreateResult.Failure
+    } catch (e: IllegalStateException) {
+      Log.w(TAG, "Unable to create group, invalid Cipher members", e)
+      GroupCreateResult.Failure
     }
   }
 }

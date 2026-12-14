@@ -123,7 +123,16 @@ object CipherBackend {
     val signedId = prefs.getInt("signed_prekey_id", 0)
     val kyberId = prefs.getInt("kyber_prekey_id", 0)
     val alreadyPublishedFor = prefs.getString("published_for", null)
-    if (alreadyPublishedFor == session.userId && signedId != 0 && kyberId != 0) return
+    if (alreadyPublishedFor == session.userId && signedId != 0 && kyberId != 0) {
+      // Agree with the server: if the published device row is missing or
+      // carries a different identity (reinstall/account repair), republish.
+      val serverDevice = runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_devices?user_id=eq.${session.userId}&device_id=eq.$DEVICE_ID&select=identity_key_public", null))
+      }.getOrNull()
+      val serverIdentity = serverDevice?.optJSONObject(0)?.optString("identity_key_public")
+      if (serverIdentity == b64(identity.publicKey.serialize())) return
+    }
 
     val newSignedId = SecureRandom().nextInt(1_000_000) + 1
     val signedPair = ECKeyPair.generate()
@@ -383,6 +392,7 @@ object CipherBackend {
   fun clearLocalCipherState(context: Context, keepSession: Boolean = false) {
     runCatching { backendPrefs(context).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).edit().clear().apply() }
+    runCatching { context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit().clear().apply()
     runCatching { context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE).edit().clear().apply() } }
@@ -678,10 +688,45 @@ object CipherBackend {
   suspend fun createCipherGroup(
     context: Context, name: String?, memberRecipientIds: Set<RecipientId>
   ): CreatedGroup {
-    val memberIds = withContext(Dispatchers.IO) {
-      memberRecipientIds.mapNotNull { Recipient.resolved(it).aci.orElse(null)?.toString() }
+    // Original CreateGroup picks local recipients; resolve each one to a
+    // Cipher Supabase profile (ACI first, then stored username) so contacts
+    // without a Cipher account never crash group creation.
+    val selfId = client(context).session?.userId
+    val candidates = withContext(Dispatchers.IO) {
+      memberRecipientIds.map { id ->
+        val recipient = Recipient.resolved(id)
+        recipient.aci.orElse(null)?.toString() to
+          recipient.username.orElse(null)?.removePrefix("@")
+      }
     }
-    require(memberIds.isNotEmpty()) { "No Cipher members selected" }
+    val resolved = linkedSetOf<String>()
+    for ((aci, username) in candidates) {
+      if (aci != null && aci != selfId) {
+        val profile = runCatching {
+          JSONArray(rest(context, "GET",
+            "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,is_banned", null))
+            .optJSONObject(0)
+        }.getOrNull()
+        if (profile != null && !profile.optBoolean("is_banned")) {
+          resolved.add(aci)
+          continue
+        }
+      }
+      if (!username.isNullOrBlank()) {
+        val profile = runCatching { findProfileByUsername(context, username) }.getOrNull()
+        val peerId = profile?.optString("user_id")?.ifBlank { null }
+        if (peerId != null && peerId != selfId && profile.optBoolean("is_banned") != true) {
+          resolved.add(peerId)
+        }
+      }
+    }
+    val memberIds = resolved.toList()
+    if (memberIds.isEmpty()) {
+      throw IllegalStateException(
+        if (context.resources.configuration.locales[0].language == "ar") "اختار عضو واحد على الأقل عنده حساب Cipher"
+        else "Select at least one member with a Cipher account"
+      )
+    }
     val convId = createGroup(context, name?.trim().orEmpty().ifBlank { "Cipher" }, memberIds)
     val conv = listConversations(context).first { it.id == convId }
     mirrorConversations(context, listOf(conv))

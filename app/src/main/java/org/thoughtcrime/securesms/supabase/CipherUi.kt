@@ -26,6 +26,35 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.signal.core.ui.compose.Buttons
+import org.signal.core.ui.compose.ClearableTextField
+import org.signal.core.ui.compose.Rows
+import org.signal.core.ui.compose.Scaffolds
+import org.signal.core.ui.compose.SignalIcons
+import org.signal.core.ui.compose.theme.SignalTheme
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import java.io.File
@@ -1198,203 +1227,274 @@ class CipherStickersActivity : PassphraseRequiredActivity() {
   }
 }
 
-/** Cipher admin: official-only dashboard (reports, verify, announce).
- *  Fresh server check on create — a stale pref never opens admin. */
+/**
+ * Cipher admin, official-only. Built only from the original app's own
+ * settings components (Scaffolds.Settings, Rows, Buttons, ClearableTextField,
+ * SignalTheme) so it looks and behaves like every other settings screen.
+ * Fresh server check on open — a stale pref never opens admin.
+ */
 class CipherAdminReportsActivity : PassphraseRequiredActivity() {
-  private lateinit var statsLayout: LinearLayout
-  private lateinit var listLayout: LinearLayout
-  private lateinit var stateLabel: TextView
-  private var reports: org.json.JSONArray? = null
-  private var filter: String = "all"
-  private var query: String = ""
-
-  /** Native settings-style section: plain rows, no cards/dashboard. */
-  private fun card(parent: LinearLayout): LinearLayout {
-    val section = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(0, dp(8), 0, dp(8))
-      layoutParams = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply { topMargin = dp(16) }
-    }
-    parent.addView(section)
-    return section
-  }
-
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
-    val (_, root) = page(toolbar(t("إدارة Cipher","Cipher admin")))
-    val gate = TextView(this).apply {
-      text = t("جاري التحقق…","Checking…"); textSize = 15f; setTextColor(muted())
-    }
-    root.addView(gate)
-    lifecycleScope.launch {
-      val profile = runCatching { CipherBackend.myProfile(this@CipherAdminReportsActivity) }
-        .getOrNull()
-      if (profile?.optBoolean("is_official") != true) {
-        toast(t("القسم ده مش متاح لحسابك","Not available for your account"))
-        finish()
-        return@launch
+    setContent {
+      SignalTheme {
+        CipherAdminScreen(onBack = { finish() })
       }
-      gate.visibility = View.GONE
-      buildDashboard(root)
-    }
-  }
-
-  private fun buildDashboard(root: LinearLayout) {
-    statsLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    root.addView(statsLayout)
-
-    val verifyCard = card(root)
-    verifyCard.sectionTitle(t("توثيق الحسابات","Verify accounts"))
-    verifyCard.bodyText("ابحث باسم المستخدم ووثّق الحساب أو ألغي توثيقه.")
-    val verifyName = verifyCard.field(t("اسم المستخدم","@username"))
-    verifyCard.primaryButton(t("توثيق الحساب","Verify account")) {
-      act {
-        val profile = CipherBackend.findProfileByUsername(
-          this@CipherAdminReportsActivity, verifyName.text.toString())
-          ?: throw IllegalStateException("مفيش مستخدم بالاسم ده")
-        CipherBackend.adminSetVerified(
-          this@CipherAdminReportsActivity, profile.getString("user_id"), true)
-      }
-    }
-    verifyCard.rowButton("إلغاء التوثيق") {
-      act {
-        val profile = CipherBackend.findProfileByUsername(
-          this@CipherAdminReportsActivity, verifyName.text.toString())
-          ?: throw IllegalStateException("مفيش مستخدم بالاسم ده")
-        CipherBackend.adminSetVerified(
-          this@CipherAdminReportsActivity, profile.getString("user_id"), false)
-      }
-    }
-
-    val announceCard = card(root)
-    announceCard.sectionTitle(t("إعلان","Announcement"))
-    announceCard.bodyText(t("ينشر رسالة لكل المستخدمين.","Post a message to all users."))
-    val announceText = announceCard.field("نص الإعلان")
-    announceCard.primaryButton("نشر الإعلان") {
-      val text = announceText.text.toString().trim()
-      if (text.isBlank()) { toast("اكتب نص الإعلان"); return@primaryButton }
-      lifecycleScope.launch {
-        runCatching { CipherBackend.announce(this@CipherAdminReportsActivity, text) }
-          .onSuccess { toast("اتنشر الإعلان ✅"); announceText.setText("") }
-          .onFailure { toast("خطأ: ${it.message}") }
-      }
-    }
-
-    val reportsCard = card(root)
-    reportsCard.sectionTitle(t("البلاغات","Reports"))
-    reportsCard.bodyText("البلاغات بتوصلك هنا. مفيش إشعار إيميل/بوش لسه، افتح الصفحة دي للمتابعة.")
-    val search = reportsCard.field(t("بحث في البلاغات","Search reports"))
-    search.addTextChangedListener(object : TextWatcher {
-      override fun afterTextChanged(e: Editable?) {
-        query = e?.toString()?.trim()?.lowercase().orEmpty(); render()
-      }
-      override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-      override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-    })
-    val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    reportsCard.addView(filters)
-    listOf(
-      "all" to "الكل", "open" to "مفتوح", "user" to "مستخدم",
-      "sticker_pack" to "ملصقات", "group" to "مجموعات"
-    ).forEach { (key, label) ->
-      filters.addView(Button(this).apply {
-        text = label; textSize = 12f; isAllCaps = false
-        setOnClickListener { filter = key; render() }
-      })
-    }
-    stateLabel = TextView(this).apply { setTextColor(muted()); setPadding(0, dp(10), 0, dp(4)) }
-    reportsCard.addView(stateLabel)
-    listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    reportsCard.addView(listLayout)
-    reportsCard.rowButton("تحديث البلاغات") { refresh() }
-    refresh()
-  }
-
-  private fun refresh() {
-    stateLabel.text = t("جاري تحميل البلاغات…","Loading reports…")
-    lifecycleScope.launch {
-      runCatching { CipherBackend.listReports(this@CipherAdminReportsActivity) }
-        .onSuccess { reports = it; render() }
-        .onFailure {
-          stateLabel.text = "حصل خطأ في التحميل: ${it.message}"
-          listLayout.removeAllViews()
-        }
-    }
-  }
-
-  private fun render() {
-    val all = reports ?: return
-    var open = 0; var users = 0; var packs = 0
-    for (i in 0 until all.length()) {
-      val r = all.getJSONObject(i)
-      if (r.optString("status") == "open") open++
-      if (r.optString("target_type") == "user") users++
-      if (r.optString("target_type") == "sticker_pack") packs++
-    }
-    statsLayout.removeAllViews()
-    statsLayout.bodyText(t("البلاغات: ${all.length()} • مفتوح: $open", "Reports: ${all.length()} • Open: $open"))
-    listLayout.removeAllViews()
-    var shown = 0
-    for (i in 0 until all.length()) {
-      val report = all.getJSONObject(i)
-      val type = report.optString("target_type")
-      val status = report.optString("status")
-      if (filter != "all" && filter != type && filter != status) continue
-      val hay = "$type $status ${report.optString("reason")} ${report.optString("target_id")}".lowercase()
-      if (query.isNotBlank() && !hay.contains(query)) continue
-      shown++
-      val item = card(listLayout)
-      item.bodyText(
-        (when (type) {
-          "user" -> "مستخدم"; "sticker_pack" -> "حزمة ملصقات"; "group" -> "مجموعة"; else -> type
-        }) + " • " + (when (status) {
-          "open" -> "مفتوح"; "dismissed" -> "تم التجاهل"; "actioned" -> "تم التصرف"; else -> status
-        }),
-        13f, if (status == "open") Color.rgb(178, 44, 44) else muted()
-      )
-      item.bodyText(report.optString("reason").ifBlank { "بدون سبب مكتوب" }, 15f, ink())
-      item.bodyText("الهدف: ${report.optString("target_id")}")
-      item.bodyText(report.optString("created_at"))
-      if (status == "open") {
-        item.rowButton("تجاهل البلاغ") {
-          act {
-            CipherBackend.adminSetReportStatus(
-              this@CipherAdminReportsActivity, report.getString("id"), "dismissed")
-          }
-        }
-        if (type == "user") item.rowButton("حظر المستخدم") {
-          act {
-            CipherBackend.adminSetBanned(
-              this@CipherAdminReportsActivity, report.getString("target_id"), true)
-            CipherBackend.adminSetReportStatus(
-              this@CipherAdminReportsActivity, report.getString("id"), "actioned")
-          }
-        }
-        if (type == "sticker_pack") item.rowButton("حذف حزمة الملصقات") {
-          act {
-            CipherBackend.adminRemoveStickerPack(
-              this@CipherAdminReportsActivity, report.getString("target_id"))
-            CipherBackend.adminSetReportStatus(
-              this@CipherAdminReportsActivity, report.getString("id"), "actioned")
-          }
-        }
-      }
-    }
-    stateLabel.text = when {
-      all.length() == 0 -> "مفيش بلاغات 🎉"
-      shown == 0 -> "مفيش نتائج مطابقة للبحث أو الفلتر."
-      else -> "عرض $shown من ${all.length()} بلاغ"
-    }
-  }
-
-  private fun act(block: suspend () -> Unit) {
-    lifecycleScope.launch {
-      runCatching { block() }
-        .onSuccess { toast("تم ✅"); refresh() }
-        .onFailure { toast("خطأ: ${it.message}") }
     }
   }
 }
 
+@Composable
+private fun CipherAdminScreen(onBack: () -> Unit) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val arabic = remember {
+    context.resources.configuration.locales[0].language == "ar"
+  }
+  fun t(ar: String, en: String) = if (arabic) ar else en
+
+  var allowed by remember { mutableStateOf<Boolean?>(null) }
+  var reports by remember { mutableStateOf<org.json.JSONArray?>(null) }
+  var stateText by remember { mutableStateOf("") }
+  var query by remember { mutableStateOf("") }
+  var verifyName by remember { mutableStateOf("") }
+  var announceText by remember { mutableStateOf("") }
+
+  fun toast(text: String) =
+    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+  fun refresh() {
+    stateText = t("جاري تحميل البلاغات…", "Loading reports…")
+    scope.launch {
+      runCatching { CipherBackend.listReports(context) }
+        .onSuccess { reports = it; stateText = "" }
+        .onFailure { stateText = t("حصل خطأ في التحميل", "Could not load reports") + ": ${it.message}" }
+    }
+  }
+
+  fun act(block: suspend () -> Unit) {
+    scope.launch {
+      runCatching { block() }
+        .onSuccess { toast(t("تم ✅", "Done ✅")); refresh() }
+        .onFailure { toast(t("خطأ", "Error") + ": ${it.message}") }
+    }
+  }
+
+  LaunchedEffect(Unit) {
+    val profile = runCatching { CipherBackend.myProfile(context) }.getOrNull()
+    allowed = profile?.optBoolean("is_official") == true
+    if (allowed == true) refresh()
+  }
+
+  Scaffolds.Settings(
+    title = t("إدارة Cipher", "Cipher admin"),
+    onNavigationClick = onBack,
+    navigationIcon = SignalIcons.ArrowStart.imageVector
+  ) { paddingValues ->
+    when (allowed) {
+      null -> Text(
+        text = t("جاري التحقق…", "Checking…"),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(paddingValues).padding(16.dp)
+      )
+      false -> Text(
+        text = t("القسم ده مش متاح لحسابك", "Not available for your account"),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(paddingValues).padding(16.dp)
+      )
+      true -> {
+        val all = reports
+        val openCount = if (all == null) 0 else (0 until all.length())
+          .count { all.getJSONObject(it).optString("status") == "open" }
+        val shown = if (all == null) emptyList() else (0 until all.length())
+          .map { all.getJSONObject(it) }
+          .filter { report ->
+            query.isBlank() ||
+              "${report.optString("target_type")} ${report.optString("status")} ${report.optString("reason")} ${report.optString("target_id")}"
+                .lowercase().contains(query.lowercase())
+          }
+
+        LazyColumn(
+          modifier = Modifier.fillMaxSize().padding(paddingValues)
+        ) {
+          item {
+            Rows.TextRow(
+              text = t("توثيق الحسابات", "Verify accounts"),
+              label = t(
+                "ابحث باسم المستخدم ووثّق الحساب أو ألغي توثيقه.",
+                "Search by username to verify or unverify an account."
+              )
+            )
+            ClearableTextField(
+              value = verifyName,
+              onValueChange = { verifyName = it },
+              hint = t("اسم المستخدم", "@username"),
+              clearContentDescription = t("مسح", "Clear"),
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Rows.TextRow(
+              text = t("توثيق الحساب", "Verify account"),
+              onClick = {
+                act {
+                  val profile = CipherBackend.findProfileByUsername(context, verifyName)
+                    ?: throw IllegalStateException(
+                      t("مفيش مستخدم بالاسم ده", "No user with that username"))
+                  CipherBackend.adminSetVerified(context, profile.getString("user_id"), true)
+                }
+              }
+            )
+            Rows.TextRow(
+              text = t("إلغاء التوثيق", "Remove verification"),
+              onClick = {
+                act {
+                  val profile = CipherBackend.findProfileByUsername(context, verifyName)
+                    ?: throw IllegalStateException(
+                      t("مفيش مستخدم بالاسم ده", "No user with that username"))
+                  CipherBackend.adminSetVerified(context, profile.getString("user_id"), false)
+                }
+              }
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+          }
+          item {
+            Rows.TextRow(
+              text = t("إعلان", "Announcement"),
+              label = t("ينشر رسالة لكل المستخدمين.", "Post a message to all users.")
+            )
+            ClearableTextField(
+              value = announceText,
+              onValueChange = { announceText = it },
+              hint = t("نص الإعلان", "Announcement text"),
+              clearContentDescription = t("مسح", "Clear"),
+              singleLine = false,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Buttons.LargePrimary(
+              onClick = {
+                val text = announceText.trim()
+                if (text.isBlank()) {
+                  toast(t("اكتب نص الإعلان", "Write the announcement first"))
+                } else {
+                  scope.launch {
+                    runCatching { CipherBackend.announce(context, text) }
+                      .onSuccess {
+                        toast(t("اتنشر الإعلان ✅", "Announcement posted ✅"))
+                        announceText = ""
+                      }
+                      .onFailure { toast(t("خطأ", "Error") + ": ${it.message}") }
+                  }
+                }
+              },
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+              Text(text = t("نشر الإعلان", "Post announcement"))
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+          }
+          item {
+            Rows.TextRow(
+              text = t("البلاغات", "Reports"),
+              label = if (all == null) stateText else t(
+                "البلاغات: ${all.length()} • مفتوح: $openCount",
+                "Reports: ${all.length()} • Open: $openCount"
+              )
+            )
+            ClearableTextField(
+              value = query,
+              onValueChange = { query = it },
+              hint = t("بحث في البلاغات", "Search reports"),
+              clearContentDescription = t("مسح البحث", "Clear search"),
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Rows.TextRow(
+              text = t("تحديث البلاغات", "Refresh reports"),
+              onClick = { refresh() }
+            )
+            if (stateText.isNotBlank() && all != null) {
+              Text(
+                text = stateText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+              )
+            }
+            if (all != null && shown.isEmpty()) {
+              Text(
+                text = if (all.length() == 0) t("مفيش بلاغات 🎉", "No reports 🎉")
+                       else t("مفيش نتائج مطابقة للبحث.", "No reports match your search."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+              )
+            }
+          }
+          items(shown, key = { it.optString("id") }) { report ->
+            val type = report.optString("target_type")
+            val status = report.optString("status")
+            Column {
+              Rows.TextRow(
+                text = when (type) {
+                  "user" -> t("مستخدم", "User")
+                  "sticker_pack" -> t("حزمة ملصقات", "Sticker pack")
+                  "group" -> t("مجموعة", "Group")
+                  else -> type
+                } + " • " + when (status) {
+                  "open" -> t("مفتوح", "Open")
+                  "dismissed" -> t("تم التجاهل", "Dismissed")
+                  "actioned" -> t("تم التصرف", "Actioned")
+                  else -> status
+                },
+                label = report.optString("reason").ifBlank {
+                  t("بدون سبب مكتوب", "No reason given")
+                } + "\n" + report.optString("target_id") + "\n" + report.optString("created_at")
+              )
+              if (status == "open") {
+                Rows.TextRow(
+                  text = t("تجاهل البلاغ", "Dismiss report"),
+                  onClick = {
+                    act {
+                      CipherBackend.adminSetReportStatus(
+                        context, report.getString("id"), "dismissed")
+                    }
+                  }
+                )
+                if (type == "user") {
+                  Rows.TextRow(
+                    text = t("حظر المستخدم", "Ban user"),
+                    onClick = {
+                      act {
+                        CipherBackend.adminSetBanned(
+                          context, report.getString("target_id"), true)
+                        CipherBackend.adminSetReportStatus(
+                          context, report.getString("id"), "actioned")
+                      }
+                    }
+                  )
+                }
+                if (type == "sticker_pack") {
+                  Rows.TextRow(
+                    text = t("حذف حزمة الملصقات", "Remove sticker pack"),
+                    onClick = {
+                      act {
+                        CipherBackend.adminRemoveStickerPack(
+                          context, report.getString("target_id"))
+                        CipherBackend.adminSetReportStatus(
+                          context, report.getString("id"), "actioned")
+                      }
+                    }
+                  )
+                }
+              }
+              HorizontalDivider()
+            }
+          }
+          item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
+      }
+    }
+  }
+}
