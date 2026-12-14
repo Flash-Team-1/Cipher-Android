@@ -1650,5 +1650,18 @@
 
         </provider>
 
+        <activity
+            android:name=".supabase.CipherAuthActivity"
+            android:exported="false"
+            android:theme="@style/Signal.DayNight.NoActionBar" />
+        <activity
+            android:name=".supabase.CipherHomeActivity"
+            android:exported="false"
+            android:theme="@style/Signal.DayNight.NoActionBar" />
+        <activity
+            android:name=".supabase.CipherChatActivity"
+            android:exported="false"
+            android:theme="@style/Signal.DayNight.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
