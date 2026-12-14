@@ -36,6 +36,11 @@ import org.thoughtcrime.securesms.database.MessageTypes
 import org.thoughtcrime.securesms.profiles.AvatarHelper
 import org.thoughtcrime.securesms.profiles.ProfileName
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.database.MessageType
+import org.thoughtcrime.securesms.database.model.StoryType
+import org.thoughtcrime.securesms.database.model.databaseprotos.StoryTextPost
+import org.thoughtcrime.securesms.mms.IncomingMessage
+import org.signal.core.models.recipients.RecipientId
 import java.io.ByteArrayInputStream
 import java.net.URLEncoder
 import java.security.SecureRandom
@@ -298,6 +303,13 @@ object CipherBackend {
         runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
       }
       runCatching { SignalDatabase.recipients.setUsername(selfId, profile.optString("username").ifBlank { null }) }
+      // Original Note to Self: ensure the self thread exists and is visible.
+      runCatching {
+        val selfThreadId = SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.self())
+        SignalDatabase.threads.unarchiveConversation(selfThreadId)
+      }
+      markVerified(context, selfId,
+        profile.optBoolean("is_official") || profile.optBoolean("is_verified"))
       Recipient.self().live().refresh()
     }
     backendPrefs(context).edit()
@@ -535,8 +547,11 @@ object CipherBackend {
             runCatching { SignalDatabase.recipients.setUsername(recipient.id, conv.peerUsername) }
           }
           if (conv.isOfficial) {
-            runCatching { SignalDatabase.recipients.setAbout(recipient.id, "Official chat", null) }
+            runCatching { SignalDatabase.recipients.setAbout(recipient.id, "@cipher", null) }
+            // Original verified rendering: official Cipher = release-notes recipient.
+            runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
           }
+          markVerified(context, recipient.id, conv.isOfficial || conv.isVerified)
           avatarPublicUrl(conv.avatarPath)?.let { url ->
             runCatching {
               val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
@@ -548,7 +563,7 @@ object CipherBackend {
             }
           }
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
-          val snippet = conv.lastSnippet ?: if (conv.isOfficial) "The only official chat from Cipher" else null
+          val snippet = conv.lastSnippet
           if (snippet != null) {
             SignalDatabase.threads.updateSnippet(
               threadId, snippet, null,
@@ -565,6 +580,7 @@ object CipherBackend {
             .putString("members_${conv.id}", conv.memberIds.joinToString(","))
             .putBoolean("readonly_${conv.id}", conv.readOnly)
             .putBoolean("official_${conv.id}", conv.isOfficial)
+            .putBoolean("verified_${conv.id}", conv.isVerified)
             .putString("peer_${conv.id}", conv.peerId)
             .putString("peer_username_${conv.id}", conv.peerUsername)
             .putString("avatar_${conv.id}", conv.avatarPath)
@@ -587,11 +603,173 @@ object CipherBackend {
         ArrayList(prefs.getString("members_$convId", "").orEmpty().split(",").filter { it.isNotBlank() }))
       .putExtra("read_only", prefs.getBoolean("readonly_$convId", false))
       .putExtra("is_official", prefs.getBoolean("official_$convId", false))
+      .putExtra("is_verified", prefs.getBoolean("verified_$convId", false))
       .putExtra("peer_id", prefs.getString("peer_$convId", null))
       .putExtra("peer_username", prefs.getString("peer_username_$convId", null))
       .putExtra("avatar_path", prefs.getString("avatar_$convId", null))
     context.startActivity(intent)
     return true
+  }
+
+
+  // ---- Original-UI wiring (NewConversation / CreateGroup / FindBy) ----
+
+  /** RecipientIds Cipher verified/official (drives original ic_official rendering). */
+  @JvmStatic
+  fun isVerifiedRecipient(context: Context, id: RecipientId): Boolean =
+    context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE)
+      .getBoolean(id.serialize(), false)
+
+  fun markVerified(context: Context, id: RecipientId, verified: Boolean) {
+    context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit()
+      .putBoolean(id.serialize(), verified).apply()
+    runCatching { Recipient.resolved(id).live().refresh() }
+  }
+
+  /** FindBy-username on Cipher Supabase; materializes a local recipient row. */
+  suspend fun resolveUsernameRecipient(context: Context, username: String): RecipientId? {
+    val profile = findProfileByUsername(context, username) ?: return null
+    if (profile.optBoolean("is_banned")) return null
+    val peerId = profile.getString("user_id")
+    if (peerId == client(context).session?.userId) return null
+    return withContext(Dispatchers.IO) {
+      val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
+      val name = profile.optString("display_name").ifBlank { profile.optString("username") }
+      SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(name, ""))
+      runCatching { SignalDatabase.recipients.setUsername(recipient.id, profile.optString("username")) }
+      val about = profile.optString("about")
+      if (about.isNotBlank()) runCatching { SignalDatabase.recipients.setAbout(recipient.id, about, null) }
+      if (profile.optBoolean("is_official")) {
+        runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
+      }
+      markVerified(context, recipient.id,
+        profile.optBoolean("is_official") || profile.optBoolean("is_verified"))
+      avatarPublicUrl(profile.optString("avatar_path"))?.let { url ->
+        runCatching {
+          val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+            if (r.isSuccessful) r.body?.bytes() else null
+          }
+          if (bytes != null && bytes.isNotEmpty()) {
+            AvatarHelper.setAvatar(context, recipient.id, ByteArrayInputStream(bytes))
+          }
+        }
+      }
+      recipient.id
+    }
+  }
+
+  /** Original NewConversation selection -> Cipher direct conversation. */
+  suspend fun openDirectForRecipient(context: Context, recipientId: RecipientId): Boolean {
+    val recipient = withContext(Dispatchers.IO) { Recipient.resolved(recipientId) }
+    val peerId = recipient.aci.orElse(null)?.toString() ?: return false
+    if (peerId == client(context).session?.userId) return false
+    val convId = directConversation(context, peerId)
+    val conv = listConversations(context).firstOrNull { it.id == convId } ?: return false
+    mirrorConversations(context, listOf(conv))
+    val threadId = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
+    }
+    return openMirroredChat(context, threadId)
+  }
+
+  data class CreatedGroup(val recipientId: RecipientId, val threadId: Long)
+
+  /** Original AddGroupDetails create -> Cipher Supabase group. */
+  suspend fun createCipherGroup(
+    context: Context, name: String?, memberRecipientIds: Set<RecipientId>
+  ): CreatedGroup {
+    val memberIds = withContext(Dispatchers.IO) {
+      memberRecipientIds.mapNotNull { Recipient.resolved(it).aci.orElse(null)?.toString() }
+    }
+    require(memberIds.isNotEmpty()) { "No Cipher members selected" }
+    val convId = createGroup(context, name?.trim().orEmpty().ifBlank { "Cipher" }, memberIds)
+    val conv = listConversations(context).first { it.id == convId }
+    mirrorConversations(context, listOf(conv))
+    return withContext(Dispatchers.IO) {
+      val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(convId))
+      CreatedGroup(recipient.id, SignalDatabase.threads.getOrCreateThreadIdFor(recipient))
+    }
+  }
+
+
+  // ---- Stories (original Stories UI, Cipher Supabase backend) ----
+
+  /** Publish a text story created in the original story composer. */
+  suspend fun postTextStory(context: Context, bodyProtoBase64: String) {
+    val uid = client(context).session?.userId ?: return
+    val row = JSONObject()
+      .put("author_id", uid)
+      .put("kind", "text")
+      .put("body", bodyProtoBase64)
+    rest(context, "POST", "/rest/v1/cipher_stories", row.toString(), "return=minimal")
+  }
+
+  @JvmStatic
+  fun postTextStoryAsync(context: Context, bodyProtoBase64: String, onDone: (Boolean) -> Unit) {
+    Thread {
+      val ok = runCatching {
+        runBlocking { postTextStory(context.applicationContext, bodyProtoBase64) }
+      }.isSuccess
+      onDone(ok)
+    }.start()
+  }
+
+  @JvmStatic
+  fun syncStoriesAsync(context: Context) {
+    Thread { runCatching { runBlocking { syncStories(context.applicationContext) } } }.start()
+  }
+
+  /** Pull unexpired Cipher stories into the local DB so the original
+   *  Stories landing/viewer render them. Text stories today; media rows
+   *  are stored server-side for the media adapter. */
+  suspend fun syncStories(context: Context) {
+    val uid = client(context).session?.userId ?: return
+    val rows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at" +
+        "&expires_at=gt.now()&order=created_at.desc&limit=200", null))
+    if (rows.length() == 0) return
+    val seen = context.getSharedPreferences("cipher_stories_seen", Context.MODE_PRIVATE)
+    val editor = seen.edit()
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      val storyId = row.getString("id")
+      val authorId = row.getString("author_id")
+      if (authorId == uid || seen.getBoolean(storyId, false)) continue
+      if (row.optString("kind") != "text") continue
+      val body = row.optString("body")
+      if (body.isBlank()) continue
+      // Validate the original StoryTextPost proto before inserting.
+      runCatching { StoryTextPost.ADAPTER.decode(Base64.decode(body, Base64.NO_WRAP)) }
+        .getOrNull() ?: continue
+      val sentAt = runCatching {
+        java.time.Instant.parse(row.getString("created_at")).toEpochMilli()
+      }.getOrDefault(System.currentTimeMillis())
+      withContext(Dispatchers.IO) {
+        val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId))
+        val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)
+        SignalDatabase.messages.insertMessageInbox(
+          IncomingMessage(
+            type = MessageType.NORMAL,
+            from = author.id,
+            sentTimeMillis = sentAt,
+            serverTimeMillis = sentAt,
+            receivedTimeMillis = System.currentTimeMillis(),
+            body = body,
+            storyType = StoryType.TEXT_STORY_WITH_REPLIES,
+            serverGuid = storyId
+          ),
+          candidateThreadId = threadId
+        )
+      }
+      editor.putBoolean(storyId, true)
+      // Record the view server-side (viewers list for the author).
+      runCatching {
+        rest(context, "POST", "/rest/v1/cipher_story_views",
+          JSONObject().put("story_id", storyId).put("viewer_id", uid).toString(),
+          "resolution=ignore-duplicates,return=minimal")
+      }
+    }
+    editor.apply()
   }
 
   private val nameCache = mutableMapOf<String, String>()

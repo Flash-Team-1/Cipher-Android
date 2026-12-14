@@ -156,7 +156,7 @@ fun AppSettingsScreen(
           }
         }
 
-        if (!state.showCipher) item {
+        item {
           Rows.TextRow(
             text = stringResource(R.string.AccountSettingsFragment__account),
             icon = SignalIcons.PersonCircle.painter,
@@ -181,7 +181,7 @@ fun AppSettingsScreen(
           }
         }
 
-        if (!state.showCipher) item {
+        item {
           Rows.TextRow(
             text = {
               Text(
@@ -275,7 +275,7 @@ fun AppSettingsScreen(
           )
         }
 
-        if (!state.showCipher) item {
+        item {
           Rows.TextRow(
             icon = SignalIcons.Backup.imageVector,
             text = stringResource(R.string.AppSettingsScreen__backups),
@@ -330,7 +330,7 @@ fun AppSettingsScreen(
           Dividers.Default()
         }
 
-        if (!state.showCipher) item {
+        item {
           Rows.TextRow(
             text = stringResource(R.string.preferences__help),
             icon = SignalIcons.Help.painter,
@@ -341,7 +341,7 @@ fun AppSettingsScreen(
           )
         }
 
-        if (!state.showCipher) item {
+        item {
           Rows.TextRow(
             text = stringResource(R.string.AppSettingsFragment__invite_your_friends),
             icon = SignalIcons.Invite.painter,
@@ -352,35 +352,12 @@ fun AppSettingsScreen(
           )
         }
 
-        if (state.showCipher) {
+        if (state.showCipherAdmin) {
           item {
             Rows.TextRow(
-              text = "Cipher chats • محادثات Cipher",
-              icon = SignalIcons.Edit.painter,
-              onClick = { onEvent(AppSettingsEvent.CipherChatsClicked) }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = "My stickers • ملصقاتي",
-              icon = SignalIcons.Invite.painter,
-              onClick = { onEvent(AppSettingsEvent.CipherStickersClicked) }
-            )
-          }
-          if (state.showCipherAdmin) {
-            item {
-              Rows.TextRow(
-                text = "Admin • قسم الإدارة",
-                icon = SignalIcons.Key.painter,
-                onClick = { onEvent(AppSettingsEvent.CipherAdminClicked) }
-              )
-            }
-          }
-          item {
-            Rows.TextRow(
-              text = "Log out • تسجيل الخروج",
-              icon = SignalIcons.Help.painter,
-              onClick = { onEvent(AppSettingsEvent.CipherLogoutClicked) }
+              text = stringResource(R.string.cipher_admin),
+              icon = SignalIcons.Key.painter,
+              onClick = { onEvent(AppSettingsEvent.CipherAdminClicked) }
             )
           }
         }
@@ -566,10 +543,11 @@ private fun ProfileRow(
       }
 
       if (profile.isOfficial || profile.isVerified) {
-        Text(
-          text = if (profile.isOfficial) "✓ Official • رسمي" else "✓ Verified • موثق",
-          color = colorResource(CoreUiR.color.signal_accent_primary),
-          style = MaterialTheme.typography.labelLarge
+        Icon(
+          painter = painterResource(R.drawable.ic_official_20),
+          contentDescription = null,
+          tint = Color.Unspecified,
+          modifier = Modifier.size(20.dp)
         )
       }
 

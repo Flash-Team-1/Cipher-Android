@@ -57,8 +57,6 @@ import org.thoughtcrime.securesms.recipients.ui.RecipientLookupFailureMessage
 import org.thoughtcrime.securesms.recipients.ui.RecipientPicker
 import org.thoughtcrime.securesms.recipients.ui.RecipientPickerCallbacks
 import org.thoughtcrime.securesms.recipients.ui.RecipientSelection
-import org.thoughtcrime.securesms.supabase.CipherComposeActivity
-import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 import org.thoughtcrime.securesms.recipients.ui.findby.FindByActivity
 import org.thoughtcrime.securesms.recipients.ui.findby.FindByMode
 import java.text.NumberFormat
@@ -76,12 +74,6 @@ class CreateGroupActivity : PassphraseRequiredActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
-    if (CipherSupabaseClient(this).isSignedIn) {
-      startActivity(Intent(this, CipherComposeActivity::class.java).putExtra("mode", "group"))
-      finish()
-      return
-    }
-
     val navigateBack = onBackPressedDispatcher::onBackPressed
 
     setContent {

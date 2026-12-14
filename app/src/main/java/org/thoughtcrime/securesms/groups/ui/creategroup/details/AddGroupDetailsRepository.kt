@@ -23,6 +23,8 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.groups.GroupManager
 import org.thoughtcrime.securesms.profiles.AvatarHelper
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 import java.io.IOException
 import java.util.concurrent.ExecutionException
 
@@ -73,6 +75,15 @@ class AddGroupDetailsRepository(
     disappearingMessagesTimer: Int
   ): GroupCreateResult = withContext(SignalDispatchers.IO) {
     try {
+      if (CipherSupabaseClient(context).isSignedIn) {
+        val created = CipherBackend.createCipherGroup(context, name, members)
+        return@withContext GroupCreateResult.Success(
+          groupId = created.recipientId,
+          threadId = created.threadId,
+          invitedMembers = emptyList()
+        )
+      }
+
       val result = GroupManager.createGroup(context, members, avatar, name, disappearingMessagesTimer)
 
       GroupCreateResult.Success(

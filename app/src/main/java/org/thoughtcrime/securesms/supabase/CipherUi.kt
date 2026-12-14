@@ -50,6 +50,11 @@ private val SIGNAL_BLUE = Color.rgb(44, 107, 237)
 private val VERIFIED_BLUE = Color.rgb(30, 155, 240)
 private val OFFICIAL_TEAL = Color.rgb(16, 122, 96)
 
+private fun Context.isArabic(): Boolean =
+  resources.configuration.locales[0].language == "ar"
+
+private fun Context.t(ar: String, en: String): String = if (isArabic()) ar else en
+
 private fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
 private fun Context.themeColor(attr: Int, fallback: Int): Int {
@@ -174,11 +179,9 @@ private fun PassphraseRequiredActivity.toolbar(
     maxLines = 1
   })
   if (badge != null) {
-    titleRow.addView(TextView(this).apply {
-      text = "✓"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-      setTypeface(typeface, Typeface.BOLD)
-      background = circle(VERIFIED_BLUE)
-      layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(6) }
+    titleRow.addView(ImageView(this).apply {
+      setImageResource(org.thoughtcrime.securesms.R.drawable.ic_official_24)
+      layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(6) }
       contentDescription = badge
     })
   }
@@ -337,7 +340,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       setTypeface(typeface, Typeface.BOLD)
     })
     root.addView(TextView(this).apply {
-      text = "Welcome to Cipher • مراسلة مشفرة من Flash Team\nسجل بالإيميل وكلمة السر — من غير رقم موبايل ولا رسائل SMS."
+      text = t("مرحبًا بك في Cipher\nمراسلة مشفرة من Flash Team. سجل بالإيميل وكلمة السر — من غير رقم موبايل ولا رسائل SMS.", "Welcome to Cipher\nEncrypted messaging by Flash Team. Sign in with email and password — no phone number or SMS.")
       textSize = 14f; gravity = Gravity.CENTER; setTextColor(muted())
       setPadding(0, dp(10), 0, dp(20))
     })
@@ -360,13 +363,13 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       status.visibility = if (msg.isNullOrBlank()) View.GONE else View.VISIBLE
     }
 
-    val name = root.field("الاسم الظاهر • Profile name")
-    val username = root.field("اسم المستخدم • Username (a-z, 0-9, _)")
-    val email = root.field("الإيميل • Email", email = true)
-    val password = root.field("كلمة السر • Password", password = true)
-    val primary = root.primaryButton("تسجيل الدخول • Log in") {}
+    val name = root.field(t("الاسم الظاهر","Profile name"))
+    val username = root.field(t("اسم المستخدم (a-z, 0-9, _)","Username (a-z, 0-9, _)"))
+    val email = root.field(t("الإيميل","Email"), email = true)
+    val password = root.field(t("كلمة السر","Password"), password = true)
+    val primary = root.primaryButton(t("تسجيل الدخول","Log in")) {}
     val forgot = TextView(this).apply {
-      text = "نسيت كلمة السر؟ • Forgot password?"
+      text = t("نسيت كلمة السر؟","Forgot password?")
       textSize = 14f; gravity = Gravity.CENTER; setTextColor(SIGNAL_BLUE)
       setPadding(0, dp(10), 0, dp(4))
     }
@@ -389,11 +392,11 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       username.visibility = if (registerMode) View.VISIBLE else View.GONE
       forgot.visibility = if (registerMode) View.GONE else View.VISIBLE
       primary.text = if (busy) "جاري التحميل… Loading"
-        else if (registerMode) "إنشاء حساب • Create account" else "تسجيل الدخول • Log in"
+        else if (registerMode) t("إنشاء حساب","Create account") else t("تسجيل الدخول","Log in")
       primary.isEnabled = !busy
       primary.alpha = if (busy) 0.55f else 1f
-      toggle.text = if (registerMode) "عندك حساب؟ سجل دخولك • Already have an account? Log in"
-        else "جديد على Cipher؟ إنشاء حساب • New to Cipher? Create account"
+      toggle.text = if (registerMode) t("عندك حساب؟ سجل دخولك","Already have an account? Log in")
+        else t("جديد على Cipher؟ إنشاء حساب","New to Cipher? Create account")
     }
     toggle.setOnClickListener { if (!busy) { registerMode = !registerMode; showStatus(null); render() } }
     render()
@@ -455,7 +458,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       val user = username.text.toString().trim().lowercase().removePrefix("@")
       when {
         !android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches() -> {
-          showStatus("اكتب إيميل صحيح • Enter a valid email"); return@setOnClickListener
+          showStatus(t("اكتب إيميل صحيح","Enter a valid email")); return@setOnClickListener
         }
         pass.length < 6 -> {
           showStatus("كلمة السر لازم تكون ٦ حروف على الأقل"); return@setOnClickListener
@@ -503,7 +506,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     container: LinearLayout, showStatus: (String?, Boolean) -> Unit
   ) {
     container.removeAllViews()
-    container.primaryButton("حاول تاني • Retry") {
+    container.primaryButton(t("حاول تاني","Retry")) {
       container.removeAllViews()
       showStatus("جاري تجهيز حسابك…", false)
       lifecycleScope.launch {
@@ -515,7 +518,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
           }
       }
     }
-    container.rowButton("تسجيل الخروج • Sign out") {
+    container.rowButton(t("تسجيل الخروج","Sign out")) {
       lifecycleScope.launch {
         runCatching { CipherBackend.logout(this@CipherAuthActivity) }
         recreate()
@@ -529,215 +532,6 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
     )
     finish()
-  }
-}
-
-/** New Cipher chat (by username search) or new group — separate entry points
- *  from the real compose / create-group flows. */
-class CipherComposeActivity : PassphraseRequiredActivity() {
-  private var busy = false
-
-  override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
-    super.onCreate(savedInstanceState, ready)
-    val groupMode = intent.getStringExtra("mode") == "group"
-    val (_, root) = page(
-      toolbar(if (groupMode) "مجموعة جديدة • New group" else "محادثة جديدة • New chat")
-    )
-
-    if (!groupMode) {
-      root.bodyText("ابحث باسم مستخدم Cipher وابدأ محادثة مشفرة.")
-      val username = root.field("اسم المستخدم • @username")
-      val resultBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-      lateinit var searchButton: Button
-      searchButton = root.primaryButton("بحث • Search") {
-        if (busy) return@primaryButton
-        val query = username.text.toString().trim().lowercase().removePrefix("@")
-        if (!CipherBackend.isValidUsername(query)) {
-          toast("اسم مستخدم غير صالح"); return@primaryButton
-        }
-        busy = true; searchButton.isEnabled = false
-        resultBox.removeAllViews()
-        resultBox.bodyText("جاري البحث…")
-        lifecycleScope.launch {
-          runCatching { CipherBackend.findProfileByUsername(this@CipherComposeActivity, query) }
-            .onSuccess { profile ->
-              busy = false; searchButton.isEnabled = true
-              resultBox.removeAllViews()
-              if (profile == null) {
-                resultBox.bodyText("مفيش مستخدم بالاسم ده على Cipher.")
-                return@onSuccess
-              }
-              val myId = CipherBackend.client(this@CipherComposeActivity).session?.userId
-              when {
-                profile.optString("user_id") == myId ->
-                  resultBox.bodyText("ده حسابك انت 🙂")
-                profile.optBoolean("is_banned") ->
-                  resultBox.bodyText("الحساب ده محظور من إدارة Cipher.")
-                else -> {
-                  val display = profile.optString("display_name")
-                    .ifBlank { profile.optString("username") }
-                  val row = LinearLayout(this@CipherComposeActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(12), 0, dp(12))
-                  }
-                  row.addView(avatarView(display, profile.optString("avatar_path"), 48,
-                    profile.optBoolean("is_official")))
-                  val texts = LinearLayout(this@CipherComposeActivity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(14), 0, 0, 0)
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-                  texts.addView(TextView(this@CipherComposeActivity).apply {
-                    text = display + when {
-                      profile.optBoolean("is_official") -> "  ✓ رسمي"
-                      profile.optBoolean("is_verified") -> "  ✓ موثق"
-                      else -> ""
-                    }
-                    textSize = 17f; setTextColor(ink()); setTypeface(typeface, Typeface.BOLD)
-                  })
-                  texts.addView(TextView(this@CipherComposeActivity).apply {
-                    text = "@${profile.optString("username")}"
-                    textSize = 14f; setTextColor(muted())
-                  })
-                  row.addView(texts)
-                  resultBox.addView(row)
-                  resultBox.primaryButton("بدء محادثة • Start chat") {
-                    if (busy) return@primaryButton
-                    busy = true
-                    lifecycleScope.launch {
-                      runCatching {
-                        val cid = CipherBackend.directConversation(
-                          this@CipherComposeActivity, profile.getString("user_id"))
-                        CipherBackend.listConversations(this@CipherComposeActivity)
-                          .first { it.id == cid }
-                      }.onSuccess { conv ->
-                        CipherBackend.mirrorConversations(this@CipherComposeActivity, listOf(conv))
-                        openChat(conv); finish()
-                      }.onFailure { busy = false; toast("خطأ: ${it.message}") }
-                    }
-                  }
-                }
-              }
-            }
-            .onFailure {
-              busy = false; searchButton.isEnabled = true
-              resultBox.removeAllViews()
-              resultBox.bodyText("خطأ في البحث: ${it.message}")
-            }
-        }
-      }
-      root.addView(resultBox)
-      root.rowButton("إنشاء مجموعة • New group", "محادثة جماعية مشفرة") {
-        startActivity(Intent(this, CipherComposeActivity::class.java).putExtra("mode", "group"))
-      }
-    } else {
-      // Group form first, as in the original create-group flow.
-      root.bodyText("سمّي المجموعة واكتب أسماء مستخدمي الأعضاء مفصولة بفاصلة.")
-      val groupTitle = root.field("اسم المجموعة • Group name")
-      val members = root.field("الأعضاء • @user1, @user2")
-      lateinit var createButton: Button
-      createButton = root.primaryButton("إنشاء مجموعة • Create group") {
-        if (busy) return@primaryButton
-        val names = members.text.toString().split(",")
-          .map { it.trim().lowercase().removePrefix("@") }.filter { it.isNotEmpty() }
-        if (names.isEmpty()) { toast("اكتب عضو واحد على الأقل"); return@primaryButton }
-        if (names.any { !CipherBackend.isValidUsername(it) }) {
-          toast("فيه اسم مستخدم غير صالح"); return@primaryButton
-        }
-        busy = true; createButton.isEnabled = false
-        lifecycleScope.launch {
-          runCatching {
-            val myId = CipherBackend.client(this@CipherComposeActivity).session?.userId
-            val ids = names.map { name ->
-              val profile = CipherBackend.findProfileByUsername(this@CipherComposeActivity, name)
-                ?: throw IllegalStateException("مفيش مستخدم: @$name")
-              if (profile.optBoolean("is_banned")) throw IllegalStateException("@$name محظور")
-              if (profile.optString("user_id") == myId) throw IllegalStateException("انت عضو تلقائيًا")
-              profile.getString("user_id")
-            }
-            val cid = CipherBackend.createGroup(
-              this@CipherComposeActivity,
-              groupTitle.text.toString().trim().ifBlank { "مجموعة Cipher" }, ids
-            )
-            CipherBackend.listConversations(this@CipherComposeActivity).first { it.id == cid }
-          }.onSuccess { conv ->
-            CipherBackend.mirrorConversations(this@CipherComposeActivity, listOf(conv))
-            openChat(conv); finish()
-          }.onFailure {
-            busy = false; createButton.isEnabled = true
-            toast("خطأ: ${it.message}")
-          }
-        }
-      }
-      root.rowButton("محادثة فردية • New chat", "ابحث باسم مستخدم") {
-        startActivity(Intent(this, CipherComposeActivity::class.java).putExtra("mode", "direct"))
-      }
-    }
-    root.rowButton("محادثاتي على Cipher • My Cipher chats") {
-      startActivity(Intent(this, CipherChatsActivity::class.java))
-    }
-  }
-}
-
-/** Existing Cipher (Supabase) conversations, Signal list-row style.
- *  The same chats are mirrored into the real ConversationList. */
-class CipherChatsActivity : PassphraseRequiredActivity() {
-  override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
-    super.onCreate(savedInstanceState, ready)
-    val (_, root) = page(toolbar("Cipher"))
-    val state = TextView(this).apply { textSize = 15f; setTextColor(muted()); text = "جاري التحميل…" }
-    root.addView(state)
-    val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    root.addView(list)
-    fun load() {
-      lifecycleScope.launch {
-        runCatching { CipherBackend.listConversations(this@CipherChatsActivity) }
-          .onSuccess { convs ->
-            CipherBackend.mirrorConversations(this@CipherChatsActivity, convs)
-            state.text = if (convs.isEmpty()) "لسه مفيش محادثات على Cipher. ابدأ محادثة من زر المحادثة الجديدة." else ""
-            list.removeAllViews()
-            for (conv in convs) {
-              val row = LinearLayout(this@CipherChatsActivity).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(10), 0, dp(10)); isClickable = true
-                setOnClickListener { openChat(conv) }
-              }
-              row.addView(avatarView(conv.title, conv.avatarPath, 52, conv.isOfficial))
-              val texts = LinearLayout(this@CipherChatsActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), 0, dp(8), 0)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-              }
-              texts.addView(TextView(this@CipherChatsActivity).apply {
-                text = conv.title + when {
-                  conv.isOfficial -> "  ✓"
-                  conv.isVerified -> "  ✓"
-                  else -> ""
-                }
-                textSize = 17f; setTextColor(ink()); setTypeface(typeface, Typeface.BOLD)
-                maxLines = 1
-              })
-              texts.addView(TextView(this@CipherChatsActivity).apply {
-                text = conv.lastSnippet ?: if (conv.isOfficial) "Official chat" else ""
-                textSize = 14f; setTextColor(muted()); maxLines = 1
-              })
-              row.addView(texts)
-              if (conv.unread > 0) {
-                row.addView(TextView(this@CipherChatsActivity).apply {
-                  text = conv.unread.toString(); textSize = 12f; gravity = Gravity.CENTER
-                  setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD)
-                  background = rounded(SIGNAL_BLUE, 999)
-                  setPadding(dp(8), dp(2), dp(8), dp(2))
-                })
-              }
-              list.addView(row)
-            }
-          }
-          .onFailure { state.text = "خطأ: ${it.message}" }
-      }
-    }
-    load()
-    root.rowButton("تحديث • Refresh") { state.text = "جاري التحميل…"; load() }
   }
 }
 
@@ -773,7 +567,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
       orientation = LinearLayout.VERTICAL; setBackgroundColor(bg())
     }
     val subtitle = when {
-      conversation.isOfficial -> "Official chat"
+      conversation.isOfficial -> conversation.peerUsername?.let { "@$it" }
       conversation.kind == "group" -> "${conversation.memberIds.size} members"
       conversation.peerUsername != null -> "@${conversation.peerUsername}"
       else -> null
@@ -782,11 +576,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
       toolbar(
         title = conversation.title,
         subtitle = subtitle,
-        badge = when {
-          conversation.isOfficial -> "Official"
-          conversation.isVerified -> "Verified"
-          else -> null
-        },
+        badge = if (conversation.isOfficial || conversation.isVerified) "verified" else null,
         avatarName = conversation.title,
         avatarPath = conversation.avatarPath,
         official = conversation.isOfficial,
@@ -818,7 +608,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
         setPadding(dp(20), dp(10), dp(20), dp(18))
       }
       pillWrap.addView(TextView(this).apply {
-        text = "The only official chat from Cipher"
+        text = ""
         textSize = 14f; gravity = Gravity.CENTER; setTextColor(ink())
         background = rounded(surface(), 999)
         setPadding(dp(20), dp(12), dp(20), dp(12))
@@ -892,20 +682,20 @@ class CipherChatActivity : PassphraseRequiredActivity() {
   }
 
   private fun showMenu() {
-    val items = mutableListOf("تفاصيل المحادثة • Details", "بحث • Search", "إبلاغ • Report")
-    if (!conversation.readOnly) items.add(1, "ملصقات • Stickers")
+    val items = mutableListOf(t("تفاصيل المحادثة","Details"), t("بحث","Search"), t("إبلاغ","Report"))
+    if (!conversation.readOnly) items.add(1, t("ملصقات","Stickers"))
     AlertDialog.Builder(this)
       .setItems(items.toTypedArray()) { _, which ->
         when (items[which]) {
-          "تفاصيل المحادثة • Details" -> openProfileDetails()
-          "ملصقات • Stickers" -> {
+          t("تفاصيل المحادثة","Details") -> openProfileDetails()
+          t("ملصقات","Stickers") -> {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(this, CipherStickersActivity::class.java), 43)
           }
-          "بحث • Search" -> {
+          t("بحث","Search") -> {
             val field = EditText(this).apply { hint = "ابحث في المحادثة" }
             AlertDialog.Builder(this)
-              .setTitle("بحث • Search")
+              .setTitle(t("بحث","Search"))
               .setView(field)
               .setPositiveButton("بحث") { _, _ ->
                 searchQuery = field.text.toString().trim()
@@ -914,7 +704,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
               .setNegativeButton("إلغاء") { _, _ -> searchQuery = ""; lastHash = 0; refresh() }
               .show()
           }
-          "إبلاغ • Report" -> lifecycleScope.launch {
+          t("إبلاغ","Report") -> lifecycleScope.launch {
             runCatching {
               val type = if (conversation.kind == "group") "group" else "user"
               val target = if (conversation.kind == "group") conversation.id
@@ -986,7 +776,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
           messagesLayout.removeAllViews()
           if (messages.isEmpty()) {
             messagesLayout.bodyText(
-              if (conversation.isOfficial) "إعلانات Cipher الرسمية هتظهر هنا."
+              if (conversation.isOfficial) t("الرسائل هتظهر هنا.","Messages will appear here.")
               else "ابدأ المحادثة — الرسائل مشفرة من الطرف للطرف."
             )
           }
@@ -1014,7 +804,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
               }
               head.addView(avatarView("Cipher", conversation.avatarPath, 36, official = true))
               head.addView(TextView(this@CipherChatActivity).apply {
-                text = "  Cipher  ✓"; textSize = 16f; setTextColor(ink())
+                text = "  Cipher"; textSize = 16f; setTextColor(ink())
                 setTypeface(typeface, Typeface.BOLD)
               })
               card.addView(head)
@@ -1135,14 +925,12 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
       text = title; textSize = 26f; setTextColor(ink()); setTypeface(typeface, Typeface.BOLD)
     })
     if (official || verified) {
-      nameRow.addView(TextView(this).apply {
-        text = "✓"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-        setTypeface(typeface, Typeface.BOLD)
-        background = circle(VERIFIED_BLUE)
-        layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+      nameRow.addView(ImageView(this).apply {
+        setImageResource(org.thoughtcrime.securesms.R.drawable.ic_official_28)
+        layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
           marginStart = dp(8); gravity = Gravity.CENTER_VERTICAL
         }
-        contentDescription = if (official) "Official" else "Verified"
+        contentDescription = null
       })
     }
     root.addView(nameRow)
@@ -1165,8 +953,7 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
           AlertDialog.Builder(this@CipherOfficialProfileActivity)
             .setTitle("Cipher")
             .setMessage(
-              "الحساب الرسمي الوحيد لـ Cipher من Flash Team.\n" +
-                "The only official Cipher account by Flash Team.\n" +
+              t("حساب Cipher من Flash Team.\n","Cipher by Flash Team.\n") +
                 "Copyright © Flash Team"
             )
             .setPositiveButton("تمام", null)
@@ -1215,26 +1002,21 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
     root.addView(rows)
     if (official) {
       rows.rowButton(
-        "Official-only chat",
-        "دي المحادثة الرسمية الوحيدة من Cipher — للقراءة بس، مش هتقدر ترد عليها."
-      ) { finish() }
-      rows.rowButton(
-        "News & release notes",
-        "أخبار Cipher وملاحظات الإصدارات بتوصلك في المحادثة الرسمية."
+        t("الأخبار وملاحظات الإصدارات","News & release notes"),
+        t("أخبار Cipher وملاحظات الإصدارات بتوصلك هنا.","Cipher news and release notes arrive here.")
       ) { finish() }
     }
-    rows.rowButton("Sounds & notifications", "أصوات وإشعارات المحادثة دي") {
+    rows.rowButton(t("الأصوات والإشعارات","Sounds & notifications"), t("أصوات وإشعارات المحادثة دي","Sounds and notifications for this chat")) {
       val now = !mutedPrefs.getBoolean(conversationId, false)
       mutedPrefs.edit().putBoolean(conversationId, now).apply()
       toast(if (now) "الإشعارات اتكتمت" else "الإشعارات شغالة")
       recreate()
     }
-    rows.rowButton("Help / Support center", "مساعدة ودعم Cipher من Flash Team") {
+    rows.rowButton(t("المساعدة","Help"), t("مساعدة ودعم Cipher من Flash Team","Cipher help and support by Flash Team")) {
       AlertDialog.Builder(this)
         .setTitle("Cipher Help")
         .setMessage(
-          "للمساعدة: راجع المحادثة الرسمية @cipher لأخبار Cipher، " +
-            "أو بلّغ عن أي محادثة من قائمتها وهيوصل البلاغ لإدارة Cipher.\n\n" +
+          t("للمساعدة راجع @cipher، أو بلّغ عن أي محادثة من قائمتها.\n\n","For help check @cipher, or report any chat from its menu.\n\n") +
             "Cipher by Flash Team • Copyright © Flash Team"
         )
         .setPositiveButton("تمام", null)
@@ -1266,7 +1048,7 @@ class CipherStickersActivity : PassphraseRequiredActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
-    val (_, root) = page(toolbar("ملصقات Cipher • Stickers"))
+    val (_, root) = page(toolbar(t("ملصقات Cipher","Cipher stickers")))
     root.bodyText(
       if (manageMode) "اعمل حزمة ملصقاتك زي واتساب: سمّيها، اختار صور، وانشرها. أو ثبّت حزم غيرك."
       else "اختار حزمة واضغط ملصق عشان تبعته في المحادثة."
@@ -1426,31 +1208,31 @@ class CipherAdminReportsActivity : PassphraseRequiredActivity() {
   private var filter: String = "all"
   private var query: String = ""
 
+  /** Native settings-style section: plain rows, no cards/dashboard. */
   private fun card(parent: LinearLayout): LinearLayout {
-    val card = LinearLayout(this).apply {
+    val section = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(dp(18), dp(16), dp(18), dp(16))
-      background = rounded(surface(), 18)
+      setPadding(0, dp(8), 0, dp(8))
       layoutParams = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply { topMargin = dp(14) }
+      ).apply { topMargin = dp(16) }
     }
-    parent.addView(card)
-    return card
+    parent.addView(section)
+    return section
   }
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
-    val (_, root) = page(toolbar("إدارة Cipher • Admin"))
+    val (_, root) = page(toolbar(t("إدارة Cipher","Cipher admin")))
     val gate = TextView(this).apply {
-      text = "جاري التحقق من الحساب الرسمي…"; textSize = 15f; setTextColor(muted())
+      text = t("جاري التحقق…","Checking…"); textSize = 15f; setTextColor(muted())
     }
     root.addView(gate)
     lifecycleScope.launch {
       val profile = runCatching { CipherBackend.myProfile(this@CipherAdminReportsActivity) }
         .getOrNull()
       if (profile?.optBoolean("is_official") != true) {
-        toast("قسم الإدارة للحساب الرسمي @cipher بس")
+        toast(t("القسم ده مش متاح لحسابك","Not available for your account"))
         finish()
         return@launch
       }
@@ -1460,18 +1242,14 @@ class CipherAdminReportsActivity : PassphraseRequiredActivity() {
   }
 
   private fun buildDashboard(root: LinearLayout) {
-    val badgeCard = card(root)
-    badgeCard.sectionTitle("الحساب الرسمي ✓ رسمي")
-    badgeCard.bodyText("علامة «رسمي» خاصة بـ Cipher نفسه، ومختلفة عن علامة «موثق» اللي بتديها للحسابات من هنا.")
-
-    statsLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    statsLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     root.addView(statsLayout)
 
     val verifyCard = card(root)
-    verifyCard.sectionTitle("توثيق الحسابات ✓")
+    verifyCard.sectionTitle(t("توثيق الحسابات","Verify accounts"))
     verifyCard.bodyText("ابحث باسم المستخدم ووثّق الحساب أو ألغي توثيقه.")
-    val verifyName = verifyCard.field("اسم المستخدم • @username")
-    verifyCard.primaryButton("توثيق الحساب ✓ موثق") {
+    val verifyName = verifyCard.field(t("اسم المستخدم","@username"))
+    verifyCard.primaryButton(t("توثيق الحساب","Verify account")) {
       act {
         val profile = CipherBackend.findProfileByUsername(
           this@CipherAdminReportsActivity, verifyName.text.toString())
@@ -1491,8 +1269,8 @@ class CipherAdminReportsActivity : PassphraseRequiredActivity() {
     }
 
     val announceCard = card(root)
-    announceCard.sectionTitle("إعلان رسمي 📣")
-    announceCard.bodyText("ينشر رسالة رسمية لكل المستخدمين في المحادثة الرسمية.")
+    announceCard.sectionTitle(t("إعلان","Announcement"))
+    announceCard.bodyText(t("ينشر رسالة لكل المستخدمين.","Post a message to all users."))
     val announceText = announceCard.field("نص الإعلان")
     announceCard.primaryButton("نشر الإعلان") {
       val text = announceText.text.toString().trim()
@@ -1505,9 +1283,9 @@ class CipherAdminReportsActivity : PassphraseRequiredActivity() {
     }
 
     val reportsCard = card(root)
-    reportsCard.sectionTitle("بلاغات الإدارة 🚨")
+    reportsCard.sectionTitle(t("البلاغات","Reports"))
     reportsCard.bodyText("البلاغات بتوصلك هنا. مفيش إشعار إيميل/بوش لسه، افتح الصفحة دي للمتابعة.")
-    val search = reportsCard.field("بحث في البلاغات • search")
+    val search = reportsCard.field(t("بحث في البلاغات","Search reports"))
     search.addTextChangedListener(object : TextWatcher {
       override fun afterTextChanged(e: Editable?) {
         query = e?.toString()?.trim()?.lowercase().orEmpty(); render()
@@ -1535,7 +1313,7 @@ class CipherAdminReportsActivity : PassphraseRequiredActivity() {
   }
 
   private fun refresh() {
-    stateLabel.text = "جاري تحميل البلاغات… Loading"
+    stateLabel.text = t("جاري تحميل البلاغات…","Loading reports…")
     lifecycleScope.launch {
       runCatching { CipherBackend.listReports(this@CipherAdminReportsActivity) }
         .onSuccess { reports = it; render() }
@@ -1556,18 +1334,7 @@ class CipherAdminReportsActivity : PassphraseRequiredActivity() {
       if (r.optString("target_type") == "sticker_pack") packs++
     }
     statsLayout.removeAllViews()
-    listOf(
-      "البلاغات\n${all.length()}" to OFFICIAL_TEAL, "مفتوح\n$open" to Color.rgb(178, 44, 44),
-      "مستخدمين\n$users" to SIGNAL_BLUE, "ملصقات\n$packs" to muted()
-    ).forEach { (text, color) ->
-      statsLayout.addView(TextView(this).apply {
-        this.text = text; gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 13f
-        setPadding(dp(8), dp(12), dp(8), dp(12))
-        background = rounded(color, 14)
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-          .apply { marginEnd = dp(8); topMargin = dp(14) }
-      })
-    }
+    statsLayout.bodyText(t("البلاغات: ${all.length()} • مفتوح: $open", "Reports: ${all.length()} • Open: $open"))
     listLayout.removeAllViews()
     var shown = 0
     for (i in 0 until all.length()) {
@@ -1631,93 +1398,3 @@ class CipherAdminReportsActivity : PassphraseRequiredActivity() {
   }
 }
 
-/** Cipher profile (Supabase-backed). The real EditProfile screens also write
- *  through CipherBackend; this is the Cipher summary entry. */
-class CipherProfileActivity : PassphraseRequiredActivity() {
-  override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
-    super.onCreate(savedInstanceState, ready)
-    val (_, root) = page(toolbar("Profile • البروفايل"))
-    val state = TextView(this).apply {
-      textSize = 15f; setTextColor(muted()); text = "جاري تحميل بروفايلك من Cipher…"
-    }
-    root.addView(state)
-    val content = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-    }
-    root.addView(content)
-    lifecycleScope.launch {
-      runCatching { CipherBackend.myProfile(this@CipherProfileActivity) }
-        .onSuccess { profile ->
-          if (profile == null) {
-            state.text = "لسه مفيش بروفايل Cipher للحساب ده. سجل دخولك تاني عشان يتعمل."
-            return@onSuccess
-          }
-          state.text = ""
-          val username = profile.optString("username")
-          val display = profile.optString("display_name").ifBlank { username.ifBlank { "Cipher" } }
-          val official = profile.optBoolean("is_official")
-          val verified = profile.optBoolean("is_verified")
-          content.addView(avatarView(display, profile.optString("avatar_path"), 96, official).apply {
-            (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL
-          })
-          content.addView(TextView(this@CipherProfileActivity).apply {
-            text = display + if (official || verified) "  ✓" else ""
-            textSize = 24f; gravity = Gravity.CENTER; setTextColor(ink())
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, dp(14), 0, 0)
-          })
-          if (username.isNotBlank()) {
-            content.addView(TextView(this@CipherProfileActivity).apply {
-              text = "@$username"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(muted())
-            })
-          }
-          if (official) content.bodyText("✓ رسمي • OFFICIAL — الحساب الرسمي لـ Cipher")
-          else if (verified) content.bodyText("✓ موثق • Verified")
-          val form = LinearLayout(this@CipherProfileActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-              ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(16) }
-          }
-          content.addView(form)
-          val nameInput = form.field("Profile name • الاسم الظاهر").apply { setText(display) }
-          val aboutInput = form.field("About • نبذة").apply { setText(profile.optString("about")) }
-          form.primaryButton("حفظ البروفايل • Save") {
-            lifecycleScope.launch {
-              runCatching {
-                CipherBackend.updateMyProfile(
-                  this@CipherProfileActivity,
-                  nameInput.text.toString(), aboutInput.text.toString()
-                )
-                CipherBackend.syncProfile(this@CipherProfileActivity, force = true)
-              }.onSuccess { toast("اتحفظ البروفايل ✅"); recreate() }
-                .onFailure { toast("خطأ: ${it.message}") }
-            }
-          }
-          form.rowButton("محادثاتي على Cipher • My Cipher chats") {
-            startActivity(Intent(this@CipherProfileActivity, CipherChatsActivity::class.java))
-          }
-          form.rowButton("ملصقاتي • My stickers") {
-            startActivity(
-              Intent(this@CipherProfileActivity, CipherStickersActivity::class.java)
-                .putExtra("manage_mode", true)
-            )
-          }
-          if (official) form.rowButton("قسم الإدارة • Admin dashboard") {
-            startActivity(Intent(this@CipherProfileActivity, CipherAdminReportsActivity::class.java))
-          }
-          form.rowButton("تسجيل الخروج • Log out") {
-            lifecycleScope.launch {
-              runCatching { CipherBackend.logout(this@CipherProfileActivity) }
-              startActivity(
-                Intent(this@CipherProfileActivity, CipherAuthActivity::class.java)
-                  .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
-              )
-              finish()
-            }
-          }
-        }
-        .onFailure { state.text = "حصل خطأ في تحميل البروفايل: ${it.message}\nحاول تاني." }
-    }
-  }
-}

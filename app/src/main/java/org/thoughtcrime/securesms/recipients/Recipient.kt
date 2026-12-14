@@ -124,6 +124,7 @@ class Recipient(
   val hasGroupsInCommon: Boolean = false,
   val badges: List<Badge> = emptyList(),
   val isReleaseNotes: Boolean = false,
+  val isCipherVerified: Boolean = false,
   val needsPniSignature: Boolean = false,
   private val callLinkRoomId: CallLinkRoomId? = null,
   private val groupRecord: Optional<GroupRecord> = Optional.empty(),
@@ -339,7 +340,7 @@ class Recipient(
     get() = registered == RegisteredState.NOT_REGISTERED
 
   /** Whether or not to show a special verified badge, indicating this is a special conversation (like release notes or note to self). */
-  val showVerified: Boolean = isReleaseNotes || isSelf
+  val showVerified: Boolean = isReleaseNotes || isSelf || isCipherVerified
 
   /** The notification channel, if both set and supported by the system. Otherwise null. */
   val notificationChannel: String? = if (!NotificationChannels.supported()) null else notificationChannelValue

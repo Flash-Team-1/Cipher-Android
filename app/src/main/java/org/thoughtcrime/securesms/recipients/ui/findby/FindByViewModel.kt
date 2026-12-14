@@ -18,6 +18,10 @@ import org.thoughtcrime.securesms.recipients.PhoneNumber
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.RecipientRepository
 import org.thoughtcrime.securesms.registration.ui.countrycode.Country
+import kotlinx.coroutines.runBlocking
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 
 class FindByViewModel(
   mode: FindByMode
@@ -63,6 +67,14 @@ class FindByViewModel(
 
     if (!UsernameUtil.isValidUsernameForSearch(username)) {
       return FindByResult.InvalidEntry
+    }
+
+    val appContext = AppDependencies.application
+    if (CipherSupabaseClient(appContext).isSignedIn) {
+      val recipientId = runBlocking {
+        runCatching { CipherBackend.resolveUsernameRecipient(appContext, username) }.getOrNull()
+      }
+      return if (recipientId != null) FindByResult.Success(recipientId) else FindByResult.NotFound()
     }
 
     return when (val result = UsernameRepository.fetchAciForUsername(usernameString = username.removePrefix("@"))) {

@@ -1655,24 +1655,12 @@
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
         <activity
-            android:name=".supabase.CipherComposeActivity"
-            android:exported="false"
-            android:theme="@style/Signal.DayNight.NoActionBar" />
-        <activity
-            android:name=".supabase.CipherChatsActivity"
-            android:exported="false"
-            android:theme="@style/Signal.DayNight.NoActionBar" />
-        <activity
             android:name=".supabase.CipherChatActivity"
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".supabase.CipherStickersActivity"
-            android:exported="false"
-            android:theme="@style/Signal.DayNight.NoActionBar" />
-        <activity
-            android:name=".supabase.CipherProfileActivity"
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
         <activity

@@ -34,7 +34,6 @@ import org.thoughtcrime.securesms.recipients.rememberRecipientField
 import org.thoughtcrime.securesms.supabase.CipherAdminReportsActivity
 import org.thoughtcrime.securesms.supabase.CipherAuthActivity
 import org.thoughtcrime.securesms.supabase.CipherBackend
-import org.thoughtcrime.securesms.supabase.CipherChatsActivity
 import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.supabase.CipherStickersActivity
 import org.thoughtcrime.securesms.util.CommunicationActions
@@ -74,7 +73,6 @@ fun AppSettingsEntry(
   CollectActions(viewModel.actions) { action ->
     when (action) {
       AppSettingsAction.OpenDonateUrl -> CommunicationActions.openBrowserLink(context, donateUrl)
-      AppSettingsAction.OpenCipherChats -> context.startActivity(Intent(context, CipherChatsActivity::class.java))
       AppSettingsAction.OpenCipherStickers -> context.startActivity(
         Intent(context, CipherStickersActivity::class.java).putExtra("manage_mode", true))
       AppSettingsAction.OpenCipherAdmin -> context.startActivity(Intent(context, CipherAdminReportsActivity::class.java))

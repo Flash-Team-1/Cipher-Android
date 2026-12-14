@@ -68,7 +68,7 @@ import org.thoughtcrime.securesms.recipients.ui.RecipientPickerCallbacks
 import org.thoughtcrime.securesms.recipients.ui.RecipientSelection
 import org.thoughtcrime.securesms.recipients.ui.findby.FindByActivity
 import org.thoughtcrime.securesms.recipients.ui.findby.FindByMode
-import org.thoughtcrime.securesms.supabase.CipherComposeActivity
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 import org.thoughtcrime.securesms.util.CommunicationActions
 
@@ -88,13 +88,6 @@ class NewConversationActivity : PassphraseRequiredActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
-    if (CipherSupabaseClient(this).isSignedIn) {
-      // Cipher accounts chat by username on the owner's Supabase.
-      startActivity(Intent(this, CipherComposeActivity::class.java).putExtra("mode", "direct"))
-      finish()
-      return
-    }
-
     val navigateBack = onBackPressedDispatcher::onBackPressed
 
     setContent {
@@ -187,6 +180,13 @@ private suspend fun openConversation(
   activityIntent: Intent? = null,
   onComplete: () -> Unit = {}
 ) {
+  if (CipherSupabaseClient(context).isSignedIn &&
+    CipherBackend.openDirectForRecipient(context, recipientId)
+  ) {
+    onComplete()
+    return
+  }
+
   val intent: Intent = ConversationIntents.createBuilder(context, recipientId, -1L)
     .map { builder ->
       if (activityIntent != null) {

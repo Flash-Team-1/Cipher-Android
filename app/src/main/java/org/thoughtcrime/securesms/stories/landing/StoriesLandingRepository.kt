@@ -24,6 +24,8 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.RecipientForeverObserver
 import org.thoughtcrime.securesms.sms.MessageSender
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 
 class StoriesLandingRepository(context: Context) {
 
@@ -41,6 +43,10 @@ class StoriesLandingRepository(context: Context) {
 
   @Suppress("UsePropertyAccessSyntax")
   fun getStories(): Observable<List<StoriesLandingItemData>> {
+    if (CipherSupabaseClient(context).isSignedIn) {
+      CipherBackend.syncStoriesAsync(context)
+    }
+
     val storyRecipients: Observable<Map<Recipient, List<StoryResult>>> = RxDatabaseObserver
       .conversationList
       .toObservable()

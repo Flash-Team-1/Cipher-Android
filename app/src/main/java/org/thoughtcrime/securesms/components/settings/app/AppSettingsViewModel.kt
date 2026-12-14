@@ -104,7 +104,6 @@ class AppSettingsViewModel(
       AppSettingsEvent.InviteClicked -> parentEventEmitter.openSection(AppSettingsRoute.Invite)
       AppSettingsEvent.LabsClicked -> parentEventEmitter.openSection(AppSettingsRoute.LabsRoute.Labs)
       AppSettingsEvent.InternalClicked -> parentEventEmitter.openSection(AppSettingsRoute.InternalRoute.Internal)
-      AppSettingsEvent.CipherChatsClicked -> _actions.send(AppSettingsAction.OpenCipherChats)
       AppSettingsEvent.CipherStickersClicked -> _actions.send(AppSettingsAction.OpenCipherStickers)
       AppSettingsEvent.CipherAdminClicked -> _actions.send(AppSettingsAction.OpenCipherAdmin)
       AppSettingsEvent.CipherLogoutClicked -> _actions.send(AppSettingsAction.CipherLogout)

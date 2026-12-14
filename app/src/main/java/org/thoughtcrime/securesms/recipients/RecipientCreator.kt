@@ -15,6 +15,7 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.mms.PartAuthority
 import org.thoughtcrime.securesms.wallpaper.ChatWallpaper
 import org.thoughtcrime.securesms.wallpaper.UriChatWallpaper
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import java.util.LinkedList
 import java.util.Optional
 
@@ -199,6 +200,7 @@ object RecipientCreator {
       hasGroupsInCommon = record.hasGroupsInCommon,
       badges = record.badges,
       isReleaseNotes = isReleaseChannel,
+      isCipherVerified = CipherBackend.isVerifiedRecipient(AppDependencies.application, record.id),
       needsPniSignature = record.needsPniSignature,
       callLinkRoomId = record.callLinkRoomId,
       groupRecord = groupRecord,

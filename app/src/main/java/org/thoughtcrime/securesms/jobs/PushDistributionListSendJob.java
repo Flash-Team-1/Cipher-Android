@@ -32,6 +32,8 @@ import org.thoughtcrime.securesms.mms.MmsException;
 import org.thoughtcrime.securesms.mms.OutgoingMessage;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.stories.Stories;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient;
 import org.thoughtcrime.securesms.transport.RetryLaterException;
 import org.thoughtcrime.securesms.transport.UndeliverableMessageException;
 import org.whispersystems.signalservice.api.crypto.UntrustedIdentityException;
@@ -103,6 +105,19 @@ public final class PushDistributionListSendJob extends PushSendJob {
 
       if (!message.getStoryType().isStory()) {
         throw new AssertionError("Only story messages are currently supported! MessageId: " + messageId);
+      }
+
+      if (message.getStoryType().isTextStory() && new CipherSupabaseClient(context).isSignedIn()) {
+        // Cipher story: original composer/UI, owner's Supabase backend.
+        SignalDatabase.messages().markAsSending(messageId);
+        CipherBackend.postTextStoryAsync(context, message.getBody(), ok -> {
+          if (ok) {
+            SignalDatabase.messages().markAsSent(messageId);
+          } else {
+            SignalDatabase.messages().markAsSentFailed(messageId);
+          }
+        });
+        return;
       }
 
       if (!message.getStoryType().isTextStory()) {
