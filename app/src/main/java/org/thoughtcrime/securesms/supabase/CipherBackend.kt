@@ -878,8 +878,7 @@ object CipherBackend {
                 if (r.isSuccessful) r.body?.bytes() else null
               }
               if (bytes != null) {
-                org.thoughtcrime.securesms.avatars.ProfileAvatarHelper.setAvatar(
-                  context, author.id, java.io.ByteArrayInputStream(bytes))
+                AvatarHelper.setAvatar(context, author.id, ByteArrayInputStream(bytes))
               }
             }
           }
