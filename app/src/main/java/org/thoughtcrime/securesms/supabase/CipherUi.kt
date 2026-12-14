@@ -76,9 +76,17 @@ private fun LinearLayout.action(text: String, onClick: () -> Unit): Button {
 
 private fun Activity.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
-/** Cipher email registration / login on the owner's Supabase. */
+/** Cipher email registration / login — Signal-style onboarding, Cipher branding,
+ *  backed by the owner's Supabase (email + password instead of phone/SMS). */
 class CipherAuthActivity : Activity() {
   private val scope = CoroutineScope(Dispatchers.Main + Job())
+  private val signalBlue = Color.rgb(44, 107, 237)
+  private val ink = Color.rgb(27, 27, 27)
+  private val muted = Color.rgb(110, 110, 110)
+  private val fieldBg = Color.rgb(242, 242, 242)
+  private val danger = Color.rgb(178, 44, 44)
+  private var registerMode = false
+  private var busy = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -89,41 +97,138 @@ class CipherAuthActivity : Activity() {
       }
       return
     }
-    val root = column()
-    root.title("Cipher")
-    root.label("مراسلة مشفرة على قاعدة بياناتك. سجل بالإيميل وكلمة السر.")
-    val name = root.input("الاسم الظاهر")
-    val username = root.input("اسم المستخدم (حروف وأرقام، للبحث عنك)")
-    val email = root.input("الإيميل")
-    val password = root.input("كلمة السر", password = true)
-    val status = TextView(this).apply { setPadding(0, 16, 0, 0) }
-    root.action("إنشاء حساب") {
+
+    val root = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(64, 96, 64, 64)
+      gravity = Gravity.CENTER_HORIZONTAL
+    }
+    setContentView(ScrollView(this).apply { addView(root) })
+
+    // Signal-style speech-bubble mark, Cipher "C".
+    root.addView(TextView(this).apply {
+      text = "C"; textSize = 54f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+      setTypeface(typeface, android.graphics.Typeface.BOLD)
+      background = GradientDrawable().apply {
+        cornerRadius = 72f; setColor(signalBlue)
+      }
+      layoutParams = LinearLayout.LayoutParams(210, 210).apply { bottomMargin = 40 }
+    })
+    root.addView(TextView(this).apply {
+      text = "مرحبًا بك في Cipher"; textSize = 28f; gravity = Gravity.CENTER; setTextColor(ink)
+      setTypeface(typeface, android.graphics.Typeface.BOLD)
+    })
+    root.addView(TextView(this).apply {
+      text = "Welcome to Cipher • مراسلة مشفرة على قاعدة بياناتك\nسجل بالإيميل وكلمة السر — من غير رقم موبايل ولا رسائل SMS."
+      textSize = 15f; gravity = Gravity.CENTER; setTextColor(muted); setPadding(0, 16, 0, 36)
+    })
+
+    val error = TextView(this).apply {
+      textSize = 14f; setTextColor(danger); gravity = Gravity.CENTER; setPadding(24, 16, 24, 16)
+      background = GradientDrawable().apply { cornerRadius = 24f; setColor(Color.rgb(253, 238, 238)) }
+      visibility = View.GONE
+      layoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 24 }
+    }
+    root.addView(error)
+    fun showError(msg: String?) {
+      error.text = msg.orEmpty()
+      error.visibility = if (msg.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+
+    fun field(hint: String, password: Boolean = false, email: Boolean = false): EditText =
+      EditText(this).apply {
+        this.hint = hint; textSize = 16f; setTextColor(ink); setHintTextColor(muted)
+        setPadding(36, 34, 36, 34)
+        background = GradientDrawable().apply { cornerRadius = 28f; setColor(fieldBg) }
+        inputType = when {
+          password -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+          email -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+          else -> android.text.InputType.TYPE_CLASS_TEXT
+        }
+        layoutParams = LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 20 }
+      }.also { root.addView(it) }
+
+    val name = field("الاسم الظاهر • Profile name")
+    val username = field("اسم المستخدم • Username (حروف وأرقام)")
+    val email = field("الإيميل • Email", email = true)
+    val password = field("كلمة السر • Password", password = true)
+
+    val primary = Button(this).apply {
+      textSize = 17f; setTextColor(Color.WHITE); isAllCaps = false
+      setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, 36, 0, 36)
+      background = GradientDrawable().apply { cornerRadius = 999f; setColor(signalBlue) }
+      layoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 12 }
+    }
+    root.addView(primary)
+    val toggle = TextView(this).apply {
+      textSize = 15f; gravity = Gravity.CENTER; setTextColor(signalBlue); setPadding(0, 32, 0, 0)
+    }
+    root.addView(toggle)
+    root.addView(TextView(this).apply {
+      text = "التشفير بيتم على جهازك، والسيرفر بيخزن الرسائل المشفرة بس."
+      textSize = 13f; gravity = Gravity.CENTER; setTextColor(muted); setPadding(0, 28, 0, 0)
+    })
+
+    fun render() {
+      name.visibility = if (registerMode) View.VISIBLE else View.GONE
+      username.visibility = if (registerMode) View.VISIBLE else View.GONE
+      primary.text = if (busy) "جاري التحميل… Loading"
+        else if (registerMode) "إنشاء حساب • Create account" else "تسجيل الدخول • Log in"
+      primary.isEnabled = !busy
+      primary.alpha = if (busy) 0.55f else 1f
+      toggle.text = if (registerMode) "عندك حساب؟ سجل دخولك • Already have an account? Log in"
+        else "جديد على Cipher؟ إنشاء حساب • New to Cipher? Create account"
+    }
+    toggle.setOnClickListener { if (!busy) { registerMode = !registerMode; showError(null); render() } }
+    render()
+
+    primary.setOnClickListener {
+      if (busy) return@setOnClickListener
+      val mail = email.text.toString().trim()
+      val pass = password.text.toString()
+      when {
+        !android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches() ->
+          { showError("اكتب إيميل صحيح • Enter a valid email"); return@setOnClickListener }
+        pass.length < 6 ->
+          { showError("كلمة السر لازم تكون ٦ حروف على الأقل • Password must be at least 6 characters"); return@setOnClickListener }
+        registerMode && username.text.toString().trim().length < 3 ->
+          { showError("اسم المستخدم لازم يكون ٣ حروف على الأقل • Username must be at least 3 characters"); return@setOnClickListener }
+      }
+      busy = true; showError(null); render()
       scope.launch {
-        status.text = "جاري إنشاء الحساب…"
         runCatching {
-          CipherBackend.client(this@CipherAuthActivity)
-            .signUp(email.text.toString().trim(), password.text.toString())
-        }.onSuccess {
-          status.text = "اتعمل الحساب ✅ أكد إيميلك من الرسالة اللي وصلتك، وبعدين سجل دخولك."
-        }.onFailure { status.text = "خطأ: ${it.message}" }
+          if (registerMode) {
+            CipherBackend.client(this@CipherAuthActivity).signUp(mail, pass)
+            // Remember chosen profile so first login applies it after email confirmation.
+            getSharedPreferences("cipher_pending_profile", MODE_PRIVATE).edit()
+              .putString("username", username.text.toString().trim().lowercase())
+              .putString("display_name", name.text.toString().trim()).apply()
+            "registered"
+          } else {
+            CipherBackend.client(this@CipherAuthActivity).signIn(mail, pass)
+            val prefs = getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
+            CipherBackend.provision(
+              this@CipherAuthActivity,
+              username.text.toString().trim().ifBlank { prefs.getString("username", null) },
+              name.text.toString().trim().ifBlank { prefs.getString("display_name", null) }
+            )
+            "signed-in"
+          }
+        }.onSuccess { result ->
+          busy = false
+          if (result == "registered") {
+            registerMode = false; render()
+            showError("اتعمل الحساب ✅ أكد إيميلك من الرسالة اللي وصلتك، وبعدين سجل دخولك من هنا.")
+          } else openHome()
+        }.onFailure {
+          busy = false; render()
+          showError("خطأ: ${it.message}")
+        }
       }
     }
-    root.action("تسجيل الدخول") {
-      scope.launch {
-        status.text = "جاري تسجيل الدخول…"
-        runCatching {
-          CipherBackend.client(this@CipherAuthActivity)
-            .signIn(email.text.toString().trim(), password.text.toString())
-          CipherBackend.provision(
-            this@CipherAuthActivity,
-            username.text.toString().trim().ifBlank { null },
-            name.text.toString().trim().ifBlank { null }
-          )
-        }.onSuccess { openHome() }
-          .onFailure { status.text = "خطأ: ${it.message}" }
-      }
-    }
-    root.addView(status)
   }
 
   private fun openHome() {
