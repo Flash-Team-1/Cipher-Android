@@ -985,7 +985,7 @@
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
     <string name="BecomeASustainerFragment__get_badges">Få badges til din profil ved at støtte Cipher.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher er en nonprofitorganisation uden annoncører eller investorer, der kun støttes af folk som dig.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher by Flash Team, supported only by people like you.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">Bliv bidragsyder</string>
 
