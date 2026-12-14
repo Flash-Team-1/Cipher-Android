@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Купуялуулукту сактаңыз. \nБардык билдирүүлөрдө өзүңүздөй жооп бериңиз.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Signal категориясындагы коммерциялык эмес уюм\nШарттар жана Купуялык саясаты</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher категориясындагы коммерциялык эмес уюм\nШарттар жана Купуялык саясаты</string>
     <string name="RegistrationActivity_continue">Улантуу</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Калыбына келтирүү же өткөрүү</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">Уруксаттарды иштетүү</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Тааныган адамдар менен жазышууга жардам берүү үчүн Signal ушул уруксаттарды сурайт. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Тааныган адамдар менен жазышууга жардам берүү үчүн Cipher ушул уруксаттарды сурайт. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">Азыр эмес</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">Байланыштар</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">Тааныштарыңызды табасыз. Байланыштарыңыз шифрленип, Signal кызматына көрүнбөйт.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">Тааныштарыңызды табасыз. Байланыштарыңыз шифрленип, Cipher кызматына көрүнбөйт.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">Телефон чалуулар</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">Кардарларды колдоо кызматына кайрылуу</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Signal\'га катталуу — Android түзмөгүндө текшерүү коду кабыл алынбай жатат</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Cipher\'га катталуу — Android түзмөгүндө текшерүү коду кабыл алынбай жатат</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -138,9 +138,9 @@
     <!-- Clickable substring linking to contacting support within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
     <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">Кардарларды колдоо кызматына кайрылуу</string>
     <!-- Email subject used when contacting support from the verification code screen -->
-    <string name="VerificationCodeScreen__contact_support_email_subject">Signal\'ды каттоо - Android үчүн текшерүү коду</string>
+    <string name="VerificationCodeScreen__contact_support_email_subject">Cipher\'ды каттоо - Android үчүн текшерүү коду</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -148,11 +148,11 @@
     <!-- Row title for restore/transfer using a previous registered phone/device -->
     <string name="WelcomeFragment_restore_action_i_have_my_old_phone">Эски телефонум бар</string>
     <!-- Row subtitle for restore/transfer using a previous registered phone/device -->
-    <string name="WelcomeFragment_restore_action_scan_qr">Баштоо үчүн учурдагы Signal аккаунтуңуздан QR кодду скандаңыз</string>
+    <string name="WelcomeFragment_restore_action_scan_qr">Баштоо үчүн учурдагы Cipher аккаунтуңуздан QR кодду скандаңыз</string>
     <!-- Row title for restore/transfer without using a previous device -->
     <string name="WelcomeFragment_restore_action_i_dont_have_my_old_phone">Эски телефонум жок</string>
     <!-- Row subtitle for restore/transfer without using a previous device -->
-    <string name="WelcomeFragment_restore_action_reinstalling">Же Signal\'ды ошол эле телефонго кайра орнотуңуз</string>
+    <string name="WelcomeFragment_restore_action_reinstalling">Же Cipher\'ды ошол эле телефонго кайра орнотуңуз</string>
 
     <!-- ArchiveRestoreSelectionScreen -->
     <!-- Title text for the archive restore selection screen -->
@@ -160,9 +160,9 @@
     <!-- Subtitle text for the archive restore selection screen -->
     <string name="ArchiveRestoreSelectionScreen__subheading">Билдирүүлөр таржымалын жана аккаунттагы нерселерди калыбына келтирүү жолун тандаңыз.</string>
     <!-- Title for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Signal\'дын камдык көчүрмөлөрүнөн</string>
+    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Cipher\'дын камдык көчүрмөлөрүнөн</string>
     <!-- Subtitle for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Signal\'дын камдык көчүрмөлөрүнүн акысыз же акы алынуучу тарифтик планы</string>
+    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Cipher\'дын камдык көчүрмөлөрүнүн акысыз же акы алынуучу тарифтик планы</string>
     <!-- Title for an option that, when clicked, will take the user to a flow to restore form a local backup -->
     <string name="ArchiveRestoreSelectionScreen__local_backup_card_title">Түзмөктөгү камдык көчүрмөлөрдү калыбына келтирүү</string>
     <!-- Description for an option that, when clicked, will take the user to a flow to restore form a local backup -->
@@ -208,7 +208,7 @@
     <!-- Title when no backup is found -->
     <string name="LocalBackupRestoreScreen__no_backup_found">Эч нерсе табылган жок</string>
     <!-- Description when no backup is found -->
-    <string name="LocalBackupRestoreScreen__no_backup_found_description">Тандалган папкада Signal камдык көчүрмөлөрү табылган жок. Башка папканы карап көрүңүз.</string>
+    <string name="LocalBackupRestoreScreen__no_backup_found_description">Тандалган папкада Cipher камдык көчүрмөлөрү табылган жок. Башка папканы карап көрүңүз.</string>
     <!-- Button to try a different folder -->
     <string name="LocalBackupRestoreScreen__try_different_folder">Башка папканы карап көрүү</string>
     <!-- Title for V1 passphrase entry screen -->
@@ -241,17 +241,17 @@
     <!-- Title of the dialog warning that the backup being restored was created with a different account -->
     <string name="EnterAepScreen__restore_to_new_account">Жаңы аккаунтка калыбына келтирилсинби?</string>
     <!-- Body of the dialog warning the user that the backup was created with a different account and they will lose group memberships -->
-    <string name="EnterAepScreen__restore_to_new_account_body">Калыбына келтирип жаткан камдык көчүрмө башка Signal аккаунтун колдонуп түзүлгөн. Бул камдык көчүрмөнү жаңы аккаунтка калыбына келтире аласыз, бирок мындан ары калыбына келтирилген топтордун мүчөсү болбойсуз.</string>
+    <string name="EnterAepScreen__restore_to_new_account_body">Калыбына келтирип жаткан камдык көчүрмө башка Cipher аккаунтун колдонуп түзүлгөн. Бул камдык көчүрмөнү жаңы аккаунтка калыбына келтире аласыз, бирок мындан ары калыбына келтирилген топтордун мүчөсү болбойсуз.</string>
     <!-- Confirm button label for the restore to new account dialog -->
     <string name="EnterAepScreen__restore">Калыбына келтирүү</string>
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">Эч нерсе табылган жок</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">Калыбына келтирүү ачкычы туура, бирок бул аккаунттун Signal Backup функциясы жок. Кайтып, башка жол менен калыбына келтириңиз же калыбына келтирбей уланта бериңиз.</string>
+    <string name="EnterAepScreen__no_backup_found_body">Калыбына келтирүү ачкычы туура, бирок бул аккаунттун Cipher Backup функциясы жок. Кайтып, башка жол менен калыбына келтириңиз же калыбына келтирбей уланта бериңиз.</string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">Калыбына келтирүү ачкычы туура эмес</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
-    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Signal\'дын камдык көчүрмөсүн иштетүүдө колдонгон телефон номерин жана 64 орундуу камдык көчүрмөнүн ачкычын колдонушуңуз керек. Камдык көчүрмөлөрдү ушул код менен калыбына келтиресиз.</string>
+    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Cipher\'дын камдык көчүрмөсүн иштетүүдө колдонгон телефон номерин жана 64 орундуу камдык көчүрмөнүн ачкычын колдонушуңуз керек. Камдык көчүрмөлөрдү ушул код менен калыбына келтиресиз.</string>
     <!-- Button in the incorrect recovery key dialog that dismisses it so the user can re-enter their key -->
     <string name="EnterAepScreen__try_again">Кайталап көрүңүз</string>
     <!-- Button in the incorrect recovery key dialog that offers to verify the phone number over SMS instead -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">SMS код менен ырастайсызбы?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Аккаунтуңузду Signal жөнөткөн SMS код менен ырастай аласыз. Кодду киргизгенден кийин камдык көчүрмөңүздү тийиштүү ачкыч менен калыбына келтирип көрсөңүз болот.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Аккаунтуңузду Cipher жөнөткөн SMS код менен ырастай аласыз. Кодду киргизгенден кийин камдык көчүрмөңүздү тийиштүү ачкыч менен калыбына келтирип көрсөңүз болот.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">Код жөнөтүү</string>
     <!-- Text shown while preparing the restore -->
@@ -287,7 +287,7 @@
     <!-- Button to link an existing Signal account to this device -->
     <string name="WelcomeScreen__link_your_account">Аккаунтуңузду байлаңыз</string>
     <!-- Prompt shown to users who don\'t have a Signal account yet -->
-    <string name="WelcomeScreen__not_on_signal_yet">Signal\'ыңыз жокпу?</string>
+    <string name="WelcomeScreen__not_on_signal_yet">Cipher\'ыңыз жокпу?</string>
     <!-- Button to create a new Signal account -->
     <string name="WelcomeScreen__create_account">Аккаунт түзүү</string>
 
@@ -321,9 +321,9 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">Бул камдык көчүрмө калыбына келген жок</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">Signal\'дын бул версиясы аны калыбына келтире албайт. Версиясын жаңыртып, кайталап көрүңүз.</string>
+    <string name="RemoteRestoreScreen__update_latest">Cipher\'дын бул версиясы аны калыбына келтире албайт. Версиясын жаңыртып, кайталап көрүңүз.</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Signal\'ды жаңыртуу</string>
+    <string name="RemoteRestoreScreen__update_signal">Cipher\'ды жаңыртуу</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">Азыр эмес</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">Кардарларды колдоо кызматына кайрылуу</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Android\'деги Signal\'дын камдык көчүрмөсү калыбына келбей жатат</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Android\'деги Cipher\'дын камдык көчүрмөсү калыбына келбей жатат</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -355,7 +355,7 @@
     <string name="AccountLockedScreen__your_account">Аккаунтуңуз купуялыгыңызды жана коопсуздугуңузду коргоо үчүн кулпуланган. Аккаунтуңузду %1$d күн аракетсиз болгондон кийин, бул телефон номерин PIN кодуңузду талап кылбастан кайра каттай аласыз. Бардык мазмун өчүрүлөт.</string>
 
     <!-- Step 1 to quick restore -->
-    <string name="QuickRestoreQRScreen__step_1">Эски телефонуңузда Signal\'ды ачыңыз</string>
+    <string name="QuickRestoreQRScreen__step_1">Эски телефонуңузда Cipher\'ды ачыңыз</string>
     <!-- Step 2 to quick restore -->
     <string name="QuickRestoreQRScreen__step_2">Камеранын сүрөтчөсүн басыңыз </string>
     <!-- Step 3 to quick restore -->
@@ -406,13 +406,13 @@
     <!-- Error shown below the PIN field when the user tries to create a PIN that is too easy to guess, such as one made of sequential or repeated digits. -->
     <string name="PinCreationScreen__choose_a_stronger_pin">Күчтүү PIN тандаңыз</string>
     <!-- Error shown below the PIN field when the user tries to create a PIN that matches the code used to verify their phone number. -->
-    <string name="PinCreationScreen__reentered_verification_code">Телефон номериңизди ырастоо үчүн колдонулган кодду кайра киргиздиңиз. Жаңы жана уникалдуу Signal кызматынын PIN кодун тандаңыз.</string>
+    <string name="PinCreationScreen__reentered_verification_code">Телефон номериңизди ырастоо үчүн колдонулган кодду кайра киргиздиңиз. Жаңы жана уникалдуу Cipher кызматынын PIN кодун тандаңыз.</string>
     <!-- Overflow menu item that opens a help article about Signal PINs. -->
     <string name="PinCreationScreen__learn_more_about_pins">PIN коддор тууралуу көбүрөөк билүү</string>
     <!-- Title of the dialog confirming that the user wants to disable their Signal PIN. -->
     <string name="PinCreationScreen__warning">Эскертүү</string>
     <!-- Warning shown in the dialog confirming that the user wants to disable their Signal PIN. -->
-    <string name="PinCreationScreen__disable_pin_warning">PIN кодду өчүрүп салсаңыз, Signal колдонмосун кайра орноткондо аккаунтуңуздагы бардык нерселер өчүп калат (эгер алардын көчүрмөсүн кол менен башка жерге сактап койбосоңуз). PIN код өчүк болгондо, Катталууга жол бербөө функциясын иштете албай каласыз.</string>
+    <string name="PinCreationScreen__disable_pin_warning">PIN кодду өчүрүп салсаңыз, Cipher колдонмосун кайра орноткондо аккаунтуңуздагы бардык нерселер өчүп калат (эгер алардын көчүрмөсүн кол менен башка жерге сактап койбосоңуз). PIN код өчүк болгондо, Катталууга жол бербөө функциясын иштете албай каласыз.</string>
     <!-- Overflow menu item and dialog button that disables the Signal PIN. -->
     <string name="PinCreationScreen__disable_pin">PIN кодду өчүрүү</string>
     <!-- Labels the button that cancels disabling the Signal PIN. -->
@@ -429,9 +429,9 @@
     <!-- PIN entry screen title when restoring an account. -->
     <string name="PinEntryScreen__enter_your_pin">PIN-кодду киргизиңиз</string>
     <!-- Describes the PIN that needs to be entered. -->
-    <string name="PinEntryScreen__enter_the_pin_you_created">Signal\'ды орноткондон кийин өзүңүз түзгөн PIN кодду киргизиңиз</string>
+    <string name="PinEntryScreen__enter_the_pin_you_created">Cipher\'ды орноткондон кийин өзүңүз түзгөн PIN кодду киргизиңиз</string>
     <!-- Error shown when the user enters the code used to verify their phone number instead of their PIN, and it was not their actual PIN. -->
-    <string name="PinEntryScreen__reentered_verification_code">Телефон номериңизди ырастоо үчүн колдонулган кодду кайра киргиздиңиз. Аккаунтуңуз үчүн мурда тандаган уникалдуу Signal кызматынын PIN кодун киргизиңиз.</string>
+    <string name="PinEntryScreen__reentered_verification_code">Телефон номериңизди ырастоо үчүн колдонулган кодду кайра киргиздиңиз. Аккаунтуңуз үчүн мурда тандаган уникалдуу Cipher кызматынын PIN кодун киргизиңиз.</string>
     <!-- Error shown when an incorrect PIN is entered. %1$d is the number of attempts remaining. -->
     <plurals name="PinEntryScreen__incorrect_pin">
         <item quantity="one">Туура эмес PIN-код. %1$d аракет калды.</item>
@@ -458,14 +458,14 @@
     <!-- Labels the button in the no-data-to-restore dialog that lets the user contact support. -->
     <string name="PinEntryScreen__contact_support">Кардарларды колдоо кызматына кайрылуу</string>
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
-    <string name="PinEntryScreen__contact_support_email_subject">Signal-га Катталуу - Android-ге PIN код үчүн жардам керек</string>
+    <string name="PinEntryScreen__contact_support_email_subject">Cipher-га Катталуу - Android-ге PIN код үчүн жардам керек</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">Билдирмелерге уруксат бериңиз</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Signal билдирмелерди көрсөтүп турганга уруксат сурап жатат. Уруксат берсеңиз, түзмөгүңүз жаңы билдирүүлөр келген сайын сизге кабарлап турат.</string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Cipher билдирмелерди көрсөтүп турганга уруксат сурап жатат. Уруксат берсеңиз, түзмөгүңүз жаңы билдирүүлөр келген сайын сизге кабарлап турат.</string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">Азыр эмес</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -501,9 +501,9 @@
     <!-- Title for the screen that shows a QR code the user scans with their existing primary device to link this device as a secondary -->
     <string name="LinkAccountScreen__scan_this_code_to_link_your_account">Аккаунтуңузду байлоо үчүн ушул кодду скандаңыз</string>
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
-    <string name="LinkAccountScreen__open_signal_on_your_phone">Телефонуңузда Signal\'ды ачыңыз</string>
+    <string name="LinkAccountScreen__open_signal_on_your_phone">Телефонуңузда Cipher\'ды ачыңыз</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
-    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Signal параметрлерин ачуу үчүн профилиңиздин сүрөтүн басыңыз</string>
+    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Cipher параметрлерин ачуу үчүн профилиңиздин сүрөтүн басыңыз</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
     <string name="LinkAccountScreen__tap_linked_devices_and_link_new_device">\"Байланышкан түзмөктөр\" жана \"Жаңы түзмөктү байланыштыруу\" дегенди басыңыз</string>
     <!-- Button label opening help content for users who can\'t complete the link-account steps -->
@@ -515,7 +515,7 @@
     <!-- Error label shown in place of the QR code if it could not be generated -->
     <string name="LinkAccountScreen__failed_to_generate_code">Код түзүлбөй калды</string>
     <!-- Footer prompt asking the user if they have another device with Signal. Precedes a separate "Create account" link. -->
-    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Башка түзмөгүңүздө Signal жокпу?</string>
+    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Башка түзмөгүңүздө Cipher жокпу?</string>
     <!-- Inline link in the link-account screen footer that takes the user to the new-account creation flow instead of linking -->
     <string name="LinkAccountScreen__create_account">Аккаунт түзүү</string>
     <!-- Button to retry generating the QR code after it failed to load -->
@@ -529,7 +529,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">Колдонмодогу нерселерди өчүрөсүзбү?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Башка Signal аккаунтуна туташканы жатасыз. Улантсаңыз, бул түзмөктөгү Signal\'дагы нерселердин баары өчүп калат.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Башка Cipher аккаунтуна туташканы жатасыз. Улантсаңыз, бул түзмөктөгү Cipher\'дагы нерселердин баары өчүп калат.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">Өчүрүү жана калыбына келтирүү</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -537,7 +537,7 @@
 
     <!-- Device transfer: Instructions screen -->
     <string name="DeviceTransferInstructions__transfer_your_account">Аккаунтуңузду өткөрүңүз</string>
-    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Аккаунтуңузду өткөрүү үчүн эски Android түзмөгүңүздө Signal\'ды ачып, Аккаунтту өткөрүү дегенди тандаңыз.</string>
+    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Аккаунтуңузду өткөрүү үчүн эски Android түзмөгүңүздө Cipher\'ды ачып, Аккаунтту өткөрүү дегенди тандаңыз.</string>
     <string name="DeviceTransferInstructions__continue">Улантуу</string>
 
     <!-- Device transfer: Setup screen -->
@@ -548,11 +548,11 @@
     <string name="DeviceTransferSetup__numbers_match">Ооба, сандар дал келди</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">Сандар дал келбейт</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">Эски түзмөгүңүз ырасталганы жатат…</string>
-    <string name="DeviceTransferSetup__location_permission_required">Эски Android түзмөгүңүздү таап, ага туташуу үчүн Signal\'га жүргөн жериңизди аныктаганга уруксат бериңиз.</string>
+    <string name="DeviceTransferSetup__location_permission_required">Эски Android түзмөгүңүздү таап, ага туташуу үчүн Cipher\'га жүргөн жериңизди аныктаганга уруксат бериңиз.</string>
     <string name="DeviceTransferSetup__grant_location_permission">Уруксат берүү</string>
-    <string name="DeviceTransferSetup__location_services_required">Эски Android түзмөгүңүздү таап, ага туташуу үчүн Signal жүргөн жериңизди аныктаган кызматы иштетиши керек.</string>
+    <string name="DeviceTransferSetup__location_services_required">Эски Android түзмөгүңүздү таап, ага туташуу үчүн Cipher жүргөн жериңизди аныктаган кызматы иштетиши керек.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">Жүргөн жерди аныктоо кызматтарын күйгүзүү</string>
-    <string name="DeviceTransferSetup__wifi_required">Эски түзмөгүңүздү таап, ага туташуу үчүн Signal\'да Wi-Fi\'ды күйгүзүшүңүз керек.</string>
+    <string name="DeviceTransferSetup__wifi_required">Эски түзмөгүңүздү таап, ага туташуу үчүн Cipher\'да Wi-Fi\'ды күйгүзүшүңүз керек.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Wi-Fi күйгүзүү</string>
     <string name="DeviceTransferSetup__wifi_direct_unavailable">Түзмөгүңүздө Wi-Fi Direct функциясы иштебейт окшойт.</string>
     <string name="DeviceTransferSetup__restore_a_backup">Анын ордуна камдык көчүрмөнү калыбына келтириңиз</string>
@@ -569,7 +569,7 @@
     <string name="DeviceTransferProgress__transferring_data">Берилмелер которулууда</string>
     <string name="DeviceTransferProgress__d_messages_so_far">Азырынча %1$d билдирүү</string>
     <string name="DeviceTransferProgress__unable_to_transfer">Которуу мүмкүн эмес</string>
-    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Signal\'дын жаңыраак версиясынан өтпөй жатат.</string>
+    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Cipher\'дын жаңыраак версиясынан өтпөй жатат.</string>
     <string name="DeviceTransferProgress__failure_foreign_key">Маалыматтар базасындагы чектөөлөрдөн улам айрым нерселер өткөн жок.</string>
     <string name="DeviceTransferProgress__transfer_failed">Өтпөй калды. Кайталап көрүңүз.</string>
     <string name="DeviceTransferProgress__try_again">Кайталап көрүү</string>
@@ -593,9 +593,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Телефон номери менен эмес, Signal Login менен катталыңыз. Бир жолу сатып алып, аккаунттун идентификатору менен баштай бересиз.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Телефон номери менен эмес, Cipher Login менен катталыңыз. Бир жолу сатып алып, аккаунттун идентификатору менен баштай бересиз.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">Кененирээк маалымат</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,15 +605,15 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">Колдонуучу ат менен жазышып, чалыша бересиз</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Signal коммерциялык эмес уюм болгондуктан, сатып алып, миссиябызга колдоо көрсөтүңүз</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Cipher коммерциялык эмес уюм болгондуктан, сатып алып, миссиябызга колдоо көрсөтүңүз</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Signal Login бар</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Cipher Login бар</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Учурдагы аккаунтуңузга киргизүүчү маалыматыңызды колдонуңуз</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
     <string name="SignalLoginPaymentScreen__login_and_restore_your_account">Кирип, аккаунтуңузду калыбына келтириңиз</string>
     <!-- Selling point of the existing-login option, thanking the user for their previous purchase. -->
-    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Signal\'ды колдогонуңуз үчүн чоң рахмат</string>
+    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Cipher\'ды колдогонуңуз үчүн чоң рахмат</string>
     <!-- Action button that starts the purchase. Placeholder is the localized price, e.g. "$1.99". -->
     <string name="SignalLoginPaymentScreen__pay_s">%1$s төлөө</string>
     <!-- Action button that starts the purchase, shown while the price is still loading. -->
@@ -629,7 +629,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">Төлөндү</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Учурда бул түзмөктө Signal Login\'ди сатып ала албайсыз. Бир аздан соң кайталаңыз.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Учурда бул түзмөктө Cipher Login\'ди сатып ала албайсыз. Бир аздан соң кайталаңыз.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">Төлөмүңүз иштелүүдө. Ал өткөндөн кийин кайтып, улантуу дегенди бассаңыз, сизден кайра акы алынбайт.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -639,57 +639,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Google Play кызматтарын жаңыртуу</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Signal Login\'ди сатып алуу үчүн бул түзмөктөгү Google Play кызматтарын жаңыртыңыз.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Login\'ди сатып алуу үчүн бул түзмөктөгү Google Play кызматтарын жаңыртыңыз.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">Жаңыртуу</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Google Play кызматтары жок</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Signal Login\'ди сатып алуу үчүн Google Play кызматтарын орнотушуңуз керек.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Login\'ди сатып алуу үчүн Google Play кызматтарын орнотушуңуз керек.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Play кызматтарын орнотуу</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Google Play кызматтары жаңырууда</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Signal Login\'ди сатып алуу үчүн Google Play кызматтарынын жаңырып бүтүшүн күтө туруңуз.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Cipher Login\'ди сатып алуу үчүн Google Play кызматтарынын жаңырып бүтүшүн күтө туруңуз.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Google Play керек</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Signal Login\'ди сатып алуу үчүн бул түзмөктө Google Play кызматтарын иштетип, Google Play Store\'го кириңиз.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Cipher Login\'ди сатып алуу үчүн бул түзмөктө Google Play кызматтарын иштетип, Google Play Store\'го кириңиз.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Бул түзмөктө Google Play кызматтары иштебегендиктен Signal Login\'ди сатып ала албайсыз. Жардам алуу үчүн телефонду чыгарган компанияга кайрылыңыз.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Бул түзмөктө Google Play кызматтары иштебегендиктен Cipher Login\'ди сатып ала албайсыз. Жардам алуу үчүн телефонду чыгарган компанияга кайрылыңыз.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Signal Login\'ди сатып алуу үчүн Google Play Store\'догу аккаунтуңузга кириңиз.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Login\'ди сатып алуу үчүн Google Play Store\'догу аккаунтуңузга кириңиз.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Signal\'дын бул версиясында Signal Login\'ди сатып ала албайсыз. Сатып алуу үчүн Google Play Store\'дон Signal\'ды орнотушуңуз керек.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Cipher\'дын бул версиясында Cipher Login\'ди сатып ала албайсыз. Сатып алуу үчүн Google Play Store\'дон Cipher\'ды орнотушуңуз керек.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Play Store\'ду ачуу</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">Сиздин Signal Login</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Сиздин Cipher Login</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Сатып алганыңыз үчүн чоң рахмат! Signal Login менен катталып, аккаунтуңузду калыбына келтириңиз. Ачкычтарыңызды унутуп калсаңыз, аккаунтуңузду калыбына келтире албай каласыз.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Сатып алганыңыз үчүн чоң рахмат! Cipher Login менен катталып, аккаунтуңузду калыбына келтириңиз. Ачкычтарыңызды унутуп калсаңыз, аккаунтуңузду калыбына келтире албай каласыз.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">Сырсөздөрдү башкаргычка сактоо</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">Сырсөздөрдү башкаргычты койгон эмессиз.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">Аккаунтуңузга киргизүүчү маалыматтарды ишеничтүү сырсөздөрдү башкаргычта гана сактаңыз. Signal кайсы башкаргычты колдонуу керектигин сунуштабайт.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">Аккаунтуңузга киргизүүчү маалыматтарды ишеничтүү сырсөздөрдү башкаргычта гана сактаңыз. Cipher кайсы башкаргычты колдонуу керектигин сунуштабайт.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">Кол менен сактоо</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Signal Login сакталган жок. Кол менен сактап көрүңүз.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Cipher Login сакталган жок. Кол менен сактап көрүңүз.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">Ырасталбай калды</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Signal Login ырастоо мүмкүн болбой жатат. Ал сырсөздөрдү башкаргычта же кол менен сакталган болушу керек.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Cipher Login ырастоо мүмкүн болбой жатат. Ал сырсөздөрдү башкаргычта же кол менен сакталган болушу керек.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">Аккаунтка киргизүүчү маалыматты сактап койгонуңузду ырастаңыз</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Signal Login туура сакталганын ырастаңыз. Кийинки кадамда сакталган сырсөзүңүздү киргизишиңиз керек болот.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Cipher Login туура сакталганын ырастаңыз. Кийинки кадамда сакталган сырсөзүңүздү киргизишиңиз керек болот.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">Аккаунтка киргизүүчү маалыматты ырастоо</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -697,9 +697,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Signal Login сактап коюңуз</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Cipher Login сактап коюңуз</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Signal Login эч ким жетпеген коопсуз жерге сактап коюңуз. Аккаунтка киргизүүчү маалыматты эч ким менен бөлүшпөңүз.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Cipher Login эч ким жетпеген коопсуз жерге сактап коюңуз. Аккаунтка киргизүүчү маалыматты эч ким менен бөлүшпөңүз.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">PDF катары сактоо</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -709,7 +709,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">Аккаунтка киргизүүчү маалыматты сактап койгонуңузду ырастаңыз</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Кийинки жолу аккаунтуңузга Signal Login менен киресиз. Бул маалыматты сактап же бир жерге көчүрүп коюңуз. Ансыз Signal аккаунтуңузду калыбына келтире албайт.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Кийинки жолу аккаунтуңузга Cipher Login менен киресиз. Бул маалыматты сактап же бир жерге көчүрүп коюңуз. Ансыз Cipher аккаунтуңузду калыбына келтире албайт.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">Улантуу</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -721,7 +721,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">Аккаунтуңузду калыбына келтирүү үчүн калыбына келтирүү ачкычынан кийин аккаунттун идентификаторун киргизиңиз.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -739,13 +739,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">Аккаунттун идентификатору же калыбына келтирүү ачкычы туура эмес</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Signal Login киргизип, туура жазылганын ырастаңыз.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Cipher Login киргизип, туура жазылганын ырастаңыз.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">Аккаунтка киргизүүчү маалыматты кайра көрсөтүү</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Сизге көрүнүп турган Signal Login\'ге дал келген жок</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Сизге көрүнүп турган Cipher Login\'ге дал келген жок</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Signal Login маалымат унутуп калбаганыңызды текшерүү үчүн аны киргизиңиз.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Cipher Login маалымат унутуп калбаганыңызды текшерүү үчүн аны киргизиңиз.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->
@@ -789,7 +789,7 @@
     <!-- Title of the dialog confirming the user wants to skip choosing a username. -->
     <string name="AddUsernameScreen__are_you_sure">Чын элеби?</string>
     <!-- Body of the dialog confirming the user wants to skip choosing a username. -->
-    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Колдонуучу атыңызсыз сизди Signal\'да эч ким таба албайт.</string>
+    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Колдонуучу атыңызсыз сизди Cipher\'да эч ким таба албайт.</string>
     <!-- Button in the skip-username confirmation dialog that returns to the screen without skipping. -->
     <string name="AddUsernameScreen__cancel">Жок</string>
     <!-- Button in the skip-username confirmation dialog that skips choosing a username. -->

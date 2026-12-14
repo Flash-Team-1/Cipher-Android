@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">మీతో గోప్యతను తీసుకోండి.\nప్రతి సందేశంలో మీరే ఉండండి.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Signal అనేది లాభాపేక్ష లేని సంస్థ\nనిబంధనలు &amp; గోప్యతా విధానం</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher అనేది లాభాపేక్ష లేని సంస్థ\nనిబంధనలు &amp; గోప్యతా విధానం</string>
     <string name="RegistrationActivity_continue">కొనసాగించు</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">పునరుద్ధరించండి లేదా బదిలీ చేయండి</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">అనుమతులను అనుమతించండి</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">మీకు తెలిసిన వ్యక్తులకు సందేశం పంపడంలో మీకు సహాయపడటానికి, Signal ఈ అనుమతులను అభ్యర్థిస్తుంది. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">మీకు తెలిసిన వ్యక్తులకు సందేశం పంపడంలో మీకు సహాయపడటానికి, Cipher ఈ అనుమతులను అభ్యర్థిస్తుంది. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">ఇప్పుడు కాదు</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">పరిచయాలు</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">మీకు తెలిసిన వ్యక్తులను కనుగొనండి. మీ పరిచయాలు గుప్తీకరించబడ్డాయి మరియు Signal సేవకు కనిపించవు.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">మీకు తెలిసిన వ్యక్తులను కనుగొనండి. మీ పరిచయాలు గుప్తీకరించబడ్డాయి మరియు Cipher సేవకు కనిపించవు.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">ఫోన్ కాల్స్</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">మద్దతును సంప్రదించండి</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">ఆండ్రాయిడ్ కోసం Signal నమోదు - క్యాప్చా ఆమోదించబడలేదు</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">ఆండ్రాయిడ్ కోసం Cipher నమోదు - క్యాప్చా ఆమోదించబడలేదు</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -138,9 +138,9 @@
     <!-- Clickable substring linking to contacting support within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
     <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">మద్దతును సంప్రదించండి</string>
     <!-- Email subject used when contacting support from the verification code screen -->
-    <string name="VerificationCodeScreen__contact_support_email_subject">Signal రిజిస్ట్రేషన్ - Android కోసం ధృవీకరణ కోడ్</string>
+    <string name="VerificationCodeScreen__contact_support_email_subject">Cipher రిజిస్ట్రేషన్ - Android కోసం ధృవీకరణ కోడ్</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -148,11 +148,11 @@
     <!-- Row title for restore/transfer using a previous registered phone/device -->
     <string name="WelcomeFragment_restore_action_i_have_my_old_phone">నా దగ్గర నా పాత ఫోన్ ఉంది</string>
     <!-- Row subtitle for restore/transfer using a previous registered phone/device -->
-    <string name="WelcomeFragment_restore_action_scan_qr">త్వరగా ప్రారంభించడానికి మీ ప్రస్తుత Signal ఖాతా నుండి QR కోడ్‌ను స్కాన్ చేయండి</string>
+    <string name="WelcomeFragment_restore_action_scan_qr">త్వరగా ప్రారంభించడానికి మీ ప్రస్తుత Cipher ఖాతా నుండి QR కోడ్‌ను స్కాన్ చేయండి</string>
     <!-- Row title for restore/transfer without using a previous device -->
     <string name="WelcomeFragment_restore_action_i_dont_have_my_old_phone">నా దగ్గర నా పాత ఫోన్ లేదు</string>
     <!-- Row subtitle for restore/transfer without using a previous device -->
-    <string name="WelcomeFragment_restore_action_reinstalling">లేదా మీరు అదే పరికరంలో Signal ను మళ్ళీ ఇన్‌స్టాల్ చేస్తున్నారు</string>
+    <string name="WelcomeFragment_restore_action_reinstalling">లేదా మీరు అదే పరికరంలో Cipher ను మళ్ళీ ఇన్‌స్టాల్ చేస్తున్నారు</string>
 
     <!-- ArchiveRestoreSelectionScreen -->
     <!-- Title text for the archive restore selection screen -->
@@ -160,9 +160,9 @@
     <!-- Subtitle text for the archive restore selection screen -->
     <string name="ArchiveRestoreSelectionScreen__subheading">మీ సందేశ చరిత్ర మరియు ఖాతా డేటాను మీరు ఎలా పునరుద్ధరించాలనుకుంటున్నారో ఎంచుకోండి.</string>
     <!-- Title for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Signal బ్యాకప్‌ల నుండి</string>
+    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Cipher బ్యాకప్‌ల నుండి</string>
     <!-- Subtitle for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">మీ ఉచిత లేదా చెల్లింపు Signal బ్యాకప్ ప్లాన్</string>
+    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">మీ ఉచిత లేదా చెల్లింపు Cipher బ్యాకప్ ప్లాన్</string>
     <!-- Title for an option that, when clicked, will take the user to a flow to restore form a local backup -->
     <string name="ArchiveRestoreSelectionScreen__local_backup_card_title">పరికరంలోని బ్యాకప్‌ను పునరుద్ధరించండి</string>
     <!-- Description for an option that, when clicked, will take the user to a flow to restore form a local backup -->
@@ -208,7 +208,7 @@
     <!-- Title when no backup is found -->
     <string name="LocalBackupRestoreScreen__no_backup_found">బ్యాకప్ ఏదీ కనుగొనబడలేదు</string>
     <!-- Description when no backup is found -->
-    <string name="LocalBackupRestoreScreen__no_backup_found_description">ఎంచుకున్న ఫోల్డర్‌లో Signal బ్యాకప్ ఏదీ కనుగొనబడలేదు. దయచేసి వేరే ఫోల్డర్‌లో ప్రయత్నించండి.</string>
+    <string name="LocalBackupRestoreScreen__no_backup_found_description">ఎంచుకున్న ఫోల్డర్‌లో Cipher బ్యాకప్ ఏదీ కనుగొనబడలేదు. దయచేసి వేరే ఫోల్డర్‌లో ప్రయత్నించండి.</string>
     <!-- Button to try a different folder -->
     <string name="LocalBackupRestoreScreen__try_different_folder">వేరే ఫోల్డర్‌లో ప్రయత్నించండి</string>
     <!-- Title for V1 passphrase entry screen -->
@@ -241,17 +241,17 @@
     <!-- Title of the dialog warning that the backup being restored was created with a different account -->
     <string name="EnterAepScreen__restore_to_new_account">కొత్త ఖాతాకు పునరుద్ధరించాలా?</string>
     <!-- Body of the dialog warning the user that the backup was created with a different account and they will lose group memberships -->
-    <string name="EnterAepScreen__restore_to_new_account_body">మీరు పునరుద్ధరిస్తున్న బ్యాకప్ వేరొక Signal ఖాతాను ఉపయోగించి సృష్టించబడింది. మీరు ఈ బ్యాకప్‌ను కొత్త ఖాతాకు పునరుద్ధరించవచ్చు, కానీ పునరుద్ధరించబడిన ఏ గ్రూపులలోనూ మీరు ఇకపై సభ్యులుగా ఉండరు.</string>
+    <string name="EnterAepScreen__restore_to_new_account_body">మీరు పునరుద్ధరిస్తున్న బ్యాకప్ వేరొక Cipher ఖాతాను ఉపయోగించి సృష్టించబడింది. మీరు ఈ బ్యాకప్‌ను కొత్త ఖాతాకు పునరుద్ధరించవచ్చు, కానీ పునరుద్ధరించబడిన ఏ గ్రూపులలోనూ మీరు ఇకపై సభ్యులుగా ఉండరు.</string>
     <!-- Confirm button label for the restore to new account dialog -->
     <string name="EnterAepScreen__restore">పునరుద్ధరించు</string>
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">బ్యాకప్ ఏదీ కనుగొనబడలేదు</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">మీ రికవరీ కీ సరైనదే, కానీ ఈ ఖాతాకు Signal బ్యాకప్ ఏదీ లేదు. వేరే విధానాన్ని ఎంచుకుని పునరుద్ధరించడానికి వెనక్కి వెళ్లండి లేదా పునరుద్ధరణ లేకుండా కొనసాగించండి.</string>
+    <string name="EnterAepScreen__no_backup_found_body">మీ రికవరీ కీ సరైనదే, కానీ ఈ ఖాతాకు Cipher బ్యాకప్ ఏదీ లేదు. వేరే విధానాన్ని ఎంచుకుని పునరుద్ధరించడానికి వెనక్కి వెళ్లండి లేదా పునరుద్ధరణ లేకుండా కొనసాగించండి.</string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">తప్పు రికవరీ కీ</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
-    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Signal బ్యాకప్‌లను ప్రారంభించేటప్పుడు మీరు సేవ్ చేసిన అదే ఫోన్ నెంబర్ మరియు 64-అక్షరాల రికవరీ కీతో మీరు నమోదు చేసుకుంటున్నారని నిర్ధారించుకోండి. ఈ కీ లేకుండా బ్యాకప్‌లను తిరిగి పొందడం సాధ్యం కాదు.</string>
+    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Cipher బ్యాకప్‌లను ప్రారంభించేటప్పుడు మీరు సేవ్ చేసిన అదే ఫోన్ నెంబర్ మరియు 64-అక్షరాల రికవరీ కీతో మీరు నమోదు చేసుకుంటున్నారని నిర్ధారించుకోండి. ఈ కీ లేకుండా బ్యాకప్‌లను తిరిగి పొందడం సాధ్యం కాదు.</string>
     <!-- Button in the incorrect recovery key dialog that dismisses it so the user can re-enter their key -->
     <string name="EnterAepScreen__try_again">మళ్ళీ ప్రయత్నించండి</string>
     <!-- Button in the incorrect recovery key dialog that offers to verify the phone number over SMS instead -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">SMS కోడ్ తో ధృవీకరించాలా?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Signal పంపించే SMS కోడ్ ద్వారా ధృవీకరించుకొని మీ ఖాతా ను నమోదు చేసుకోవచ్చు. కోడ్ ను నమోదు చేసిన తర్వాత మీ రికవరీ కీతో మీ బ్యాకప్ ను మళ్ళీ పునరుద్ధరించుకోవడానికి ప్రయత్నించవచ్చు.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Cipher పంపించే SMS కోడ్ ద్వారా ధృవీకరించుకొని మీ ఖాతా ను నమోదు చేసుకోవచ్చు. కోడ్ ను నమోదు చేసిన తర్వాత మీ రికవరీ కీతో మీ బ్యాకప్ ను మళ్ళీ పునరుద్ధరించుకోవడానికి ప్రయత్నించవచ్చు.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">కోడ్ ను పంపండి</string>
     <!-- Text shown while preparing the restore -->
@@ -287,7 +287,7 @@
     <!-- Button to link an existing Signal account to this device -->
     <string name="WelcomeScreen__link_your_account">మీ ఖాతాను లింక్ చేయండి</string>
     <!-- Prompt shown to users who don\'t have a Signal account yet -->
-    <string name="WelcomeScreen__not_on_signal_yet">Signal లో ఇంకా లేరా?</string>
+    <string name="WelcomeScreen__not_on_signal_yet">Cipher లో ఇంకా లేరా?</string>
     <!-- Button to create a new Signal account -->
     <string name="WelcomeScreen__create_account">ఖాతాను సృష్టించండి</string>
 
@@ -321,9 +321,9 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">ఈ బ్యాకప్‌ను పునరుద్ధరించడం సాధ్యపడలేదు</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">Signal యొక్క ఈ వెర్షన్ మీ బ్యాకప్‌ను పునరుద్ధరించలేదు. తాజా వెర్షన్‌కు అప్‌డేట్ చేసి, మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="RemoteRestoreScreen__update_latest">Cipher యొక్క ఈ వెర్షన్ మీ బ్యాకప్‌ను పునరుద్ధరించలేదు. తాజా వెర్షన్‌కు అప్‌డేట్ చేసి, మళ్ళీ ప్రయత్నించండి.</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Signal ను నవీకరించండి</string>
+    <string name="RemoteRestoreScreen__update_signal">Cipher ను నవీకరించండి</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">ఇప్పుడు కాదు</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">మద్దతును సంప్రదించండి</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Signal Android బ్యాకప్ పునరుద్ధరణ శాశ్వత వైఫల్యం</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Cipher Android బ్యాకప్ పునరుద్ధరణ శాశ్వత వైఫల్యం</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -355,7 +355,7 @@
     <string name="AccountLockedScreen__your_account">మీ గోప్యత మరియు భద్రతను రక్షించడానికి మీ ఖాతా లాక్ చేయబడింది. మీ ఖాతాలో %1$d రోజుల నిష్క్రియాత్మకత తరువాత మీరు మీ పిన్ అవసరం లేకుండా ఈ ఫోన్ నంబర్‌ను తిరిగి నమోదు చేయగలరు. మొత్తం విషయాలు తొలగించబడతాయి.</string>
 
     <!-- Step 1 to quick restore -->
-    <string name="QuickRestoreQRScreen__step_1">మీ పాత పరికరంలో Signal ను తెరవండి</string>
+    <string name="QuickRestoreQRScreen__step_1">మీ పాత పరికరంలో Cipher ను తెరవండి</string>
     <!-- Step 2 to quick restore -->
     <string name="QuickRestoreQRScreen__step_2">కెమెరా చిహ్నాన్ని తట్టండి </string>
     <!-- Step 3 to quick restore -->
@@ -406,13 +406,13 @@
     <!-- Error shown below the PIN field when the user tries to create a PIN that is too easy to guess, such as one made of sequential or repeated digits. -->
     <string name="PinCreationScreen__choose_a_stronger_pin">బలమైన పిన్ను ఎంచుకోండి</string>
     <!-- Error shown below the PIN field when the user tries to create a PIN that matches the code used to verify their phone number. -->
-    <string name="PinCreationScreen__reentered_verification_code">మీ ఫోన్ నంబర్‌ను ధృవీకరించడానికి ఇదివరకే ఉపయోగించిన కోడ్‌ను మీరు మళ్ళీ ఎంటర్ చేశారు. కొత్త మరియు ప్రత్యేకమైన Signal PIN ని ఎంచుకోండి.</string>
+    <string name="PinCreationScreen__reentered_verification_code">మీ ఫోన్ నంబర్‌ను ధృవీకరించడానికి ఇదివరకే ఉపయోగించిన కోడ్‌ను మీరు మళ్ళీ ఎంటర్ చేశారు. కొత్త మరియు ప్రత్యేకమైన Cipher PIN ని ఎంచుకోండి.</string>
     <!-- Overflow menu item that opens a help article about Signal PINs. -->
     <string name="PinCreationScreen__learn_more_about_pins">పిన్‌ల గురించి మరింత తెలుసుకోండి</string>
     <!-- Title of the dialog confirming that the user wants to disable their Signal PIN. -->
     <string name="PinCreationScreen__warning">హెచ్చరిక</string>
     <!-- Warning shown in the dialog confirming that the user wants to disable their Signal PIN. -->
-    <string name="PinCreationScreen__disable_pin_warning">ఒకవేళ మీరు PIN ను నిలిపివేస్తే, మీరు మాన్యువల్‌గా బ్యాకప్ చేసి పునరుద్ధరించకపోతే మీరు Signal ను తిరిగి నమోదు చేసినప్పుడు మీరు మొత్తం డేటాను కోల్పోతారు. PIN నిలిపివేయబడిప్పుడు మీరు నమోదు లాక్‌ను ఆన్ చేయలేరు.</string>
+    <string name="PinCreationScreen__disable_pin_warning">ఒకవేళ మీరు PIN ను నిలిపివేస్తే, మీరు మాన్యువల్‌గా బ్యాకప్ చేసి పునరుద్ధరించకపోతే మీరు Cipher ను తిరిగి నమోదు చేసినప్పుడు మీరు మొత్తం డేటాను కోల్పోతారు. PIN నిలిపివేయబడిప్పుడు మీరు నమోదు లాక్‌ను ఆన్ చేయలేరు.</string>
     <!-- Overflow menu item and dialog button that disables the Signal PIN. -->
     <string name="PinCreationScreen__disable_pin">పిన్‌ను ఆపివేయి</string>
     <!-- Labels the button that cancels disabling the Signal PIN. -->
@@ -429,9 +429,9 @@
     <!-- PIN entry screen title when restoring an account. -->
     <string name="PinEntryScreen__enter_your_pin">మీ పిన్ను నమోదు చేయండి</string>
     <!-- Describes the PIN that needs to be entered. -->
-    <string name="PinEntryScreen__enter_the_pin_you_created">మీరు Signal ను మొదటిసారి ఇన్‌స్టాల్ చేసినప్పుడు మీరు సృష్టించిన PIN ను నమోదు చేయండి.</string>
+    <string name="PinEntryScreen__enter_the_pin_you_created">మీరు Cipher ను మొదటిసారి ఇన్‌స్టాల్ చేసినప్పుడు మీరు సృష్టించిన PIN ను నమోదు చేయండి.</string>
     <!-- Error shown when the user enters the code used to verify their phone number instead of their PIN, and it was not their actual PIN. -->
-    <string name="PinEntryScreen__reentered_verification_code">మీ ఫోన్ నంబర్‌ను ధృవీకరించడానికి ఇదివరకే ఉపయోగించిన కోడ్‌ను మీరు మళ్ళీ ఎంటర్ చేశారు. మీ ఖాతా కోసం మీరు ఇంతకుముందు ఎంచుకున్న ప్రత్యేకమైన Signal PIN ని ఎంటర్ చేయండి.</string>
+    <string name="PinEntryScreen__reentered_verification_code">మీ ఫోన్ నంబర్‌ను ధృవీకరించడానికి ఇదివరకే ఉపయోగించిన కోడ్‌ను మీరు మళ్ళీ ఎంటర్ చేశారు. మీ ఖాతా కోసం మీరు ఇంతకుముందు ఎంచుకున్న ప్రత్యేకమైన Cipher PIN ని ఎంటర్ చేయండి.</string>
     <!-- Error shown when an incorrect PIN is entered. %1$d is the number of attempts remaining. -->
     <plurals name="PinEntryScreen__incorrect_pin">
         <item quantity="one">తప్పు పిన్. %1$d ప్రయత్నం మిగిలి ఉంది.</item>
@@ -458,14 +458,14 @@
     <!-- Labels the button in the no-data-to-restore dialog that lets the user contact support. -->
     <string name="PinEntryScreen__contact_support">మద్దతును సంప్రదించండి</string>
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
-    <string name="PinEntryScreen__contact_support_email_subject">Signal నమోదీకరణ - ఆండ్రోయిడ్ కొరకు పిన్ తొ సహాయం కావలెను</string>
+    <string name="PinEntryScreen__contact_support_email_subject">Cipher నమోదీకరణ - ఆండ్రోయిడ్ కొరకు పిన్ తొ సహాయం కావలెను</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">నోటిఫికేషన్‌లను అనుమతించండి</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Signal నోటిఫికేషన్ అనుమతిని కోరాలనుకుంటోంది. కొత్త సందేశాలు వచ్చినప్పుడు మీ పరికరం హెచ్చరికలను ప్రదర్శించడానికి ఇది అనుమతిస్తుంది.</string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Cipher నోటిఫికేషన్ అనుమతిని కోరాలనుకుంటోంది. కొత్త సందేశాలు వచ్చినప్పుడు మీ పరికరం హెచ్చరికలను ప్రదర్శించడానికి ఇది అనుమతిస్తుంది.</string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">ఇప్పుడు కాదు</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -501,9 +501,9 @@
     <!-- Title for the screen that shows a QR code the user scans with their existing primary device to link this device as a secondary -->
     <string name="LinkAccountScreen__scan_this_code_to_link_your_account">మీ ఖాతాను అనుసంధానించడానికి ఈ కోడ్‌ను స్కాన్ చేయండి</string>
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
-    <string name="LinkAccountScreen__open_signal_on_your_phone">మీ ఫోన్‌పై Signal ని ఓపెన్ చేయండి</string>
+    <string name="LinkAccountScreen__open_signal_on_your_phone">మీ ఫోన్‌పై Cipher ని ఓపెన్ చేయండి</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
-    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Signal సెట్టింగ్‌లను తెరవడానికి మీ ప్రొఫైల్ చిత్రాన్ని తట్టండి</string>
+    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Cipher సెట్టింగ్‌లను తెరవడానికి మీ ప్రొఫైల్ చిత్రాన్ని తట్టండి</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
     <string name="LinkAccountScreen__tap_linked_devices_and_link_new_device">\"లింక్ చేయబడిన పరికరాలు\" మరియు \"కొత్త పరికరాన్ని లింక్ చేయండి\" తట్టిండి</string>
     <!-- Button label opening help content for users who can\'t complete the link-account steps -->
@@ -515,7 +515,7 @@
     <!-- Error label shown in place of the QR code if it could not be generated -->
     <string name="LinkAccountScreen__failed_to_generate_code">కోడ్‌ను రూపొందించడంలో విఫలమైంది</string>
     <!-- Footer prompt asking the user if they have another device with Signal. Precedes a separate "Create account" link. -->
-    <string name="LinkAccountScreen__dont_have_signal_on_another_device">మరొక పరికరంలో Signal లేదా?</string>
+    <string name="LinkAccountScreen__dont_have_signal_on_another_device">మరొక పరికరంలో Cipher లేదా?</string>
     <!-- Inline link in the link-account screen footer that takes the user to the new-account creation flow instead of linking -->
     <string name="LinkAccountScreen__create_account">ఖాతాను సృష్టించండి</string>
     <!-- Button to retry generating the QR code after it failed to load -->
@@ -529,7 +529,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">యాప్ డేటాను తొలగించాలా?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">మీరు వేరొక Signal ఖాతాను అనుసంధానించడానికి ప్రయత్నిస్తున్నారు. ఒకవేళ మీరు కొనసాగిస్తే, ప్రస్తుతం ఈ పరికరంలో ఉన్న Signal డేటా అంతా తొలగించబడుతుంది.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">మీరు వేరొక Cipher ఖాతాను అనుసంధానించడానికి ప్రయత్నిస్తున్నారు. ఒకవేళ మీరు కొనసాగిస్తే, ప్రస్తుతం ఈ పరికరంలో ఉన్న Cipher డేటా అంతా తొలగించబడుతుంది.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">తొలగించి పునఃప్రారంభించండి</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -537,7 +537,7 @@
 
     <!-- Device transfer: Instructions screen -->
     <string name="DeviceTransferInstructions__transfer_your_account">మీ ఖాతాను బదిలీ చేయండి</string>
-    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">మీ ఖాతాను బదిలీ చేయడానికి, మీ పాత Android పరికరంలో Signal ను తెరిచి, ఖాతాను బదిలీ చేయండిని ఎంచుకోండి.</string>
+    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">మీ ఖాతాను బదిలీ చేయడానికి, మీ పాత Android పరికరంలో Cipher ను తెరిచి, ఖాతాను బదిలీ చేయండిని ఎంచుకోండి.</string>
     <string name="DeviceTransferInstructions__continue">కొనసాగించు</string>
 
     <!-- Device transfer: Setup screen -->
@@ -548,11 +548,11 @@
     <string name="DeviceTransferSetup__numbers_match">అవును, సంఖ్యలు సరిపోలుతున్నాయి</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">నెంబర్లు జతకావడం లేదు</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">మీ పాత పరికరాన్ని ధృవీకరించేందుకు వేచి ఉన్నాము…</string>
-    <string name="DeviceTransferSetup__location_permission_required">మీ పాత పరికరాన్ని కనుగొని, దానితో అనుసంధానం కావడానికి Signal కు ప్రదేశం అనుమతి అవసరం.</string>
+    <string name="DeviceTransferSetup__location_permission_required">మీ పాత పరికరాన్ని కనుగొని, దానితో అనుసంధానం కావడానికి Cipher కు ప్రదేశం అనుమతి అవసరం.</string>
     <string name="DeviceTransferSetup__grant_location_permission">అనుమతి ఇవ్వండి</string>
-    <string name="DeviceTransferSetup__location_services_required">మీ పాత పరికరాన్ని కనుగొని, దానితో అనుసంధానం కావడానికి ప్రదేశ సేవలు ప్రారంభించడం Signal కొరకు అవసరం.</string>
+    <string name="DeviceTransferSetup__location_services_required">మీ పాత పరికరాన్ని కనుగొని, దానితో అనుసంధానం కావడానికి ప్రదేశ సేవలు ప్రారంభించడం Cipher కొరకు అవసరం.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">లొకేషన్ సర్వీస్‌లను ఆన్ చేయండి</string>
-    <string name="DeviceTransferSetup__wifi_required">మీ పాత పరికరాన్ని కనుగొని, దానితో అనుసంధానం అవ్వడానికి Wi-Fi ను ఆన్ చేసి ఉంచడం Signal కు అవసరం.</string>
+    <string name="DeviceTransferSetup__wifi_required">మీ పాత పరికరాన్ని కనుగొని, దానితో అనుసంధానం అవ్వడానికి Wi-Fi ను ఆన్ చేసి ఉంచడం Cipher కు అవసరం.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Wi-Fi టర్న్ ఆన్ చేయండి</string>
     <string name="DeviceTransferSetup__wifi_direct_unavailable">క్షమించండి, మీ పరికరం Wi-Fi Direct కు మద్దతు ఇవ్వనట్లు కనిపిస్తోంది.</string>
     <string name="DeviceTransferSetup__restore_a_backup">బదులుగా బ్యాకప్‌ను పునరుద్ధరించండి</string>
@@ -569,7 +569,7 @@
     <string name="DeviceTransferProgress__transferring_data">డేటాని బదిలీ చేస్తోంది</string>
     <string name="DeviceTransferProgress__d_messages_so_far">ఇప్పటివరకు %1$d సందేశాలు</string>
     <string name="DeviceTransferProgress__unable_to_transfer">బదిలీ చేయలేకపోయింది</string>
-    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Signal కొత్త వెర్షన్ నుంచి బదిలీ చేయలేము.</string>
+    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Cipher కొత్త వెర్షన్ నుంచి బదిలీ చేయలేము.</string>
     <string name="DeviceTransferProgress__failure_foreign_key">డేటాబేస్ పరిమితి కారణంగా కొంత డేటాను బదిలీ చేయలేకపోయాము.</string>
     <string name="DeviceTransferProgress__transfer_failed">బదిలీ విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.</string>
     <string name="DeviceTransferProgress__try_again">మళ్ళీ ప్రయత్నించండి</string>
@@ -593,9 +593,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Signal Login ఉపయోగించి ఫోన్ నంబర్ లేకుండా నమోదు చేసుకోండి. ఒక్కసారి కొనుగోలు చేస్తే, ప్రారంభించడానికి మీకు ఒక ఖాతా ID లభిస్తుంది.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Cipher Login ఉపయోగించి ఫోన్ నంబర్ లేకుండా నమోదు చేసుకోండి. ఒక్కసారి కొనుగోలు చేస్తే, ప్రారంభించడానికి మీకు ఒక ఖాతా ID లభిస్తుంది.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">మరింత తెలుసుకోండి</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,15 +605,15 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">మెసేజింగ్ మరియు కాల్‌ల కోసం యూజర్‌నేమ్</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Signal ఒక లాభాపేక్ష లేని సంస్థ — మీరు చేసే కొనుగోలు మా లక్ష్యానికి మద్దతు ఇవ్వడంలో సహాయం చేస్తుంది</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Cipher ఒక లాభాపేక్ష లేని సంస్థ — మీరు చేసే కొనుగోలు మా లక్ష్యానికి మద్దతు ఇవ్వడంలో సహాయం చేస్తుంది</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">నా దగ్గర ఒక Signal Login ఉంది</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">నా దగ్గర ఒక Cipher Login ఉంది</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">ఇప్పటికే ఉన్న మీ లాగిన్ సమాచారాన్ని ఉపయోగించండి</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
     <string name="SignalLoginPaymentScreen__login_and_restore_your_account">లాగిన్ అయ్యి మీ ఖాతాను పునరుద్ధరించండి</string>
     <!-- Selling point of the existing-login option, thanking the user for their previous purchase. -->
-    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Signal కు మద్దతు ఇచ్చినందుకు ధన్యవాదాలు</string>
+    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Cipher కు మద్దతు ఇచ్చినందుకు ధన్యవాదాలు</string>
     <!-- Action button that starts the purchase. Placeholder is the localized price, e.g. "$1.99". -->
     <string name="SignalLoginPaymentScreen__pay_s">%1$sను చెల్లించండి</string>
     <!-- Action button that starts the purchase, shown while the price is still loading. -->
@@ -629,7 +629,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">ఇప్పటికే చెల్లించారు</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">ఈ సమయంలో Signal Login ను ఈ పరికరంలో కొనుగోలు చేయడం సాధ్యపడదు. తరువాత మళ్ళీ ప్రయత్నించండి.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">ఈ సమయంలో Cipher Login ను ఈ పరికరంలో కొనుగోలు చేయడం సాధ్యపడదు. తరువాత మళ్ళీ ప్రయత్నించండి.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">మీ చెల్లింపు ఇంకా ప్రక్రియ అవుతోంది. ఒకసారి అది పూర్తి కాగానే తిరిగి వచ్చి కొనసాగించండి ను తట్టండి, మీకు మళ్ళీ రుసుము విధించబడదు.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -639,57 +639,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Google Play సేవలను అప్‌డేట్ చేయండి</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">ఒక Signal Login ను కొనుగోలు చేయడానికి, ఈ పరికరంలో Google Play సేవలు అప్‌డేట్ చేయండి.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">ఒక Cipher Login ను కొనుగోలు చేయడానికి, ఈ పరికరంలో Google Play సేవలు అప్‌డేట్ చేయండి.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">నవీకరణ</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Google Play సేవలు మిస్ అయ్యాయి</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Signal Login ను కొనుగోలు చేయడానికి, Google Play సేవలు ఇన్స్టాల్ చేసుకోవాల్సిన అవసరం ఉంది.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Login ను కొనుగోలు చేయడానికి, Google Play సేవలు ఇన్స్టాల్ చేసుకోవాల్సిన అవసరం ఉంది.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Play సేవలను ఇన్‌స్టాల్ చేయండి</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Google Play సేవలు అప్‌డేట్ అవుతున్నాయి</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">ఒక Signal Login ను కొనుగోలు చేయడానికి Google Play సేవలు అప్‌డేట్ పూర్తి అయ్యేవరకు దయచేసి వేచి ఉండండి.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">ఒక Cipher Login ను కొనుగోలు చేయడానికి Google Play సేవలు అప్‌డేట్ పూర్తి అయ్యేవరకు దయచేసి వేచి ఉండండి.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Google Play అవసరం</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">ఒక Signal Login ను కొనుగోలు చేయడానికి, ఈ పరికరంలో Google Play సేవలను ప్రారంభించి, గూగుల్ ప్లే స్టోర్ కు సైన్ ఇన్ అవ్వండి.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">ఒక Cipher Login ను కొనుగోలు చేయడానికి, ఈ పరికరంలో Google Play సేవలను ప్రారంభించి, గూగుల్ ప్లే స్టోర్ కు సైన్ ఇన్ అవ్వండి.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">ఈ పరికరం Google Play సేవలకు మద్దతు ఇవ్వనందున మీరు ఒక Signal Login ను కొనుగోలు చేయలేరు. సహాయం కోసం ఫోన్ తయారీదారుని సంప్రదించండి.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">ఈ పరికరం Google Play సేవలకు మద్దతు ఇవ్వనందున మీరు ఒక Cipher Login ను కొనుగోలు చేయలేరు. సహాయం కోసం ఫోన్ తయారీదారుని సంప్రదించండి.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Signal Login ను కొనుగోలు చేయడానికి, దయచేసి Google Play స్టోర్‌లో సైన్ ఇన్ అవ్వండి.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Login ను కొనుగోలు చేయడానికి, దయచేసి Google Play స్టోర్‌లో సైన్ ఇన్ అవ్వండి.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Signal యొక్క ఈ వెర్షన్ లో మీరు Signal Login ను కొనుగోలు చేయలేరు. ఒకదానిని కొనుగోలు చేయడానికి Google Play స్టోర్ నుండి Signal ను ఇన్స్టాల్ చేయండి.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Cipher యొక్క ఈ వెర్షన్ లో మీరు Cipher Login ను కొనుగోలు చేయలేరు. ఒకదానిని కొనుగోలు చేయడానికి Google Play స్టోర్ నుండి Cipher ను ఇన్స్టాల్ చేయండి.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Play స్టోర్‌ను తెరవండి</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">మీ Signal Login</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">మీ Cipher Login</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">మీ కొనుగోలుకు ధన్యవాదాలు. మీ ఖాతాను నమోదు చేసుకోవడానికి మరియు పునరుద్ధరించడానికి మీ Signal Login‌ను ఉపయోగించండి. ఒకవేళ మీరు మీ కీలని మర్చిపోతే, మీ ఖాతాను మీరు తిరిగి పొందలేరు.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">మీ కొనుగోలుకు ధన్యవాదాలు. మీ ఖాతాను నమోదు చేసుకోవడానికి మరియు పునరుద్ధరించడానికి మీ Cipher Login‌ను ఉపయోగించండి. ఒకవేళ మీరు మీ కీలని మర్చిపోతే, మీ ఖాతాను మీరు తిరిగి పొందలేరు.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">పాస్‌వర్డ్ మేనేజర్‌లో సేవ్ చేయండి</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">మీరు ఒక పాస్‌వర్డ్ మేనేజర్‌ను సెటప్ చేయలేదు.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">సురక్షితమని మీరు నమ్మే పాస్‌వర్డ్ మేనేజర్‌లో మాత్రమే మీ లాగిన్ వివరాలను భద్రపరచండి. మీకు ఏ పాస్‌వర్డ్ మేనేజర్ సరైనదో Signal సిఫార్సు చేయదు.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">సురక్షితమని మీరు నమ్మే పాస్‌వర్డ్ మేనేజర్‌లో మాత్రమే మీ లాగిన్ వివరాలను భద్రపరచండి. మీకు ఏ పాస్‌వర్డ్ మేనేజర్ సరైనదో Cipher సిఫార్సు చేయదు.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">మాన్యువల్‌గా సేవ్ చేయండి</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">మీ Signal Login సేవ్ చేయబడలేదు. దయచేసి దానికి బదులుగా మాన్యువల్‌గా సేవ్ చేయండి.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">మీ Cipher Login సేవ్ చేయబడలేదు. దయచేసి దానికి బదులుగా మాన్యువల్‌గా సేవ్ చేయండి.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">లాగిన్ సమాచారం నిర్ధారించడంలో పొరపాటు</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">మీ Signal Login నిర్ధారించడం సాధ్యపడదు. దీన్ని మీ పాస్‌వర్డ్ మేనేజర్‌లో సేవ్ చేశారని నిర్ధారించుకోండి లేదా మాన్యువల్‌గా సేవ్ చేయండి.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">మీ Cipher Login నిర్ధారించడం సాధ్యపడదు. దీన్ని మీ పాస్‌వర్డ్ మేనేజర్‌లో సేవ్ చేశారని నిర్ధారించుకోండి లేదా మాన్యువల్‌గా సేవ్ చేయండి.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">మీ లాగిన్ సమాచారం సేవ్ చేయబడిందని నిర్ధారించుకోండి</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">మీ Signal Login సరిగ్గా సేవ్ చేయబడిందని నిర్ధారించుకోండి. తదుపరి దశలో, మీరు సేవ్ చేసుకున్న పాస్‌వర్డ్‌ను నింపమని మిమ్మల్ని అడగడం జరుగుతుంది.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">మీ Cipher Login సరిగ్గా సేవ్ చేయబడిందని నిర్ధారించుకోండి. తదుపరి దశలో, మీరు సేవ్ చేసుకున్న పాస్‌వర్డ్‌ను నింపమని మిమ్మల్ని అడగడం జరుగుతుంది.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">లాగిన్ సమాచారాన్ని నిర్ధారించండి</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -697,9 +697,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">మీ Signal Login ను సేవ్ చేయండి</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">మీ Cipher Login ను సేవ్ చేయండి</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">మీ Signal Login ను ఎక్కడైనా భద్రమైన మరియు సురక్షితమైన చోట నిల్వచేయండి. మీ లాగిన్ సమాచారాన్ని ఎప్పుడూ ఎవరితోనూ పంచుకోకండి.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">మీ Cipher Login ను ఎక్కడైనా భద్రమైన మరియు సురక్షితమైన చోట నిల్వచేయండి. మీ లాగిన్ సమాచారాన్ని ఎప్పుడూ ఎవరితోనూ పంచుకోకండి.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">PDF లాగా సేవ్ చేయండి</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -709,7 +709,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">మీ లాగిన్ సమాచారం సేవ్ చేయబడిందని నిర్ధారించుకోండి</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">తర్వాత మీ Signal Login తో సైన్ ఇన్ అవ్వమని మిమ్మల్ని అడగడం జరుగుతుంది. ఈ వివరాలు మీరు సేవ్ చేశారని లేదా కాపీ చేశారని నిర్ధారించుకోండి. Signal మీ ఖాతాను రికవర్ చేసుకోవడంలో మీకు సహాయం చేయలేదు.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">తర్వాత మీ Cipher Login తో సైన్ ఇన్ అవ్వమని మిమ్మల్ని అడగడం జరుగుతుంది. ఈ వివరాలు మీరు సేవ్ చేశారని లేదా కాపీ చేశారని నిర్ధారించుకోండి. Cipher మీ ఖాతాను రికవర్ చేసుకోవడంలో మీకు సహాయం చేయలేదు.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">కొనసాగించు</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -721,7 +721,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">మీ ఖాతాను పునరుద్ధరించడానికి మీ అకౌంట్ IDతో పాటు మీ రికవరీ కీని నమోదు చేయండి.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -739,13 +739,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">తప్పు ఖాతా ID లేదా రికవరీ కీ</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">ఇది సరిగ్గా రికార్డు చేయబడిందని నిర్ధారించుకోడానికి మీ Signal Login ను ఎంటర్ చేయండి.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">ఇది సరిగ్గా రికార్డు చేయబడిందని నిర్ధారించుకోడానికి మీ Cipher Login ను ఎంటర్ చేయండి.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">లాగిన్ సమాచారాన్ని మళ్ళీ చూపించండి</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">మీకు చూపించిన Signal Login తో అది సరిపోలడం లేదు</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">మీకు చూపించిన Cipher Login తో అది సరిపోలడం లేదు</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">మీకు ఇప్పటికీ గుర్తుందని ధృవీకరించడానికి మీ Signal Login ను నమోదు చేయండి.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">మీకు ఇప్పటికీ గుర్తుందని ధృవీకరించడానికి మీ Cipher Login ను నమోదు చేయండి.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->
@@ -789,7 +789,7 @@
     <!-- Title of the dialog confirming the user wants to skip choosing a username. -->
     <string name="AddUsernameScreen__are_you_sure">ఖచ్చితంగా చేయాలా?</string>
     <!-- Body of the dialog confirming the user wants to skip choosing a username. -->
-    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">యూజర్‌నేమ్ లేకుండా Signal లో మిమ్మల్ని ఎవరూ కనుగొనలేరు.</string>
+    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">యూజర్‌నేమ్ లేకుండా Cipher లో మిమ్మల్ని ఎవరూ కనుగొనలేరు.</string>
     <!-- Button in the skip-username confirmation dialog that returns to the screen without skipping. -->
     <string name="AddUsernameScreen__cancel">రద్దు చేయండి</string>
     <!-- Button in the skip-username confirmation dialog that skips choosing a username. -->

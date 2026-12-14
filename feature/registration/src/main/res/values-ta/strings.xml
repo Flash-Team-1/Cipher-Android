@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">பெர்மீஷன்களை அனுமதித்தல்</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">உங்களுக்குத் தெரிந்தவர்களுக்கு மெசேஜ் அனுப்ப உதவ, Signal இந்த அனுமதிகளைக் கோரும். </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">உங்களுக்குத் தெரிந்தவர்களுக்கு மெசேஜ் அனுப்ப உதவ, Cipher இந்த அனுமதிகளைக் கோரும். </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">இப்போது வேண்டாம்</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">தொடர்புகள்</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">உங்களுக்குத் தெரிந்தவர்களைக் கண்டறியவும். உங்கள் தொடர்புகள் குறியாக்கம் செய்யப்பட்டுள்ளது, மேலும் Signal சேவைக்குக் காண்பிக்கப்படாது.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">உங்களுக்குத் தெரிந்தவர்களைக் கண்டறியவும். உங்கள் தொடர்புகள் குறியாக்கம் செய்யப்பட்டுள்ளது, மேலும் Cipher சேவைக்குக் காண்பிக்கப்படாது.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">ஃபோன் அழைப்புகள்</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">ஆதரவைத் தொடர்பு கொள்க</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Signal பதிவுசெய்தல் - ஆண்ட்ராய்டுக்கான கேப்ட்சா ஏற்கப்படவில்லை</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Cipher பதிவுசெய்தல் - ஆண்ட்ராய்டுக்கான கேப்ட்சா ஏற்கப்படவில்லை</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -138,9 +138,9 @@
     <!-- Clickable substring linking to contacting support within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
     <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">தொடர்பு ஆதரவு</string>
     <!-- Email subject used when contacting support from the verification code screen -->
-    <string name="VerificationCodeScreen__contact_support_email_subject">Signal பதிவு - அண்ட்ராய்டு க்கான சரிபார்ப்புக் குறியீடு</string>
+    <string name="VerificationCodeScreen__contact_support_email_subject">Cipher பதிவு - அண்ட்ராய்டு க்கான சரிபார்ப்புக் குறியீடு</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -247,11 +247,11 @@
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">காப்புப்பிரதி கிடைக்கவில்லை</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">உங்கள் மீட்புக் குறியீடு சரியானது, ஆனால் இந்தக் கணக்கிற்கு Signal காப்புப்பிரதி எதுவும் இல்லை. மீட்டமைப்பதற்கான வேறொரு வழியைத் தேர்வுசெய்ய பின்செல்லவும் அல்லது மீட்டமைக்காமல் தொடரவும்.</string>
+    <string name="EnterAepScreen__no_backup_found_body">உங்கள் மீட்புக் குறியீடு சரியானது, ஆனால் இந்தக் கணக்கிற்கு Cipher காப்புப்பிரதி எதுவும் இல்லை. மீட்டமைப்பதற்கான வேறொரு வழியைத் தேர்வுசெய்ய பின்செல்லவும் அல்லது மீட்டமைக்காமல் தொடரவும்.</string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">தவறான மீட்புக் குறியீடு</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
-    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Signal காப்புப்பிரதிகளைச் செயல்படுததும்போது நீங்கள் சேமித்த அதே தொலைபேசி எண் மற்றும் 64-எழுத்து மீட்புக் குறியீட்டைக் கொண்டு பதிவுசெய்கிறீர்கள் என்பதை உறுதிப்படுத்திக்கொள்ளுங்கள். இந்தக் குறியீடு இல்லாமல் காப்புப்பிரதிகளை மீட்டெடுக்க முடியாது.</string>
+    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Cipher காப்புப்பிரதிகளைச் செயல்படுததும்போது நீங்கள் சேமித்த அதே தொலைபேசி எண் மற்றும் 64-எழுத்து மீட்புக் குறியீட்டைக் கொண்டு பதிவுசெய்கிறீர்கள் என்பதை உறுதிப்படுத்திக்கொள்ளுங்கள். இந்தக் குறியீடு இல்லாமல் காப்புப்பிரதிகளை மீட்டெடுக்க முடியாது.</string>
     <!-- Button in the incorrect recovery key dialog that dismisses it so the user can re-enter their key -->
     <string name="EnterAepScreen__try_again">மீண்டும் முயற்சிக்கவும்</string>
     <!-- Button in the incorrect recovery key dialog that offers to verify the phone number over SMS instead -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">SMS குறியீடு மூலம் சரிபார்க்கவா?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Signal உங்களுக்கு அனுப்பும் SMS குறியீடு மூலம் சரிபார்த்து உங்கள் கணக்கைப் பதிவுசெய்யலாம். குறியீட்டை உள்ளிட்ட பிறகு, உங்கள் மீட்புக் குறியீட்டைக் கொண்டு காப்புப்பிரதியை மீண்டும் மீட்டமைக்க முயலலாம்.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Cipher உங்களுக்கு அனுப்பும் SMS குறியீடு மூலம் சரிபார்த்து உங்கள் கணக்கைப் பதிவுசெய்யலாம். குறியீட்டை உள்ளிட்ட பிறகு, உங்கள் மீட்புக் குறியீட்டைக் கொண்டு காப்புப்பிரதியை மீண்டும் மீட்டமைக்க முயலலாம்.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">குறியீட்டை அனுப்பு</string>
     <!-- Text shown while preparing the restore -->
@@ -323,7 +323,7 @@
     <!-- Body for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__update_latest">சிக்னலின் இந்தப் பதிப்பினால் உங்கள் காப்புப்பிரதியை மீட்டெடுக்க முடியாது. அண்மைய பதிப்புக்குப் புதுப்பித்து மீண்டும் முயலுங்கள்.</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Signal லைப் புதுப்பிக்கவும்</string>
+    <string name="RemoteRestoreScreen__update_signal">Cipher லைப் புதுப்பிக்கவும்</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">இப்போது வேண்டாம்</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -458,9 +458,9 @@
     <!-- Labels the button in the no-data-to-restore dialog that lets the user contact support. -->
     <string name="PinEntryScreen__contact_support">ஆதரவைத் தொடர்பு கொள்க</string>
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
-    <string name="PinEntryScreen__contact_support_email_subject">Signal பதிவு - Android க்கான PIN உடன் உதவி தேவை</string>
+    <string name="PinEntryScreen__contact_support_email_subject">Cipher பதிவு - Android க்கான PIN உடன் உதவி தேவை</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">அறிவிப்புகளுக்கான அனுமதி</string>
@@ -593,9 +593,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Signal Login-ஐப் பயன்படுத்தி தொலைபேசி எண் இல்லாமல் பதிவு செய்யவும். ஒரு முறை வாங்குதலில், தொடங்குவதற்கு கணக்கு ID குறியீட்டைப் பெறுவீர்கள்.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Cipher Login-ஐப் பயன்படுத்தி தொலைபேசி எண் இல்லாமல் பதிவு செய்யவும். ஒரு முறை வாங்குதலில், தொடங்குவதற்கு கணக்கு ID குறியீட்டைப் பெறுவீர்கள்.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">மேலும் அறிக</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,9 +605,9 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">செய்தியிடல் &amp; அழைப்புகளுக்காக பயனர்பெயர்</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Signal என்பது இலாப நோக்கமற்ற செயலியாகும்—உங்களின் வாங்குதல் எங்கள் பணியை ஆதரிக்க உதவுகிறது</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Cipher என்பது இலாப நோக்கமற்ற செயலியாகும்—உங்களின் வாங்குதல் எங்கள் பணியை ஆதரிக்க உதவுகிறது</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">என்னிடம் Signal Login உள்ளது</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">என்னிடம் Cipher Login உள்ளது</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">உங்களின் தற்போதைய உள்நுழைவு விவரத்தைப் பயன்படுத்தவும்</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
@@ -629,7 +629,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">ஏற்கெனவே பணம் செலுத்தப்பட்டது</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">இந்தச் சாதனத்தில் தற்போது Signal Loginஐ வாங்க முடியாது. பின்னர் மீண்டும் முயலுங்கள்.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">இந்தச் சாதனத்தில் தற்போது Cipher Loginஐ வாங்க முடியாது. பின்னர் மீண்டும் முயலுங்கள்.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">உங்கள் கட்டணம் இன்னும் செயலாக்கப்பட்டு வருகிறது. அது வெற்றியடைந்தவுடன், திரும்பி வந்து \'தொடர்க\' என்பதைத் தட்டவும், உங்களிடம் மீண்டும் கட்டணம் வசூலிக்கப்படாது.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -639,57 +639,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Google Play சேவைகளைப் புதுப்பியுங்கள்</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Signal Login-ஐ வாங்க, இந்தச் சாதனத்தில் Google Play சேவைகளைப் புதுப்பியுங்கள்.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Login-ஐ வாங்க, இந்தச் சாதனத்தில் Google Play சேவைகளைப் புதுப்பியுங்கள்.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">புதுப்பிக்கப்பட்டது</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Google Play சேவைகள் விடுபட்டுள்ளன</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Signal Login-ஐ வாங்க, Google Play சேவைகள் நிறுவப்பட்டிருக்க வேண்டும்.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Login-ஐ வாங்க, Google Play சேவைகள் நிறுவப்பட்டிருக்க வேண்டும்.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Play சேவைகளை நிறுவுங்கள்</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Google Play சேவைகள் புதுப்பிக்கப்படுகின்றன</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Signal Login-ஐ வாங்க, Google Play சேவைகள் புதுப்பிக்கப்படும் வரை காத்திருக்கவும்.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Cipher Login-ஐ வாங்க, Google Play சேவைகள் புதுப்பிக்கப்படும் வரை காத்திருக்கவும்.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Google Play சேவை தேவை</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Signal Login-ஐ வாங்க, இந்தச் சாதனத்தில் Google Play சேவைகளை இயக்கி, Google Play Store-இல் உள்நுழையுங்கள்.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Cipher Login-ஐ வாங்க, இந்தச் சாதனத்தில் Google Play சேவைகளை இயக்கி, Google Play Store-இல் உள்நுழையுங்கள்.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">இந்தச் சாதனம் Google Play சேவைகளை ஆதரிக்காததால், உங்களால் Signal Login-ஐ வாங்க முடியாது. உதவிக்குத் தொலைபேசி உற்பத்தியாளரைத் தொடர்பு கொள்ளுங்கள்.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">இந்தச் சாதனம் Google Play சேவைகளை ஆதரிக்காததால், உங்களால் Cipher Login-ஐ வாங்க முடியாது. உதவிக்குத் தொலைபேசி உற்பத்தியாளரைத் தொடர்பு கொள்ளுங்கள்.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Signal Login-ஐ வாங்க, Google Play Store-இல் உள்நுழையவும்.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Login-ஐ வாங்க, Google Play Store-இல் உள்நுழையவும்.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Signal-இன் இந்தப் பதிப்பில் உங்களால் Signal Login-ஐ வாங்க முடியாது. ஒன்றை வாங்க, Google Play Store-இல் இருந்து Signal-ஐ நிறுவவும்.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Cipher-இன் இந்தப் பதிப்பில் உங்களால் Cipher Login-ஐ வாங்க முடியாது. ஒன்றை வாங்க, Google Play Store-இல் இருந்து Cipher-ஐ நிறுவவும்.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Play Store-ஐத் திற</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">உங்களின் Signal Login</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">உங்களின் Cipher Login</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">உங்களின் வாங்குதலுக்கு நன்றி. உங்கள் கணக்கைப் பதிவு செய்து மீட்டமைக்க, Signal Login-ஐப் பயன்படுத்தவும். உங்கள் குறியீடுகளை மறந்துவிட்டால், உங்கள் கணக்கை உங்களால் மீட்டமைக்க முடியாது.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">உங்களின் வாங்குதலுக்கு நன்றி. உங்கள் கணக்கைப் பதிவு செய்து மீட்டமைக்க, Cipher Login-ஐப் பயன்படுத்தவும். உங்கள் குறியீடுகளை மறந்துவிட்டால், உங்கள் கணக்கை உங்களால் மீட்டமைக்க முடியாது.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">கடவுச்சொல் மேலாளரில் சேமித்திடுக</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">நீங்கள் கடவுச்சொல் மேலாளரை அமைக்கவில்லை.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">பாதுகாப்பானது என நீங்கள் நம்பும் கடவுச்சொல் மேலாளரில் மட்டுமே உங்களின் உள்நுழைவுச் சான்றுகளைச் சேமித்து வைக்கவும். உங்களுக்கு எந்தக் கடவுச்சொல் மேலாளர் சரியானது என்பது குறித்து Signal எந்தப் பரிந்துரையும் செய்வதில்லை.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">பாதுகாப்பானது என நீங்கள் நம்பும் கடவுச்சொல் மேலாளரில் மட்டுமே உங்களின் உள்நுழைவுச் சான்றுகளைச் சேமித்து வைக்கவும். உங்களுக்கு எந்தக் கடவுச்சொல் மேலாளர் சரியானது என்பது குறித்து Cipher எந்தப் பரிந்துரையும் செய்வதில்லை.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">கைமுறையாகச் சேமி</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">உங்களின் Signal Login சேமிக்கப்படாது. பதிலாக அதனைக் கைமுறையாக சேமிக்கவும்.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">உங்களின் Cipher Login சேமிக்கப்படாது. பதிலாக அதனைக் கைமுறையாக சேமிக்கவும்.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">உள்நுழைவுத் தகவலை உறுதிப்படுத்துவதில் பிழை</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">உங்கள் Signal Loginஐ உறுதிப்படுத்த முடியவில்லை. இதை உங்களின் கடவுச்சொல் மேலாளரில் சேமித்துள்ளீர்கள் என்பதை உறுதிப்படுத்திக்கொள்ளவும் அல்லது நீங்களே கைமுறையாகச் சேமிக்கவும்.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">உங்கள் Cipher Loginஐ உறுதிப்படுத்த முடியவில்லை. இதை உங்களின் கடவுச்சொல் மேலாளரில் சேமித்துள்ளீர்கள் என்பதை உறுதிப்படுத்திக்கொள்ளவும் அல்லது நீங்களே கைமுறையாகச் சேமிக்கவும்.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">உங்கள் உள்நுழைவுத் தகவல் சேமிக்கப்பட்டுள்ளதை உறுதிப்படுத்தவும்</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">உங்கள் Signal Login சரியாகச் சேமிக்கப்பட்டுள்ளது என்பதை உறுதிப்படுத்தவும். அடுத்த படியில் உங்களின் சேமிக்கப்பட்ட கடவுச்சொல்லை நிரப்புமாறு கேட்டுக்கொள்ளப்படுவீர்கள்.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">உங்கள் Cipher Login சரியாகச் சேமிக்கப்பட்டுள்ளது என்பதை உறுதிப்படுத்தவும். அடுத்த படியில் உங்களின் சேமிக்கப்பட்ட கடவுச்சொல்லை நிரப்புமாறு கேட்டுக்கொள்ளப்படுவீர்கள்.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">உள்நுழைவுத் தகவலை உறுதிப்படுத்து</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -697,9 +697,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">உங்களின் Signal Loginஐச் சேமிக்கவும்</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">உங்களின் Cipher Loginஐச் சேமிக்கவும்</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">உங்களின் Signal Loginஐப் பாதுகாப்பான மற்றும் பத்திரமான ஓர் இடத்தில் சேமித்து வைக்கவும். உங்கள் உள்நுழைவுத் தகவலை ஒருபோதும் யாருடனும் பகிர வேண்டாம்.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">உங்களின் Cipher Loginஐப் பாதுகாப்பான மற்றும் பத்திரமான ஓர் இடத்தில் சேமித்து வைக்கவும். உங்கள் உள்நுழைவுத் தகவலை ஒருபோதும் யாருடனும் பகிர வேண்டாம்.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">PDF ஆகச் சேமி</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -709,7 +709,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">உங்கள் உள்நுழைவுத் தகவல் சேமிக்கப்பட்டுள்ளதை உறுதிப்படுத்தவும்</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">அடுத்து, உங்களின் Signal Login மூலம் உள்நுழையுமாறு கேட்கப்படுவீர்கள். இந்த விவரங்களைச் சேமித்து அல்லது நகலெடுத்து வைத்துள்ளீர்கள் என்பதை உறுதிப்படுத்திக்கொள்ளவும். உங்கள் கணக்கை மீட்டெடுப்பதற்கு Signalஆல் உதவ முடியாது.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">அடுத்து, உங்களின் Cipher Login மூலம் உள்நுழையுமாறு கேட்கப்படுவீர்கள். இந்த விவரங்களைச் சேமித்து அல்லது நகலெடுத்து வைத்துள்ளீர்கள் என்பதை உறுதிப்படுத்திக்கொள்ளவும். உங்கள் கணக்கை மீட்டெடுப்பதற்கு Signalஆல் உதவ முடியாது.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">தொடர்</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -721,7 +721,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">உங்கள் கணக்கை மீட்டமைக்க, உங்கள் கணக்கு ID-ஐயும் அதைத் தொடர்ந்து உங்கள் மீட்புக் குறியீட்டையும் உள்ளிடவும்.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -739,13 +739,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">தவறான கணக்கு ID அல்லது மீட்புக் குறியீடு</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">உங்களின் Signal Loginஇல் இருந்து மீட்புக் குறியீட்டை உள்ளிடவும்.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">உங்களின் Cipher Loginஇல் இருந்து மீட்புக் குறியீட்டை உள்ளிடவும்.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">உள்நுழைவுத் தகவலை மீண்டும் காட்டு</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">அது உங்களுக்குக் காண்பிக்கப்பட்ட Signal Login உடன் பொருந்தவில்லை</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">அது உங்களுக்குக் காண்பிக்கப்பட்ட Cipher Login உடன் பொருந்தவில்லை</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">உங்கள் Signal Login உங்களுக்கு இன்னும் நினைவிருக்கிறதா என்பதைச் சரிபார்க்க, அதை உள்ளிடவும்.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">உங்கள் Cipher Login உங்களுக்கு இன்னும் நினைவிருக்கிறதா என்பதைச் சரிபார்க்க, அதை உள்ளிடவும்.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->

@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Leve a privacidade com você.\nSeja você em cada mensagem.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">O Signal é uma organização sem fins lucrativos\n Termos e Política de Privacidade</string>
+    <string name="RegistrationActivity_terms_and_privacy">O Cipher é uma organização sem fins lucrativos\n Termos e Política de Privacidade</string>
     <string name="RegistrationActivity_continue">Continuar</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Restaurar ou transferir</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">Autorizar</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Para ajudar a enviar mensagens para pessoas que você conhece, o Signal solicitará essas permissões. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Para ajudar a enviar mensagens para pessoas que você conhece, o Cipher solicitará essas permissões. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">Agora não</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">Contatos</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">Encontre pessoas que você conhece. Seus contatos são criptografados de ponta a ponta e não estão visíveis para o serviço do Signal.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">Encontre pessoas que você conhece. Seus contatos são criptografados de ponta a ponta e não estão visíveis para o serviço do Cipher.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">Ligações</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">Entrar em contato com o suporte</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Cadastro no Signal – CAPTCHA não aceito no Android</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Cadastro no Cipher – CAPTCHA não aceito no Android</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -136,11 +136,11 @@
     <!-- Clickable substring linking to troubleshooting steps within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
     <string name="VerificationCodeScreen__support_bottom_sheet_cta_troubleshooting_steps_substring">passos de resolução de problemas</string>
     <!-- Clickable substring linking to contacting support within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
-    <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">Entre em contato com a equipe de suporte do Signal</string>
+    <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">Entre em contato com a equipe de suporte do Cipher</string>
     <!-- Email subject used when contacting support from the verification code screen -->
-    <string name="VerificationCodeScreen__contact_support_email_subject">Registro Signal - Código de verificação para Android</string>
+    <string name="VerificationCodeScreen__contact_support_email_subject">Registro Cipher - Código de verificação para Android</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -148,11 +148,11 @@
     <!-- Row title for restore/transfer using a previous registered phone/device -->
     <string name="WelcomeFragment_restore_action_i_have_my_old_phone">Eu tenho meu telefone antigo</string>
     <!-- Row subtitle for restore/transfer using a previous registered phone/device -->
-    <string name="WelcomeFragment_restore_action_scan_qr">Escaneie um QR code da sua conta atual do Signal para começar rapidamente</string>
+    <string name="WelcomeFragment_restore_action_scan_qr">Escaneie um QR code da sua conta atual do Cipher para começar rapidamente</string>
     <!-- Row title for restore/transfer without using a previous device -->
     <string name="WelcomeFragment_restore_action_i_dont_have_my_old_phone">Não tenho meu telefone antigo</string>
     <!-- Row subtitle for restore/transfer without using a previous device -->
-    <string name="WelcomeFragment_restore_action_reinstalling">Ou se você está reinstalando o Signal no mesmo dispositivo</string>
+    <string name="WelcomeFragment_restore_action_reinstalling">Ou se você está reinstalando o Cipher no mesmo dispositivo</string>
 
     <!-- ArchiveRestoreSelectionScreen -->
     <!-- Title text for the archive restore selection screen -->
@@ -160,9 +160,9 @@
     <!-- Subtitle text for the archive restore selection screen -->
     <string name="ArchiveRestoreSelectionScreen__subheading">Escolha como você gostaria de restaurar o histórico de mensagens e os dados da conta.</string>
     <!-- Title for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Dos backups do Signal</string>
+    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Dos backups do Cipher</string>
     <!-- Subtitle for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Seu plano de backup do Signal grátis ou pago</string>
+    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Seu plano de backup do Cipher grátis ou pago</string>
     <!-- Title for an option that, when clicked, will take the user to a flow to restore form a local backup -->
     <string name="ArchiveRestoreSelectionScreen__local_backup_card_title">Restaurar backup no dispositivo</string>
     <!-- Description for an option that, when clicked, will take the user to a flow to restore form a local backup -->
@@ -208,7 +208,7 @@
     <!-- Title when no backup is found -->
     <string name="LocalBackupRestoreScreen__no_backup_found">Nenhum backup encontrado</string>
     <!-- Description when no backup is found -->
-    <string name="LocalBackupRestoreScreen__no_backup_found_description">Nenhum backup do Signal foi encontrado na pasta selecionada. Tente usar outra pasta.</string>
+    <string name="LocalBackupRestoreScreen__no_backup_found_description">Nenhum backup do Cipher foi encontrado na pasta selecionada. Tente usar outra pasta.</string>
     <!-- Button to try a different folder -->
     <string name="LocalBackupRestoreScreen__try_different_folder">Usar outra pasta</string>
     <!-- Title for V1 passphrase entry screen -->
@@ -241,17 +241,17 @@
     <!-- Title of the dialog warning that the backup being restored was created with a different account -->
     <string name="EnterAepScreen__restore_to_new_account">Restaurar na nova conta?</string>
     <!-- Body of the dialog warning the user that the backup was created with a different account and they will lose group memberships -->
-    <string name="EnterAepScreen__restore_to_new_account_body">O backup que você está restaurando foi criado com outra conta do Signal. Você pode restaurar este backup em uma nova conta, mas deixará de ser membro de grupos que foram restaurados.</string>
+    <string name="EnterAepScreen__restore_to_new_account_body">O backup que você está restaurando foi criado com outra conta do Cipher. Você pode restaurar este backup em uma nova conta, mas deixará de ser membro de grupos que foram restaurados.</string>
     <!-- Confirm button label for the restore to new account dialog -->
     <string name="EnterAepScreen__restore">Restaurar</string>
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">Nenhum backup encontrado</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">Sua chave de recuperação está correta, mas não há nenhum backup do Signal para esta conta. Volte e escolha outra opção de restauração ou continue sem restaurar. </string>
+    <string name="EnterAepScreen__no_backup_found_body">Sua chave de recuperação está correta, mas não há nenhum backup do Cipher para esta conta. Volte e escolha outra opção de restauração ou continue sem restaurar. </string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">Chave de recuperação incorreta</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
-    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Confira se você se registrou com o mesmo número de telefone e chave de recuperação de 64 caracteres que salvou ao ativar os backups do Signal. Os backups não podem ser recuperados sem essa chave.</string>
+    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Confira se você se registrou com o mesmo número de telefone e chave de recuperação de 64 caracteres que salvou ao ativar os backups do Cipher. Os backups não podem ser recuperados sem essa chave.</string>
     <!-- Button in the incorrect recovery key dialog that dismisses it so the user can re-enter their key -->
     <string name="EnterAepScreen__try_again">Tentar novamente</string>
     <!-- Button in the incorrect recovery key dialog that offers to verify the phone number over SMS instead -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">Verificar com código por SMS?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Você pode cadastrar sua conta verificando-a por meio de um código enviado por SMS pelo Signal. Depois de inserir o código, você poderá tentar restaurar seu backup novamente usando sua chave de recuperação.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Você pode cadastrar sua conta verificando-a por meio de um código enviado por SMS pelo Cipher. Depois de inserir o código, você poderá tentar restaurar seu backup novamente usando sua chave de recuperação.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">Enviar código</string>
     <!-- Text shown while preparing the restore -->
@@ -287,7 +287,7 @@
     <!-- Button to link an existing Signal account to this device -->
     <string name="WelcomeScreen__link_your_account">Vincular sua conta</string>
     <!-- Prompt shown to users who don\'t have a Signal account yet -->
-    <string name="WelcomeScreen__not_on_signal_yet">Ainda não está no Signal?</string>
+    <string name="WelcomeScreen__not_on_signal_yet">Ainda não está no Cipher?</string>
     <!-- Button to create a new Signal account -->
     <string name="WelcomeScreen__create_account">Criar conta</string>
 
@@ -321,9 +321,9 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">Não foi possível restaurar este backup</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">Não é possível restaurar seu backup com esta versão do Signal. Atualize para a última versão e tente novamente.</string>
+    <string name="RemoteRestoreScreen__update_latest">Não é possível restaurar seu backup com esta versão do Cipher. Atualize para a última versão e tente novamente.</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Atualizar o Signal</string>
+    <string name="RemoteRestoreScreen__update_signal">Atualizar o Cipher</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">Agora não</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">Entrar em contato com o suporte</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Falha permanente na restauração do backup do Signal Android</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Falha permanente na restauração do backup do Cipher Android</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -355,7 +355,7 @@
     <string name="AccountLockedScreen__your_account">Sua conta foi bloqueada para proteger sua privacidade e segurança. Após %1$d  dias de inatividade na sua conta, você poderá registrar novamente este número de telefone sem precisar do PIN. Todo o conteúdo será apagado. </string>
 
     <!-- Step 1 to quick restore -->
-    <string name="QuickRestoreQRScreen__step_1">Abra o Signal no seu dispositivo anterior</string>
+    <string name="QuickRestoreQRScreen__step_1">Abra o Cipher no seu dispositivo anterior</string>
     <!-- Step 2 to quick restore -->
     <string name="QuickRestoreQRScreen__step_2">Toque no ícone da câmera </string>
     <!-- Step 3 to quick restore -->
@@ -406,13 +406,13 @@
     <!-- Error shown below the PIN field when the user tries to create a PIN that is too easy to guess, such as one made of sequential or repeated digits. -->
     <string name="PinCreationScreen__choose_a_stronger_pin">Escolha um PIN mais forte</string>
     <!-- Error shown below the PIN field when the user tries to create a PIN that matches the code used to verify their phone number. -->
-    <string name="PinCreationScreen__reentered_verification_code">Você digitou novamente o código que já foi usado para verificar seu número de telefone. Escolha um novo PIN exclusivo do Signal. </string>
+    <string name="PinCreationScreen__reentered_verification_code">Você digitou novamente o código que já foi usado para verificar seu número de telefone. Escolha um novo PIN exclusivo do Cipher. </string>
     <!-- Overflow menu item that opens a help article about Signal PINs. -->
     <string name="PinCreationScreen__learn_more_about_pins">Saiba mais sobre PINs</string>
     <!-- Title of the dialog confirming that the user wants to disable their Signal PIN. -->
     <string name="PinCreationScreen__warning">Cuidado</string>
     <!-- Warning shown in the dialog confirming that the user wants to disable their Signal PIN. -->
-    <string name="PinCreationScreen__disable_pin_warning">Se desativar o PIN, você perderá todos os dados ao se registrar de novo com o Signal, a menos que faça backup e restaure manualmente. Você não pode ativar o Bloqueio de Registro enquanto o PIN estiver desativado.</string>
+    <string name="PinCreationScreen__disable_pin_warning">Se desativar o PIN, você perderá todos os dados ao se registrar de novo com o Cipher, a menos que faça backup e restaure manualmente. Você não pode ativar o Bloqueio de Registro enquanto o PIN estiver desativado.</string>
     <!-- Overflow menu item and dialog button that disables the Signal PIN. -->
     <string name="PinCreationScreen__disable_pin">Desabilitar PIN</string>
     <!-- Labels the button that cancels disabling the Signal PIN. -->
@@ -429,9 +429,9 @@
     <!-- PIN entry screen title when restoring an account. -->
     <string name="PinEntryScreen__enter_your_pin">Digite seu PIN</string>
     <!-- Describes the PIN that needs to be entered. -->
-    <string name="PinEntryScreen__enter_the_pin_you_created">Insira o PIN que criou quando instalou o Signal pela primeira vez</string>
+    <string name="PinEntryScreen__enter_the_pin_you_created">Insira o PIN que criou quando instalou o Cipher pela primeira vez</string>
     <!-- Error shown when the user enters the code used to verify their phone number instead of their PIN, and it was not their actual PIN. -->
-    <string name="PinEntryScreen__reentered_verification_code">Você digitou novamente o código que já foi usado para verificar seu número de telefone. Digite o PIN exclusivo do Signal que você definiu anteriormente para sua conta. </string>
+    <string name="PinEntryScreen__reentered_verification_code">Você digitou novamente o código que já foi usado para verificar seu número de telefone. Digite o PIN exclusivo do Cipher que você definiu anteriormente para sua conta. </string>
     <!-- Error shown when an incorrect PIN is entered. %1$d is the number of attempts remaining. -->
     <plurals name="PinEntryScreen__incorrect_pin">
         <item quantity="one">PIN incorreto. %1$d tentativa restante.</item>
@@ -458,14 +458,14 @@
     <!-- Labels the button in the no-data-to-restore dialog that lets the user contact support. -->
     <string name="PinEntryScreen__contact_support">Entrar em contato com o suporte</string>
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
-    <string name="PinEntryScreen__contact_support_email_subject">Registro no Signal - Preciso de ajuda com o PIN para Android</string>
+    <string name="PinEntryScreen__contact_support_email_subject">Registro no Cipher - Preciso de ajuda com o PIN para Android</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">Permitir notificações</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">O Signal gostaria de solicitar a permissão para enviar notificações.  Isso permite que seu dispositivo exiba alertas quando novas mensagens chegarem. </string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">O Cipher gostaria de solicitar a permissão para enviar notificações.  Isso permite que seu dispositivo exiba alertas quando novas mensagens chegarem. </string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">Agora não</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -501,9 +501,9 @@
     <!-- Title for the screen that shows a QR code the user scans with their existing primary device to link this device as a secondary -->
     <string name="LinkAccountScreen__scan_this_code_to_link_your_account">Escaneie este código para vincular sua conta</string>
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
-    <string name="LinkAccountScreen__open_signal_on_your_phone">Abra o Signal no seu celular</string>
+    <string name="LinkAccountScreen__open_signal_on_your_phone">Abra o Cipher no seu celular</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
-    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Toque na sua foto de perfil para abrir as configurações do Signal</string>
+    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Toque na sua foto de perfil para abrir as configurações do Cipher</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
     <string name="LinkAccountScreen__tap_linked_devices_and_link_new_device">Toque em \"Dispositivos vinculados\" e em \"Vincular novo dispositivo\"</string>
     <!-- Button label opening help content for users who can\'t complete the link-account steps -->
@@ -515,7 +515,7 @@
     <!-- Error label shown in place of the QR code if it could not be generated -->
     <string name="LinkAccountScreen__failed_to_generate_code">Falha ao gerar QR code</string>
     <!-- Footer prompt asking the user if they have another device with Signal. Precedes a separate "Create account" link. -->
-    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Não tem o Signal em outro dispositivo?</string>
+    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Não tem o Cipher em outro dispositivo?</string>
     <!-- Inline link in the link-account screen footer that takes the user to the new-account creation flow instead of linking -->
     <string name="LinkAccountScreen__create_account">Criar conta</string>
     <!-- Button to retry generating the QR code after it failed to load -->
@@ -529,7 +529,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">Apagar dados do app?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Você está tentando vincular outra conta do Signal. Se continuar, todos os dados do Signal neste dispositivo serão apagados.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Você está tentando vincular outra conta do Cipher. Se continuar, todos os dados do Cipher neste dispositivo serão apagados.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">Apagar e reiniciar</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -537,7 +537,7 @@
 
     <!-- Device transfer: Instructions screen -->
     <string name="DeviceTransferInstructions__transfer_your_account">Transferir sua conta</string>
-    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Para transferir sua conta, abra o Signal no dispositivo Android antigo e selecione Transferir conta.</string>
+    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Para transferir sua conta, abra o Cipher no dispositivo Android antigo e selecione Transferir conta.</string>
     <string name="DeviceTransferInstructions__continue">Continuar</string>
 
     <!-- Device transfer: Setup screen -->
@@ -548,11 +548,11 @@
     <string name="DeviceTransferSetup__numbers_match">Sim, os números correspondem</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">Os números não correspondem</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">Aguardando a verificação do dispositivo antigo…</string>
-    <string name="DeviceTransferSetup__location_permission_required">O Signal precisa de permissão de localização para encontrar e se conectar ao seu dispositivo antigo.</string>
+    <string name="DeviceTransferSetup__location_permission_required">O Cipher precisa de permissão de localização para encontrar e se conectar ao seu dispositivo antigo.</string>
     <string name="DeviceTransferSetup__grant_location_permission">Conceder permissão</string>
-    <string name="DeviceTransferSetup__location_services_required">O Signal precisa que os serviços de localização estejam ativados para encontrar e se conectar ao seu dispositivo antigo.</string>
+    <string name="DeviceTransferSetup__location_services_required">O Cipher precisa que os serviços de localização estejam ativados para encontrar e se conectar ao seu dispositivo antigo.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">Ativar os serviços de localização</string>
-    <string name="DeviceTransferSetup__wifi_required">O Signal precisa ativar o Wi-Fi para encontrar e se conectar com seu dispositivo antigo.</string>
+    <string name="DeviceTransferSetup__wifi_required">O Cipher precisa ativar o Wi-Fi para encontrar e se conectar com seu dispositivo antigo.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Ativar o Wi-Fi</string>
     <string name="DeviceTransferSetup__wifi_direct_unavailable">Parece que seu dispositivo não é compatível com o Wi-Fi Direct.</string>
     <string name="DeviceTransferSetup__restore_a_backup">Restaurar um backup</string>
@@ -569,7 +569,7 @@
     <string name="DeviceTransferProgress__transferring_data">Transferindo dados</string>
     <string name="DeviceTransferProgress__d_messages_so_far">%1$d mensagens até agora</string>
     <string name="DeviceTransferProgress__unable_to_transfer">Não foi possível transferir</string>
-    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Não é possível transferir de uma versão mais recente do Signal.</string>
+    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Não é possível transferir de uma versão mais recente do Cipher.</string>
     <string name="DeviceTransferProgress__failure_foreign_key">Não foi possível transferir alguns dados devido a uma restrição da base de dados.</string>
     <string name="DeviceTransferProgress__transfer_failed">A transferência falhou. Tente novamente.</string>
     <string name="DeviceTransferProgress__try_again">Tentar novamente</string>
@@ -593,9 +593,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Cadastre-se sem um número de telefone usando o Signal Login. Com uma compra única, você receberá uma ID de conta para começar.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Cadastre-se sem um número de telefone usando o Cipher Login. Com uma compra única, você receberá uma ID de conta para começar.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">Saiba mais</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,15 +605,15 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">Nome de usuário para mensagens e chamadas</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">O Signal é uma organização sem fins lucrativos. Sua compra ajuda a apoiar nossa missão. </string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">O Cipher é uma organização sem fins lucrativos. Sua compra ajuda a apoiar nossa missão. </string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Tenho um Signal Login</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Tenho um Cipher Login</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Use seus dados de login atuais</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
     <string name="SignalLoginPaymentScreen__login_and_restore_your_account">Entre e restaure sua conta</string>
     <!-- Selling point of the existing-login option, thanking the user for their previous purchase. -->
-    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Agradecemos seu apoio ao Signal</string>
+    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Agradecemos seu apoio ao Cipher</string>
     <!-- Action button that starts the purchase. Placeholder is the localized price, e.g. "$1.99". -->
     <string name="SignalLoginPaymentScreen__pay_s">Pagar %1$s</string>
     <!-- Action button that starts the purchase, shown while the price is still loading. -->
@@ -629,7 +629,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">Já foi pago</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">O Signal Login não pode ser adquirido neste dispositivo agora. Tente novamente mais tarde.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">O Cipher Login não pode ser adquirido neste dispositivo agora. Tente novamente mais tarde.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">Seu pagamento ainda está sendo processado. Volte e toque em Continuar quando o pagamento for efetuado. Nenhuma cobrança extra será realizada.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -639,57 +639,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Atualizar serviços do Google Play</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Para comprar um Signal Login, atualize os serviços do Google Play neste dispositivo.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Para comprar um Cipher Login, atualize os serviços do Google Play neste dispositivo.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">Atualizar</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Serviços do Google Play ausentes</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Para comprar um Signal Login, os serviços do Google Play precisam ser instalados.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Para comprar um Cipher Login, os serviços do Google Play precisam ser instalados.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Instalar serviços do Google Play</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Os serviços do Google Play estão sendo atualizados</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Para comprar um Signal Login, aguarde a conclusão da atualização dos serviços do Google Play.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Para comprar um Cipher Login, aguarde a conclusão da atualização dos serviços do Google Play.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">O Google Play é obrigatório</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Para comprar um Signal Login, ative os serviços do Google Play neste dispositivo e faça login na Google Play Store.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Para comprar um Cipher Login, ative os serviços do Google Play neste dispositivo e faça login na Google Play Store.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Não é possível comprar um Signal Login porque este dispositivo não é compatível com os Serviços do Google Play. Entre em contato com o fabricante do telefone para receber ajuda.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Não é possível comprar um Cipher Login porque este dispositivo não é compatível com os Serviços do Google Play. Entre em contato com o fabricante do telefone para receber ajuda.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Para comprar um Signal Login, entre na loja Google Play.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Para comprar um Cipher Login, entre na loja Google Play.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Não é possível comprar um Signal Login nesta versão do Signal. Instale o Signal pela loja Google Play para comprar um.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Não é possível comprar um Cipher Login nesta versão do Cipher. Instale o Cipher pela loja Google Play para comprar um.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Abrir Play Store</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">Seu Signal Login</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Seu Cipher Login</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Agradecemos pela compra. Use o Signal Login para se cadastrar e restaurar sua conta. Se esquecer suas chaves, não será possível recuperá-la. </string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Agradecemos pela compra. Use o Cipher Login para se cadastrar e restaurar sua conta. Se esquecer suas chaves, não será possível recuperá-la. </string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">Salvar no gerenciador de senhas</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">Você não tem um gerenciador de senhas configurado.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">Armazene suas credenciais apenas em um gerenciador de senhas em que você confie. O Signal não recomenda nenhum gerenciador de senhas para você.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">Armazene suas credenciais apenas em um gerenciador de senhas em que você confie. O Cipher não recomenda nenhum gerenciador de senhas para você.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">Salvar manualmente</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Não foi possível salvar o Signal Login. Tente salvá-lo manualmente.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Não foi possível salvar o Cipher Login. Tente salvá-lo manualmente.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">Erro ao confirmar informações de login</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Não foi possível confirmar seu Signal Login. Verifique se está salvo no seu gerenciador de senhas. Se não estiver, salve manualmente.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Não foi possível confirmar seu Cipher Login. Verifique se está salvo no seu gerenciador de senhas. Se não estiver, salve manualmente.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">Confirme se seus dados de login estão salvos</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Confirme que seu Signal Login foi salvo corretamente. Você verá uma mensagem para preencher com a senha salva na próxima etapa.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Confirme que seu Cipher Login foi salvo corretamente. Você verá uma mensagem para preencher com a senha salva na próxima etapa.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">Confirmar informações de login</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -697,9 +697,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Salvar seu Signal Login</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Salvar seu Cipher Login</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Guarde seu Signal Login em um local seguro. Não compartilhe suas informações de login com ninguém.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Guarde seu Cipher Login em um local seguro. Não compartilhe suas informações de login com ninguém.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">Salvar como PDF</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -709,7 +709,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">Confirme se seus dados de login estão salvos</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Em seguida, você precisará entrar com seu Signal Login. Confirme se você salvou ou copiou esses dados. O Signal não poderá ajudar você a recuperar sua conta.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Em seguida, você precisará entrar com seu Cipher Login. Confirme se você salvou ou copiou esses dados. O Cipher não poderá ajudar você a recuperar sua conta.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">Continuar</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -721,7 +721,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">Insira o ID da sua conta seguido da sua chave de recuperação para restaurar sua conta.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -739,13 +739,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">ID da conta ou chave de recuperação incorretos</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Insira o Signal Login para confirmar que a informação foi gravada corretamente.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Insira o Cipher Login para confirmar que a informação foi gravada corretamente.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">Mostrar informações de login novamente</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Isso não corresponde ao Signal Login que foi exibido para você</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Isso não corresponde ao Cipher Login que foi exibido para você</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Insira seu Signal Login para confirmar que você ainda se lembra dele.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Insira seu Cipher Login para confirmar que você ainda se lembra dele.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->
@@ -789,7 +789,7 @@
     <!-- Title of the dialog confirming the user wants to skip choosing a username. -->
     <string name="AddUsernameScreen__are_you_sure">Tem certeza?</string>
     <!-- Body of the dialog confirming the user wants to skip choosing a username. -->
-    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Sem um nome de usuário, as pessoas não conseguirão encontrar você no Signal.</string>
+    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Sem um nome de usuário, as pessoas não conseguirão encontrar você no Cipher.</string>
     <!-- Button in the skip-username confirmation dialog that returns to the screen without skipping. -->
     <string name="AddUsernameScreen__cancel">Cancelar</string>
     <!-- Button in the skip-username confirmation dialog that skips choosing a username. -->

@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Yksityisyys aina mukana.\nOle itsesi jokaisessa viestissä.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Signal on voittoa tavoittelematon organisaatio\nKäyttöehdot ja tietosuojapolitiikka</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher on voittoa tavoittelematon organisaatio\nKäyttöehdot ja tietosuojapolitiikka</string>
     <string name="RegistrationActivity_continue">Jatka</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Palauta tai siirrä</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">Myönnä käyttöoikeudet</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Signal pyytää näitä käyttöoikeuksia, jotta voisit viestiä tuntemillesi ihmisille helpommin. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Cipher pyytää näitä käyttöoikeuksia, jotta voisit viestiä tuntemillesi ihmisille helpommin. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">Ei nyt</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">Yhteystiedot</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">Etsi tuntemiasi ihmisiä. Yhteystietosi salataan, eivätkä ne näy Signal-palvelussa.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">Etsi tuntemiasi ihmisiä. Yhteystietosi salataan, eivätkä ne näy Cipher-palvelussa.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">Puhelut</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">Ota yhteyttä tukeen</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Signal-rekisteröinti – Captchaa ei hyväksytty Androidille</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Cipher-rekisteröinti – Captchaa ei hyväksytty Androidille</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -140,7 +140,7 @@
     <!-- Email subject used when contacting support from the verification code screen -->
     <string name="VerificationCodeScreen__contact_support_email_subject">Signalin rekisteröinti – vahvistuskoodi Androidille</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -148,7 +148,7 @@
     <!-- Row title for restore/transfer using a previous registered phone/device -->
     <string name="WelcomeFragment_restore_action_i_have_my_old_phone">Minulla on vanha puhelimeni</string>
     <!-- Row subtitle for restore/transfer using a previous registered phone/device -->
-    <string name="WelcomeFragment_restore_action_scan_qr">Aloita nopeasti skannaamalla nykyisen Signal-tilisi QR-koodi</string>
+    <string name="WelcomeFragment_restore_action_scan_qr">Aloita nopeasti skannaamalla nykyisen Cipher-tilisi QR-koodi</string>
     <!-- Row title for restore/transfer without using a previous device -->
     <string name="WelcomeFragment_restore_action_i_dont_have_my_old_phone">Minulla ei ole vanhaa puhelintani</string>
     <!-- Row subtitle for restore/transfer without using a previous device -->
@@ -160,9 +160,9 @@
     <!-- Subtitle text for the archive restore selection screen -->
     <string name="ArchiveRestoreSelectionScreen__subheading">Valitse, miten haluat palauttaa viestihistoriasi ja tilitietosi.</string>
     <!-- Title for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Signal-varmuuskopiosta</string>
+    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Cipher-varmuuskopiosta</string>
     <!-- Subtitle for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Ilmainen tai maksullinen Signal-varmuuskopioinnin tilaus</string>
+    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Ilmainen tai maksullinen Cipher-varmuuskopioinnin tilaus</string>
     <!-- Title for an option that, when clicked, will take the user to a flow to restore form a local backup -->
     <string name="ArchiveRestoreSelectionScreen__local_backup_card_title">Palauta laitteella oleva varmuuskopio</string>
     <!-- Description for an option that, when clicked, will take the user to a flow to restore form a local backup -->
@@ -208,7 +208,7 @@
     <!-- Title when no backup is found -->
     <string name="LocalBackupRestoreScreen__no_backup_found">Varmuuskopiota ei löydy</string>
     <!-- Description when no backup is found -->
-    <string name="LocalBackupRestoreScreen__no_backup_found_description">Valitusta kansiosta ei löytynyt Signal-varmuuskopiota. Valitse toinen kansio.</string>
+    <string name="LocalBackupRestoreScreen__no_backup_found_description">Valitusta kansiosta ei löytynyt Cipher-varmuuskopiota. Valitse toinen kansio.</string>
     <!-- Button to try a different folder -->
     <string name="LocalBackupRestoreScreen__try_different_folder">Kokeile toista kansiota</string>
     <!-- Title for V1 passphrase entry screen -->
@@ -241,13 +241,13 @@
     <!-- Title of the dialog warning that the backup being restored was created with a different account -->
     <string name="EnterAepScreen__restore_to_new_account">Palautetaanko tiedot uudelle tilille?</string>
     <!-- Body of the dialog warning the user that the backup was created with a different account and they will lose group memberships -->
-    <string name="EnterAepScreen__restore_to_new_account_body">Palauttamasi varmuuskopio luotiin toisella Signal-tilillä. Voit palauttaa varmuuskopion uudelle tilille, mutta jäsenyytesi palautetuissa ryhmissä päättyy.</string>
+    <string name="EnterAepScreen__restore_to_new_account_body">Palauttamasi varmuuskopio luotiin toisella Cipher-tilillä. Voit palauttaa varmuuskopion uudelle tilille, mutta jäsenyytesi palautetuissa ryhmissä päättyy.</string>
     <!-- Confirm button label for the restore to new account dialog -->
     <string name="EnterAepScreen__restore">Palauta</string>
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">Varmuuskopiota ei löydy</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">Palautusavain on oikea, mutta tähän tiliin ei liity Signal Backup -varmuuskopiota. Palaa ja valitse toinen palautustapa tai jatka palauttamatta.</string>
+    <string name="EnterAepScreen__no_backup_found_body">Palautusavain on oikea, mutta tähän tiliin ei liity Cipher Backup -varmuuskopiota. Palaa ja valitse toinen palautustapa tai jatka palauttamatta.</string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">Virheellinen palautusavain</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">Vahvistetaanko tekstiviestillä?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Voit rekisteröidä tilisi vahvistamalla sen tekstiviestillä, jonka Signal lähettää sinulle. Kun olet saanut avaimen, voit yrittää varmuuskopion palauttamista palautusavaimella uudelleen.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Voit rekisteröidä tilisi vahvistamalla sen tekstiviestillä, jonka Cipher lähettää sinulle. Kun olet saanut avaimen, voit yrittää varmuuskopion palauttamista palautusavaimella uudelleen.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">Lähetä koodi</string>
     <!-- Text shown while preparing the restore -->
@@ -321,9 +321,9 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">Varmuuskopiota ei voitu palauttaa</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">Tämä Signal-versio ei voi palauttaa varmuuskopiota. Päivitä uusimpaan versioon ja yritä uudelleen.</string>
+    <string name="RemoteRestoreScreen__update_latest">Tämä Cipher-versio ei voi palauttaa varmuuskopiota. Päivitä uusimpaan versioon ja yritä uudelleen.</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Päivitä Signal</string>
+    <string name="RemoteRestoreScreen__update_signal">Päivitä Cipher</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">Ei nyt</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">Ota yhteyttä tukeen</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Pysyvä virhe Signal Androidin varmuuskopion palauttamisessa</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Pysyvä virhe Cipher Androidin varmuuskopion palauttamisessa</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -355,7 +355,7 @@
     <string name="AccountLockedScreen__your_account">Tili on lukittu yksityisyytesi ja tietoturvasi suojaamiseksi. Kun %1$d päivää on kulunut, voit rekisteröidä tämän puhelinnumeron uudelleen ilman tunnuslukua. Kaikki sisältö tullaan poistamaan.</string>
 
     <!-- Step 1 to quick restore -->
-    <string name="QuickRestoreQRScreen__step_1">Avaa Signal vanhassa laitteessasi</string>
+    <string name="QuickRestoreQRScreen__step_1">Avaa Cipher vanhassa laitteessasi</string>
     <!-- Step 2 to quick restore -->
     <string name="QuickRestoreQRScreen__step_2">Napauta kamerakuvaketta </string>
     <!-- Step 3 to quick restore -->
@@ -460,12 +460,12 @@
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
     <string name="PinEntryScreen__contact_support_email_subject">Signalin rekisteröinti - Tarvitsen apua tunnusluvun kanssa Androidilla</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">Ilmoitusten salliminen</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Signal pyytää käyttöoikeutta ilmoitusten näyttämiseen. Näin laitteesi voi näyttää ilmoituksen uudesta viestistä.</string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Cipher pyytää käyttöoikeutta ilmoitusten näyttämiseen. Näin laitteesi voi näyttää ilmoituksen uudesta viestistä.</string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">Ei nyt</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -501,9 +501,9 @@
     <!-- Title for the screen that shows a QR code the user scans with their existing primary device to link this device as a secondary -->
     <string name="LinkAccountScreen__scan_this_code_to_link_your_account">Yhdistä tili skannaamalla koodi</string>
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
-    <string name="LinkAccountScreen__open_signal_on_your_phone">Avaa Signal puhelimessa</string>
+    <string name="LinkAccountScreen__open_signal_on_your_phone">Avaa Cipher puhelimessa</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
-    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Avaa Signal-asetukset napauttamalla profiilikuvaa</string>
+    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Avaa Cipher-asetukset napauttamalla profiilikuvaa</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
     <string name="LinkAccountScreen__tap_linked_devices_and_link_new_device">Napauta Yhdistetyt laitteet ja sen jälkeen Yhdistä uusi laite</string>
     <!-- Button label opening help content for users who can\'t complete the link-account steps -->
@@ -529,7 +529,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">Poistetaanko sovelluksen tiedot?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Yrität yhdistää toiseen Signal-tiliin. Jos jatkat, kaikki tässä laitteessa olevat Signal-tiedot poistetaan.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Yrität yhdistää toiseen Cipher-tiliin. Jos jatkat, kaikki tässä laitteessa olevat Cipher-tiedot poistetaan.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">Poista ja käynnistä uudelleen</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -548,11 +548,11 @@
     <string name="DeviceTransferSetup__numbers_match">Kyllä, numerot ovat samat</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">Numerot eivät täsmää</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">Odotetaan vahvistusta vanhasta laitteesta…</string>
-    <string name="DeviceTransferSetup__location_permission_required">Signal tarvitsee luvan käyttää sijaintitietojasi vanhan laitteen löytämiseen ja yhdistämiseen.</string>
+    <string name="DeviceTransferSetup__location_permission_required">Cipher tarvitsee luvan käyttää sijaintitietojasi vanhan laitteen löytämiseen ja yhdistämiseen.</string>
     <string name="DeviceTransferSetup__grant_location_permission">Anna lupa</string>
     <string name="DeviceTransferSetup__location_services_required">Sijaintipalveluiden täytyy olla päällä, jotta vanha laitteesi voidaan löytää ja siihen voi yhdistää.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">Laita päälle sijaintipalvelut</string>
-    <string name="DeviceTransferSetup__wifi_required">Signal tarvitsee Wi-Fi-yhteyden vanhan laitteesi löytämiseen ja siihen yhdistämiseen.</string>
+    <string name="DeviceTransferSetup__wifi_required">Cipher tarvitsee Wi-Fi-yhteyden vanhan laitteesi löytämiseen ja siihen yhdistämiseen.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Laita Wi-Fi päälle</string>
     <string name="DeviceTransferSetup__wifi_direct_unavailable">Pahoittelut. Vaikuttaa siltä, että laitteesi ei tue Wi-Fi Direct -toimintoa.</string>
     <string name="DeviceTransferSetup__restore_a_backup">Palauta sen sijaan varmuuskopiosta</string>
@@ -569,7 +569,7 @@
     <string name="DeviceTransferProgress__transferring_data">Siirretään tietoja</string>
     <string name="DeviceTransferProgress__d_messages_so_far">%1$d viestiä tähän mennessä</string>
     <string name="DeviceTransferProgress__unable_to_transfer">Siirto ei onnistu</string>
-    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Siirto uudemmasta Signal-versiosta ei ole mahdollista.</string>
+    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Siirto uudemmasta Cipher-versiosta ei ole mahdollista.</string>
     <string name="DeviceTransferProgress__failure_foreign_key">Osaa tiedoista ei voitu siirtää tietokannan rajoituksesta johtuen.</string>
     <string name="DeviceTransferProgress__transfer_failed">Siirto epäonnistui. Yritä uudelleen.</string>
     <string name="DeviceTransferProgress__try_again">Yritä uudelleen</string>
@@ -593,9 +593,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login -kirjautuminen</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login -kirjautuminen</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Rekisteröidy ilman puhelinnumeroa Signal Login -kirjautumisen avulla. Saat kertaostoksella tilin tunnisteen, jolla pääset alkuun.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Rekisteröidy ilman puhelinnumeroa Cipher Login -kirjautumisen avulla. Saat kertaostoksella tilin tunnisteen, jolla pääset alkuun.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">Lue lisää</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,9 +605,9 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">Käyttäjänimi viesteille ja puheluille</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Signal on voittoa tavoittelematon organisaatio – ostoksesi tukee tehtäväämme</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Cipher on voittoa tavoittelematon organisaatio – ostoksesi tukee tehtäväämme</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Minulla on Signal Login -kirjautuminen käytössä</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Minulla on Cipher Login -kirjautuminen käytössä</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Käytä olemassa olevaa kirjautumistietoa</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
@@ -629,7 +629,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">Maksettu jo</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Signal Loginia ei voi ostaa tällä laitteella juuri nyt. Yritä myöhemmin uudelleen.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Cipher Loginia ei voi ostaa tällä laitteella juuri nyt. Yritä myöhemmin uudelleen.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">Maksua käsitellään vielä. Palaa takaisin tänne ja napauta jatka, kun maksu on käsitelty. Näin maksua ei veloiteta uudelleen.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -639,57 +639,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Päivitä Google Play -palvelut</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Signal Loginin ostaminen edellyttää, että Google Play -palvelut päivitetään tällä laitteella.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Loginin ostaminen edellyttää, että Google Play -palvelut päivitetään tällä laitteella.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">Päivitä</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Google Play -palvelut puuttuvat</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Signal Loginin ostaminen edellyttää, että Google Play -palvelut on asennettu.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Loginin ostaminen edellyttää, että Google Play -palvelut on asennettu.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Asenna Play-palvelut</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Google Play -palveluja päivitetään</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Signal Loginin ostaminen edellyttää, että Google Play -palvelujen päivitys on päättynyt.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Cipher Loginin ostaminen edellyttää, että Google Play -palvelujen päivitys on päättynyt.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Google Play vaaditaan</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Voit ostaa Signal Loginin ottamalla Google Play -palvelut käyttöön tällä laitteella ja kirjautumalla Google Play -kauppaan.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Voit ostaa Cipher Loginin ottamalla Google Play -palvelut käyttöön tällä laitteella ja kirjautumalla Google Play -kauppaan.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Et voi ostaa Signal Loginia, koska laite ei tue Google Play -palveluita. Ota yhteyttä puhelimen valmistajaan saadaksesi apua.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Et voi ostaa Cipher Loginia, koska laite ei tue Google Play -palveluita. Ota yhteyttä puhelimen valmistajaan saadaksesi apua.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Voit ostaa Signal Loginin kirjautumalla ensin Google Play -kauppaan.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Voit ostaa Cipher Loginin kirjautumalla ensin Google Play -kauppaan.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Et voi ostaa Signal Loginia tällä Signal-versiolla. Asenna Signal Google Play -kaupasta ja osta palvelu sen jälkeen.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Et voi ostaa Cipher Loginia tällä Cipher-versiolla. Asenna Cipher Google Play -kaupasta ja osta palvelu sen jälkeen.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Avaa Play-kauppa</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">Signal Login -kirjautuminen</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Cipher Login -kirjautuminen</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Kiitos ostostasi. Signal Login -kirjautumisen avulla voit rekisteröityä ja palauttaa tilisi. Jos unohdat avaimen, et voi palauttaa tiliäsi.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Kiitos ostostasi. Cipher Login -kirjautumisen avulla voit rekisteröityä ja palauttaa tilisi. Jos unohdat avaimen, et voi palauttaa tiliäsi.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">Tallenna salasananhallintaan</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">Salasanan hallintaohjelmaa ei ole määritetty.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">Säilytä tunnistetietojasi vain sellaisessa salasananhallintaohjelmassa, jonka turvallisuuteen luotat. Signal ei anna suosituksia siitä, mikä salasananhallintaohjelma sopii sinulle parhaiten.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">Säilytä tunnistetietojasi vain sellaisessa salasananhallintaohjelmassa, jonka turvallisuuteen luotat. Cipher ei anna suosituksia siitä, mikä salasananhallintaohjelma sopii sinulle parhaiten.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">Tallenna manuaalisesti</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Signal Login -kirjautumista ei voitu tallentaa. Tallenna se manuaalisesti.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Cipher Login -kirjautumista ei voitu tallentaa. Tallenna se manuaalisesti.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">Virhe vahvistettaessa kirjautumistietoja</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Signal Login -kirjautumista ei voitu vahvistaa. Varmista, että olet tallentanut sen salasananhallintaohjelmaan, tai tallenna se manuaalisesti.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Cipher Login -kirjautumista ei voitu vahvistaa. Varmista, että olet tallentanut sen salasananhallintaohjelmaan, tai tallenna se manuaalisesti.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">Vahvista, että kirjautumistietosi on tallennettu</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Vahvista, että Signal Login on tallennettu oikein. Seuraavassa vaiheessa sinua pyydetään syöttämään tallennettu salasana.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Vahvista, että Cipher Login on tallennettu oikein. Seuraavassa vaiheessa sinua pyydetään syöttämään tallennettu salasana.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">Vahvista kirjautumistiedot</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -697,9 +697,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Tallenna Signal Login -kirjautuminen</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Tallenna Cipher Login -kirjautuminen</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Säilytä Signal Login -tietoja turvallisessa paikassa. Älä koskaan jaa kirjautumistietoja kenellekään.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Säilytä Cipher Login -tietoja turvallisessa paikassa. Älä koskaan jaa kirjautumistietoja kenellekään.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">Tallenna PDF-muodossa</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -709,7 +709,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">Vahvista, että kirjautumistietosi on tallennettu</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Seuraavassa vaiheessa sinua pyydetään kirjautumaan sisään käyttämällä Signal Login -kirjautumista. Varmista, että olet tallentanut tai kopioinut tiedot. Signal ei voi auttaa sinua palauttamaan tiliäsi.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Seuraavassa vaiheessa sinua pyydetään kirjautumaan sisään käyttämällä Cipher Login -kirjautumista. Varmista, että olet tallentanut tai kopioinut tiedot. Cipher ei voi auttaa sinua palauttamaan tiliäsi.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">Jatka</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -721,7 +721,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">Anna tilisi tunniste ja palautusavain, jotta voit palauttaa tilisi.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -739,13 +739,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">Virheellinen tilin tunniste tai palautusavain</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Anna Signal Login, jotta voimme vahvistaa, että se on tallennettu oikein.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Anna Cipher Login, jotta voimme vahvistaa, että se on tallennettu oikein.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">Näytä kirjautumistiedot uudelleen</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Tämä ei vastaa Signal Login -kirjautumista, joka näytettiin sinulle</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Tämä ei vastaa Cipher Login -kirjautumista, joka näytettiin sinulle</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Anna Signal Login -tiedot ja vahvista, että ne ovat tiedossasi.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Anna Cipher Login -tiedot ja vahvista, että ne ovat tiedossasi.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->

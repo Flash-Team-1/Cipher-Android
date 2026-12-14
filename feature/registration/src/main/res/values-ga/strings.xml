@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Beir an príobháideachas leat.\nBíodh cead cainte agat i ngach teachtaireacht.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Eagraíocht neamhbhrabúis is ea é Signal\nTéarmaí agus Polasaí Príobháideachais</string>
+    <string name="RegistrationActivity_terms_and_privacy">Eagraíocht neamhbhrabúis is ea é Cipher\nTéarmaí agus Polasaí Príobháideachais</string>
     <string name="RegistrationActivity_continue">Lean ar aghaidh</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Aischuir nó aistrigh</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">Tabhair ceadanna</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Chun cabhrú leat teachtaireacht a sheoladh chuig daoine a bhfuil aithne agat orthu, iarrfaidh Signal na ceadanna sin. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Chun cabhrú leat teachtaireacht a sheoladh chuig daoine a bhfuil aithne agat orthu, iarrfaidh Cipher na ceadanna sin. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">Ní anois</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">Teagmhálaithe</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">Aimsigh daoine a bhfuil aithne agat orthu. Tá do theagmhálaithe criptithe agus tá siad dofheicthe ag seirbhís Signal.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">Aimsigh daoine a bhfuil aithne agat orthu. Tá do theagmhálaithe criptithe agus tá siad dofheicthe ag seirbhís Cipher.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">Glaonna gutháin</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">Déan teagmháil leis an bhfoireann tacaíochta</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Clárúchán Signal – Ní Ghlactar le Captcha le haghaidh Android</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Clárúchán Cipher – Ní Ghlactar le Captcha le haghaidh Android</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -138,9 +138,9 @@
     <!-- Clickable substring linking to contacting support within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
     <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">Déan Teagmháil leis an bhFoireann Tacaíochta</string>
     <!-- Email subject used when contacting support from the verification code screen -->
-    <string name="VerificationCodeScreen__contact_support_email_subject">Clárúchán Signal – Cód Deimhniúcháin ar Android</string>
+    <string name="VerificationCodeScreen__contact_support_email_subject">Clárúchán Cipher – Cód Deimhniúcháin ar Android</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -148,11 +148,11 @@
     <!-- Row title for restore/transfer using a previous registered phone/device -->
     <string name="WelcomeFragment_restore_action_i_have_my_old_phone">Tá mo sheanghuthán agam</string>
     <!-- Row subtitle for restore/transfer using a previous registered phone/device -->
-    <string name="WelcomeFragment_restore_action_scan_qr">Scan cód QR ó do chuntas reatha Signal chun tosú air go tapa</string>
+    <string name="WelcomeFragment_restore_action_scan_qr">Scan cód QR ó do chuntas reatha Cipher chun tosú air go tapa</string>
     <!-- Row title for restore/transfer without using a previous device -->
     <string name="WelcomeFragment_restore_action_i_dont_have_my_old_phone">Níl mo sheanghuthán agam</string>
     <!-- Row subtitle for restore/transfer without using a previous device -->
-    <string name="WelcomeFragment_restore_action_reinstalling">Nó tá tú ag athshuiteáil Signal ar an ngléas céanna</string>
+    <string name="WelcomeFragment_restore_action_reinstalling">Nó tá tú ag athshuiteáil Cipher ar an ngléas céanna</string>
 
     <!-- ArchiveRestoreSelectionScreen -->
     <!-- Title text for the archive restore selection screen -->
@@ -160,9 +160,9 @@
     <!-- Subtitle text for the archive restore selection screen -->
     <string name="ArchiveRestoreSelectionScreen__subheading">Roghnaigh conas ba mhaith leat stair do theachtaireachtaí agus sonraí an chuntais a aischur.</string>
     <!-- Title for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Ó Chúltacaí Signal</string>
+    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Ó Chúltacaí Cipher</string>
     <!-- Subtitle for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Plean cúltacaí saor in aisce nó íoctha de chuid Signal</string>
+    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Plean cúltacaí saor in aisce nó íoctha de chuid Cipher</string>
     <!-- Title for an option that, when clicked, will take the user to a flow to restore form a local backup -->
     <string name="ArchiveRestoreSelectionScreen__local_backup_card_title">Cúltaca ar ghléas a aischur</string>
     <!-- Description for an option that, when clicked, will take the user to a flow to restore form a local backup -->
@@ -208,7 +208,7 @@
     <!-- Title when no backup is found -->
     <string name="LocalBackupRestoreScreen__no_backup_found">Níor aimsíodh cúltaca</string>
     <!-- Description when no backup is found -->
-    <string name="LocalBackupRestoreScreen__no_backup_found_description">Níor aimsíodh cúltaca Signal san fhillteán roghnaithe. Triail fillteán difriúil.</string>
+    <string name="LocalBackupRestoreScreen__no_backup_found_description">Níor aimsíodh cúltaca Cipher san fhillteán roghnaithe. Triail fillteán difriúil.</string>
     <!-- Button to try a different folder -->
     <string name="LocalBackupRestoreScreen__try_different_folder">Triail fillteán difriúil</string>
     <!-- Title for V1 passphrase entry screen -->
@@ -241,17 +241,17 @@
     <!-- Title of the dialog warning that the backup being restored was created with a different account -->
     <string name="EnterAepScreen__restore_to_new_account">Aischuir chuig cuntas nua?</string>
     <!-- Body of the dialog warning the user that the backup was created with a different account and they will lose group memberships -->
-    <string name="EnterAepScreen__restore_to_new_account_body">Cruthaíodh an cúltaca atá á aischur agat agus cuntas Signal eile in úsáid. Is féidir leat an cúltaca seo a aischur chuig cuntas nua, ach ní bheidh tú i do bhall d\'aon ghrúpa a aischuireadh a thuilleadh.</string>
+    <string name="EnterAepScreen__restore_to_new_account_body">Cruthaíodh an cúltaca atá á aischur agat agus cuntas Cipher eile in úsáid. Is féidir leat an cúltaca seo a aischur chuig cuntas nua, ach ní bheidh tú i do bhall d\'aon ghrúpa a aischuireadh a thuilleadh.</string>
     <!-- Confirm button label for the restore to new account dialog -->
     <string name="EnterAepScreen__restore">Aischuir</string>
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">Níor aimsíodh cúltaca</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">Tá d\'eochair athshlánaithe ceart, ach níl aon Cúltaca Signal ann don chuntas seo. Téigh siar chun bealach eile a roghnú lena aischur, nó lean leis gan aischur.</string>
+    <string name="EnterAepScreen__no_backup_found_body">Tá d\'eochair athshlánaithe ceart, ach níl aon Cúltaca Cipher ann don chuntas seo. Téigh siar chun bealach eile a roghnú lena aischur, nó lean leis gan aischur.</string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">Eochair athshlánaithe mhícheart</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
-    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Cinntigh go bhfuil tú ag clárú leis an uimhir ghutháin agus an eochair athshlánaithe 64 carachtar chéanna a shábháil tú agus cúltacaí Signal á gcumasú agat. Ní féidir cúltacaí a athshlánú gan an eochair sin.</string>
+    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Cinntigh go bhfuil tú ag clárú leis an uimhir ghutháin agus an eochair athshlánaithe 64 carachtar chéanna a shábháil tú agus cúltacaí Cipher á gcumasú agat. Ní féidir cúltacaí a athshlánú gan an eochair sin.</string>
     <!-- Button in the incorrect recovery key dialog that dismisses it so the user can re-enter their key -->
     <string name="EnterAepScreen__try_again">Triail arís</string>
     <!-- Button in the incorrect recovery key dialog that offers to verify the phone number over SMS instead -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">Fíoraigh le cód SMS?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Is féidir leat do chuntas a chlárú tríd an gcód SMS, a sheolfaidh Signal chugat, a fhíorú. Tar éis an cód a chur isteach, is féidir leat aischur do chúltaca a thriail le d\'eochair athshlánaithe arís.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Is féidir leat do chuntas a chlárú tríd an gcód SMS, a sheolfaidh Cipher chugat, a fhíorú. Tar éis an cód a chur isteach, is féidir leat aischur do chúltaca a thriail le d\'eochair athshlánaithe arís.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">Seol cód</string>
     <!-- Text shown while preparing the restore -->
@@ -287,7 +287,7 @@
     <!-- Button to link an existing Signal account to this device -->
     <string name="WelcomeScreen__link_your_account">Nasc do chuntas</string>
     <!-- Prompt shown to users who don\'t have a Signal account yet -->
-    <string name="WelcomeScreen__not_on_signal_yet">Nach bhfuil tú ar Signal fós?</string>
+    <string name="WelcomeScreen__not_on_signal_yet">Nach bhfuil tú ar Cipher fós?</string>
     <!-- Button to create a new Signal account -->
     <string name="WelcomeScreen__create_account">Cruthaigh cuntas</string>
 
@@ -321,9 +321,9 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">Níorbh fhéidir an cúltaca seo a aischur</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">Ní féidir leis an leagan seo de Signal do chúltaca a aischur. Nuashonraigh chuig an leagan is déanaí agus triail arís é.</string>
+    <string name="RemoteRestoreScreen__update_latest">Ní féidir leis an leagan seo de Cipher do chúltaca a aischur. Nuashonraigh chuig an leagan is déanaí agus triail arís é.</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Nuashonraigh Signal</string>
+    <string name="RemoteRestoreScreen__update_signal">Nuashonraigh Cipher</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">Ní anois</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">Déan teagmháil leis an bhfoireann tacaíochta</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Teip bhuan le haischur Chúltaca Signal Android</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Teip bhuan le haischur Chúltaca Cipher Android</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -355,7 +355,7 @@
     <string name="AccountLockedScreen__your_account">Glasáladh do chuntas chun do phríobháideachas agus slándáil a chosaint. Tar éis %1$d lá neamhghníomhaíochta i do chuntas beidh tú in ann an uimhir ghutháin seo a athchlárú gan do UAP a bheith de dhíth ort. Scriosfar an t-ábhar ar fad atá ann.</string>
 
     <!-- Step 1 to quick restore -->
-    <string name="QuickRestoreQRScreen__step_1">Oscail Signal ar do sheanghléas</string>
+    <string name="QuickRestoreQRScreen__step_1">Oscail Cipher ar do sheanghléas</string>
     <!-- Step 2 to quick restore -->
     <string name="QuickRestoreQRScreen__step_2">Tapáil deilbhín an cheamara </string>
     <!-- Step 3 to quick restore -->
@@ -409,13 +409,13 @@
     <!-- Error shown below the PIN field when the user tries to create a PIN that is too easy to guess, such as one made of sequential or repeated digits. -->
     <string name="PinCreationScreen__choose_a_stronger_pin">Ba chóir duit UAP níos láidre a roghnú</string>
     <!-- Error shown below the PIN field when the user tries to create a PIN that matches the code used to verify their phone number. -->
-    <string name="PinCreationScreen__reentered_verification_code">Chuir tú an cód isteach athuair, a úsáideadh cheana féin chun d\'uimhir ghutháin a fhíorú. Roghnaigh UAP Signal nua uathúil.</string>
+    <string name="PinCreationScreen__reentered_verification_code">Chuir tú an cód isteach athuair, a úsáideadh cheana féin chun d\'uimhir ghutháin a fhíorú. Roghnaigh UAP Cipher nua uathúil.</string>
     <!-- Overflow menu item that opens a help article about Signal PINs. -->
     <string name="PinCreationScreen__learn_more_about_pins">Tuilleadh faisnéise faoi UAPanna</string>
     <!-- Title of the dialog confirming that the user wants to disable their Signal PIN. -->
     <string name="PinCreationScreen__warning">Rabhadh</string>
     <!-- Warning shown in the dialog confirming that the user wants to disable their Signal PIN. -->
-    <string name="PinCreationScreen__disable_pin_warning">Má dhíchumasaíonn tú an UAP, caillfidh tú na sonraí go léir nuair a athchláraíonn tú Signal mura ndéanann tú cúltacú agus aischur de láimh. Ní féidir Glas Cláraithe a chasadh air agus an UAP díchumasaithe.</string>
+    <string name="PinCreationScreen__disable_pin_warning">Má dhíchumasaíonn tú an UAP, caillfidh tú na sonraí go léir nuair a athchláraíonn tú Cipher mura ndéanann tú cúltacú agus aischur de láimh. Ní féidir Glas Cláraithe a chasadh air agus an UAP díchumasaithe.</string>
     <!-- Overflow menu item and dialog button that disables the Signal PIN. -->
     <string name="PinCreationScreen__disable_pin">Díchumasaigh an UAP</string>
     <!-- Labels the button that cancels disabling the Signal PIN. -->
@@ -432,9 +432,9 @@
     <!-- PIN entry screen title when restoring an account. -->
     <string name="PinEntryScreen__enter_your_pin">Cuir isteach do UAP</string>
     <!-- Describes the PIN that needs to be entered. -->
-    <string name="PinEntryScreen__enter_the_pin_you_created">Cuir isteach an UAP a chruthaigh tú nuair a shuiteáil tú Signal den chéad uair</string>
+    <string name="PinEntryScreen__enter_the_pin_you_created">Cuir isteach an UAP a chruthaigh tú nuair a shuiteáil tú Cipher den chéad uair</string>
     <!-- Error shown when the user enters the code used to verify their phone number instead of their PIN, and it was not their actual PIN. -->
-    <string name="PinEntryScreen__reentered_verification_code">Chuir tú an cód isteach athuair, a úsáideadh cheana féin chun d\'uimhir ghutháin a fhíorú. Cuir isteach an UAP uathúil Signal a roghnaigh tú roimhe do do chuntas.</string>
+    <string name="PinEntryScreen__reentered_verification_code">Chuir tú an cód isteach athuair, a úsáideadh cheana féin chun d\'uimhir ghutháin a fhíorú. Cuir isteach an UAP uathúil Cipher a roghnaigh tú roimhe do do chuntas.</string>
     <!-- Error shown when an incorrect PIN is entered. %1$d is the number of attempts remaining. -->
     <plurals name="PinEntryScreen__incorrect_pin">
         <item quantity="one">UAP mícheart. %1$d iarracht fágtha.</item>
@@ -464,14 +464,14 @@
     <!-- Labels the button in the no-data-to-restore dialog that lets the user contact support. -->
     <string name="PinEntryScreen__contact_support">Déan teagmháil leis an bhfoireann tacaíochta</string>
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
-    <string name="PinEntryScreen__contact_support_email_subject">Clárúchán Signal – Cabhair de Dhíth le UAP ar Android</string>
+    <string name="PinEntryScreen__contact_support_email_subject">Clárúchán Cipher – Cabhair de Dhíth le UAP ar Android</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">Ceadaigh Fógraí</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Ba mhaith le Signal an cead fógraí a iarraidh. Ceadaíonn sé sin do do ghléas foláirimh a thaispeáint ar theacht teachtaireachtaí nua.</string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Ba mhaith le Cipher an cead fógraí a iarraidh. Ceadaíonn sé sin do do ghléas foláirimh a thaispeáint ar theacht teachtaireachtaí nua.</string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">Ní anois</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -507,9 +507,9 @@
     <!-- Title for the screen that shows a QR code the user scans with their existing primary device to link this device as a secondary -->
     <string name="LinkAccountScreen__scan_this_code_to_link_your_account">Scan an cód seo le do chuntas a nascadh</string>
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
-    <string name="LinkAccountScreen__open_signal_on_your_phone">Oscail Signal ar do ghuthán</string>
+    <string name="LinkAccountScreen__open_signal_on_your_phone">Oscail Cipher ar do ghuthán</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
-    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Tapáil do phictiúr próifíle le Socruithe Signal a oscailt</string>
+    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Tapáil do phictiúr próifíle le Socruithe Cipher a oscailt</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
     <string name="LinkAccountScreen__tap_linked_devices_and_link_new_device">Tapáil \"Gléasanna nasctha\" agus \"Nasc gléas nua\"</string>
     <!-- Button label opening help content for users who can\'t complete the link-account steps -->
@@ -521,7 +521,7 @@
     <!-- Error label shown in place of the QR code if it could not be generated -->
     <string name="LinkAccountScreen__failed_to_generate_code">Theip ar ghiniúint cóid</string>
     <!-- Footer prompt asking the user if they have another device with Signal. Precedes a separate "Create account" link. -->
-    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Nach bhfuil Signal agat ar ghléas eile?</string>
+    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Nach bhfuil Cipher agat ar ghléas eile?</string>
     <!-- Inline link in the link-account screen footer that takes the user to the new-account creation flow instead of linking -->
     <string name="LinkAccountScreen__create_account">Cruthaigh cuntas</string>
     <!-- Button to retry generating the QR code after it failed to load -->
@@ -535,7 +535,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">Scrios sonraí na haipe?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Tá tú ag iarraidh cuntas difriúil Signal a nascadh. Má leanann tú leis, scriosfar na sonraí uile Signal atá ar an ngléas seo faoi láthair.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Tá tú ag iarraidh cuntas difriúil Cipher a nascadh. Má leanann tú leis, scriosfar na sonraí uile Cipher atá ar an ngléas seo faoi láthair.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">Scrios agus atosaigh</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -543,7 +543,7 @@
 
     <!-- Device transfer: Instructions screen -->
     <string name="DeviceTransferInstructions__transfer_your_account">Aistrigh do chuntas</string>
-    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Chun do chuntas a aistriú, oscail Signal ar do sheanghléas Android agus roghnaigh Aistrigh Cuntas.</string>
+    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Chun do chuntas a aistriú, oscail Cipher ar do sheanghléas Android agus roghnaigh Aistrigh Cuntas.</string>
     <string name="DeviceTransferInstructions__continue">Lean ar aghaidh</string>
 
     <!-- Device transfer: Setup screen -->
@@ -554,11 +554,11 @@
     <string name="DeviceTransferSetup__numbers_match">Is ionann na huimhreacha</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">Ní hionann na huimhreacha</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">Ag fanacht le do sheanghléas fíorú…</string>
-    <string name="DeviceTransferSetup__location_permission_required">Tá cead suímh ag teastáil ó Signal chun do sheanghléas a aimsiú agus ceangal leis.</string>
+    <string name="DeviceTransferSetup__location_permission_required">Tá cead suímh ag teastáil ó Cipher chun do sheanghléas a aimsiú agus ceangal leis.</string>
     <string name="DeviceTransferSetup__grant_location_permission">Tabhair cead</string>
-    <string name="DeviceTransferSetup__location_services_required">Tá cumasú seirbhísí suímh ag teastáil ó Signal chun do sheanghléas a aimsiú agus ceangal leis.</string>
+    <string name="DeviceTransferSetup__location_services_required">Tá cumasú seirbhísí suímh ag teastáil ó Cipher chun do sheanghléas a aimsiú agus ceangal leis.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">Cas air seirbhísí suímh</string>
-    <string name="DeviceTransferSetup__wifi_required">Ní mór go mbeadh Wi-Fi casta air ionas gur féidir le Signal do sheanghléas a aimsiú agus ceangal leis.</string>
+    <string name="DeviceTransferSetup__wifi_required">Ní mór go mbeadh Wi-Fi casta air ionas gur féidir le Cipher do sheanghléas a aimsiú agus ceangal leis.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Cas Wi-Fi air</string>
     <string name="DeviceTransferSetup__wifi_direct_unavailable">Ár leithscéal, is cosúil nach dtacaíonn do gléas le Wi-Fi Direct.</string>
     <string name="DeviceTransferSetup__restore_a_backup">Aischuir cúltaca ina ionad sin</string>
@@ -575,7 +575,7 @@
     <string name="DeviceTransferProgress__transferring_data">Sonraí á n-aistriú</string>
     <string name="DeviceTransferProgress__d_messages_so_far">%1$d de theachtaireachtaí go nuige seo</string>
     <string name="DeviceTransferProgress__unable_to_transfer">Ní féidir aistriú</string>
-    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Ní féidir aistriú ó leagan níos nuaí de Signal.</string>
+    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Ní féidir aistriú ó leagan níos nuaí de Cipher.</string>
     <string name="DeviceTransferProgress__failure_foreign_key">Níorbh fhéidir roinnt sonraí a aistriú de dheasca srian bunachar sonraí.</string>
     <string name="DeviceTransferProgress__transfer_failed">Theip ar an aistriú. Triail arís.</string>
     <string name="DeviceTransferProgress__try_again">Triail arís</string>
@@ -599,9 +599,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Cláraigh gan uimhir ghutháin agus Signal Login in úsáid. Le ceannachán aonuaire, gheobhaidh tú ID cuntais le tosú air.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Cláraigh gan uimhir ghutháin agus Cipher Login in úsáid. Le ceannachán aonuaire, gheobhaidh tú ID cuntais le tosú air.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">Tuilleadh faisnéise</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -611,15 +611,15 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">Ainm úsáideora le teachtaireachtaí agus glaonna a chur</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Eagraíocht neamhbhrabúis is ea é Signal – cabhraíonn do cheannachán le tacú lenár misean</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Eagraíocht neamhbhrabúis is ea é Cipher – cabhraíonn do cheannachán le tacú lenár misean</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Tá Signal Login agam</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Tá Cipher Login agam</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Úsáid d\'fhaisnéis logáil isteach reatha</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
     <string name="SignalLoginPaymentScreen__login_and_restore_your_account">Logáil isteach agus aischuir do chuntas</string>
     <!-- Selling point of the existing-login option, thanking the user for their previous purchase. -->
-    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Go raibh maith agat as tacú le Signal</string>
+    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Go raibh maith agat as tacú le Cipher</string>
     <!-- Action button that starts the purchase. Placeholder is the localized price, e.g. "$1.99". -->
     <string name="SignalLoginPaymentScreen__pay_s">Íoc %1$s</string>
     <!-- Action button that starts the purchase, shown while the price is still loading. -->
@@ -635,7 +635,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">Íoctha cheana</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Ní féidir Signal Login a cheannach ar an ngléas faoi láthair. Triail arís níos déanaí.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Ní féidir Cipher Login a cheannach ar an ngléas faoi láthair. Triail arís níos déanaí.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">Tá d\'íocaíocht á próiseáil fós. Fill ar ais agus tapáil Lean ar aghaidh nuair atá sé déanta, agus ní gearrfar ort arís í.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -645,57 +645,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Nuashonraigh Google Play Services</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Chun Signal Login a cheannach, nuashonraigh Google Play Services ar an ngléas seo.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Chun Cipher Login a cheannach, nuashonraigh Google Play Services ar an ngléas seo.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">Nuashonraigh</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Google Play Services ar iarraidh</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Chun Signal Login a cheannach, ní mór Google Play Services a shuiteáil.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Chun Cipher Login a cheannach, ní mór Google Play Services a shuiteáil.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Suiteáil Play Services</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Tá Google Play Services á nuashonrú</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Chun Signal Login a cheannach, fan go gcuirfear nuashonrú Google Play Services i gcrích.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Chun Cipher Login a cheannach, fan go gcuirfear nuashonrú Google Play Services i gcrích.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Éilítear Google Play</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Chun Signal Login a cheannach, cumasaigh Google Play Services ar an ngléas seo agus sínigh isteach in Google Play Store.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Chun Cipher Login a cheannach, cumasaigh Google Play Services ar an ngléas seo agus sínigh isteach in Google Play Store.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Ní féidir leat Signal Login a cheannach toisc nach dtacaíonn an gléas seo le Google Play Services. Déan teagmháil le monaróir an ghutháin le cúnamh a fháil.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Ní féidir leat Cipher Login a cheannach toisc nach dtacaíonn an gléas seo le Google Play Services. Déan teagmháil le monaróir an ghutháin le cúnamh a fháil.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Chun Signal Login a cheannach, sínigh isteach in Google Play Store.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Chun Cipher Login a cheannach, sínigh isteach in Google Play Store.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Ní féidir leat Signal Login a cheannach sa leagan seo de Signal. Suiteáil Signal ón Google Play Store le ceann a cheannach.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Ní féidir leat Cipher Login a cheannach sa leagan seo de Cipher. Suiteáil Cipher ón Google Play Store le ceann a cheannach.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Oscail Play Store</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">Signal Login agat</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Cipher Login agat</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Go raibh maith agat as do cheannachán. Úsáid an Signal Login agat chun do chuntas a chlárú agus a aischur. Má dhéanann tú dearmad ar d\'eochracha, ní bheidh tú in ann do chuntas a athshlánú.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Go raibh maith agat as do cheannachán. Úsáid an Cipher Login agat chun do chuntas a chlárú agus a aischur. Má dhéanann tú dearmad ar d\'eochracha, ní bheidh tú in ann do chuntas a athshlánú.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">Sábháil chuig an mbainisteoir pasfhocal</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">Níl bainisteoir pasfhocal socraithe agat.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">Ná stóráil d\'fhaisnéis aitheantais ach i mbainisteoir pasfhocal a bhfuil muinín agat as a shláine. Ní thugann Signal moladh ar bhainisteoir pasfhocal atá ceart duit.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">Ná stóráil d\'fhaisnéis aitheantais ach i mbainisteoir pasfhocal a bhfuil muinín agat as a shláine. Ní thugann Cipher moladh ar bhainisteoir pasfhocal atá ceart duit.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">Sábháil de láimh</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Níorbh fhéidir an Signal Login agat a shábháil. Sábháil de láimh é ina ionad.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Níorbh fhéidir an Cipher Login agat a shábháil. Sábháil de láimh é ina ionad.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">Earráid leis an bhfaisnéis logáil isteach a dheimhniú</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Níorbh fhéidir an Signal Login agat a dheimhniú. Cinntigh go bhfuil sé sábháilte i do bhainisteoir pasfhocal, nó sábháil de láimh é.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Níorbh fhéidir an Cipher Login agat a dheimhniú. Cinntigh go bhfuil sé sábháilte i do bhainisteoir pasfhocal, nó sábháil de láimh é.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">Deimhnigh go bhfuil d\'fhaisnéis logáil isteach sábháilte</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Cinntigh go raibh an Signal Login agat sábháilte i gceart. Gheobhaidh tú leid chun do phasfhocal sábháilte a líonadh isteach sa chéad chéim eile.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Cinntigh go raibh an Cipher Login agat sábháilte i gceart. Gheobhaidh tú leid chun do phasfhocal sábháilte a líonadh isteach sa chéad chéim eile.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">Deimhnigh an fhaisnéis logáil isteach</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -703,9 +703,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Sábháil an Signal Login agat</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Sábháil an Cipher Login agat</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Stóráil an Signal Login agat in áit shlán shábháilte. Ná comhroinn d\'fhaisnéis logáil isteach le duine ar bith choíche.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Stóráil an Cipher Login agat in áit shlán shábháilte. Ná comhroinn d\'fhaisnéis logáil isteach le duine ar bith choíche.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">Sábháil mar PDF</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -715,7 +715,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">Deimhnigh go bhfuil d\'fhaisnéis logáil isteach sábháilte</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Gheobhaidh tú leid chun síniú isteach leis an Signal Login agat ina dhiaidh sin. Cinntigh go bhfuil na sonraí sin sábháilte nó cóipeáilte agat. Ní bheidh Signal in ann cabhrú leat do chuntas a athshlánú.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Gheobhaidh tú leid chun síniú isteach leis an Cipher Login agat ina dhiaidh sin. Cinntigh go bhfuil na sonraí sin sábháilte nó cóipeáilte agat. Ní bheidh Cipher in ann cabhrú leat do chuntas a athshlánú.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">Lean ar aghaidh</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -727,7 +727,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">Cuir isteach ID do chuntais agus d\'eochair athshlánaithe ina dhiaidh sin le do chuntas a aischur.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -745,13 +745,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">ID an chuntais nó eochair athshlánaithe mhícheart</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Cuir isteach an Signal Login agat le deimhniú go raibh sé taifeadta i gceart.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Cuir isteach an Cipher Login agat le deimhniú go raibh sé taifeadta i gceart.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">Taispeáin an fhaisnéis logáil isteach arís</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Níl sé sin ag teacht leis an Signal Login a taispeánadh duit</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Níl sé sin ag teacht leis an Cipher Login a taispeánadh duit</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Cuir isteach do Signal Login le fíorú go bhfuil sé ar eolas agat fós.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Cuir isteach do Cipher Login le fíorú go bhfuil sé ar eolas agat fós.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->
@@ -795,7 +795,7 @@
     <!-- Title of the dialog confirming the user wants to skip choosing a username. -->
     <string name="AddUsernameScreen__are_you_sure">An bhfuil tú cinnte?</string>
     <!-- Body of the dialog confirming the user wants to skip choosing a username. -->
-    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Ní bheidh daoine in ann thú a aimsiú ar Signal gan ainm úsáideora.</string>
+    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Ní bheidh daoine in ann thú a aimsiú ar Cipher gan ainm úsáideora.</string>
     <!-- Button in the skip-username confirmation dialog that returns to the screen without skipping. -->
     <string name="AddUsernameScreen__cancel">Cuir ar ceal</string>
     <!-- Button in the skip-username confirmation dialog that skips choosing a username. -->

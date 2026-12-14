@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Võta privaatsus endaga kaasa.\nJää iga sõnumiga iseendaks.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Signal on mittetulundusühing\nTingimused ja privaatsuseeskirjad</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher on mittetulundusühing\nTingimused ja privaatsuseeskirjad</string>
     <string name="RegistrationActivity_continue">Jätka</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Taasta või edasta</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">Õiguste lubamine</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Selleks, et sul oleks lihtsam tuttavatele sõnumeid saata, küsib Signal järgmisi nõusolekuid. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Selleks, et sul oleks lihtsam tuttavatele sõnumeid saata, küsib Cipher järgmisi nõusolekuid. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">Mitte praegu</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -78,7 +78,7 @@
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
     <string name="PhoneNumberEntryScreen__contact_support_email_subject">Signali registreerimine – captchat ei aktsepteeritud Androidi jaoks</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -140,7 +140,7 @@
     <!-- Email subject used when contacting support from the verification code screen -->
     <string name="VerificationCodeScreen__contact_support_email_subject">Signali registreerimine – kinnituskood Androidile</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">Kas kinnitada SMS-koodiga?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Saad registreerida oma konto, registreerides selle SMS-koodiga, mille Signal sulle saadab. Pärast koodi sisestamist saad proovida oma varukoopiat uuesti taastevõtme abil taastada.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Saad registreerida oma konto, registreerides selle SMS-koodiga, mille Cipher sulle saadab. Pärast koodi sisestamist saad proovida oma varukoopiat uuesti taastevõtme abil taastada.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">Saada kood</string>
     <!-- Text shown while preparing the restore -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">Võta ühendust kasutajatoega</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Püsiv tõrge Signal Androidi varukoopia taastamisel</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Püsiv tõrge Cipher Androidi varukoopia taastamisel</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -355,7 +355,7 @@
     <string name="AccountLockedScreen__your_account">Sinu konto on sinu privaatsuse ja turvalisuse kaitseks lukustatud. Pärast %1$d päeva mitteaktiivsust sinu kontol on sul võimalik see telefoninumber ilma PIN-koodi vajamata uuesti registreerida. Kogu sisu eemaldatakse.</string>
 
     <!-- Step 1 to quick restore -->
-    <string name="QuickRestoreQRScreen__step_1">Ava Signal oma vanas seadmes</string>
+    <string name="QuickRestoreQRScreen__step_1">Ava Cipher oma vanas seadmes</string>
     <!-- Step 2 to quick restore -->
     <string name="QuickRestoreQRScreen__step_2">Toksa kaamera ikooni </string>
     <!-- Step 3 to quick restore -->
@@ -460,12 +460,12 @@
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
     <string name="PinEntryScreen__contact_support_email_subject">Signali registreerimine – vajad abi Androidi PIN-koodiga</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">Luba teavitused</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Signal soovib luba teavituste saatmiseks. Nii saab su seade sind teavitada, kui uued sõnumid saabuvad.</string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Cipher soovib luba teavituste saatmiseks. Nii saab su seade sind teavitada, kui uued sõnumid saabuvad.</string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">Mitte praegu</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -501,7 +501,7 @@
     <!-- Title for the screen that shows a QR code the user scans with their existing primary device to link this device as a secondary -->
     <string name="LinkAccountScreen__scan_this_code_to_link_your_account">Skanni see kood oma konto linkimiseks</string>
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
-    <string name="LinkAccountScreen__open_signal_on_your_phone">Ava Signal enda telefonis</string>
+    <string name="LinkAccountScreen__open_signal_on_your_phone">Ava Cipher enda telefonis</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
     <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Toksa oma profiilipilti ja ava Signali sätted</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
@@ -537,7 +537,7 @@
 
     <!-- Device transfer: Instructions screen -->
     <string name="DeviceTransferInstructions__transfer_your_account">Konto edastamine</string>
-    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Oma konto edastamiseks ava oma vanas Android-seadmes Signal ja vali Konto edastamine.</string>
+    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Oma konto edastamiseks ava oma vanas Android-seadmes Cipher ja vali Konto edastamine.</string>
     <string name="DeviceTransferInstructions__continue">Jätka</string>
 
     <!-- Device transfer: Setup screen -->
@@ -548,9 +548,9 @@
     <string name="DeviceTransferSetup__numbers_match">Jah, numbrid ühtivad</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">Numbrid ei ole samad</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">Ootan vana seadme kinnitamist …</string>
-    <string name="DeviceTransferSetup__location_permission_required">Signal vajab sinu vana seadme leidmiseks ja sellega ühendamiseks juurdepääsu asukohainfole.</string>
+    <string name="DeviceTransferSetup__location_permission_required">Cipher vajab sinu vana seadme leidmiseks ja sellega ühendamiseks juurdepääsu asukohainfole.</string>
     <string name="DeviceTransferSetup__grant_location_permission">Anna luba</string>
-    <string name="DeviceTransferSetup__location_services_required">Signal vajab sinu vana seadme leidmiseks ja sellega ühendumiseks ligipääsu asukohainfole.</string>
+    <string name="DeviceTransferSetup__location_services_required">Cipher vajab sinu vana seadme leidmiseks ja sellega ühendumiseks ligipääsu asukohainfole.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">Lülita sisse asukohateenused</string>
     <string name="DeviceTransferSetup__wifi_required">Signalil on vaja su vana seadme leidmiseks ja sellega ühenduse loomiseks Wi-Fi ühendust.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Lülita Wi-Fi sisse</string>
@@ -593,9 +593,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Registreeri ilma telefoninumbrita, kasutades funktsiooni Signal Login. Ühekordse ostuga saad alustamiseks konto ID.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Registreeri ilma telefoninumbrita, kasutades funktsiooni Cipher Login. Ühekordse ostuga saad alustamiseks konto ID.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">Rohkem teavet</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,9 +605,9 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">Kasutajanimi sõnumite saatmiseks ja helistamiseks</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Signal on mittetulundusühing – sinu ost aitab meie missiooni toetada</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Cipher on mittetulundusühing – sinu ost aitab meie missiooni toetada</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Mul on Signal Login</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Mul on Cipher Login</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Kasuta olemasolevaid sisselogimisandmeid</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
@@ -629,7 +629,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">Juba makstud</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Signal Logini ei saa selles seadmes praegu osta. Proovi hiljem uuesti.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Cipher Logini ei saa selles seadmes praegu osta. Proovi hiljem uuesti.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">Sinu makset veel töödeldakse. Kui see on läbi läinud, tule tagasi ja toksa „Jätka“. Sinu arvelt ei võeta uuesti raha.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -639,57 +639,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Uuenda Google Play teenuseid</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Signal Logini ostmiseks uuenda selles seadmes Google Play teenuseid.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Logini ostmiseks uuenda selles seadmes Google Play teenuseid.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">Uuenda</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Google Play teenused puuduvad</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Signal Logini ostmiseks tuleb paigaldada Google Play teenused.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Logini ostmiseks tuleb paigaldada Google Play teenused.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Paigalda Play teenused</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Google Play teenuseid värskendatakse</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Palun oota Signal Logini ostmiseks, kuni Google Play teenuseid värskendatakse.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Palun oota Cipher Logini ostmiseks, kuni Google Play teenuseid värskendatakse.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Vajalik on Google Play</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Signal Logini ostmiseks luba selles seadmes Google Play teenused ja logi Google Play poodi sisse.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Cipher Logini ostmiseks luba selles seadmes Google Play teenused ja logi Google Play poodi sisse.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Sa ei saa Signal Logini osta, sest see seade ei toeta Google Play teenuseid. Abi saamiseks võta ühendust telefoni tootjaga.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Sa ei saa Cipher Logini osta, sest see seade ei toeta Google Play teenuseid. Abi saamiseks võta ühendust telefoni tootjaga.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Signal Logini ostmiseks logi Google Play poodi sisse.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Logini ostmiseks logi Google Play poodi sisse.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Selle Signali versiooniga ei saa Signal Logini osta. Selle ostmiseks paigalda Signal Google Play poe kaudu.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Selle Signali versiooniga ei saa Cipher Logini osta. Selle ostmiseks paigalda Cipher Google Play poe kaudu.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Ava Play Store</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">Sinu Signal Login</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Sinu Cipher Login</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Aitäh sinu ostu eest. Kasuta funktsiooni Signal Login oma konto registreerimiseks ja taastamiseks. Kui oma võtmed unustad, ei ole sul enam võimalik oma kontot taastada.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Aitäh sinu ostu eest. Kasuta funktsiooni Cipher Login oma konto registreerimiseks ja taastamiseks. Kui oma võtmed unustad, ei ole sul enam võimalik oma kontot taastada.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">Salvesta paroolihaldurisse</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">Sul ei ole paroolihaldurit seadistatud.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">Salvesta oma sisselogimisandmed vaid paroolihaldurisse, mida sa täielikult usaldad. Signal ei anna soovitust, milline paroolihaldur sulle sobib.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">Salvesta oma sisselogimisandmed vaid paroolihaldurisse, mida sa täielikult usaldad. Cipher ei anna soovitust, milline paroolihaldur sulle sobib.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">Salvesta käsitsi</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Sinu Signal Login ei salvestunud. Palun salvesta see käsitsi.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Sinu Cipher Login ei salvestunud. Palun salvesta see käsitsi.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">Viga sisselogimisinfo kinnitamisel</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Sinu Signal Logini ei saanud kinnitada. Veendu, et oled selle oma paroolihaldurisse salvestanud või salvesta see käsitsi.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Sinu Cipher Logini ei saanud kinnitada. Veendu, et oled selle oma paroolihaldurisse salvestanud või salvesta see käsitsi.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">Kinnita, et su sisselogimisinfo on salvestatud</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Kinnita, et su Signal Login on korrektselt salvestatud. Järgmises etapis palutakse sul sisestada oma salvestatud parool.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Kinnita, et su Cipher Login on korrektselt salvestatud. Järgmises etapis palutakse sul sisestada oma salvestatud parool.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">Kinnita sisselogimisinfo</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -697,9 +697,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Salvesta oma Signal Login</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Salvesta oma Cipher Login</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Säilita oma Signal Logini turvaliselt. Ära jaga oma sisselogimisinfot mitte kellegagi.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Säilita oma Cipher Logini turvaliselt. Ära jaga oma sisselogimisinfot mitte kellegagi.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">Salvesta PDF-ina</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -709,7 +709,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">Kinnita, et su sisselogimisinfo on salvestatud</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Järgmiseks palutakse sul Signal Loginiga sisse logida. Veendu, et oled need andmed salvestanud või kopeerinud. Signal ei saa sul aidata kontot taastada.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Järgmiseks palutakse sul Cipher Loginiga sisse logida. Veendu, et oled need andmed salvestanud või kopeerinud. Cipher ei saa sul aidata kontot taastada.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">Jätka</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -721,7 +721,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">Oma konto taastamiseks sisesta oma konto ID ning oma taastevõti.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -739,13 +739,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">Vale konto ID või varukoopia võti</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Sisesta oma Signal Login, et kinnitada, et see on sul õigel kujul olemas.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Sisesta oma Cipher Login, et kinnitada, et see on sul õigel kujul olemas.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">Kuva sisselogimisinfo uuesti</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">See ei klapi sulle kuvatud Signal Loginiga</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">See ei klapi sulle kuvatud Cipher Loginiga</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Sisesta oma Signal Login, et kinnitada, et see sul meeles on.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Sisesta oma Cipher Login, et kinnitada, et see sul meeles on.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->

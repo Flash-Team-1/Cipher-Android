@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Ponesite privatnost sa sobom.\nBudite svoji u svakoj poruci.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Signal je neprofitna organizacija\nOpći uvjeti i Izjava o privatnosti</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher je neprofitna organizacija\nOpći uvjeti i Izjava o privatnosti</string>
     <string name="RegistrationActivity_continue">Nastavi</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Vrati ili prenesi</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">Omogući dopuštenja</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Signal traži ova dopuštenja kako bi vam pomogao u slanju poruka vašim poznanicima. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">Cipher traži ova dopuštenja kako bi vam pomogao u slanju poruka vašim poznanicima. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">Ne sada</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">Kontakti</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">Pronađite ljude koje poznajete. Vaši kontakti su šifrirani i nisu vidljivi usluzi Signal.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">Pronađite ljude koje poznajete. Vaši kontakti su šifrirani i nisu vidljivi usluzi Cipher.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">Pozivi</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">Kontaktiraj podršku</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Registracija na Signal - Captcha nije prihvaćena na Androidu</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Registracija na Cipher - Captcha nije prihvaćena na Androidu</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -140,7 +140,7 @@
     <!-- Email subject used when contacting support from the verification code screen -->
     <string name="VerificationCodeScreen__contact_support_email_subject">Registracija Signala - Potvrdni kôd za Android</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -148,11 +148,11 @@
     <!-- Row title for restore/transfer using a previous registered phone/device -->
     <string name="WelcomeFragment_restore_action_i_have_my_old_phone">Imam svoj stari telefon</string>
     <!-- Row subtitle for restore/transfer using a previous registered phone/device -->
-    <string name="WelcomeFragment_restore_action_scan_qr">Skenirajte QR kôd sa svog trenutnog Signal računa za brzi početak</string>
+    <string name="WelcomeFragment_restore_action_scan_qr">Skenirajte QR kôd sa svog trenutnog Cipher računa za brzi početak</string>
     <!-- Row title for restore/transfer without using a previous device -->
     <string name="WelcomeFragment_restore_action_i_dont_have_my_old_phone">Nemam svoj stari telefon</string>
     <!-- Row subtitle for restore/transfer without using a previous device -->
-    <string name="WelcomeFragment_restore_action_reinstalling">Ili ako želite ponovno instalirati Signal na isti uređaj</string>
+    <string name="WelcomeFragment_restore_action_reinstalling">Ili ako želite ponovno instalirati Cipher na isti uređaj</string>
 
     <!-- ArchiveRestoreSelectionScreen -->
     <!-- Title text for the archive restore selection screen -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">Potvrditi identitet putem SMS koda?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Račun možete registrirati potvrdom putem SMS koda koji šalje Signal. Nakon unosa koda možete ponovno pokušati oporaviti sigurnosnu kopiju koristeći ključ za oporavak.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Račun možete registrirati potvrdom putem SMS koda koji šalje Cipher. Nakon unosa koda možete ponovno pokušati oporaviti sigurnosnu kopiju koristeći ključ za oporavak.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">Pošalji kôd</string>
     <!-- Text shown while preparing the restore -->
@@ -287,7 +287,7 @@
     <!-- Button to link an existing Signal account to this device -->
     <string name="WelcomeScreen__link_your_account">Poveži svoj račun</string>
     <!-- Prompt shown to users who don\'t have a Signal account yet -->
-    <string name="WelcomeScreen__not_on_signal_yet">Još nemate Signal?</string>
+    <string name="WelcomeScreen__not_on_signal_yet">Još nemate Cipher?</string>
     <!-- Button to create a new Signal account -->
     <string name="WelcomeScreen__create_account">Izradite račun</string>
 
@@ -323,7 +323,7 @@
     <!-- Body for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__update_latest">Ova verzija Signala ne može vratiti vaše podatke iz sigurnosne kopije. Instalirajte najnoviju verziju aplikacije i pokušajte ponovno.</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Ažuriraj Signal</string>
+    <string name="RemoteRestoreScreen__update_signal">Ažuriraj Cipher</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">Ne sada</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">Kontaktiraj podršku</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Došlo je do trajne pogreške prilikom vraćanja sigurnosne kopije za Signal Android</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Došlo je do trajne pogreške prilikom vraćanja sigurnosne kopije za Cipher Android</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -355,7 +355,7 @@
     <string name="AccountLockedScreen__your_account">Vaš je račun zaključan radi zaštite vaše privatnosti i sigurnosti. Nakon %1$d dana neaktivnosti vašeg računa moći ćete ponovno registrirati ovaj broj telefona bez potrebe za PIN-om. Sav sadržaj bit će izbrisan.</string>
 
     <!-- Step 1 to quick restore -->
-    <string name="QuickRestoreQRScreen__step_1">Otvorite Signal na starom uređaju</string>
+    <string name="QuickRestoreQRScreen__step_1">Otvorite Cipher na starom uređaju</string>
     <!-- Step 2 to quick restore -->
     <string name="QuickRestoreQRScreen__step_2">Dodirnite ikonu kamere </string>
     <!-- Step 3 to quick restore -->
@@ -408,13 +408,13 @@
     <!-- Error shown below the PIN field when the user tries to create a PIN that is too easy to guess, such as one made of sequential or repeated digits. -->
     <string name="PinCreationScreen__choose_a_stronger_pin">Odaberite snažniji PIN</string>
     <!-- Error shown below the PIN field when the user tries to create a PIN that matches the code used to verify their phone number. -->
-    <string name="PinCreationScreen__reentered_verification_code">Ponovno ste unijeli kôd koji je korišten za provjeru broja telefona. Postavite novi i jedinstveni Signal PIN.</string>
+    <string name="PinCreationScreen__reentered_verification_code">Ponovno ste unijeli kôd koji je korišten za provjeru broja telefona. Postavite novi i jedinstveni Cipher PIN.</string>
     <!-- Overflow menu item that opens a help article about Signal PINs. -->
     <string name="PinCreationScreen__learn_more_about_pins">Saznajte više o PIN-ovima</string>
     <!-- Title of the dialog confirming that the user wants to disable their Signal PIN. -->
     <string name="PinCreationScreen__warning">Upozorenje</string>
     <!-- Warning shown in the dialog confirming that the user wants to disable their Signal PIN. -->
-    <string name="PinCreationScreen__disable_pin_warning">Ako onemogućite PIN, izgubit ćete sve svoje podatke kada se ponovno registrirate na Signal, osim ako ručno ne napravite sigurnosnu kopiju i vratite ih. Ne možete uključiti Zaključavanje registracije dok je PIN onemogućen.</string>
+    <string name="PinCreationScreen__disable_pin_warning">Ako onemogućite PIN, izgubit ćete sve svoje podatke kada se ponovno registrirate na Cipher, osim ako ručno ne napravite sigurnosnu kopiju i vratite ih. Ne možete uključiti Zaključavanje registracije dok je PIN onemogućen.</string>
     <!-- Overflow menu item and dialog button that disables the Signal PIN. -->
     <string name="PinCreationScreen__disable_pin">Onemogući PIN</string>
     <!-- Labels the button that cancels disabling the Signal PIN. -->
@@ -431,9 +431,9 @@
     <!-- PIN entry screen title when restoring an account. -->
     <string name="PinEntryScreen__enter_your_pin">Unesite svoj PIN</string>
     <!-- Describes the PIN that needs to be entered. -->
-    <string name="PinEntryScreen__enter_the_pin_you_created">Unesite PIN koji ste stvorili kada ste instalirali Signal</string>
+    <string name="PinEntryScreen__enter_the_pin_you_created">Unesite PIN koji ste stvorili kada ste instalirali Cipher</string>
     <!-- Error shown when the user enters the code used to verify their phone number instead of their PIN, and it was not their actual PIN. -->
-    <string name="PinEntryScreen__reentered_verification_code">Ponovno ste unijeli kôd koji je korišten za provjeru broja telefona. Unesite jedinstveni Signal PIN koji ste prethodno izabrali za svoj račun.</string>
+    <string name="PinEntryScreen__reentered_verification_code">Ponovno ste unijeli kôd koji je korišten za provjeru broja telefona. Unesite jedinstveni Cipher PIN koji ste prethodno izabrali za svoj račun.</string>
     <!-- Error shown when an incorrect PIN is entered. %1$d is the number of attempts remaining. -->
     <plurals name="PinEntryScreen__incorrect_pin">
         <item quantity="one">Nevažeći PIN. Preostaje još %1$d pokušaj.</item>
@@ -464,12 +464,12 @@
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
     <string name="PinEntryScreen__contact_support_email_subject">Registracija Signala - Trebate pomoć s PIN-om za Android</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">Dopustite obavijesti</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Signal želi zatražiti dopuštenje za slanje obavijesti. Time omogućavate uređaju da prikazuje obavijesti o novim porukama.</string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">Cipher želi zatražiti dopuštenje za slanje obavijesti. Time omogućavate uređaju da prikazuje obavijesti o novim porukama.</string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">Ne sada</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -505,7 +505,7 @@
     <!-- Title for the screen that shows a QR code the user scans with their existing primary device to link this device as a secondary -->
     <string name="LinkAccountScreen__scan_this_code_to_link_your_account">Skenirajte ovaj kôd za povezivanje računa</string>
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
-    <string name="LinkAccountScreen__open_signal_on_your_phone">Otvorite Signal na vašem telefonu</string>
+    <string name="LinkAccountScreen__open_signal_on_your_phone">Otvorite Cipher na vašem telefonu</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
     <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Dodirnite svoju sliku profila kako biste otvorili postavke Signala</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
@@ -519,7 +519,7 @@
     <!-- Error label shown in place of the QR code if it could not be generated -->
     <string name="LinkAccountScreen__failed_to_generate_code">Generiranje QR kôda nije uspjelo</string>
     <!-- Footer prompt asking the user if they have another device with Signal. Precedes a separate "Create account" link. -->
-    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Nemate Signal na drugom uređaju?</string>
+    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Nemate Cipher na drugom uređaju?</string>
     <!-- Inline link in the link-account screen footer that takes the user to the new-account creation flow instead of linking -->
     <string name="LinkAccountScreen__create_account">Izradite račun</string>
     <!-- Button to retry generating the QR code after it failed to load -->
@@ -533,7 +533,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">Želite li izbrisati sve podatke?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Pokušavate povezati drugi Signal korisnički račun s ovim uređajem. Nastavite li, trenutni podaci Signala na ovom uređaju bit će izbrisani.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Pokušavate povezati drugi Cipher korisnički račun s ovim uređajem. Nastavite li, trenutni podaci Signala na ovom uređaju bit će izbrisani.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">Izbriši i ponovno pokreni</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -541,7 +541,7 @@
 
     <!-- Device transfer: Instructions screen -->
     <string name="DeviceTransferInstructions__transfer_your_account">Prenesite svoj račun</string>
-    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Za prijenos računa otvorite Signal na vašem starom Android uređaju i odaberite Prijenos računa.</string>
+    <string name="DeviceTransferInstructions__to_transfer_open_signal_on_your_old_android_device">Za prijenos računa otvorite Cipher na vašem starom Android uređaju i odaberite Prijenos računa.</string>
     <string name="DeviceTransferInstructions__continue">Nastavi</string>
 
     <!-- Device transfer: Setup screen -->
@@ -552,11 +552,11 @@
     <string name="DeviceTransferSetup__numbers_match">Da, podudaraju se</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">Brojevi se ne podudaraju</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">Čekanje potvrde sa starog uređaja…</string>
-    <string name="DeviceTransferSetup__location_permission_required">Signal zahtijeva dopuštenje za lokaciju za otkrivanje i povezivanje s vašim starim uređajem.</string>
+    <string name="DeviceTransferSetup__location_permission_required">Cipher zahtijeva dopuštenje za lokaciju za otkrivanje i povezivanje s vašim starim uređajem.</string>
     <string name="DeviceTransferSetup__grant_location_permission">Dopusti</string>
-    <string name="DeviceTransferSetup__location_services_required">Signal zahtijeva da su lokacijske usluge omogućene za otkrivanje i povezivanje s vašim starim uređajem.</string>
+    <string name="DeviceTransferSetup__location_services_required">Cipher zahtijeva da su lokacijske usluge omogućene za otkrivanje i povezivanje s vašim starim uređajem.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">Uključi lokacijske usluge</string>
-    <string name="DeviceTransferSetup__wifi_required">Potrebno je uključiti Wi-Fi kako bi Signal pronašao vaš stari uređaj i povezao se s njim.</string>
+    <string name="DeviceTransferSetup__wifi_required">Potrebno je uključiti Wi-Fi kako bi Cipher pronašao vaš stari uređaj i povezao se s njim.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Uključi Wi-Fi</string>
     <string name="DeviceTransferSetup__wifi_direct_unavailable">Nažalost, čini se da vaš uređaj ne podržava Wi-Fi Direct.</string>
     <string name="DeviceTransferSetup__restore_a_backup">Umjesto toga, vratite podatke iz sigurnosne kopije</string>
@@ -597,9 +597,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Registrirajte se bez broja telefona koristeći Signal Login. Jednokratnom kupnjom dobit ćete identifikacijski broj računa koji možete koristiti za početak.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Registrirajte se bez broja telefona koristeći Cipher Login. Jednokratnom kupnjom dobit ćete identifikacijski broj računa koji možete koristiti za početak.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">Saznajte više</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -609,15 +609,15 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">Korisničko ime za poruke i pozive</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Signal je neprofitna organizacija – svojom kupnjom podržavate našu misiju</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Cipher je neprofitna organizacija – svojom kupnjom podržavate našu misiju</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Imam Signal Login</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Imam Cipher Login</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Upotrijebite postojeće podatke za prijavu</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
     <string name="SignalLoginPaymentScreen__login_and_restore_your_account">Prijavite se i oporavite svoj račun</string>
     <!-- Selling point of the existing-login option, thanking the user for their previous purchase. -->
-    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Hvala što podržavate Signal</string>
+    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Hvala što podržavate Cipher</string>
     <!-- Action button that starts the purchase. Placeholder is the localized price, e.g. "$1.99". -->
     <string name="SignalLoginPaymentScreen__pay_s">Plati %1$s</string>
     <!-- Action button that starts the purchase, shown while the price is still loading. -->
@@ -633,7 +633,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">Plaćeno</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Trenutno nije moguće kupiti Signal Login na ovom uređaju. Pokušajte ponovno kasnije.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Trenutno nije moguće kupiti Cipher Login na ovom uređaju. Pokušajte ponovno kasnije.</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">Vaša uplata se još uvijek obrađuje. Vratite se i dodirnite „Nastavi“ kad se dovrši plaćanje. Neće vam biti ponovno naplaćeno.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -643,57 +643,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Ažuriranje Google Play usluga</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Za kupnju Signal Login-a, ažurirajte Google Play usluge na ovom uređaju.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Za kupnju Cipher Login-a, ažurirajte Google Play usluge na ovom uređaju.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">Ažuriraj</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Nedostaju Google Play usluge</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Morate instalirati usluge Google Play kako biste kupili Signal Login.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Morate instalirati usluge Google Play kako biste kupili Cipher Login.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Instaliraj Google Play usluge</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Google Play usluge se ažuriraju</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Za kupnju Signal Login-a, pričekajte da se dovrši ažuriranje Google Play usluga.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Za kupnju Cipher Login-a, pričekajte da se dovrši ažuriranje Google Play usluga.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Potrebno je koristiti Google Play</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Za kupnju Signal Login-a, omogućite Google Play usluge na ovom uređaju i prijavite se u trgovinu Google Play.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Za kupnju Cipher Login-a, omogućite Google Play usluge na ovom uređaju i prijavite se u trgovinu Google Play.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Ne možete kupiti Signal Login jer ovaj uređaj ne podržava Google Play usluge. Obratite se proizvođaču telefona za pomoć.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Ne možete kupiti Cipher Login jer ovaj uređaj ne podržava Google Play usluge. Obratite se proizvođaču telefona za pomoć.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Prijavite se u trgovinu Google Play kako biste kupili Signal Login.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Prijavite se u trgovinu Google Play kako biste kupili Cipher Login.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Nije moguće kupiti Signal Login u ovoj verziji Signala. Instalirajte Signal putem trgovine Google Play za nastavak.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Nije moguće kupiti Cipher Login u ovoj verziji Signala. Instalirajte Cipher putem trgovine Google Play za nastavak.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Otvori trgovinu Play</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">Vaš Signal Login</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Vaš Cipher Login</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Hvala na kupnji. Koristite svoj Signal Login za registraciju i oporavak računa. Ako zaboravite svoje ključeve, nećete moći oporaviti svoj račun.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Hvala na kupnji. Koristite svoj Cipher Login za registraciju i oporavak računa. Ako zaboravite svoje ključeve, nećete moći oporaviti svoj račun.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">Spremi u upravitelju lozinki</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">Upravitelj lozinki nije postavljen.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">Svoje korisničke podatke spremite isključivo u upravitelju lozinki kojemu vjerujete i koji smatrate sigurnim. Signal ne daje preporuke o tome koji je upravitelj lozinki pravi za vas.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">Svoje korisničke podatke spremite isključivo u upravitelju lozinki kojemu vjerujete i koji smatrate sigurnim. Cipher ne daje preporuke o tome koji je upravitelj lozinki pravi za vas.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">Ručno spremanje</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Podatke za Signal Login nije bilo moguće spremiti. Umjesto toga, spremite ih ručno.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Podatke za Cipher Login nije bilo moguće spremiti. Umjesto toga, spremite ih ručno.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">Pogreška pri potvrdi podataka za prijavu</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Nije moguće potvrditi vaš Signal Login. Obavezno ga spremite pomoću upravitelja lozinki ili ga spremite ručno.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Nije moguće potvrditi vaš Cipher Login. Obavezno ga spremite pomoću upravitelja lozinki ili ga spremite ručno.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">Potvrdite da ste spremili svoje podatke za prijavu</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Potvrdite da ste spremili točne podatke za Signal Login. Na sljedećem koraku morat ćete unijeti spremljenu lozinku.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Potvrdite da ste spremili točne podatke za Cipher Login. Na sljedećem koraku morat ćete unijeti spremljenu lozinku.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">Potvrdi podatke za prijavu</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -701,9 +701,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Spremi svoj Signal Login</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Spremi svoj Cipher Login</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Spremite svoje podatke za Signal Login na sigurno mjesto. Nikad ih nemojte dijeliti ni s kim.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Spremite svoje podatke za Cipher Login na sigurno mjesto. Nikad ih nemojte dijeliti ni s kim.</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">Spremi kao PDF</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -713,7 +713,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">Potvrdite da ste spremili svoje podatke za prijavu</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Na sljedećem koraku morat ćete se prijaviti sa svojim podacima za Signal Login. Pobrinite se da ste ih ispravno spremili ili kopirali. Signal vam neće moći pomoći pri oporavku računa.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Na sljedećem koraku morat ćete se prijaviti sa svojim podacima za Cipher Login. Pobrinite se da ste ih ispravno spremili ili kopirali. Cipher vam neće moći pomoći pri oporavku računa.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">Nastavi</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -725,7 +725,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">Unesite identifikacijski broj računa i ključ za oporavak kako biste oporavili svoj račun.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -743,13 +743,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">Netočan identifikacijski broj računa ili ključ za oporavak</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Unesite podatke za Signal Login radi potvrde ispravnosti.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Unesite podatke za Cipher Login radi potvrde ispravnosti.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">Ponovno prikaži podatke za prijavu</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Ne podudara se s podacima za Signal Login koji su vam ranije prikazani</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Ne podudara se s podacima za Cipher Login koji su vam ranije prikazani</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Unesite svoje podatke za Signal Login i potvrdite da ste ih zapamtili.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Unesite svoje podatke za Cipher Login i potvrdite da ste ih zapamtili.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->

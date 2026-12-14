@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Vidd magaddal az adatvédelmet.\nLégy önmagad minden üzenetben.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">A Signal egy nonprofit szervezet\n Felhasználási feltételek és Adatvédelmi nyilatkozat</string>
+    <string name="RegistrationActivity_terms_and_privacy">A Cipher egy nonprofit szervezet\n Felhasználási feltételek és Adatvédelmi nyilatkozat</string>
     <string name="RegistrationActivity_continue">Folytatás</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">Visszaállítás vagy átvitel</string>
@@ -14,7 +14,7 @@
     <!-- Displayed as a title at the top of the screen -->
     <string name="GrantPermissionsFragment__allow_permissions">Jogosultságok engedélyezése</string>
     <!-- Displayed as a subtitle at the top of the screen -->
-    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">A Signal kérni fogja ezeket az engedélyeket, hogy segítsen üzenetet küldeni az ismerőseidnek. </string>
+    <string name="GrantPermissionsFragment__to_help_you_message_people_you_know">A Cipher kérni fogja ezeket az engedélyeket, hogy segítsen üzenetet küldeni az ismerőseidnek. </string>
     <!-- Displayed as a text-only action button at the bottom start of the screen -->
     <string name="GrantPermissionsFragment__not_now">Később</string>
     <!-- Displayed as an action button at the bottom end of the screen -->
@@ -26,7 +26,7 @@
     <!-- Contacts permission row title -->
     <string name="GrantPermissionsFragment__contacts">Névjegyek</string>
     <!-- Contacts permission row description -->
-    <string name="GrantPermissionsFragment__find_people_you_know">Találj olyan személyeket, akiket ismersz. A névjegyeid titkosítva vannak, és nem láthatók a Signal számára.</string>
+    <string name="GrantPermissionsFragment__find_people_you_know">Találj olyan személyeket, akiket ismersz. A névjegyeid titkosítva vannak, és nem láthatók a Cipher számára.</string>
     <!-- Phone calls permission row title -->
     <string name="GrantPermissionsFragment__phone_calls">Telefonhívások</string>
     <!-- Phone calls permission row description -->
@@ -76,9 +76,9 @@
     <!-- Dialog button that lets the user contact support after their captcha response was rejected -->
     <string name="PhoneNumberEntryScreen__contact_support">Segítségkérés</string>
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
-    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Signal-regisztráció - A Captcha nem elfogadott Androidon</string>
+    <string name="PhoneNumberEntryScreen__contact_support_email_subject">Cipher-regisztráció - A Captcha nem elfogadott Androidon</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -138,9 +138,9 @@
     <!-- Clickable substring linking to contacting support within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
     <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">Segítségkérés</string>
     <!-- Email subject used when contacting support from the verification code screen -->
-    <string name="VerificationCodeScreen__contact_support_email_subject">Signal regisztráció - megerősítő kód Androidhoz</string>
+    <string name="VerificationCodeScreen__contact_support_email_subject">Cipher regisztráció - megerősítő kód Androidhoz</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -148,7 +148,7 @@
     <!-- Row title for restore/transfer using a previous registered phone/device -->
     <string name="WelcomeFragment_restore_action_i_have_my_old_phone">Nálam van a régi telefonom</string>
     <!-- Row subtitle for restore/transfer using a previous registered phone/device -->
-    <string name="WelcomeFragment_restore_action_scan_qr">A gyors kezdéshez olvasd be a QR-kódot jelenlegi Signal-fiókodból</string>
+    <string name="WelcomeFragment_restore_action_scan_qr">A gyors kezdéshez olvasd be a QR-kódot jelenlegi Cipher-fiókodból</string>
     <!-- Row title for restore/transfer without using a previous device -->
     <string name="WelcomeFragment_restore_action_i_dont_have_my_old_phone">Nincs nálam a régi telefonom</string>
     <!-- Row subtitle for restore/transfer without using a previous device -->
@@ -160,9 +160,9 @@
     <!-- Subtitle text for the archive restore selection screen -->
     <string name="ArchiveRestoreSelectionScreen__subheading">Válaszd ki, hogyan szeretnéd helyreállítani az üzenetelőzményeket és a fiókadatokat.</string>
     <!-- Title for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">A Signal biztonsági mentéseiből</string>
+    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">A Cipher biztonsági mentéseiből</string>
     <!-- Subtitle for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Az ingyenes vagy fizetett Signal biztonsági mentési csomag</string>
+    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Az ingyenes vagy fizetett Cipher biztonsági mentési csomag</string>
     <!-- Title for an option that, when clicked, will take the user to a flow to restore form a local backup -->
     <string name="ArchiveRestoreSelectionScreen__local_backup_card_title">Az eszközön tárolt biztonsági mentés visszaállítása</string>
     <!-- Description for an option that, when clicked, will take the user to a flow to restore form a local backup -->
@@ -208,7 +208,7 @@
     <!-- Title when no backup is found -->
     <string name="LocalBackupRestoreScreen__no_backup_found">Nem található biztonsági mentés</string>
     <!-- Description when no backup is found -->
-    <string name="LocalBackupRestoreScreen__no_backup_found_description">A kiválasztott mappában nem található Signal biztonsági mentés. Kérjük, próbálkozz egy másik mappával.</string>
+    <string name="LocalBackupRestoreScreen__no_backup_found_description">A kiválasztott mappában nem található Cipher biztonsági mentés. Kérjük, próbálkozz egy másik mappával.</string>
     <!-- Button to try a different folder -->
     <string name="LocalBackupRestoreScreen__try_different_folder">Próbálkozz egy másik mappával</string>
     <!-- Title for V1 passphrase entry screen -->
@@ -241,13 +241,13 @@
     <!-- Title of the dialog warning that the backup being restored was created with a different account -->
     <string name="EnterAepScreen__restore_to_new_account">Helyreállítás új fiókba?</string>
     <!-- Body of the dialog warning the user that the backup was created with a different account and they will lose group memberships -->
-    <string name="EnterAepScreen__restore_to_new_account_body">A helyreállítandó biztonsági mentés egy másik Signal-fiókkal készült. Helyreállíthatod ezt a biztonsági mentést egy új fiókba, de a helyreállított csoportoknak többé nem leszel a tagja.</string>
+    <string name="EnterAepScreen__restore_to_new_account_body">A helyreállítandó biztonsági mentés egy másik Cipher-fiókkal készült. Helyreállíthatod ezt a biztonsági mentést egy új fiókba, de a helyreállított csoportoknak többé nem leszel a tagja.</string>
     <!-- Confirm button label for the restore to new account dialog -->
     <string name="EnterAepScreen__restore">Visszaállítás</string>
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">Nem található biztonsági mentés</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">A helyreállítási kulcsod helyes, de ehhez a fiókhoz nem tartozik Signal biztonsági mentés. Menj vissza, és válassz másik helyreállítási módot, vagy folytasd helyreállítás nélkül.</string>
+    <string name="EnterAepScreen__no_backup_found_body">A helyreállítási kulcsod helyes, de ehhez a fiókhoz nem tartozik Cipher biztonsági mentés. Menj vissza, és válassz másik helyreállítási módot, vagy folytasd helyreállítás nélkül.</string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">Helytelen helyreállítási kulcs</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
@@ -261,7 +261,7 @@
     <!-- Title of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
     <string name="EnterAepScreen__verify_with_sms_code">Hitelesítés SMS-kóddal?</string>
     <!-- Body of the dialog offering to verify the phone number with an SMS code instead of the recovery key -->
-    <string name="EnterAepScreen__verify_with_sms_code_body">Fiókodat a Signal által küldött SMS-kóddal igazolva regisztrálhatod. A kód megadása után megpróbálhatod újra visszaállítani a biztonsági mentést a helyreállítási kulccsal.</string>
+    <string name="EnterAepScreen__verify_with_sms_code_body">Fiókodat a Cipher által küldött SMS-kóddal igazolva regisztrálhatod. A kód megadása után megpróbálhatod újra visszaállítani a biztonsági mentést a helyreállítási kulccsal.</string>
     <!-- Confirm button in the verify with SMS code dialog that requests an SMS verification code -->
     <string name="EnterAepScreen__send_code">Kód küldése</string>
     <!-- Text shown while preparing the restore -->
@@ -321,9 +321,9 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">Nem sikerült visszaállítani ezt a biztonsági másolatot</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">A Signal ezen verziója nem tudja visszaállítani a biztonsági másolatot. Frissíts a legújabb verzióra, és próbáld újra!</string>
+    <string name="RemoteRestoreScreen__update_latest">A Cipher ezen verziója nem tudja visszaállítani a biztonsági másolatot. Frissíts a legújabb verzióra, és próbáld újra!</string>
     <!-- Button to update Signal -->
-    <string name="RemoteRestoreScreen__update_signal">Signal frissítése</string>
+    <string name="RemoteRestoreScreen__update_signal">Cipher frissítése</string>
     <!-- Button to dismiss update dialog -->
     <string name="RemoteRestoreScreen__not_now">Később</string>
     <!-- Title for unrecoverable backup failure dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">Segítségkérés</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">A Signal Android biztonsági mentés visszaállításának tartós hibája</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">A Cipher Android biztonsági mentés visszaállításának tartós hibája</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -406,13 +406,13 @@
     <!-- Error shown below the PIN field when the user tries to create a PIN that is too easy to guess, such as one made of sequential or repeated digits. -->
     <string name="PinCreationScreen__choose_a_stronger_pin">Válassz egy erősebb PIN kódot!</string>
     <!-- Error shown below the PIN field when the user tries to create a PIN that matches the code used to verify their phone number. -->
-    <string name="PinCreationScreen__reentered_verification_code">Újra beírtad a kódot, amelyet már korábban használtál a telefonszámod megerősítéséhez. Válassz egy új és egyedi Signal PIN kódot!</string>
+    <string name="PinCreationScreen__reentered_verification_code">Újra beírtad a kódot, amelyet már korábban használtál a telefonszámod megerősítéséhez. Válassz egy új és egyedi Cipher PIN kódot!</string>
     <!-- Overflow menu item that opens a help article about Signal PINs. -->
     <string name="PinCreationScreen__learn_more_about_pins">Bővebben a PIN kódokról</string>
     <!-- Title of the dialog confirming that the user wants to disable their Signal PIN. -->
     <string name="PinCreationScreen__warning">Figyelmeztetés</string>
     <!-- Warning shown in the dialog confirming that the user wants to disable their Signal PIN. -->
-    <string name="PinCreationScreen__disable_pin_warning">PIN kódod letiltásával egy esetleges újraregisztráció során az összes Signal-adatod el fog veszni, kivéve ha azokat előtte külön lemented, majd helyreállítod. Letiltott PIN-kóddal nem lehetséges a regisztrációs zár bekapcsolása.</string>
+    <string name="PinCreationScreen__disable_pin_warning">PIN kódod letiltásával egy esetleges újraregisztráció során az összes Cipher-adatod el fog veszni, kivéve ha azokat előtte külön lemented, majd helyreállítod. Letiltott PIN-kóddal nem lehetséges a regisztrációs zár bekapcsolása.</string>
     <!-- Overflow menu item and dialog button that disables the Signal PIN. -->
     <string name="PinCreationScreen__disable_pin">PIN letiltása</string>
     <!-- Labels the button that cancels disabling the Signal PIN. -->
@@ -429,9 +429,9 @@
     <!-- PIN entry screen title when restoring an account. -->
     <string name="PinEntryScreen__enter_your_pin">Add meg PIN kódodat</string>
     <!-- Describes the PIN that needs to be entered. -->
-    <string name="PinEntryScreen__enter_the_pin_you_created">Add meg a Signal első telepítésekor létrehozott PIN-kódot</string>
+    <string name="PinEntryScreen__enter_the_pin_you_created">Add meg a Cipher első telepítésekor létrehozott PIN-kódot</string>
     <!-- Error shown when the user enters the code used to verify their phone number instead of their PIN, and it was not their actual PIN. -->
-    <string name="PinEntryScreen__reentered_verification_code">Újra beírtad a kódot, amelyet már korábban használtál a telefonszámod megerősítéséhez. Add meg a fiókodhoz korábban kiválasztott egyedi Signal PIN kódot.</string>
+    <string name="PinEntryScreen__reentered_verification_code">Újra beírtad a kódot, amelyet már korábban használtál a telefonszámod megerősítéséhez. Add meg a fiókodhoz korábban kiválasztott egyedi Cipher PIN kódot.</string>
     <!-- Error shown when an incorrect PIN is entered. %1$d is the number of attempts remaining. -->
     <plurals name="PinEntryScreen__incorrect_pin">
         <item quantity="one">Hibás PIN kód. Még %1$d alkalommal próbálkozhatsz.</item>
@@ -458,14 +458,14 @@
     <!-- Labels the button in the no-data-to-restore dialog that lets the user contact support. -->
     <string name="PinEntryScreen__contact_support">Segítségkérés</string>
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
-    <string name="PinEntryScreen__contact_support_email_subject">Signal regisztráció - Segítségkérés a PIN kód használatához Androidon</string>
+    <string name="PinEntryScreen__contact_support_email_subject">Cipher regisztráció - Segítségkérés a PIN kód használatához Androidon</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">Értesítések engedélyezése</string>
     <!-- Description for the screen asking the user to grant the notification permission -->
-    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">A Signal szeretné kérni az értesítési engedélyt. Ez lehetővé teszi, hogy az eszközöd értesítéseket jelenítsen meg, amikor új üzenetek érkeznek.</string>
+    <string name="AllowNotificationsScreen__signal_would_like_to_request_the_notification_permission">A Cipher szeretné kérni az értesítési engedélyt. Ez lehetővé teszi, hogy az eszközöd értesítéseket jelenítsen meg, amikor új üzenetek érkeznek.</string>
     <!-- Button label that dismisses the notification permission request without granting it -->
     <string name="AllowNotificationsScreen__not_now">Később</string>
     <!-- Button label that proceeds with the notification permission request -->
@@ -503,7 +503,7 @@
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
     <string name="LinkAccountScreen__open_signal_on_your_phone">Nyisd meg a Signalt a telefonodon!</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
-    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">A Signal beállításainak megnyitásához koppints a profilképedre</string>
+    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">A Cipher beállításainak megnyitásához koppints a profilképedre</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
     <string name="LinkAccountScreen__tap_linked_devices_and_link_new_device">Koppints a „Kapcsolódó eszközök” és az „Új eszköz csatolása” lehetőségre</string>
     <!-- Button label opening help content for users who can\'t complete the link-account steps -->
@@ -515,7 +515,7 @@
     <!-- Error label shown in place of the QR code if it could not be generated -->
     <string name="LinkAccountScreen__failed_to_generate_code">A kód generálása sikertelen</string>
     <!-- Footer prompt asking the user if they have another device with Signal. Precedes a separate "Create account" link. -->
-    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Nincs letöltve a Signal másik eszközre?</string>
+    <string name="LinkAccountScreen__dont_have_signal_on_another_device">Nincs letöltve a Cipher másik eszközre?</string>
     <!-- Inline link in the link-account screen footer that takes the user to the new-account creation flow instead of linking -->
     <string name="LinkAccountScreen__create_account">Fiók létrehozása</string>
     <!-- Button to retry generating the QR code after it failed to load -->
@@ -529,7 +529,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">Alkalmazásadatok törlése?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Egy másik Signal-fiókot próbálsz összekapcsolni. Ha folytatod, az eszközön jelenleg található összes Signal-adat törlődik.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Egy másik Cipher-fiókot próbálsz összekapcsolni. Ha folytatod, az eszközön jelenleg található összes Cipher-adat törlődik.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">Törlés és újraindítás</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -548,11 +548,11 @@
     <string name="DeviceTransferSetup__numbers_match">Igen, a számok egyeznek</string>
     <string name="DeviceTransferSetup__numbers_do_not_match">A számok nem egyeznek</string>
     <string name="DeviceTransferSetup__waiting_for_other_to_verify">Várakozás a régi eszközöd ellenőrzésére…</string>
-    <string name="DeviceTransferSetup__location_permission_required">A Signal alkalmazásnak szüksége van a helymeghatározási engedélyre ahhoz, hogy felismerje és csatlakozzon a régi eszközödhöz.</string>
+    <string name="DeviceTransferSetup__location_permission_required">A Cipher alkalmazásnak szüksége van a helymeghatározási engedélyre ahhoz, hogy felismerje és csatlakozzon a régi eszközödhöz.</string>
     <string name="DeviceTransferSetup__grant_location_permission">Engedély megadása</string>
-    <string name="DeviceTransferSetup__location_services_required">A Signal alkalmazásnak szüksége van a helymeghatározási szolgáltatások engedélyezésére, hogy felismerje és csatlakozzon a régi eszközödhöz.</string>
+    <string name="DeviceTransferSetup__location_services_required">A Cipher alkalmazásnak szüksége van a helymeghatározási szolgáltatások engedélyezésére, hogy felismerje és csatlakozzon a régi eszközödhöz.</string>
     <string name="DeviceTransferSetup__turn_on_location_services">Helymeghatározás-szolgáltatások bekapcsolása</string>
-    <string name="DeviceTransferSetup__wifi_required">A Signal alkalmazásnak bekapcsolt Wi-Fi-re van szüksége, hogy felismerje és csatlakozzon a régi eszközödhöz.</string>
+    <string name="DeviceTransferSetup__wifi_required">A Cipher alkalmazásnak bekapcsolt Wi-Fi-re van szüksége, hogy felismerje és csatlakozzon a régi eszközödhöz.</string>
     <string name="DeviceTransferSetup__turn_on_wifi">Wi-Fi bekapcsolása</string>
     <string name="DeviceTransferSetup__wifi_direct_unavailable">Sajnáljuk, úgy tűnik, hogy az eszközöd nem támogatja a Wi-Fi Direct funkciót.</string>
     <string name="DeviceTransferSetup__restore_a_backup">Inkább állítsd vissza a biztonsági másolatot</string>
@@ -593,9 +593,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Regisztrálj telefonszám nélkül a Signal Login használatával. Egy egyszeri vásárlással kapsz egy fiókazonosítót a kezdéshez.</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Regisztrálj telefonszám nélkül a Cipher Login használatával. Egy egyszeri vásárlással kapsz egy fiókazonosítót a kezdéshez.</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">Tudj meg többet</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,9 +605,9 @@
     <!-- Selling point of the purchase option: a username is used to reach the user. -->
     <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">Felhasználónév üzenetküldéshez és híváshoz</string>
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
-    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">A Signal egy nonprofit szervezet – a vásárlásoddal támogatod a küldetésünket</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">A Cipher egy nonprofit szervezet – a vásárlásoddal támogatod a küldetésünket</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Rendelkezem Signal Loginnal</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Rendelkezem Cipher Loginnal</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Meglévő bejelentkezési adatok használata</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
@@ -629,7 +629,7 @@
     <!-- Shown in place of the price when the user already paid for a Signal Login but it was never redeemed. -->
     <string name="SignalLoginPaymentScreen__already_paid">Már fizetve</string>
     <!-- Error shown when Signal Login cannot be purchased on this device, for example because the Google Play Store is unavailable. -->
-    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">A Signal Login jelenleg nem vásárolható meg ezen az eszközön. Próbáld újra később!</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">A Cipher Login jelenleg nem vásárolható meg ezen az eszközön. Próbáld újra később!</string>
     <!-- Message shown when the user\'s payment has gone through but has not finished processing yet. -->
     <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">A fizetésed feldolgozása még folyamatban van. Ha a folyamat sikeres, térj vissza, és koppints a Folytatás gombra, és nem kell újra fizetned.</string>
     <!-- Label for the internal-testing text field where a receipt credential can be pasted to skip payment. Not shown to real users. -->
@@ -639,57 +639,57 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Frissítsd a Google Play-szolgáltatásokat</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Signal Login vásárlásához frissítsd a Google Play szolgáltatásokat ezen az eszközön.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Login vásárlásához frissítsd a Google Play szolgáltatásokat ezen az eszközön.</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">Frissítés</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Hiányzó Google Play-szolgáltatások</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Signal Login vásárlásához telepítened kell a Google Play szolgáltatásokat.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Login vásárlásához telepítened kell a Google Play szolgáltatásokat.</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Play-szolgáltatások telepítése</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">A Google Play-szolgáltatások frissülnek</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Signal Login vásárlásához várd meg, amíg a Google Play szolgáltatások frissítése befejeződik.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Cipher Login vásárlásához várd meg, amíg a Google Play szolgáltatások frissítése befejeződik.</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Google Play szükséges</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Signal Login vásárlásához engedélyezd a Google Play szolgáltatásokat ezen az eszközön, és jelentkezz be a Google Play Áruházba.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Cipher Login vásárlásához engedélyezd a Google Play szolgáltatásokat ezen az eszközön, és jelentkezz be a Google Play Áruházba.</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Nem vásárolhatsz Signal Logint, mert ez az eszköz nem támogatja a Google Play szolgáltatásokat. Segítségért fordulj a telefon gyártójához.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Nem vásárolhatsz Cipher Logint, mert ez az eszköz nem támogatja a Google Play szolgáltatásokat. Segítségért fordulj a telefon gyártójához.</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Signal Login vásárlásához jelentkezz be a Google Play Áruházba.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Login vásárlásához jelentkezz be a Google Play Áruházba.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">A Signal ezen verziójában nem vásárolhatsz Signal Logint. Ahhoz, hogy megvásárolhasd, telepítsd a Signal appot a Google Play Áruházból.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">A Cipher ezen verziójában nem vásárolhatsz Cipher Logint. Ahhoz, hogy megvásárolhasd, telepítsd a Cipher appot a Google Play Áruházból.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Play Store megnyitása</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">A Signal Loginod</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">A Cipher Loginod</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Köszönjük a vásárlást! Használd a Signal Logint a regisztrációhoz és a fiókod helyreállításához. Ha elfelejted a kulcsaidat, nem tudod helyreállítani a fiókodat.</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Köszönjük a vásárlást! Használd a Cipher Logint a regisztrációhoz és a fiókod helyreállításához. Ha elfelejted a kulcsaidat, nem tudod helyreállítani a fiókodat.</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">Mentés a jelszókezelőbe</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginInfoScreen__no_password_manager_available">Nincs beállítva jelszókezelő.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginInfoScreen__only_store_your_credentials">Csak olyan jelszókezelőben tárold a hitelesítő adataid, amelynek biztonságában megbízol. A Signal nem tesz javaslatot arra, hogy melyik jelszókezelő a megfelelő számodra.</string>
+    <string name="SignalLoginInfoScreen__only_store_your_credentials">Csak olyan jelszókezelőben tárold a hitelesítő adataid, amelynek biztonságában megbízol. A Cipher nem tesz javaslatot arra, hogy melyik jelszókezelő a megfelelő számodra.</string>
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">Mentés manuálisan</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Nem sikerült menteni a Signal Loginod. Kérjük, inkább mentsd el manuálisan.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Nem sikerült menteni a Cipher Loginod. Kérjük, inkább mentsd el manuálisan.</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">Hiba a bejelentkezési adatok megerősítése során</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">A Signal Loginod nem erősíthető meg. Ellenőrizd, hogy elmentetted-e a jelszókezelődben, vagy mentsd el manuálisan.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">A Cipher Loginod nem erősíthető meg. Ellenőrizd, hogy elmentetted-e a jelszókezelődben, vagy mentsd el manuálisan.</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">Ellenőrizd, hogy a bejelentkezési adataid elmentésre kerültek-e</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Ellenőrizd, hogy a Signal Loginod helyesen került-e mentésre. A következő lépés során a rendszer arra fog kérni, hogy add meg a mentett jelszavadat.</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Ellenőrizd, hogy a Cipher Loginod helyesen került-e mentésre. A következő lépés során a rendszer arra fog kérni, hogy add meg a mentett jelszavadat.</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">Bejelentkezési adatok megerősítése</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -697,9 +697,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Mentsd el a Signal Loginodat</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Mentsd el a Cipher Loginodat</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Tárold biztonságos helyen a Signal Loginodat. Soha ne oszd meg senkivel a bejelentkezési adataidat!</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Tárold biztonságos helyen a Cipher Loginodat. Soha ne oszd meg senkivel a bejelentkezési adataidat!</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">Mentés PDF-ként</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -709,7 +709,7 @@
     <!-- Title of the sheet asking the user to confirm they saved their Signal Login. -->
     <string name="ConfirmLoginSavedBottomSheet__confirm_your_login_info_is_saved">Ellenőrizd, hogy a bejelentkezési adataid elmentésre kerültek-e</string>
     <!-- Description warning the user that they are about to be asked for their Signal Login and that it cannot be recovered. -->
-    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Ezután a rendszer kérni fogja, hogy jelentkezz be a Signal Loginoddal. Győződj meg róla, hogy elmentetted vagy átmásoltad ezeket az adatokat. A Signal nem fog tudni segíteni a fiókod helyreállításában.</string>
+    <string name="ConfirmLoginSavedBottomSheet__you_will_be_prompted_to_sign_in">Ezután a rendszer kérni fogja, hogy jelentkezz be a Cipher Loginoddal. Győződj meg róla, hogy elmentetted vagy átmásoltad ezeket az adatokat. A Cipher nem fog tudni segíteni a fiókod helyreállításában.</string>
     <!-- Action button confirming the Signal Login is saved. -->
     <string name="ConfirmLoginSavedBottomSheet__continue">Folytatás</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -721,7 +721,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">A fiókod visszaállításához add meg a fiókazonosítódat, majd a helyreállítási kulcsodat.</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -739,13 +739,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">Helytelen fiókazonosító vagy helyreállítási kulcs</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Add meg a Signal Loginodat, hogy megerősítsd, helyesen került rögzítésre.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Add meg a Cipher Loginodat, hogy megerősítsd, helyesen került rögzítésre.</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">Bejelentkezési adatok újbóli megjelenítése</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
-    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Ez nem egyezik a megjelenített Signal Loginoddal</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">Ez nem egyezik a megjelenített Cipher Loginoddal</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Add meg a Signal Loginod, hogy megbizonyosodj róla, még mindig tudod.</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Add meg a Cipher Loginod, hogy megbizonyosodj róla, még mindig tudod.</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->

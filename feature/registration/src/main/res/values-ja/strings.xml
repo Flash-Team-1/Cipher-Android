@@ -78,7 +78,7 @@
     <!-- Subject line of the support email composed when the user\'s captcha response was rejected during registration -->
     <string name="PhoneNumberEntryScreen__contact_support_email_subject">Signalの登録 - Androidでキャプチャが受け付けられない</string>
     <!-- Text placed in the body of the support email composed when the user\'s captcha response was rejected. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Captcha Not Accepted for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PhoneNumberEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Captcha Not Accepted for Android</string> -->
 
     <!-- CountryCodePickerScreen -->
     <!-- Title of the country code selection screen -->
@@ -140,7 +140,7 @@
     <!-- Email subject used when contacting support from the verification code screen -->
     <string name="VerificationCodeScreen__contact_support_email_subject">Signal登録 - Android用認証コード</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Signal Registration - Verification Code for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
 
@@ -321,7 +321,7 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">このバックアップを復元できませんでした</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">このバージョンの Signal ではバックアップを復元できません。最新バージョンにアップデートして、もう一度お試しください。</string>
+    <string name="RemoteRestoreScreen__update_latest">このバージョンの Cipher ではバックアップを復元できません。最新バージョンにアップデートして、もう一度お試しください。</string>
     <!-- Button to update Signal -->
     <string name="RemoteRestoreScreen__update_signal">Signalをアップデートしてください</string>
     <!-- Button to dismiss update dialog -->
@@ -333,7 +333,7 @@
     <!-- Button to contact support -->
     <string name="RemoteRestoreScreen__contact_support">サポートに問い合わせる</string>
     <!-- Subject line of the support email composed when the user contacts support about an unrecoverable backup. -->
-    <string name="RemoteRestoreScreen__contact_support_email_subject">Signal Androidのバックアップ復元永久エラー</string>
+    <string name="RemoteRestoreScreen__contact_support_email_subject">Cipher Androidのバックアップ復元永久エラー</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about an unrecoverable backup. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="RemoteRestoreScreen__contact_support_email_filter" translatable="false">Android SignalBackups Import Permanent Failure</string> -->
     <!-- Shown while downloading the backup from the server -->
@@ -458,7 +458,7 @@
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
     <string name="PinEntryScreen__contact_support_email_subject">Signal登録 - AndroidのPINに関するサポートが必要</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
-  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Signal Registration - Need Help with PIN for Android</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
     <!-- Title for the screen asking the user to grant the notification permission -->
     <string name="AllowNotificationsScreen__allow_notifications">通知を許可してください</string>
@@ -591,9 +591,9 @@
 
     <!-- Signal Login purchase screen -->
     <!-- Title of the screen where the user buys a Signal Login to register without a phone number. -->
-    <string name="SignalLoginPaymentScreen__signal_login">Signal Loginキー</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Loginキー</string>
     <!-- Description of what a Signal Login is. Followed by a "learn more" link. -->
-    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Signal Loginを使って、電話番号無しで登録します。一回限りの購入で、利用開始に必要となるアカウントIDを受け取れます。</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">Cipher Loginを使って、電話番号無しで登録します。一回限りの購入で、利用開始に必要となるアカウントIDを受け取れます。</string>
     <!-- Link at the end of the description that opens a support article about Signal Login. -->
     <string name="SignalLoginPaymentScreen__learn_more">詳しく見る</string>
     <!-- Subtitle of the purchase option, clarifying the price is not a subscription. -->
@@ -605,7 +605,7 @@
     <!-- Selling point of the purchase option: the purchase supports Signal. -->
     <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">Signalは非営利団体であり、皆様のご購入は私たちの活動をサポートしていただくことに繋がります</string>
     <!-- Title of the option for users who already bought a Signal Login. -->
-    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Signal Loginキーを持っている場合</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">Cipher Loginキーを持っている場合</string>
     <!-- Subtitle of the existing-login option. -->
     <string name="SignalLoginPaymentScreen__use_your_existing_account_key">既存のログイン情報を使用</string>
     <!-- Selling point of the existing-login option: the account can be restored. -->
@@ -637,37 +637,37 @@
     <!-- Title of the dialog shown when Google Play services is too old to take a payment. -->
     <string name="SignalLoginPaymentScreen__update_google_play_services">Google Play開発者サービスをアップデートしてください</string>
     <!-- Body of the dialog shown when Google Play services is too old to take a payment. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Signal Loginを購入するには、この端末でGoogle Playサービスをアップデートしてください。</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Loginを購入するには、この端末でGoogle Playサービスをアップデートしてください。</string>
     <!-- Button that updates Google Play services. -->
     <string name="SignalLoginPaymentScreen__update">アップデートする</string>
     <!-- Title of the dialog shown when Google Play services is not installed. -->
     <string name="SignalLoginPaymentScreen__google_play_services_missing">Google Play開発者サービスが見つかりません</string>
     <!-- Body of the dialog shown when Google Play services is not installed. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Signal Loginを購入するには、Google Play開発者サービスがインストールされている必要があります。</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Loginを購入するには、Google Play開発者サービスがインストールされている必要があります。</string>
     <!-- Button that installs Google Play services. -->
     <string name="SignalLoginPaymentScreen__install_play_services">Play開発者サービスをインストールする</string>
     <!-- Title of the dialog shown while Google Play services is updating itself. -->
     <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Google Play開発者サービスがアップデート中です</string>
     <!-- Body of the dialog shown while Google Play services is updating itself. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Signal Loginを購入するには、Google Play開発者サービスの更新が完了するまでお待ちください。</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Cipher Loginを購入するには、Google Play開発者サービスの更新が完了するまでお待ちください。</string>
     <!-- Title of the dialog shown when Google Play cannot be used to take a payment. -->
     <string name="SignalLoginPaymentScreen__google_play_is_required">Google Playが必要です</string>
     <!-- Body of the dialog shown when Google Play services is installed but turned off. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Signal Loginを購入するには、この端末でGoogle Play開発者サービスを有効にし、Google Playストアにサインインします。</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Cipher Loginを購入するには、この端末でGoogle Play開発者サービスを有効にし、Google Playストアにサインインします。</string>
     <!-- Body of the dialog shown when the device cannot run Google Play services at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">ご利用の端末はGoogle Play開発者サービスをサポートしていないため、Signal Loginを購入できません。サポートについては、スマートフォンの製造元にお問い合わせください。</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">ご利用の端末はGoogle Play開発者サービスをサポートしていないため、Cipher Loginを購入できません。サポートについては、スマートフォンの製造元にお問い合わせください。</string>
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
-    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Signal Loginを購入するには、Google Playストアにログインしてください。</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Loginを購入するには、Google Playストアにログインしてください。</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">このバージョンのSignalでは、Signal Loginを購入できません。購入するには、Google Playストアから「Signal」をインストールしてください。</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">このバージョンのSignalでは、Cipher Loginを購入できません。購入するには、Google Playストアから「Cipher」をインストールしてください。</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Google Playストアを開く</string>
 
     <!-- Signal Login details screen -->
     <!-- Title of the screen that shows the user their newly purchased Signal Login. -->
-    <string name="SignalLoginInfoScreen__your_signal_login">Signal Loginキー</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Cipher Loginキー</string>
     <!-- Description warning the user that a lost Signal Login cannot be recovered. -->
-    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">ご購入ありがとうございます。Signal Loginキーを使って登録し、アカウントを復元してください。キーを忘れた場合、アカウントの復元はできません。</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">ご購入ありがとうございます。Cipher Loginキーを使って登録し、アカウントを復元してください。キーを忘れた場合、アカウントの復元はできません。</string>
     <!-- Action button that stores the Signal Login in the device password manager. -->
     <string name="SignalLoginInfoScreen__save_to_password_manager">パスワードマネージャーに保存する</string>
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
@@ -677,17 +677,17 @@
     <!-- Action button for users who would rather write the Signal Login down themselves. -->
     <string name="SignalLoginInfoScreen__save_manually">手動で保存</string>
     <!-- Error shown when the Signal Login could not be stored in the password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Signal Loginキーを保存できませんでした。代わりに手動で保存してください。</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_saved">Cipher Loginキーを保存できませんでした。代わりに手動で保存してください。</string>
     <!-- Title of the dialog shown when the Signal Login could not be found in the password manager after saving it. -->
     <string name="SignalLoginInfoScreen__error_confirming_login_info">ログイン情報の確認中にエラーが発生しました</string>
     <!-- Description telling the user that the Signal Login we saved could not be read back out of their password manager. -->
-    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Signal Loginキーを確認できませんでした。キーがパスワードマネージャーに保存されていることを確認するか、または手動で保存してください。</string>
+    <string name="SignalLoginInfoScreen__your_signal_login_could_not_be_confirmed">Cipher Loginキーを確認できませんでした。キーがパスワードマネージャーに保存されていることを確認するか、または手動で保存してください。</string>
 
     <!-- Sheet that double-checks the user\'s Signal Login really made it into their password manager -->
     <!-- Title of the sheet asking the user to confirm their Signal Login was saved to their password manager. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_your_login_info_is_saved">ログイン情報が保存されていることを確認してください</string>
     <!-- Description telling the user they are about to be asked to fill in the Signal Login they just saved. -->
-    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Signal Loginキーが正しく保存されていることを確認してください。次のステップで、保存されているキーの入力が求められます。</string>
+    <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_that_your_login_info_was_saved">Cipher Loginキーが正しく保存されていることを確認してください。次のステップで、保存されているキーの入力が求められます。</string>
     <!-- Action button that starts checking the password manager for the Signal Login. -->
     <string name="ConfirmLoginSavedToPasswordManagerBottomSheet__confirm_login_info">ログイン情報を確認</string>
     <!-- Action button that sends the user back to their Signal Login. -->
@@ -695,9 +695,9 @@
 
     <!-- Save Signal Login screen -->
     <!-- Title of the screen that spells out the Signal Login so the user can record it themselves. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Signal Loginキーを保存</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">Cipher Loginキーを保存</string>
     <!-- Description telling the user to keep their Signal Login somewhere safe and private. -->
-    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Signal Loginキーを安全な場所に保管してください。誰とも共有しないでください。</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">Cipher Loginキーを安全な場所に保管してください。誰とも共有しないでください。</string>
     <!-- Action button that saves the Signal Login to a PDF file. -->
     <string name="SignalLoginViewDetailsForManualSaveScreen__save_as_pdf">PDFとして保存</string>
     <!-- Action button for users who are done recording their Signal Login. -->
@@ -719,7 +719,7 @@
 
     <!-- Signal Login credential entry screen -->
     <!-- Title of the screen where a user with an existing Signal Login types it in to log back in. -->
-    <string name="SignalLoginCredentialEntryScreen__signal_login">Signal Loginキー</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Loginキー</string>
     <!-- Description telling the user what to enter to log in. -->
     <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">アカウントを回復するには、アカウントIDの後に回復キーを入力してください。</string>
     <!-- Label of the text field the account ID is typed into. -->
@@ -737,13 +737,13 @@
     <!-- Error shown when the service rejects the entered login, which means one of the two halves is wrong. -->
     <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">アカウントIDまたは回復キーが正しくありません</string>
     <!-- Description shown instead when the user is typing back the Signal Login they were just given, to check they recorded it correctly. -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Signal Loginキーを入力して、正しく記録されていることを確認してください。</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">Cipher Loginキーを入力して、正しく記録されていることを確認してください。</string>
     <!-- Button that takes the user back to their Signal Login if they can\'t remember what they recorded. -->
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">ログイン情報をもう一度表示</string>
     <!-- Error shown when what the user typed back doesn\'t match the Signal Login they were given. -->
     <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">あなたに表示されたSignal Loginキーと一致しません</string>
     <!-- Subtitle on the Signal Login entry screen when the user opened it from a reminder to check they still know their login -->
-    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Signal Loginを入力してきちんと保管されていることを確認してください。</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_verify_you_still_know_it">Cipher Loginを入力してきちんと保管されていることを確認してください。</string>
 
     <!-- Add username screen -->
     <!-- Title of the screen offering the user an optional username. -->
