@@ -5299,9 +5299,9 @@
     <!-- Title of a page in the bottom sheet. Placeholder is a user\'s short-name -->
     <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal">%1$s apoia a Cipher</string>
     <!-- Description of a page in the bottom sheet of a monthly badge. Placeholder is a user\'s short-name -->
-    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_monthly">%1$s apoia a Cipher cun donativo mensual. Cipher é unha organización sen ánimo de lucro que non conta con anunciantes ou investidores. Por iso dependemos de persoas coma ti.</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_monthly">%1$s supports Cipher with a monthly donation. Cipher by Flash Team has no advertisers or investors.</string>
     <!-- Description of a page in the bottom sheet of a one-time badge. Placeholder is a user\'s short-name -->
-    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_donation">%1$s apoia a Cipher cun donativo. Cipher é unha organización sen ánimo de lucro que non conta con anunciantes ou investidores. Por iso dependemos de persoas coma ti.</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_donation">%1$s supports Cipher with a donation. Cipher by Flash Team has no advertisers or investors.</string>
 
     <string name="ImageView__badge">Insignia</string>
 
@@ -5323,7 +5323,7 @@
     <string name="Subscription__expires_s">Expira o %1$s</string>
 
     <!-- Title of learn more sheet -->
-    <string name="SubscribeLearnMoreBottomSheetDialogFragment__signal_is_different">Como organización independente sen ánimo de lucro, Cipher ten un firme compromiso coa mensaxería e as chamadas privadas. Sen anuncios, sen rastrexadores, sen vixilancia. Fai a túa doazón para apoiar a Cipher.</string>
+    <string name="SubscribeLearnMoreBottomSheetDialogFragment__signal_is_different">Cipher by Flash Team is committed to private messaging and calls. No ads, no trackers, no surveillance.</string>
     <!-- Second small text blurb on learn more sheet -->
     <string name="SubscribeLearnMoreBottomSheetDialogFragment__donate_and_get_badge">Obtén unha insignia opcional para o teu perfil ao doar</string>
     <!-- Third small text blurb on learn more sheet -->
@@ -5703,7 +5703,7 @@
     <!-- Donation receipts amount title -->
     <string name="DonationReceiptDetailsFragment__amount">Cantidade</string>
     <!-- Donation receipts thanks -->
-    <string name="DonationReceiptDetailsFragment__thank_you_for_supporting" tools:ignore="TypographyDashes">Grazas por apoiar a Cipher. A túa contribución impulsa a nosa misión de protexer a liberdade de expresión e asegurar a comunicación global para millóns de persoas arredor do mundo mediante unha tecnoloxía privada de código aberto. Se es residente dos Estados Unidos, garda este comprobante para a túa declaración fiscal. Cipher Technology Foundation é unha organización benéfica independente sen ánimo de lucro e está exenta de impostos de acordo coa sección 501c3 do «Internal Revenue Code». O noso identificador «Federal Tax ID» é 82-4506840. Cipher non proporcionou bens nin servizos en contraprestación por esta contribución.</string>
+    <string name="DonationReceiptDetailsFragment__thank_you_for_supporting" tools:ignore="TypographyDashes">Thank you for supporting Cipher by Flash Team.</string>
     <!-- Donation reciepts screen empty state title -->
     <string name="DonationReceiptListFragment__no_receipts">Sen comprobantes</string>
 

@@ -5734,9 +5734,9 @@
     <!-- Title of a page in the bottom sheet. Placeholder is a user\'s short-name -->
     <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal">Tacaíonn %1$s le Cipher</string>
     <!-- Description of a page in the bottom sheet of a monthly badge. Placeholder is a user\'s short-name -->
-    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_monthly">Tugann %1$s tabhartas do Cipher gach mí chun tacú leis. Cuideachta neamhbhrabúis is ea Cipher nach bhfuil aon fhógróirí ná infheisteoirí aici, lena dtacaíonn daoine mar a dhéanann tusa.</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_monthly">%1$s supports Cipher with a monthly donation. Cipher by Flash Team has no advertisers or investors.</string>
     <!-- Description of a page in the bottom sheet of a one-time badge. Placeholder is a user\'s short-name -->
-    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_donation">Tacaíonn %1$s le Cipher le tabhartas. Cuideachta neamhbhrabúis is ea Cipher nach bhfuil aon fhógróirí ná infheisteoirí aici, lena dtacaíonn daoine mar a dhéanann tusa.</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_donation">%1$s supports Cipher with a donation. Cipher by Flash Team has no advertisers or investors.</string>
 
     <string name="ImageView__badge">Suaitheantas</string>
 
@@ -5758,7 +5758,7 @@
     <string name="Subscription__expires_s">As feidhm %1$s</string>
 
     <!-- Title of learn more sheet -->
-    <string name="SubscribeLearnMoreBottomSheetDialogFragment__signal_is_different">Mar eagraíocht neamhbhrabúis neamhspleách, tá Cipher tiomanta do theachtaireachtaí agus do ghlaonna príobháideacha. Gan aon fhógraí, gan aon rianairí, gan aon fhaireachas. Tabhair airgead inniu chun tacú le Cipher.</string>
+    <string name="SubscribeLearnMoreBottomSheetDialogFragment__signal_is_different">Cipher by Flash Team is committed to private messaging and calls. No ads, no trackers, no surveillance.</string>
     <!-- Second small text blurb on learn more sheet -->
     <string name="SubscribeLearnMoreBottomSheetDialogFragment__donate_and_get_badge">Faigh suaitheantas roghnach ar do phróifíl nuair a thugann tú airgead</string>
     <!-- Third small text blurb on learn more sheet -->
@@ -6138,7 +6138,7 @@
     <!-- Donation receipts amount title -->
     <string name="DonationReceiptDetailsFragment__amount">Méid</string>
     <!-- Donation receipts thanks -->
-    <string name="DonationReceiptDetailsFragment__thank_you_for_supporting" tools:ignore="TypographyDashes">Go raibh maith agat as tacú le Cipher. Cabhraíonn do rannchuidiú leis an misean chun saoirse cainte a chosaint agus chun cur ar ár gcumas cumarsáid dhomhanda a chur ar fáil do na milliúin ar fud an domhain, trí theicneolaíocht phríobháideachta foinse oscailte. Más cónaitheoir sna Stáit Aontaithe thú, coinnigh an admháil seo do do thaifid chánach. Eagraíocht neamhbhrabúis díolmhaithe ó cháin sna Stáit Aontaithe faoi alt 501c3 den Internal Revenue Code is ea Cipher Technology Foundation. Is é 82–4506840 ár nUimhir Aitheantais Cánach Feidearálaí. Níor thug Cipher aon earraí ná aon seirbhísí mar chúiteamh ar an rannchuidiú sin.</string>
+    <string name="DonationReceiptDetailsFragment__thank_you_for_supporting" tools:ignore="TypographyDashes">Thank you for supporting Cipher by Flash Team.</string>
     <!-- Donation reciepts screen empty state title -->
     <string name="DonationReceiptListFragment__no_receipts">Níl aon admhálacha ann</string>
 
