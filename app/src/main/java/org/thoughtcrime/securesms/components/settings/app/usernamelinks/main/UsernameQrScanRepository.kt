@@ -17,6 +17,10 @@ import org.signal.core.util.toOptional
 import org.signal.qr.QrProcessor
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository
 import org.thoughtcrime.securesms.recipients.Recipient
+import kotlinx.coroutines.runBlocking
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 import java.util.Optional
 
 /**
@@ -30,6 +34,21 @@ object UsernameQrScanRepository {
    * Given a URL, will attempt to lookup the username, coercing it to a standard set of [QrScanResult]s.
    */
   fun lookupUsernameUrl(url: String): Single<QrScanResult> {
+    val appContext = AppDependencies.application
+    if (CipherSupabaseClient(appContext).isSignedIn) {
+      return Single.fromCallable {
+        val username = parseCipherUsername(url)
+          ?: return@fromCallable QrScanResult.InvalidData
+        val recipientId = runBlocking {
+          runCatching { CipherBackend.resolveUsernameRecipient(appContext, username) }.getOrNull()
+        }
+        if (recipientId != null) {
+          QrScanResult.Success(Recipient.resolved(recipientId))
+        } else {
+          QrScanResult.NotFound(username)
+        }
+      }.subscribeOn(Schedulers.io())
+    }
     return UsernameRepository.fetchUsernameAndAciFromLink(url)
       .map { result ->
         when (result) {
@@ -44,6 +63,14 @@ object UsernameQrScanRepository {
         QrScanResult.NetworkError
       }
       .subscribeOn(Schedulers.io())
+  }
+
+  /** Cipher QR/link forms: https://cipher.flashteam.app/@name, cipher://@name, @name. */
+  private fun parseCipherUsername(url: String): String? {
+    val trimmed = url.trim()
+    val match = Regex("""(?:cipher\.flashteam\.app/|cipher://)?@?([A-Za-z0-9_.]{3,32})(?:\?.*)?$""")
+      .find(trimmed) ?: return null
+    return match.groupValues[1].lowercase()
   }
 
   /**

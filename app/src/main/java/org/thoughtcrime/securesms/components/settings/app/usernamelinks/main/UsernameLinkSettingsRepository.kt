@@ -41,6 +41,9 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository.toLink
 import org.whispersystems.signalservice.api.push.UsernameLinkComponents
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
+import java.util.UUID
 import java.io.ByteArrayOutputStream
 import org.signal.core.ui.R as CoreUiR
 
@@ -49,10 +52,23 @@ import org.signal.core.ui.R as CoreUiR
  */
 object UsernameLinkSettingsRepository {
 
-  fun getUsername(): String = SignalStore.account.username.orEmpty()
+  fun getUsername(): String {
+    val cipher = CipherBackend.cachedUsername(AppDependencies.application)
+    return if (!cipher.isNullOrBlank()) "@$cipher" else SignalStore.account.username.orEmpty()
+  }
 
-  /** The user's username link, or null if they don't have one yet. */
-  fun getUsernameLink(): String? = SignalStore.account.usernameLink?.toLink()
+  /** The user's username link, or null if they don't have one yet.
+   *  Cipher accounts get a local Cipher link from their @username. */
+  fun getUsernameLink(): String? {
+    val cipher = CipherBackend.cachedUsername(AppDependencies.application)
+    if (!cipher.isNullOrBlank() && CipherSupabaseClient(AppDependencies.application).isSignedIn) {
+      val nonce = AppDependencies.application
+        .getSharedPreferences("cipher_qr", android.content.Context.MODE_PRIVATE)
+        .getString("nonce", null)
+      return "https://cipher.flashteam.app/@$cipher" + (nonce?.let { "?k=$it" } ?: "")
+    }
+    return SignalStore.account.usernameLink?.toLink()
+  }
 
   fun getColorScheme(): UsernameQrCodeColorScheme = SignalStore.misc.usernameQrCodeColorScheme
 
@@ -62,10 +78,24 @@ object UsernameLinkSettingsRepository {
     return withContext(Dispatchers.Default) { QrCodeData.forData(link) }
   }
 
-  fun toLink(components: UsernameLinkComponents): String = components.toLink()
+  fun toLink(components: UsernameLinkComponents): String =
+    getUsernameLink() ?: components.toLink()
 
-  /** Replaces the user's username link with a new one, or makes their first. */
-  suspend fun resetUsernameLink(): UsernameLinkResetResult = UsernameRepository.createOrResetUsernameLink().await()
+  /** Replaces the user's username link with a new one, or makes their first.
+   *  Cipher: rotate the local link nonce, no Signal server involved. */
+  suspend fun resetUsernameLink(): UsernameLinkResetResult {
+    if (CipherSupabaseClient(AppDependencies.application).isSignedIn &&
+      !CipherBackend.cachedUsername(AppDependencies.application).isNullOrBlank()
+    ) {
+      AppDependencies.application
+        .getSharedPreferences("cipher_qr", android.content.Context.MODE_PRIVATE)
+        .edit().putString("nonce", UUID.randomUUID().toString().take(12)).apply()
+      return UsernameLinkResetResult.Success(
+        UsernameLinkComponents(ByteArray(32), UUID.randomUUID())
+      )
+    }
+    return UsernameRepository.createOrResetUsernameLink().await()
+  }
 
   /** Looks up whoever [url], read from a QR code, belongs to. */
   suspend fun lookUpUsernameLink(url: String): QrScanResult = UsernameQrScanRepository.lookupUsernameUrl(url).await()
@@ -88,7 +118,7 @@ object UsernameLinkSettingsRepository {
         AppDependencies.blobs
           .forData(bytes)
           .withMimeType("image/png")
-          .withFileName("SignalUsernameQr.png")
+          .withFileName("CipherUsernameQr.png")
           .createForSingleSessionInMemory()
       } finally {
         bitmap.recycle()
