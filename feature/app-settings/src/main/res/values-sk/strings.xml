@@ -12,20 +12,20 @@
     <string name="RegistrationLockFragment__switch_keyboard">Prepnúť klávesnicu</string>
     <string name="preferences_chats__transfer_account">Preniesť účet</string>
     <string name="preferences_chats__transfer_account_to_a_new_android_device">Preniesť účet do nového Android zariadenia</string>
-    <string name="preferences_app_protection__signal_pin">Signal PIN</string>
+    <string name="preferences_app_protection__signal_pin">Cipher PIN</string>
     <string name="preferences_app_protection__create_a_pin">Vytvorte si PIN</string>
     <string name="preferences_app_protection__change_your_pin">Zmeňte si PIN</string>
     <string name="preferences_app_protection__pin_reminders">PIN pripomienky</string>
     <string name="preferences_app_protection__turn_off">Vypnúť</string>
     <string name="preferences_app_protection__confirm_pin">Potvrďte PIN</string>
-    <string name="preferences_app_protection__confirm_your_signal_pin">Potvrďte svoj Signal PIN</string>
-    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Uistite sa, že si svoj PIN pamätáte, alebo že ho máte bezpečne uložený, pretože ho nie je možné obnoviť. Ak svoj PIN zabudnete, mohli by ste stratiť údaje pri opätovnej registrácii vášho Signal účtu.</string>
+    <string name="preferences_app_protection__confirm_your_signal_pin">Potvrďte svoj Cipher PIN</string>
+    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Uistite sa, že si svoj PIN pamätáte, alebo že ho máte bezpečne uložený, pretože ho nie je možné obnoviť. Ak svoj PIN zabudnete, mohli by ste stratiť údaje pri opätovnej registrácii vášho Cipher účtu.</string>
     <string name="preferences_app_protection__incorrect_pin_try_again">Nesprávny PIN. Skúste to znova.</string>
     <string name="preferences_app_protection__registration_lock">Registračný zámok</string>
     <!-- Option in settings that will take use to re-register if they are no longer registered -->
     <string name="preferences_account_reregister">Znova zaregistrovať účet</string>
     <!-- Option in settings that will take user to our website or playstore to update their expired build -->
-    <string name="preferences_account_update_signal">Aktualizovať Signal</string>
+    <string name="preferences_account_update_signal">Aktualizovať Cipher</string>
     <!-- Option in settings shown when user is no longer registered or expired client that will WIPE ALL THEIR DATA -->
     <string name="preferences_account_delete_all_data">Vymazať všetky dáta</string>
     <!-- Title for confirmation dialog confirming user wants to delete all their data -->
@@ -40,16 +40,16 @@
     <!-- AccountSettingsFragment -->
     <string name="AccountSettingsFragment__account">Účet</string>
     <string name="AccountSettingsFragment__youll_be_asked_less_frequently">Postupom času sa vás budeme pýtať menej často</string>
-    <string name="AccountSettingsFragment__require_your_signal_pin">Na opätovné zaregistrovanie telefónneho čísla v aplikácii Signal vyžadovať váš Signal PIN</string>
+    <string name="AccountSettingsFragment__require_your_signal_pin">Na opätovné zaregistrovanie telefónneho čísla v aplikácii Cipher vyžadovať váš Cipher PIN</string>
     <string name="AccountSettingsFragment__change_phone_number">Zmeniť telefónne číslo</string>
     <!-- Account setting that allows user to request and export their signal account data -->
     <string name="AccountSettingsFragment__request_account_data">Údaje o vašom účte</string>
     <!-- Section header for the Signal Login section of account settings -->
-    <string name="AccountSettingsFragment__signal_login">Signal Login</string>
+    <string name="AccountSettingsFragment__signal_login">Cipher Login</string>
     <!-- Title of the card that opens the user\'s Signal Login account and recovery keys -->
     <string name="AccountSettingsFragment__account_and_recovery">Účet a obnovenie</string>
     <!-- Description of what a Signal Login is, shown below the Signal Login card -->
-    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Váš Signal Login sa používa na obnovenie vášho účtu. Ponechajte si tieto kľúče bezpečne uložené v správcovi hesiel, ktorému dôverujete.</string>
+    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Váš Cipher Login sa používa na obnovenie vášho účtu. Ponechajte si tieto kľúče bezpečne uložené v správcovi hesiel, ktorému dôverujete.</string>
     <!-- Section header for the two-factor authentication section of account settings -->
     <string name="AccountSettingsFragment__two_factor_authentication">Dvojfaktorová autentifikácia</string>
     <!-- Row that opens the menu of second factors the user can add -->
@@ -109,9 +109,9 @@
     <!-- Title of the sheet explaining that the device screen lock is needed before a two-factor authentication method can be removed -->
     <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">Ak chcete túto metódu odstrániť, potvrďte, že ste to vy</string>
     <!-- Title of the device screen lock prompt shown before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Odomknite pre zobrazenie Signal Login</string>
+    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Odomknite pre zobrazenie Cipher Login</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Ak chcete zobraziť svoj Signal Login, potvrďte, že ste to vy</string>
+    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Ak chcete zobraziť svoj Cipher Login, potvrďte, že ste to vy</string>
     <!-- Title of the device screen lock prompt shown before the delete account flow can be opened -->
     <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Odomknite a potvrďte, že ste to vy</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the delete account flow can be opened -->
@@ -131,7 +131,7 @@
     <!-- Toast shown when an authenticator app couldn\'t be removed -->
     <string name="AccountSettingsFragment__couldnt_remove_authenticator_app">Nepodarilo sa odstrániť aplikáciu na autentifikáciu. Skontrolujte svoje pripojenie a skúste to znova.</string>
     <!-- Description of two-factor authentication, shown below the two-factor authentication list -->
-    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Použite ďalšiu formu autentifikácie, aby ste ochránili svoj účet pri používaní Signal Login na novom zariadení.</string>
+    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Použite ďalšiu formu autentifikácie, aby ste ochránili svoj účet pri používaní Cipher Login na novom zariadení.</string>
     <!-- Clickable text that takes the user to a support article -->
     <string name="AccountSettingsFragment__learn_more">Zistiť viac</string>
 
@@ -140,7 +140,7 @@
     <!-- Part of requesting account data flow, this is the section title for requesting that account data -->
     <string name="ExportAccountDataFragment__your_account_data">Údaje o vašom účte</string>
     <!-- Explanation of account data the user can request. %1$s is replaced with Learn more with a link -->
-    <string name="ExportAccountDataFragment__export_explanation">Exportujte prehľad údajov svojho Signal účtu. Tento prehľad neobsahuje žiadne správy ani médiá. %1$s</string>
+    <string name="ExportAccountDataFragment__export_explanation">Exportujte prehľad údajov svojho Cipher účtu. Tento prehľad neobsahuje žiadne správy ani médiá. %1$s</string>
     <!-- Learn more link to more information about requesting account data -->
     <string name="ExportAccountDataFragment__learn_more">Zistiť viac</string>
     <!-- Button action to export the report data to another app (e.g. email) -->
@@ -168,14 +168,14 @@
     <!-- Title for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_confirmation">Exportovať údaje?</string>
     <!-- Message for export confirmation dialog -->
-    <string name="ExportAccountDataFragment__export_report_confirmation_message">Údaje vášho Signal účtu zdieľajte len s ľuďmi a aplikáciami, ktorým dôverujete.</string>
+    <string name="ExportAccountDataFragment__export_report_confirmation_message">Údaje vášho Cipher účtu zdieľajte len s ľuďmi a aplikáciami, ktorým dôverujete.</string>
     <!-- Action to export in for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_action">Exportovať</string>
 
     <!-- Shown in a dialog with a spinner while the report is downloading -->
     <string name="ExportAccountDataFragment__download_progress">Generuje sa prehľad…</string>
     <!-- Explanation that the report is only generated on export and is not saved on the device -->
-    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Váš prehľad sa vygeneruje iba v čase exportu a Signal ho neukladá vo vašom zariadení.</string>
+    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Váš prehľad sa vygeneruje iba v čase exportu a Cipher ho neukladá vo vašom zariadení.</string>
 
     <!-- TotpSetupScreen -->
     <!-- Title of the screen that walks the user through setting up an authenticator app -->
@@ -191,7 +191,7 @@
     <!-- Header of the second step of authenticator app setup -->
     <string name="TotpSetupScreen__step_2">Krok 2</string>
     <!-- Body of the second step of authenticator app setup -->
-    <string name="TotpSetupScreen__open_your_authenticator_app">Otvorte svoju aplikáciu na autentifikáciu ťuknutím na tlačidlo nižšie a pridajte do nej svoj Signal účet.</string>
+    <string name="TotpSetupScreen__open_your_authenticator_app">Otvorte svoju aplikáciu na autentifikáciu ťuknutím na tlačidlo nižšie a pridajte do nej svoj Cipher účet.</string>
     <!-- Button that opens the user\'s authenticator app -->
     <string name="TotpSetupScreen__open">Otvoriť</string>
     <!-- Text above the setup key explaining that it can be entered by hand instead -->
@@ -294,7 +294,7 @@
     <string name="DeleteAccountFragment__no_number">Chýba telefónne číslo</string>
     <string name="DeleteAccountFragment__the_phone_number">Zadané telefónne číslo sa nezhoduje s telefónnym číslom vášho účtu.</string>
     <string name="DeleteAccountFragment__are_you_sure">Naozaj chcete vymazať svoj účet?</string>
-    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Tým sa odstráni váš Signal účet a obnoví sa aplikácia. Aplikácia sa po dokončení procesu zavrie.</string>
+    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Tým sa odstráni váš Cipher účet a obnoví sa aplikácia. Aplikácia sa po dokončení procesu zavrie.</string>
     <string name="DeleteAccountFragment__failed_to_delete_local_data">Nepodarilo sa odstrániť lokálne údaje. Môžete ich manuálne vymazať v systémových nastaveniach aplikácie.</string>
     <string name="DeleteAccountFragment__launch_app_settings">Spustiť nastavenía aplikácie</string>
     <!-- Title of progress dialog shown when a user deletes their account and the process is leaving all groups -->
@@ -322,7 +322,7 @@
     <!-- Bullet point on the delete account screen warning the user that the deletion is permanent -->
     <string name="DeleteAccountScreen__this_action_can_not_be_undone">Tento krok sa nedá vrátiť späť</string>
     <!-- Message of the deletion confirmation dialog, shown when the account has a username. Placeholder is the username. -->
-    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Týmto sa odstráni váš účet Signal s používateľským menom „%1$s“ a aplikácia sa resetuje. Po dokončení tohto procesu sa aplikácia zatvorí.</string>
+    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Týmto sa odstráni váš účet Cipher s používateľským menom „%1$s“ a aplikácia sa resetuje. Po dokončení tohto procesu sa aplikácia zatvorí.</string>
     <!-- Label of the checkbox the user has to tick in the confirmation dialog before they can delete their account -->
     <string name="DeleteAccountScreen__yes_delete_my_account">Áno, vymazať môj účet</string>
 
@@ -447,7 +447,7 @@
     <!-- Dialog message body explaining that we have to restart the app in order to apply the user\'s new language setting.  -->
     <string name="preferences_language_change_confirmation_message">Aplikácia sa reštartuje, aby sa prejavili zmeny jazyka, ktoré ste práve nastavili.</string>
     <!-- Dialog message body shown when selecting a language that hasn\'t been downloaded yet, notifying the user that a download will happen and then restart. -->
-    <string name="preferences_language_change_download_confirmation_message">Signal will download the language pack and then restart the app to apply the new language setting.</string>
+    <string name="preferences_language_change_download_confirmation_message">Cipher will download the language pack and then restart the app to apply the new language setting.</string>
     <!-- Dialog message shown while a language pack is being downloaded after the user picks a language. -->
     <string name="preferences_language_change_downloading_message">Downloading language pack…</string>
     <!-- Dialog message shown when downloading a language pack fails for a reason that trying again may fix. %1$d is Google Play\'s numeric error code, for example -6, shown so the user can report it. -->
@@ -480,15 +480,15 @@
     <!-- Section title above two radio buttons for enabling and disabling whether users can find me by my phone number  -->
     <string name="PhoneNumberPrivacySettingsFragment_who_can_find_me_by_number_heading">Kto ma môže vyhľadať pomocou telefónneho čísla</string>
     <!-- Subtext below radio buttons when who can find me by number is set to everyone -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Každý, kto má vaše telefónne číslo, vás v aplikácii Signal uvidí a môže s vami začať četovať.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Každý, kto má vaše telefónne číslo, vás v aplikácii Cipher uvidí a môže s vami začať četovať.</string>
     <!-- Subtext below radio buttons when who can find me by number is set to nobody -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Nikto vás v aplikácii Signal neuvidí, pokiaľ mu nenapíšete správu alebo s ním nemáte už existujúci čet.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Nikto vás v aplikácii Cipher neuvidí, pokiaľ mu nenapíšete správu alebo s ním nemáte už existujúci čet.</string>
     <!-- Snackbar text when pressing invalid radio item -->
     <string name="PhoneNumberPrivacySettingsFragment__to_change_this_setting">"Ak chcete toto nastavenie zmeniť, v časti Kto môže vidieť moje telefónne číslo zvoľte „Nikto“."</string>
     <!-- Dialog title shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
     <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_title">Naozaj chcete pokračovať?</string>
     <!-- Dialog warning message shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
-    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Ak v časti „Kto ma môže vyhľadať pomocou telefónneho čísla“ vyberiete možnosť „Nikto“, ľudia vás v aplikácii Signal nájdu ťažšie.</string>
+    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Ak v časti „Kto ma môže vyhľadať pomocou telefónneho čísla“ vyberiete možnosť „Nikto“, ľudia vás v aplikácii Cipher nájdu ťažšie.</string>
     <!-- Dialog button text for canceling change action -->
     <string name="PhoneNumberPrivacySettingsFragment__cancel">Zrušiť</string>
     <string name="PhoneNumberPrivacy_everyone">Každý</string>
@@ -550,9 +550,9 @@
     <!-- Option text explaining that screen lock should start at a custom time set by the user -->
     <string name="ScreenLockSettingsFragment__custom_time">Vlastný čas</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn on screen lock -->
-    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Použiť zámok obrazovky Signal?</string>
+    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Použiť zámok obrazovky Cipher?</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn off screen lock -->
-    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Vypnúť zámok obrazovky Signal?</string>
+    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Vypnúť zámok obrazovky Cipher?</string>
 
     <!-- HelpSettingsFragment -->
     <string name="preferences__help">Pomocník</string>
@@ -565,10 +565,10 @@
     <!--    Header for the screen that displays the licenses of the open-source software dependencies of the Signal app-->
     <string name="HelpSettingsFragment__licenses">Licencie</string>
     <string name="HelpSettingsFragment__terms_amp_privacy_policy">Podmienky a Zásady ochrany osobných údajov</string>
-    <string name="HelpFragment__copyright_signal_messenger">Copyright Signal Messenger</string>
+    <string name="HelpFragment__copyright_signal_messenger">Copyright © Flash Team</string>
     <string name="HelpFragment__licenced_under_the_agplv3">Pod licenciou GNU AGPLv3</string>
     <!-- Non-English translations should use "Signal is a nonprofit." instead, dropping the 501c3 reference. -->
-    <string name="HelpSettingsFragment__signal_is_a_501c3">Signal je nezisková organizácia</string>
+    <string name="HelpSettingsFragment__signal_is_a_501c3">Cipher by Flash Team</string>
 
     <!-- AppIconTutorialScreen -->
     <!-- Visible warning label for the limitations of changing the app icon. -->
@@ -594,7 +594,7 @@
     <!-- Title for the confirmation dialog of changing the app icon. -->
     <string name="preferences__app_icon_dialog_title">Zmeniť ikonu a názov aplikácie na „%1$s“</string>
     <!-- Description for the confirmation dialog of changing the app icon. -->
-    <string name="preferences__app_icon_dialog_description">Ak chcete zmeniť ikonu a názov aplikácie, je potrebné zatvoriť Signal. Upozornenia budú vždy zobrazovať predvolenú ikonu a názov Signalu.</string>
+    <string name="preferences__app_icon_dialog_description">Ak chcete zmeniť ikonu a názov aplikácie, je potrebné zatvoriť Cipher. Upozornenia budú vždy zobrazovať predvolenú ikonu a názov Signalu.</string>
     <!-- Visible warning label for the limitations of changing the app icon with learn more call to action. -->
     <string name="preferences__app_icon_warning_learn_more">Vyberte ikonu a názov aplikácie, ktoré sa budú zobrazovať na domovskej obrazovke telefónu a v zozname aplikácií. Upozornenia budú vždy zobrazovať predvolenú ikonu a názov Signalu. Zistiť viac</string>
     <!--Call to action to get more information about the limitations of the change app icon functionality. -->
@@ -626,7 +626,7 @@
     <string name="ApplicationPreferenceActivity_you_havent_set_a_passphrase_yet">Ešte ste si nenastavili prístupovú frázu!</string>
     <string name="ApplicationPreferencesActivity_disable">Vypnúť</string>
     <string name="ApplicationPreferencesActivity_disable_passphrase">Vypnúť prístupovú frázu?</string>
-    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Toto natrvalo odomkne Signal a upozornenia na správy.</string>
+    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Toto natrvalo odomkne Cipher a upozornenia na správy.</string>
     <string name="PrivacySettingsFragment__app_security">Zabezpečenie aplikácie</string>
     <!-- This refers to the multi-tasking overview (recent apps) from the Android operating system.-->
     <string name="PrivacySettingsFragment__block_screenshots_in_the_recents_list_and_inside_the_app">Zakázať vytváranie snímok obrazovky v aplikácii a zozname nedávnych konverzácií</string>
@@ -649,10 +649,10 @@
     <!-- Description for the payment lock toggle in privacy settings -->
     <string name="PrivacySettingsFragment__payment_lock_require_lock">Na prevod prostriedkov vyžadovať zámok obrazovky Android alebo odtlačok prsta</string>
     <string name="PrivacySettingsFragment__set_a_default_disappearing_message_timer_for_all_new_chats_started_by_you">Nastavte predvolený časovač miznutia správ pre všetky nové čety, ktoré začnete.</string>
-    <string name="PrivacySettingsFragment__signal_message_and_calls">Správy a hovory Signal, vždy presmerovať hovory a šifrovaný odosielateľ</string>
+    <string name="PrivacySettingsFragment__signal_message_and_calls">Správy a hovory Cipher, vždy presmerovať hovory a šifrovaný odosielateľ</string>
     <!-- Text shown when screen lock is not enabled -->
     <string name="ScreenLockSettingsFragment__off">Vypnuté</string>
-    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Automaticky zamknúť Signal po určenej dobe bez aktivity</string>
+    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Automaticky zamknúť Cipher po určenej dobe bez aktivity</string>
     <string name="preferences__change_passphrase">Zmeniť prístupovú frázu</string>
     <string name="preferences__change_your_passphrase">Zmeňte si prístupovú frázu</string>
     <!-- Legacy preference menu item to enable a passphrase screen lock that is only available to those who have previously had a passphrase -->
@@ -674,7 +674,7 @@
     <string name="preferences__this_setting_is_not_a_guarantee">Toto nastavenie nie je zárukou a vaša klávesnica ho môže ignorovať.</string>
     <string name="preferences__typing_indicators">Indikátory písania</string>
     <!-- Subtext below option to launch into phone number privacy settings screen -->
-    <string name="preferences_app_protection__choose_who_can_see">Vyberte si, kto môže vidieť vaše telefónne číslo a kto vás môže pomocou neho kontaktovať v službe Signal.</string>
+    <string name="preferences_app_protection__choose_who_can_see">Vyberte si, kto môže vidieť vaše telefónne číslo a kto vás môže pomocou neho kontaktovať v službe Cipher.</string>
     <!-- Privacy settings payments section title -->
     <string name="preferences_app_protection__payments">Platby</string>
     <!-- Snackbar text shown when trying to enable screen lock but the user does not have a password or biometrics enabled -->
@@ -690,7 +690,7 @@
     <!-- Dismiss button on the dialog explaining payment lock needs a device screen lock -->
     <string name="PrivacySettingsScreen__not_now">Teraz nie</string>
     <!-- Title of the authentication prompt shown when turning off payment lock -->
-    <string name="PrivacySettingsScreen__signal">Signal</string>
+    <string name="PrivacySettingsScreen__signal">Cipher</string>
     <!-- Link after the incognito keyboard disclaimer that opens a support article -->
     <string name="PrivacySettingsScreen__learn_more">Zistiť viac</string>
     <!-- Section header in privacy settings above the rows for hidden and blocked contacts -->
@@ -733,7 +733,7 @@
     <!-- String displayed telling user to invite their friends to Signal -->
     <string name="AppSettingsFragment__invite_your_friends">Pozvite vašich priateľov</string>
     <!-- String alerting user that something is wrong with their backups subscription -->
-    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Obnovte si predplatné bezpečných Záloh Signal</string>
+    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Obnovte si predplatné bezpečných Záloh Cipher</string>
     <!-- App settings row that opens privacy settings -->
     <string name="preferences__privacy">Súkromie</string>
     <!-- Title of the top level app settings screen -->
@@ -743,7 +743,7 @@
     <!-- Warning row in app settings shown when the user\'s backups subscription was already redeemed -->
     <string name="AppSettingsScreen__couldnt_redeem_your_backups_subscription">Vaše predplatné záloh sa nepodarilo uplatniť</string>
     <!-- App settings row that opens donations -->
-    <string name="AppSettingsScreen__donate_to_signal">Prispieť na Signal</string>
+    <string name="AppSettingsScreen__donate_to_signal">Prispieť na Cipher</string>
     <!-- App settings row that opens internal-only preferences -->
     <string name="AppSettingsScreen__internal_preferences">Interné nastavenia</string>
     <!-- App settings row that opens linked devices -->
@@ -935,9 +935,9 @@
     <!-- Explanation below the name, about and badges rows on the profile screen, saying who can see your profile -->
     <string name="CreateProfileActivity_signal_profiles_are_end_to_end_encrypted">Váš profil a zmeny v ňom sa zobrazia ľuďom, ktorým posielate správy, kontaktom a skupinám.</string>
     <!-- The title of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_title">Aktualizujte Signal</string>
+    <string name="EditProfileFragment_deprecated_dialog_title">Aktualizujte Cipher</string>
     <!-- The body of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_body">Táto verzia Signalu vypršala. Aktualizujte ju, aby ste mohli Signal používať naďalej.</string>
+    <string name="EditProfileFragment_deprecated_dialog_body">Táto verzia Signalu vypršala. Aktualizujte ju, aby ste mohli Cipher používať naďalej.</string>
     <!-- The button on a dialog prompting user to update to the latest version of Signal. When clicked, the user will be taken to the store to update their app. -->
     <string name="EditProfileFragment_deprecated_dialog_update_button">Aktualizovať</string>
     <!-- The title of a dialog informing the user that they cannot use this app feature when they are unregistered. -->
@@ -993,9 +993,9 @@
     <!-- Content description for the button that closes the tip about your username link -->
     <string name="EditProfileScreen__close_tip">Zatvoriť</string>
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__get_badges">Prispievaním na Signal získate odznaky pre svoj profil.</string>
+    <string name="BecomeASustainerFragment__get_badges">Prispievaním na Cipher získate odznaky pre svoj profil.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Signal je nezisková organizácia bez inzerentov a investorov, ktorú podporujú iba ľudia ako vy.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher je nezisková organizácia bez inzerentov a investorov, ktorú podporujú iba ľudia ako vy.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">Staňte sa podporovateľom</string>
 
@@ -1069,7 +1069,7 @@
     <!-- Dialog title shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
     <string name="UsernameLinkSettings_qr_code_not_found">QR kód sa nenašiel</string>
     <!-- Dialog message shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
-    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Skúste naskenovať iný obrázok so Signal QR kódom.</string>
+    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Skúste naskenovať iný obrázok so Cipher QR kódom.</string>
     <!-- Body of a dialog that is displayed when the username we looked up could not be found. -->
     <string name="UsernameLinkSettings_qr_result_not_found">Používateľa s používateľským menom %1$s sa nepodarilo nájsť.</string>
     <!-- Description text shown underneath the username QR code scanner -->
@@ -1081,15 +1081,15 @@
     <!-- Button on the scan tab that asks for the camera permission -->
     <string name="UsernameLinkSettingsScreen__allow_access">Povoliť prístup</string>
     <!-- Shown when the camera permission was denied, or permanently denied, and a QR code can\'t be scanned -->
-    <string name="UsernameLinkSettingsScreen__camera_needed">Signal potrebuje na skenovanie QR kódov prístup k fotoaparátu</string>
+    <string name="UsernameLinkSettingsScreen__camera_needed">Cipher potrebuje na skenovanie QR kódov prístup k fotoaparátu</string>
 
     <!-- ManageStorageSettingsScreen -->
     <string name="preferences__storage">Úložisko</string>
     <string name="preferences_storage__storage_usage">Využitie úložiska</string>
     <!-- Setting section title header for storage optimization -->
-    <string name="ManageStorageSettingsFragment__on_device_storage">Úložisko Signal</string>
+    <string name="ManageStorageSettingsFragment__on_device_storage">Úložisko Cipher</string>
     <!-- Setting row title for storage optimization -->
-    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimalizovať úložisko Signal</string>
+    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimalizovať úložisko Cipher</string>
     <!-- Setting row explanation for storage optimization -->
     <string name="ManageStorageSettingsFragment__unused_media_will_be_offloaded">Nepoužívané médiá budú dočasne vymazané, môžete si ich však kedykoľvek stiahnuť zo zálohy.</string>
     <!-- Settings section title header show above manage settings options for automatic chat history management (deleting) -->
@@ -1111,11 +1111,11 @@
     <string name="preferences_storage__all_message_history_will_be_permanently_removed_this_action_cannot_be_undone_linked_device">Celá história správ bude natrvalo odstránená zo všetkých zariadení. Túto akciu nie je možné vrátiť späť.</string>
     <string name="preferences_storage__delete_all_now">Zmazať všetky teraz</string>
     <!-- Dialog message for paid tier pending dialog -->
-    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Optimalizáciu úložiska je možné využiť iba v prípade, ak používate platenú verziu bezpečných Záloh Signal. Vaše predplatné záloh sa stále spracováva a ešte nie je aktívne. Skúste to znova neskôr.</string>
+    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Optimalizáciu úložiska je možné využiť iba v prípade, ak používate platenú verziu bezpečných Záloh Cipher. Vaše predplatné záloh sa stále spracováva a ešte nie je aktívne. Skúste to znova neskôr.</string>
     <!-- Title of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
     <string name="ManageStorageSettingsFragment__media_will_be_removed_from_your_on_device_backup">Médiá budú odstránené zo zálohy na zariadení</string>
     <!-- Body of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
-    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Zapnutím možnosti „Optimalizovať úložisko Signal“ sa z vášho zariadenia presunú staré médiá. Môžete si ich kedykoľvek znova stiahnuť. Taktiež sa odstránia staré médiá zo zálohy na zariadení.</string>
+    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Zapnutím možnosti „Optimalizovať úložisko Cipher“ sa z vášho zariadenia presunú staré médiá. Môžete si ich kedykoľvek znova stiahnuť. Taktiež sa odstránia staré médiá zo zálohy na zariadení.</string>
     <!-- Dialog action to confirm turning on "Optimize Signal storage" -->
     <string name="ManageStorageSettingsFragment__turn_on">Zapnúť</string>
 
@@ -1145,15 +1145,15 @@
     <!-- Displayed in a toast when we fail to open the ringtone picker -->
     <string name="NotificationSettingsFragment__failed_to_open_picker">Výber sa nepodarilo otvoriť.</string>
     <!-- Banner title when notification permission is disabled -->
-    <string name="NotificationSettingsFragment__to_enable_notifications">Ak chcete povoliť upozornenia, Signal potrebuje povolenie na ich zobrazenie.</string>
+    <string name="NotificationSettingsFragment__to_enable_notifications">Ak chcete povoliť upozornenia, Cipher potrebuje povolenie na ich zobrazenie.</string>
     <!-- Banner action when notification permission is disabled -->
     <string name="NotificationSettingsFragment__turn_on">Zapnúť</string>
     <string name="NotificationsSettingsFragment__calls">Volania</string>
-    <string name="NotificationsSettingsFragment__contact_joins_signal">Kontakt začne používať Signal</string>
+    <string name="NotificationsSettingsFragment__contact_joins_signal">Kontakt začne používať Cipher</string>
     <!-- Notification preference summary text -->
     <string name="NotificationsSettingsFragment__create_a_profile_to_receive_notifications_only_from_people_and_groups_you_choose">Vytvorte si profil, aby ste dostávali upozornenia iba od ľudí a skupín, ktoré si vyberiete.</string>
     <!-- Notification body to get notified when someone joins Signal -->
-    <string name="NotificationsSettingsFragment__notify_contact">Zobraziť upozornenie, keď sa kontakt v telefóne pridá na Signal</string>
+    <string name="NotificationsSettingsFragment__notify_contact">Zobraziť upozornenie, keď sa kontakt v telefóne pridá na Cipher</string>
     <!-- Option to reset their notification settings -->
     <string name="NotificationsSettingsFragment__reset">Resetovať nastavenia upozornení</string>
     <!-- Dialog to reset their notification settings -->
@@ -1239,18 +1239,18 @@
     <!-- AdvancedPrivacySettingsScreen -->
     <string name="preferences__advanced">Pokročilé</string>
     <string name="preferences_advanced__always_relay_calls">Vždy presmerovať hovory</string>
-    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Presmerovať všetky hovory cez server Signal pre zabránenie odhaleniu vašej IP adresy kontaktu. Zapnutie zníži kvalitu hovoru.</string>
+    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Presmerovať všetky hovory cez server Cipher pre zabránenie odhaleniu vašej IP adresy kontaktu. Zapnutie zníži kvalitu hovoru.</string>
     <!-- Heading for the \'censorship circumvention\' section of privacy preferences -->
     <string name="preferences_communication__category_censorship_circumvention">Obchádzanie cenzúry</string>
     <!-- Title of the \'censorship circumvention\' toggle switch -->
     <string name="preferences_communication__censorship_circumvention">Obchádzanie cenzúry</string>
-    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Keď je táto možnosť povolená, Signal sa pokúsi obísť cenzúru. Nepovoľujte na miestach, kde Signal nie je cenzurovaný.</string>
+    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Keď je táto možnosť povolená, Cipher sa pokúsi obísť cenzúru. Nepovoľujte na miestach, kde Cipher nie je cenzurovaný.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that we automatically enabled it because we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_has_been_activated_based_on_your_accounts_phone_number">Obchádzanie cenzúry bolo zapnuté na základe telefónneho čísla vášho účtu.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you disabled it even though we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_you_have_manually_disabled">Obchádzanie cenzúry ste manuálne vypli.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re already connected to the Signal service -->
-    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Obchádzanie cenzúry nie je nutné; už ste pripojený k službe Signal.</string>
+    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Obchádzanie cenzúry nie je nutné; už ste pripojený k službe Cipher.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re not connected to the internet -->
     <string name="preferences_communication__censorship_circumvention_can_only_be_activated_when_connected_to_the_internet">Obchádzanie cenzúry je možné zapnúť len s prístupom na internet.</string>
     <string name="preferences_communication__category_sealed_sender">Šifrovaný odosielateľ</string>
@@ -1261,7 +1261,7 @@
     <!-- Preference title for automatic key verification -->
     <string name="preferences_automatic_key_verification">Automatické overenie kľúča</string>
     <!-- Preference summary for automatic key verification -->
-    <string name="preferences_automatic_key_verification_body">Keď je táto funkcia povolená, Signal sa pokúsi automaticky overiť šifrovanie 1:1 četov.</string>
+    <string name="preferences_automatic_key_verification_body">Keď je táto funkcia povolená, Cipher sa pokúsi automaticky overiť šifrovanie 1:1 četov.</string>
 
     <!-- ExpireTimerSettingsScreen -->
     <!-- Title of the screen for choosing a disappearing messages timer -->

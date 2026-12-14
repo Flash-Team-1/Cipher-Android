@@ -3,7 +3,7 @@
     <!-- RegistrationLockV2Dialog -->
     <string name="RegistrationLockV2Dialog_turn_on_registration_lock">Kayıt Kilidi Açılsın mı?</string>
     <string name="RegistrationLockV2Dialog_turn_off_registration_lock">Kayıt Kilidi Kapatılsın mı?</string>
-    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Signal\'a tekrar kaydolurken Signal PIN\'ini unutursan, hesabına 7 gün boyunca erişemezsin.</string>
+    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Cipher\'a tekrar kaydolurken Cipher PIN\'ini unutursan, hesabına 7 gün boyunca erişemezsin.</string>
     <string name="RegistrationLockV2Dialog_turn_on">Aç</string>
     <string name="RegistrationLockV2Dialog_turn_off">Kapat</string>
     <string name="preferences__advanced_pin_settings">Gelişmiş PIN ayarları</string>
@@ -12,20 +12,20 @@
     <string name="RegistrationLockFragment__switch_keyboard">Klavyeyi değiştir</string>
     <string name="preferences_chats__transfer_account">Hesabı aktar</string>
     <string name="preferences_chats__transfer_account_to_a_new_android_device">Hesabı yeni bir Android cihaza aktar</string>
-    <string name="preferences_app_protection__signal_pin">Signal PIN\'i</string>
+    <string name="preferences_app_protection__signal_pin">Cipher PIN\'i</string>
     <string name="preferences_app_protection__create_a_pin">PIN oluştur</string>
     <string name="preferences_app_protection__change_your_pin">PIN\'ini değiştir</string>
     <string name="preferences_app_protection__pin_reminders">PIN hatırlatıcıları</string>
     <string name="preferences_app_protection__turn_off">Kapat</string>
     <string name="preferences_app_protection__confirm_pin">PIN\'i onayla</string>
-    <string name="preferences_app_protection__confirm_your_signal_pin">Signal PIN\'ini onayla</string>
-    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">PIN\'in kurtarılamayacağı için ezberlediğinden veya güvenli bir şekilde sakladığından emin ol. Eğer PIN\'ini unutursan, Signal hesabını tekrar kaydederken veri kaybı yaşayabilirsin.</string>
+    <string name="preferences_app_protection__confirm_your_signal_pin">Cipher PIN\'ini onayla</string>
+    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">PIN\'in kurtarılamayacağı için ezberlediğinden veya güvenli bir şekilde sakladığından emin ol. Eğer PIN\'ini unutursan, Cipher hesabını tekrar kaydederken veri kaybı yaşayabilirsin.</string>
     <string name="preferences_app_protection__incorrect_pin_try_again">Hatalı PIN. Tekrar dene.</string>
     <string name="preferences_app_protection__registration_lock">Kaydolma Kilidi</string>
     <!-- Option in settings that will take use to re-register if they are no longer registered -->
     <string name="preferences_account_reregister">Hesabı yeniden kaydet</string>
     <!-- Option in settings that will take user to our website or playstore to update their expired build -->
-    <string name="preferences_account_update_signal">Signal\'ı Güncelle</string>
+    <string name="preferences_account_update_signal">Cipher\'ı Güncelle</string>
     <!-- Option in settings shown when user is no longer registered or expired client that will WIPE ALL THEIR DATA -->
     <string name="preferences_account_delete_all_data">Tüm verileri sil</string>
     <!-- Title for confirmation dialog confirming user wants to delete all their data -->
@@ -40,16 +40,16 @@
     <!-- AccountSettingsFragment -->
     <string name="AccountSettingsFragment__account">Hesap</string>
     <string name="AccountSettingsFragment__youll_be_asked_less_frequently">Zaman geçtikçe daha az sorulacaktır</string>
-    <string name="AccountSettingsFragment__require_your_signal_pin">Telefon numaran Signal\'a tekrar kaydedilirken Signal PIN\'i istensin.</string>
+    <string name="AccountSettingsFragment__require_your_signal_pin">Telefon numaran Cipher\'a tekrar kaydedilirken Cipher PIN\'i istensin.</string>
     <string name="AccountSettingsFragment__change_phone_number">Telefon numarası değiştir</string>
     <!-- Account setting that allows user to request and export their signal account data -->
     <string name="AccountSettingsFragment__request_account_data">Hesap verilerin</string>
     <!-- Section header for the Signal Login section of account settings -->
-    <string name="AccountSettingsFragment__signal_login">Signal Login</string>
+    <string name="AccountSettingsFragment__signal_login">Cipher Login</string>
     <!-- Title of the card that opens the user\'s Signal Login account and recovery keys -->
     <string name="AccountSettingsFragment__account_and_recovery">Hesap ve kurtarma</string>
     <!-- Description of what a Signal Login is, shown below the Signal Login card -->
-    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Hesabını kurtarmak ve geri yüklemek için Signal Login\'in kullanılır. Bu anahtarları güvendiğin bir parola yöneticisinde sakla.</string>
+    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Hesabını kurtarmak ve geri yüklemek için Cipher Login\'in kullanılır. Bu anahtarları güvendiğin bir parola yöneticisinde sakla.</string>
     <!-- Section header for the two-factor authentication section of account settings -->
     <string name="AccountSettingsFragment__two_factor_authentication">İki faktörlü kimlik doğrulama</string>
     <!-- Row that opens the menu of second factors the user can add -->
@@ -109,9 +109,9 @@
     <!-- Title of the sheet explaining that the device screen lock is needed before a two-factor authentication method can be removed -->
     <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">Bu yöntemi kaldırmak için sen olduğunu onayla</string>
     <!-- Title of the device screen lock prompt shown before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Signal Login\'i görüntülemek için kilidi aç</string>
+    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Cipher Login\'i görüntülemek için kilidi aç</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Signal Login\'ini görüntülemek için sen olduğunu onayla</string>
+    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Cipher Login\'ini görüntülemek için sen olduğunu onayla</string>
     <!-- Title of the device screen lock prompt shown before the delete account flow can be opened -->
     <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Kimliğini doğrulamak için kilidi kaldır</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the delete account flow can be opened -->
@@ -131,7 +131,7 @@
     <!-- Toast shown when an authenticator app couldn\'t be removed -->
     <string name="AccountSettingsFragment__couldnt_remove_authenticator_app">Kimlik doğrulama uygulaması kaldırılamadı. Bağlantını kontrol edip tekrar dene.</string>
     <!-- Description of two-factor authentication, shown below the two-factor authentication list -->
-    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Signal Login\'ini yeni bir cihazda kullanırken hesabını korumak için ikinci bir kimlik doğrulama biçimi kullan.</string>
+    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Cipher Login\'ini yeni bir cihazda kullanırken hesabını korumak için ikinci bir kimlik doğrulama biçimi kullan.</string>
     <!-- Clickable text that takes the user to a support article -->
     <string name="AccountSettingsFragment__learn_more">Daha fazlasını öğren</string>
 
@@ -140,7 +140,7 @@
     <!-- Part of requesting account data flow, this is the section title for requesting that account data -->
     <string name="ExportAccountDataFragment__your_account_data">Hesap verilerin</string>
     <!-- Explanation of account data the user can request. %1$s is replaced with Learn more with a link -->
-    <string name="ExportAccountDataFragment__export_explanation">Signal hesap verilerinin bir raporunu dışa aktar. Bu rapor herhangi bir mesaj veya medya içermemektedir. %1$s</string>
+    <string name="ExportAccountDataFragment__export_explanation">Cipher hesap verilerinin bir raporunu dışa aktar. Bu rapor herhangi bir mesaj veya medya içermemektedir. %1$s</string>
     <!-- Learn more link to more information about requesting account data -->
     <string name="ExportAccountDataFragment__learn_more">Daha fazlasını öğren</string>
     <!-- Button action to export the report data to another app (e.g. email) -->
@@ -168,14 +168,14 @@
     <!-- Title for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_confirmation">Veriler dışa aktarılsın mı?</string>
     <!-- Message for export confirmation dialog -->
-    <string name="ExportAccountDataFragment__export_report_confirmation_message">Signal hesap verilerini yalnızca güvendiğin kişilerle veya uygulamalarla paylaş.</string>
+    <string name="ExportAccountDataFragment__export_report_confirmation_message">Cipher hesap verilerini yalnızca güvendiğin kişilerle veya uygulamalarla paylaş.</string>
     <!-- Action to export in for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_action">Dışa aktar</string>
 
     <!-- Shown in a dialog with a spinner while the report is downloading -->
     <string name="ExportAccountDataFragment__download_progress">Rapor oluşturuluyor…</string>
     <!-- Explanation that the report is only generated on export and is not saved on the device -->
-    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Raporun yalnızca dışa aktarım sırasında oluşturulur ve Signal tarafından cihazında saklanmaz.</string>
+    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Raporun yalnızca dışa aktarım sırasında oluşturulur ve Cipher tarafından cihazında saklanmaz.</string>
 
     <!-- TotpSetupScreen -->
     <!-- Title of the screen that walks the user through setting up an authenticator app -->
@@ -191,7 +191,7 @@
     <!-- Header of the second step of authenticator app setup -->
     <string name="TotpSetupScreen__step_2">Adım 2</string>
     <!-- Body of the second step of authenticator app setup -->
-    <string name="TotpSetupScreen__open_your_authenticator_app">Signal hesabını eklemek için aşağıdaki butona dokunarak kimlik doğrulama uygulamanı aç.</string>
+    <string name="TotpSetupScreen__open_your_authenticator_app">Cipher hesabını eklemek için aşağıdaki butona dokunarak kimlik doğrulama uygulamanı aç.</string>
     <!-- Button that opens the user\'s authenticator app -->
     <string name="TotpSetupScreen__open">Aç</string>
     <!-- Text above the setup key explaining that it can be entered by hand instead -->
@@ -205,7 +205,7 @@
     <!-- Dialog message shown when the account already has as many authenticator apps as it\'s allowed -->
     <string name="TotpSetupScreen__you_cant_add_more_than_d">%1$d kimlik doğrulama uygulamasından fazlasını ekleyemezsin. Önce bir tanesini kaldırmayı dene.</string>
     <!-- Dialog message shown when we couldn\'t reach the service to start setting up an authenticator app -->
-    <string name="TotpSetupScreen__couldnt_reach_signal">Signal\'a ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="TotpSetupScreen__couldnt_reach_signal">Cipher\'a ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
     <!-- Header of the third step of authenticator app setup -->
     <string name="TotpSetupScreen__step_3">Adım 3</string>
     <!-- Body of the third step of authenticator app setup -->
@@ -243,7 +243,7 @@
     <!-- Error shown under the code field when the code the user entered was rejected -->
     <string name="TotpCodeEntryScreen__incorrect_code">Hatalı kod. Şu anda kimlik doğrulama uygulamanda gösterilen kodu gir.</string>
     <!-- Error shown under the code field when we couldn\'t reach the service to check the code -->
-    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Signal\'a ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Cipher\'a ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
 
     <!-- Default name given to an authenticator app the moment it\'s set up, before the user chooses their own name for it -->
     <string name="TotpRepository__authenticator">Kimlik doğrulayıcı</string>
@@ -294,7 +294,7 @@
     <string name="DeleteAccountFragment__no_number">Telefon numarası belirtilmedi</string>
     <string name="DeleteAccountFragment__the_phone_number">Girmiş olduğun telefon numarası hesabınla uyuşmuyor.</string>
     <string name="DeleteAccountFragment__are_you_sure">Hesabını silmek istediğinden emin misin?</string>
-    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Bu işlem Signal hesabını silecek ve uygulamayı sıfırlayacak. İşlem tamamlandıktan sonra uygulama kapanır.</string>
+    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Bu işlem Cipher hesabını silecek ve uygulamayı sıfırlayacak. İşlem tamamlandıktan sonra uygulama kapanır.</string>
     <string name="DeleteAccountFragment__failed_to_delete_local_data">Yerel veriler silinemedi. Sistemindeki uygulama ayarlarından elle silebilirsin.</string>
     <string name="DeleteAccountFragment__launch_app_settings">Uygulama Ayarlarını Aç</string>
     <!-- Title of progress dialog shown when a user deletes their account and the process is leaving all groups -->
@@ -322,7 +322,7 @@
     <!-- Bullet point on the delete account screen warning the user that the deletion is permanent -->
     <string name="DeleteAccountScreen__this_action_can_not_be_undone">Bu eylem geri alınamaz</string>
     <!-- Message of the deletion confirmation dialog, shown when the account has a username. Placeholder is the username. -->
-    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Bu işlem, \"%1$s\" kullanıcı adlı Signal hesabını silecek ve uygulamayı sıfırlayacak. İşlem tamamlandıktan sonra uygulama kapanır.</string>
+    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Bu işlem, \"%1$s\" kullanıcı adlı Cipher hesabını silecek ve uygulamayı sıfırlayacak. İşlem tamamlandıktan sonra uygulama kapanır.</string>
     <!-- Label of the checkbox the user has to tick in the confirmation dialog before they can delete their account -->
     <string name="DeleteAccountScreen__yes_delete_my_account">Evet, hesabımı sil</string>
 
@@ -445,7 +445,7 @@
     <!-- Dialog message body explaining that we have to restart the app in order to apply the user\'s new language setting.  -->
     <string name="preferences_language_change_confirmation_message">Uygulama yeni dil ayarını uygulamak için yeniden başlayacak.</string>
     <!-- Dialog message body shown when selecting a language that hasn\'t been downloaded yet, notifying the user that a download will happen and then restart. -->
-    <string name="preferences_language_change_download_confirmation_message">Signal will download the language pack and then restart the app to apply the new language setting.</string>
+    <string name="preferences_language_change_download_confirmation_message">Cipher will download the language pack and then restart the app to apply the new language setting.</string>
     <!-- Dialog message shown while a language pack is being downloaded after the user picks a language. -->
     <string name="preferences_language_change_downloading_message">Downloading language pack…</string>
     <!-- Dialog message shown when downloading a language pack fails for a reason that trying again may fix. %1$d is Google Play\'s numeric error code, for example -6, shown so the user can report it. -->
@@ -478,15 +478,15 @@
     <!-- Section title above two radio buttons for enabling and disabling whether users can find me by my phone number  -->
     <string name="PhoneNumberPrivacySettingsFragment_who_can_find_me_by_number_heading">Kimler beni numaram ile bulabilir?</string>
     <!-- Subtext below radio buttons when who can find me by number is set to everyone -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Telefon numaranı bilen herkes Signal\'da olduğunu görecek ve seninle sohbet başlatabilecektir.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Telefon numaranı bilen herkes Cipher\'da olduğunu görecek ve seninle sohbet başlatabilecektir.</string>
     <!-- Subtext below radio buttons when who can find me by number is set to nobody -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Ona mesaj göndermediğin veya mevcut bir sohbetin olmadığı sürece kimse Signal\'da olduğunu göremez.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Ona mesaj göndermediğin veya mevcut bir sohbetin olmadığı sürece kimse Cipher\'da olduğunu göremez.</string>
     <!-- Snackbar text when pressing invalid radio item -->
     <string name="PhoneNumberPrivacySettingsFragment__to_change_this_setting">"Bu ayarı değiştirmek için Numaramı kimler görebilir seçeneğini Hiç kimse olarak ayarla."</string>
     <!-- Dialog title shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
     <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_title">Emin misin?</string>
     <!-- Dialog warning message shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
-    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">\"Beni numaramla kimler bulabilir\" seçeneğini \"Hiç kimse\" olarak ayarlamak, insanların seni Signal\'da bulmasını zorlaştıracaktır.</string>
+    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">\"Beni numaramla kimler bulabilir\" seçeneğini \"Hiç kimse\" olarak ayarlamak, insanların seni Cipher\'da bulmasını zorlaştıracaktır.</string>
     <!-- Dialog button text for canceling change action -->
     <string name="PhoneNumberPrivacySettingsFragment__cancel">İptal</string>
     <string name="PhoneNumberPrivacy_everyone">Herkes</string>
@@ -536,7 +536,7 @@
     <!-- Text shown with toggle that when switched on will enable screen lock -->
     <string name="ScreenLockSettingsFragment__use_screen_lock">Ekran kilidi kullan</string>
     <!-- Description of what screen locking will do and how notification content will not be shown when screen is locked -->
-    <string name="ScreenLockSettingsFragment__your_android_device">Uygulamadan ayrıldığında veya uygulama değiştirdiğinde, Signal\'ın kilidini açmak için Android cihazının kilit ayarları gerekecektir. Kilitlendiğinde, bildirim ön izlemeleri mesaj içeriğini göstermez.</string>
+    <string name="ScreenLockSettingsFragment__your_android_device">Uygulamadan ayrıldığında veya uygulama değiştirdiğinde, Cipher\'ın kilidini açmak için Android cihazının kilit ayarları gerekecektir. Kilitlendiğinde, bildirim ön izlemeleri mesaj içeriğini göstermez.</string>
     <!-- Title text explaining when users should start the screen lock -->
     <string name="ScreenLockSettingsFragment__start_screen_lock">Ekran kilidini başlat</string>
     <!-- Option text explaining that screen lock should start after 1 minute of inactivity -->
@@ -548,9 +548,9 @@
     <!-- Option text explaining that screen lock should start at a custom time set by the user -->
     <string name="ScreenLockSettingsFragment__custom_time">Özel zaman</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn on screen lock -->
-    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Signal ekran kilidi kullan</string>
+    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Cipher ekran kilidi kullan</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn off screen lock -->
-    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Signal ekran kilidini kapat</string>
+    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Cipher ekran kilidini kapat</string>
 
     <!-- HelpSettingsFragment -->
     <string name="preferences__help">Yardım</string>
@@ -563,16 +563,16 @@
     <!--    Header for the screen that displays the licenses of the open-source software dependencies of the Signal app-->
     <string name="HelpSettingsFragment__licenses">Lisanslar</string>
     <string name="HelpSettingsFragment__terms_amp_privacy_policy">Koşullar ve Gizlilik İlkesi</string>
-    <string name="HelpFragment__copyright_signal_messenger">Telif hakkı Signal Messenger</string>
+    <string name="HelpFragment__copyright_signal_messenger">Copyright © Flash Team</string>
     <string name="HelpFragment__licenced_under_the_agplv3">GNU AGPLv3\'e göre lisanslanmıştır</string>
     <!-- Non-English translations should use "Signal is a nonprofit." instead, dropping the 501c3 reference. -->
-    <string name="HelpSettingsFragment__signal_is_a_501c3">Signal kâr amacı gütmeyen bir kuruluştur</string>
+    <string name="HelpSettingsFragment__signal_is_a_501c3">Cipher by Flash Team</string>
 
     <!-- AppIconTutorialScreen -->
     <!-- Visible warning label for the limitations of changing the app icon. -->
     <string name="preferences__app_icon_warning">Uygulama simgeleri ve adları ana ekranda ve uygulama çekmecesinde görünür.</string>
     <!-- Visible warning label explaining that changing the app icon and name does not affect notifications. -->
-    <string name="preferences__app_icon_notification_warning">Bildirimler her zaman varsayılan Signal simgesini ve adını görüntüler.</string>
+    <string name="preferences__app_icon_notification_warning">Bildirimler her zaman varsayılan Cipher simgesini ve adını görüntüler.</string>
     <!--Text description of a graphic illustrating the limitations of the app icon change. -->
     <string name="preferences__graphic_illustrating_where_the_replacement_app_icon_will_be_visible">Değiştirilen uygulama simgesinin nerede görüneceğini gösteren grafik.</string>
 
@@ -592,9 +592,9 @@
     <!-- Title for the confirmation dialog of changing the app icon. -->
     <string name="preferences__app_icon_dialog_title">Uygulama simgesini ve adını \"%1$s\" olarak değiştir</string>
     <!-- Description for the confirmation dialog of changing the app icon. -->
-    <string name="preferences__app_icon_dialog_description">Signal\'in uygulama simgesini ve adını değiştirmek için kapatılması gerekir. Bildirimler her zaman varsayılan Signal simgesini ve adını görüntüler.</string>
+    <string name="preferences__app_icon_dialog_description">Cipher\'in uygulama simgesini ve adını değiştirmek için kapatılması gerekir. Bildirimler her zaman varsayılan Cipher simgesini ve adını görüntüler.</string>
     <!-- Visible warning label for the limitations of changing the app icon with learn more call to action. -->
-    <string name="preferences__app_icon_warning_learn_more">Telefonunun ana ekranında ve uygulama çekmecesinde görünecek bir uygulama simgesi ve adı seç. Bildirimler her zaman varsayılan Signal simgesini ve adını görüntüler. Daha fazlasını öğren</string>
+    <string name="preferences__app_icon_warning_learn_more">Telefonunun ana ekranında ve uygulama çekmecesinde görünecek bir uygulama simgesi ve adı seç. Bildirimler her zaman varsayılan Cipher simgesini ve adını görüntüler. Daha fazlasını öğren</string>
     <!--Call to action to get more information about the limitations of the change app icon functionality. -->
     <string name="preferences__app_icon_learn_more">Daha fazlasını öğren</string>
 
@@ -624,7 +624,7 @@
     <string name="ApplicationPreferenceActivity_you_havent_set_a_passphrase_yet">Henüz bir parola belirlemedin!</string>
     <string name="ApplicationPreferencesActivity_disable">Devre dışı bırak</string>
     <string name="ApplicationPreferencesActivity_disable_passphrase">Parolayı devre dışı bırak?</string>
-    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Bu işlem Signal ve ileti bildirimlerinin kilidini kalıcı olarak açacaktır.</string>
+    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Bu işlem Cipher ve ileti bildirimlerinin kilidini kalıcı olarak açacaktır.</string>
     <string name="PrivacySettingsFragment__app_security">Uygulama güvenliği</string>
     <!-- This refers to the multi-tasking overview (recent apps) from the Android operating system.-->
     <string name="PrivacySettingsFragment__block_screenshots_in_the_recents_list_and_inside_the_app">Son kullanılanlar listesinde ve uygulama içinde ekran görüntüsü alınmasını engelle</string>
@@ -645,10 +645,10 @@
     <!-- Description for the payment lock toggle in privacy settings -->
     <string name="PrivacySettingsFragment__payment_lock_require_lock">Para transferlerini Android ekran kilidi veya parmak izi kullanarak yap.</string>
     <string name="PrivacySettingsFragment__set_a_default_disappearing_message_timer_for_all_new_chats_started_by_you">Tarafınca başlatılan tüm yeni sohbetler için varsayılan bir kaybolan mesaj zamanlayıcısı ayarla.</string>
-    <string name="PrivacySettingsFragment__signal_message_and_calls">Signal mesajları ve aramaları, aramaları her zaman aktar ve gizli gönderici</string>
+    <string name="PrivacySettingsFragment__signal_message_and_calls">Cipher mesajları ve aramaları, aramaları her zaman aktar ve gizli gönderici</string>
     <!-- Text shown when screen lock is not enabled -->
     <string name="ScreenLockSettingsFragment__off">Kapalı</string>
-    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Signal\'ı belirli bir zaman aralığından sonra otomatik kilitle</string>
+    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Cipher\'ı belirli bir zaman aralığından sonra otomatik kilitle</string>
     <string name="preferences__change_passphrase">Parola değiştir</string>
     <string name="preferences__change_your_passphrase">Parolanı değiştir</string>
     <!-- Legacy preference menu item to enable a passphrase screen lock that is only available to those who have previously had a passphrase -->
@@ -670,7 +670,7 @@
     <string name="preferences__this_setting_is_not_a_guarantee">Bu ayar garantili değildir ve klavyen bu ayarı dikkate almayabilir.</string>
     <string name="preferences__typing_indicators">Yazma göstergeleri</string>
     <!-- Subtext below option to launch into phone number privacy settings screen -->
-    <string name="preferences_app_protection__choose_who_can_see">Telefon numaranı kimlerin görebileceğini ve seninle kimlerin Signal üzerinden iletişim kurabileceğini seç.</string>
+    <string name="preferences_app_protection__choose_who_can_see">Telefon numaranı kimlerin görebileceğini ve seninle kimlerin Cipher üzerinden iletişim kurabileceğini seç.</string>
     <!-- Privacy settings payments section title -->
     <string name="preferences_app_protection__payments">Ödemeler</string>
     <!-- Snackbar text shown when trying to enable screen lock but the user does not have a password or biometrics enabled -->
@@ -686,7 +686,7 @@
     <!-- Dismiss button on the dialog explaining payment lock needs a device screen lock -->
     <string name="PrivacySettingsScreen__not_now">Şimdi Değil</string>
     <!-- Title of the authentication prompt shown when turning off payment lock -->
-    <string name="PrivacySettingsScreen__signal">Signal</string>
+    <string name="PrivacySettingsScreen__signal">Cipher</string>
     <!-- Link after the incognito keyboard disclaimer that opens a support article -->
     <string name="PrivacySettingsScreen__learn_more">Daha fazlasını öğren</string>
     <!-- Section header in privacy settings above the rows for hidden and blocked contacts -->
@@ -727,7 +727,7 @@
     <!-- String displayed telling user to invite their friends to Signal -->
     <string name="AppSettingsFragment__invite_your_friends">Arkadaşlarınızı davet edin</string>
     <!-- String alerting user that something is wrong with their backups subscription -->
-    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Signal Güvenli Yedeklemeler aboneliğini yenile</string>
+    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Cipher Güvenli Yedeklemeler aboneliğini yenile</string>
     <!-- App settings row that opens privacy settings -->
     <string name="preferences__privacy">Gizlilik</string>
     <!-- Title of the top level app settings screen -->
@@ -737,7 +737,7 @@
     <!-- Warning row in app settings shown when the user\'s backups subscription was already redeemed -->
     <string name="AppSettingsScreen__couldnt_redeem_your_backups_subscription">Yedekleme aboneliğini kullanamadın</string>
     <!-- App settings row that opens donations -->
-    <string name="AppSettingsScreen__donate_to_signal">Signal\'a Bağış Yap</string>
+    <string name="AppSettingsScreen__donate_to_signal">Cipher\'a Bağış Yap</string>
     <!-- App settings row that opens internal-only preferences -->
     <string name="AppSettingsScreen__internal_preferences">Dahili Tercihler</string>
     <!-- App settings row that opens linked devices -->
@@ -797,7 +797,7 @@
     <!-- Error shown under the code field when the service rejected the code -->
     <string name="TwoFactorVerifyScreen__incorrect_code">Hatalı kod. Şu anda kimlik doğrulama uygulamanda gösterilen kodu gir.</string>
     <!-- Error shown when the service could not be reached -->
-    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Signal\'a ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Cipher\'a ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
     <!-- Dialog shown when verifying with a passkey failed -->
     <string name="TwoFactorVerifyScreen__something_went_wrong_with_your_passkey">Geçiş anahtarınla ilgili bir sorun oluştu. Lütfen tekrar dene veya başka bir yöntem seç.</string>
 
@@ -925,9 +925,9 @@
     <!-- Explanation below the name, about and badges rows on the profile screen, saying who can see your profile -->
     <string name="CreateProfileActivity_signal_profiles_are_end_to_end_encrypted">Profilin ve profiline yaptığın değişiklikler, mesaj gönderdiğin kişiler, kişi listendekiler ve grupların tarafından görüntülenebilir.</string>
     <!-- The title of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_title">Signal\'i Güncelle</string>
+    <string name="EditProfileFragment_deprecated_dialog_title">Cipher\'i Güncelle</string>
     <!-- The body of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_body">Signal\'ın bu sürümü kullanım dışı kaldı. Signal\'i kullanmaya devam etmek için şimdi güncelle.</string>
+    <string name="EditProfileFragment_deprecated_dialog_body">Cipher\'ın bu sürümü kullanım dışı kaldı. Cipher\'i kullanmaya devam etmek için şimdi güncelle.</string>
     <!-- The button on a dialog prompting user to update to the latest version of Signal. When clicked, the user will be taken to the store to update their app. -->
     <string name="EditProfileFragment_deprecated_dialog_update_button">Güncelle</string>
     <!-- The title of a dialog informing the user that they cannot use this app feature when they are unregistered. -->
@@ -983,9 +983,9 @@
     <!-- Content description for the button that closes the tip about your username link -->
     <string name="EditProfileScreen__close_tip">Kapat</string>
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__get_badges">Signal\'i destekleyerek profilin için rozet kazan.</string>
+    <string name="BecomeASustainerFragment__get_badges">Cipher\'i destekleyerek profilin için rozet kazan.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Signal reklam almaz, sponsoru yoktur ve kâr amacı gütmez; sadece senin gibi gönüllüler tarafından destekleniyor.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher reklam almaz, sponsoru yoktur ve kâr amacı gütmez; sadece senin gibi gönüllüler tarafından destekleniyor.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">Destekçi Ol</string>
 
@@ -1059,7 +1059,7 @@
     <!-- Dialog title shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
     <string name="UsernameLinkSettings_qr_code_not_found">Kare kod bulunamadı</string>
     <!-- Dialog message shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
-    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Signal kare kodu içeren başka bir resmi taramayı dene.</string>
+    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Cipher kare kodu içeren başka bir resmi taramayı dene.</string>
     <!-- Body of a dialog that is displayed when the username we looked up could not be found. -->
     <string name="UsernameLinkSettings_qr_result_not_found">%1$s kullanıcı adlı bir kullanıcı bulunamadı.</string>
     <!-- Description text shown underneath the username QR code scanner -->
@@ -1067,19 +1067,19 @@
     <!-- Shown when the QR code you scanned leads to a username link that no one has -->
     <string name="UsernameLinkSettingsScreen__qr_result_not_found_no_username">Kullanıcı bulunamadı.</string>
     <!-- Shown in place of the camera on the scan tab when the camera permission hasn\'t been granted -->
-    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Kare kod taramak için Signal\'ın kameraya erişimine izin ver.</string>
+    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Kare kod taramak için Cipher\'ın kameraya erişimine izin ver.</string>
     <!-- Button on the scan tab that asks for the camera permission -->
     <string name="UsernameLinkSettingsScreen__allow_access">Erişim izni ver</string>
     <!-- Shown when the camera permission was denied, or permanently denied, and a QR code can\'t be scanned -->
-    <string name="UsernameLinkSettingsScreen__camera_needed">Signal\'ın kare kodları taramak için kamera erişimine ihtiyacı var</string>
+    <string name="UsernameLinkSettingsScreen__camera_needed">Cipher\'ın kare kodları taramak için kamera erişimine ihtiyacı var</string>
 
     <!-- ManageStorageSettingsScreen -->
     <string name="preferences__storage">Depolama</string>
     <string name="preferences_storage__storage_usage">Depolama kullanımı</string>
     <!-- Setting section title header for storage optimization -->
-    <string name="ManageStorageSettingsFragment__on_device_storage">Signal depolama alanı</string>
+    <string name="ManageStorageSettingsFragment__on_device_storage">Cipher depolama alanı</string>
     <!-- Setting row title for storage optimization -->
-    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Signal depolama alanını optimize et</string>
+    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Cipher depolama alanını optimize et</string>
     <!-- Setting row explanation for storage optimization -->
     <string name="ManageStorageSettingsFragment__unused_media_will_be_offloaded">Kullanılmayan medya kaldırılacaktır, ancak istediğin zaman yedeklemenden indirilebilir.</string>
     <!-- Settings section title header show above manage settings options for automatic chat history management (deleting) -->
@@ -1101,11 +1101,11 @@
     <string name="preferences_storage__all_message_history_will_be_permanently_removed_this_action_cannot_be_undone_linked_device">Tüm mesaj geçmişi cihazların hepsinden kalıcı olarak kaldırılacaktır. Bu eylem geri alınamaz.</string>
     <string name="preferences_storage__delete_all_now">Tümünü hemen sil</string>
     <!-- Dialog message for paid tier pending dialog -->
-    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Depolama alanı optimizasyonu, yalnızca Signal Güvenli Yedeklemeler\'in ücretli planı ile kullanılabilir. Yedekleme aboneliğin hâlâ işleniyor ve henüz etkin değil. Lütfen daha sonra tekrar dene.</string>
+    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Depolama alanı optimizasyonu, yalnızca Cipher Güvenli Yedeklemeler\'in ücretli planı ile kullanılabilir. Yedekleme aboneliğin hâlâ işleniyor ve henüz etkin değil. Lütfen daha sonra tekrar dene.</string>
     <!-- Title of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
     <string name="ManageStorageSettingsFragment__media_will_be_removed_from_your_on_device_backup">Medya, cihazda yedeklemenden kaldırılacak</string>
     <!-- Body of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
-    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">\"Signal depolama alanını optimize et\" özelliğinin açılması, cihazındaki eski medyayı kaldırır. İstediğin zaman tekrar indirebilirsin. Eski medyayı aynı zamanda cihazda yedeklemenden de kaldırır.</string>
+    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">\"Cipher depolama alanını optimize et\" özelliğinin açılması, cihazındaki eski medyayı kaldırır. İstediğin zaman tekrar indirebilirsin. Eski medyayı aynı zamanda cihazda yedeklemenden de kaldırır.</string>
     <!-- Dialog action to confirm turning on "Optimize Signal storage" -->
     <string name="ManageStorageSettingsFragment__turn_on">Aç</string>
 
@@ -1135,15 +1135,15 @@
     <!-- Displayed in a toast when we fail to open the ringtone picker -->
     <string name="NotificationSettingsFragment__failed_to_open_picker">Seçicinin açılmasında hata oluştu.</string>
     <!-- Banner title when notification permission is disabled -->
-    <string name="NotificationSettingsFragment__to_enable_notifications">Signal\'ın bildirimleri açması için görüntüleme izni gerekiyor.</string>
+    <string name="NotificationSettingsFragment__to_enable_notifications">Cipher\'ın bildirimleri açması için görüntüleme izni gerekiyor.</string>
     <!-- Banner action when notification permission is disabled -->
     <string name="NotificationSettingsFragment__turn_on">Aç</string>
     <string name="NotificationsSettingsFragment__calls">Aramalar</string>
-    <string name="NotificationsSettingsFragment__contact_joins_signal">Kişi Signal\'a katılınca</string>
+    <string name="NotificationsSettingsFragment__contact_joins_signal">Kişi Cipher\'a katılınca</string>
     <!-- Notification preference summary text -->
     <string name="NotificationsSettingsFragment__create_a_profile_to_receive_notifications_only_from_people_and_groups_you_choose">Sadece seçtiğiniz kişi ve gruplardan bildirim almak için bir profil yaratın.</string>
     <!-- Notification body to get notified when someone joins Signal -->
-    <string name="NotificationsSettingsFragment__notify_contact">Telefonda kayıtlı bir kişi Signal\'a katıldığında bildirim göster</string>
+    <string name="NotificationsSettingsFragment__notify_contact">Telefonda kayıtlı bir kişi Cipher\'a katıldığında bildirim göster</string>
     <!-- Option to reset their notification settings -->
     <string name="NotificationsSettingsFragment__reset">Bildirim ayarlarını sıfırla</string>
     <!-- Dialog to reset their notification settings -->
@@ -1229,18 +1229,18 @@
     <!-- AdvancedPrivacySettingsScreen -->
     <string name="preferences__advanced">Gelişmiş</string>
     <string name="preferences_advanced__always_relay_calls">Aramaları her zaman yönlendir</string>
-    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Görüştüğün kişinin IP adresini görmesini önlemek için tüm aramaları Signal sunucusu üzerinden yönlendir. Bu özelliği etkinleştirmek arama kalitesini düşürür.</string>
+    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Görüştüğün kişinin IP adresini görmesini önlemek için tüm aramaları Cipher sunucusu üzerinden yönlendir. Bu özelliği etkinleştirmek arama kalitesini düşürür.</string>
     <!-- Heading for the \'censorship circumvention\' section of privacy preferences -->
     <string name="preferences_communication__category_censorship_circumvention">Sansür atlatma</string>
     <!-- Title of the \'censorship circumvention\' toggle switch -->
     <string name="preferences_communication__censorship_circumvention">Sansür atlatma</string>
-    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Etkinleştirildiğinde, Signal sansürü atlatmaya çalışacaktır. Signal\'ın sansürlendiği bir konumda olmadığınız sürece bu özelliği etkinleştirmeyin.</string>
+    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Etkinleştirildiğinde, Cipher sansürü atlatmaya çalışacaktır. Cipher\'ın sansürlendiği bir konumda olmadığınız sürece bu özelliği etkinleştirmeyin.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that we automatically enabled it because we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_has_been_activated_based_on_your_accounts_phone_number">Sansür atlatma hesabınızın telefon numarasına bağlı olarak etkinleştirildi.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you disabled it even though we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_you_have_manually_disabled">Sansür atlatma özelliğini devre dışı bıraktınız.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re already connected to the Signal service -->
-    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Sansür atlatma gerekli değil; zaten Signal hizmetine bağlandınız.</string>
+    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Sansür atlatma gerekli değil; zaten Cipher hizmetine bağlandınız.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re not connected to the internet -->
     <string name="preferences_communication__censorship_circumvention_can_only_be_activated_when_connected_to_the_internet">Sansür atlatma sadece internete bağlıyken etkinleştirilebilir.</string>
     <string name="preferences_communication__category_sealed_sender">Gizli Gönderici</string>
@@ -1251,7 +1251,7 @@
     <!-- Preference title for automatic key verification -->
     <string name="preferences_automatic_key_verification">Otomatik anahtar doğrulama</string>
     <!-- Preference summary for automatic key verification -->
-    <string name="preferences_automatic_key_verification_body">Etkinleştirildiğinde, Signal bire bir sohbetlerin şifrelemesini otomatik olarak doğrulamaya çalışacaktır.</string>
+    <string name="preferences_automatic_key_verification_body">Etkinleştirildiğinde, Cipher bire bir sohbetlerin şifrelemesini otomatik olarak doğrulamaya çalışacaktır.</string>
 
     <!-- ExpireTimerSettingsScreen -->
     <!-- Title of the screen for choosing a disappearing messages timer -->
@@ -1281,9 +1281,9 @@
     <!-- Title of toolbar for the advanced pin settings screen -->
     <string name="preferences__advanced_pin_settings_title">Gelişmiş PIN ayarları</string>
     <string name="preferences__enable_pin">PIN\'i etkinleştir</string>
-    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN\'ler Signal\'da depolanan verileri şifreli olarak tutar; böylece yalnızca sen erişebilirsin. Profilin, ayarların ve kişilerin Signal\'ı yeniden yüklediğinde geri yüklenecektir. Uygulamayı açmak için PIN\'e ihtiyacın yoktur.</string>
+    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN\'ler Cipher\'da depolanan verileri şifreli olarak tutar; böylece yalnızca sen erişebilirsin. Profilin, ayarların ve kişilerin Cipher\'ı yeniden yüklediğinde geri yüklenecektir. Uygulamayı açmak için PIN\'e ihtiyacın yoktur.</string>
     <string name="preferences__disable_pin">PIN\'i devre dışı bırak</string>
-    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">PIN\'i devre dışı bırakırsan, elle yedekleyip geri yüklemediğin sürece Signal\'ı yeniden kaydettiğinde tüm verilerini kaybedersin. PIN devre dışı iken Kaydolma Kilidini açamazsın.</string>
+    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">PIN\'i devre dışı bırakırsan, elle yedekleyip geri yüklemediğin sürece Cipher\'ı yeniden kaydettiğinde tüm verilerini kaybedersin. PIN devre dışı iken Kaydolma Kilidini açamazsın.</string>
     <string name="ApplicationPreferencesActivity_pins_are_required_for_registration_lock">Kaydolma kilidi için PIN gereklidir. PIN\'i devre dışı bırakmak için lütfen önce kayıt kilidini devre dışı bırak.</string>
     <string name="ApplicationPreferencesActivity_record_payments_recovery_phrase">Ödemeleri kurtarma parolasını kaydet</string>
     <string name="ApplicationPreferencesActivity_before_you_can_disable_your_pin">PIN\'ini devre dışı bırakmadan önce, ödemeler hesabının kurtarılmasını güvence altına almak için ödemeleri kurtarma parolanı kaydetmen gerekiyor.</string>

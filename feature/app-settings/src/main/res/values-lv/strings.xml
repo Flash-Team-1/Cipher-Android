@@ -3,7 +3,7 @@
     <!-- RegistrationLockV2Dialog -->
     <string name="RegistrationLockV2Dialog_turn_on_registration_lock">Ieslēgt reģistrācijas bloķēšanu?</string>
     <string name="RegistrationLockV2Dialog_turn_off_registration_lock">Izslēgt reģistrācijas bloķēšanu?</string>
-    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Ja aizmirsīsiet savu Signal PIN reģistrējoties Signal no jauna, jūs tiksiet bloķēts piekļuvei jūsu kontam uz 7 dienām.</string>
+    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Ja aizmirsīsiet savu Cipher PIN reģistrējoties Cipher no jauna, jūs tiksiet bloķēts piekļuvei jūsu kontam uz 7 dienām.</string>
     <string name="RegistrationLockV2Dialog_turn_on">Ieslēgt</string>
     <string name="RegistrationLockV2Dialog_turn_off">Izslēgt</string>
     <string name="preferences__advanced_pin_settings">Advancētie PIN iestatījumi</string>
@@ -12,20 +12,20 @@
     <string name="RegistrationLockFragment__switch_keyboard">Pārslēgt tastatūru</string>
     <string name="preferences_chats__transfer_account">Pārnest kontu</string>
     <string name="preferences_chats__transfer_account_to_a_new_android_device">Pārnest kontu uz citu Android ierīci</string>
-    <string name="preferences_app_protection__signal_pin">Signal PIN</string>
+    <string name="preferences_app_protection__signal_pin">Cipher PIN</string>
     <string name="preferences_app_protection__create_a_pin">Izveidot PINu</string>
     <string name="preferences_app_protection__change_your_pin">Labot jūsu PIN</string>
     <string name="preferences_app_protection__pin_reminders">PIN atgādinājumi</string>
     <string name="preferences_app_protection__turn_off">Izslēgt</string>
     <string name="preferences_app_protection__confirm_pin">Apstiprināt PIN</string>
-    <string name="preferences_app_protection__confirm_your_signal_pin">Apstipriniet Signal PIN</string>
-    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Pārliecinieties, ka atceraties PIN un vai uzglabājat to droši, jo PIN nevar atgūt. PIN aizmiršanas gadījumā, iespējams, zaudēsiet datus, atkārtoti reģistrējot Signal kontu.</string>
+    <string name="preferences_app_protection__confirm_your_signal_pin">Apstipriniet Cipher PIN</string>
+    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Pārliecinieties, ka atceraties PIN un vai uzglabājat to droši, jo PIN nevar atgūt. PIN aizmiršanas gadījumā, iespējams, zaudēsiet datus, atkārtoti reģistrējot Cipher kontu.</string>
     <string name="preferences_app_protection__incorrect_pin_try_again">Nepareizs PIN. Mēģiniet vēlreiz.</string>
     <string name="preferences_app_protection__registration_lock">Reģistrācijas bloķēšana</string>
     <!-- Option in settings that will take use to re-register if they are no longer registered -->
     <string name="preferences_account_reregister">Atkārtoti reģistrēt kontu</string>
     <!-- Option in settings that will take user to our website or playstore to update their expired build -->
-    <string name="preferences_account_update_signal">Atjaunināt Signal</string>
+    <string name="preferences_account_update_signal">Atjaunināt Cipher</string>
     <!-- Option in settings shown when user is no longer registered or expired client that will WIPE ALL THEIR DATA -->
     <string name="preferences_account_delete_all_data">Dzēst visus datus</string>
     <!-- Title for confirmation dialog confirming user wants to delete all their data -->
@@ -40,16 +40,16 @@
     <!-- AccountSettingsFragment -->
     <string name="AccountSettingsFragment__account">Konts</string>
     <string name="AccountSettingsFragment__youll_be_asked_less_frequently">Laika gaitā jums tiks jautāts retāk</string>
-    <string name="AccountSettingsFragment__require_your_signal_pin">Pieprasīt savu Signal PIN, lai vēlreiz reģistrētu savu tālruņa numuru lietotnē Signal</string>
+    <string name="AccountSettingsFragment__require_your_signal_pin">Pieprasīt savu Cipher PIN, lai vēlreiz reģistrētu savu tālruņa numuru lietotnē Cipher</string>
     <string name="AccountSettingsFragment__change_phone_number">Mainīt tālruņa numuru</string>
     <!-- Account setting that allows user to request and export their signal account data -->
     <string name="AccountSettingsFragment__request_account_data">Jūsu konta dati</string>
     <!-- Section header for the Signal Login section of account settings -->
-    <string name="AccountSettingsFragment__signal_login">Signal Login</string>
+    <string name="AccountSettingsFragment__signal_login">Cipher Login</string>
     <!-- Title of the card that opens the user\'s Signal Login account and recovery keys -->
     <string name="AccountSettingsFragment__account_and_recovery">Konts un atjaunošana</string>
     <!-- Description of what a Signal Login is, shown below the Signal Login card -->
-    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Signal Login ļauj jums atgūt un atjaunot savu kontu. Glabājiet šīs atslēgas drošā vietā, izmantojot uzticamu paroļu pārvaldnieku.</string>
+    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Cipher Login ļauj jums atgūt un atjaunot savu kontu. Glabājiet šīs atslēgas drošā vietā, izmantojot uzticamu paroļu pārvaldnieku.</string>
     <!-- Section header for the two-factor authentication section of account settings -->
     <string name="AccountSettingsFragment__two_factor_authentication">Divpakāpju autentifikācija</string>
     <!-- Row that opens the menu of second factors the user can add -->
@@ -109,9 +109,9 @@
     <!-- Title of the sheet explaining that the device screen lock is needed before a two-factor authentication method can be removed -->
     <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">Lai noņemtu šo metodi, apstipriniet savu identitāti</string>
     <!-- Title of the device screen lock prompt shown before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Atbloķējiet, lai skatītu Signal Login</string>
+    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Atbloķējiet, lai skatītu Cipher Login</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Lai skatītu Signal Login, apstipriniet savu identitāti</string>
+    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Lai skatītu Cipher Login, apstipriniet savu identitāti</string>
     <!-- Title of the device screen lock prompt shown before the delete account flow can be opened -->
     <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Atbloķējiet, lai apstiprinātu identitāti</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the delete account flow can be opened -->
@@ -131,7 +131,7 @@
     <!-- Toast shown when an authenticator app couldn\'t be removed -->
     <string name="AccountSettingsFragment__couldnt_remove_authenticator_app">Neizdevās noņemt autentifikācijas lietotnes. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
     <!-- Description of two-factor authentication, shown below the two-factor authentication list -->
-    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Izmantojiet otru autentifikācijas veidu, lai aizsargātu savu kontu, kad izmantojat Signal Login jaunā ierīcē.</string>
+    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Izmantojiet otru autentifikācijas veidu, lai aizsargātu savu kontu, kad izmantojat Cipher Login jaunā ierīcē.</string>
     <!-- Clickable text that takes the user to a support article -->
     <string name="AccountSettingsFragment__learn_more">Uzzināt vairāk</string>
 
@@ -140,7 +140,7 @@
     <!-- Part of requesting account data flow, this is the section title for requesting that account data -->
     <string name="ExportAccountDataFragment__your_account_data">Jūsu konta dati</string>
     <!-- Explanation of account data the user can request. %1$s is replaced with Learn more with a link -->
-    <string name="ExportAccountDataFragment__export_explanation">Eksportējiet pārskatu par saviem Signal konta datiem. Šajā pārskatā nav iekļautas ziņas un multivides faili. %1$s</string>
+    <string name="ExportAccountDataFragment__export_explanation">Eksportējiet pārskatu par saviem Cipher konta datiem. Šajā pārskatā nav iekļautas ziņas un multivides faili. %1$s</string>
     <!-- Learn more link to more information about requesting account data -->
     <string name="ExportAccountDataFragment__learn_more">Lasīt vairāk</string>
     <!-- Button action to export the report data to another app (e.g. email) -->
@@ -168,14 +168,14 @@
     <!-- Title for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_confirmation">Vai eksportēt datus?</string>
     <!-- Message for export confirmation dialog -->
-    <string name="ExportAccountDataFragment__export_report_confirmation_message">Kopīgojiet savus Signal konta datus tikai ar personām vai lietotnēm, kurām uzticaties.</string>
+    <string name="ExportAccountDataFragment__export_report_confirmation_message">Kopīgojiet savus Cipher konta datus tikai ar personām vai lietotnēm, kurām uzticaties.</string>
     <!-- Action to export in for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_action">Eksportēt</string>
 
     <!-- Shown in a dialog with a spinner while the report is downloading -->
     <string name="ExportAccountDataFragment__download_progress">Notiek pārskata izveidošana…</string>
     <!-- Explanation that the report is only generated on export and is not saved on the device -->
-    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Pārskats tiek izveidots tikai eksportēšanas laikā, un Signal to nesaglabā jūsu ierīcē.</string>
+    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Pārskats tiek izveidots tikai eksportēšanas laikā, un Cipher to nesaglabā jūsu ierīcē.</string>
 
     <!-- TotpSetupScreen -->
     <!-- Title of the screen that walks the user through setting up an authenticator app -->
@@ -191,7 +191,7 @@
     <!-- Header of the second step of authenticator app setup -->
     <string name="TotpSetupScreen__step_2">2. solis</string>
     <!-- Body of the second step of authenticator app setup -->
-    <string name="TotpSetupScreen__open_your_authenticator_app">Lai pievienotu savu Signal kontu, atveriet autentifikācijas lietotni, pieskaroties pogai zemāk.</string>
+    <string name="TotpSetupScreen__open_your_authenticator_app">Lai pievienotu savu Cipher kontu, atveriet autentifikācijas lietotni, pieskaroties pogai zemāk.</string>
     <!-- Button that opens the user\'s authenticator app -->
     <string name="TotpSetupScreen__open">Atvērt</string>
     <!-- Text above the setup key explaining that it can be entered by hand instead -->
@@ -205,7 +205,7 @@
     <!-- Dialog message shown when the account already has as many authenticator apps as it\'s allowed -->
     <string name="TotpSetupScreen__you_cant_add_more_than_d">Jūs nevarat pievienot vairāk kā %1$d autentifikācijas lietotnes. Vispirms pamēģiniet kādu noņemt.</string>
     <!-- Dialog message shown when we couldn\'t reach the service to start setting up an authenticator app -->
-    <string name="TotpSetupScreen__couldnt_reach_signal">Neizdevās izveidot savienojumu ar Signal. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
+    <string name="TotpSetupScreen__couldnt_reach_signal">Neizdevās izveidot savienojumu ar Cipher. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
     <!-- Header of the third step of authenticator app setup -->
     <string name="TotpSetupScreen__step_3">3. solis</string>
     <!-- Body of the third step of authenticator app setup -->
@@ -243,7 +243,7 @@
     <!-- Error shown under the code field when the code the user entered was rejected -->
     <string name="TotpCodeEntryScreen__incorrect_code">Nepareizs kods. Ievadiet autentifikācijas lietotnē redzamo kodu.</string>
     <!-- Error shown under the code field when we couldn\'t reach the service to check the code -->
-    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Neizdevās izveidot savienojumu ar Signal. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
+    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Neizdevās izveidot savienojumu ar Cipher. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
 
     <!-- Default name given to an authenticator app the moment it\'s set up, before the user chooses their own name for it -->
     <string name="TotpRepository__authenticator">Autentifikācijas lietotne</string>
@@ -294,7 +294,7 @@
     <string name="DeleteAccountFragment__no_number">Nav norādīts numurs</string>
     <string name="DeleteAccountFragment__the_phone_number">Ievadītais tālruņa numurs neatbilst jūsu kontā norādītajam.</string>
     <string name="DeleteAccountFragment__are_you_sure">Vai tiešām vēlaties dzēst savu kontu?</string>
-    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Veicot šo darbību, jūsu Signal konts tiks dzēsts un lietotne tiks atiestatīta. Pēc šī procesa pabeigšanas lietotne tiks aizvērta.</string>
+    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Veicot šo darbību, jūsu Cipher konts tiks dzēsts un lietotne tiks atiestatīta. Pēc šī procesa pabeigšanas lietotne tiks aizvērta.</string>
     <string name="DeleteAccountFragment__failed_to_delete_local_data">Neizdevās izdzēst lokālos datus. Tos var manuāli dzēst sistēmas lietojumprogrammas iestatījumos.</string>
     <string name="DeleteAccountFragment__launch_app_settings">Atvērt lietotnes iestatījumus</string>
     <!-- Title of progress dialog shown when a user deletes their account and the process is leaving all groups -->
@@ -322,7 +322,7 @@
     <!-- Bullet point on the delete account screen warning the user that the deletion is permanent -->
     <string name="DeleteAccountScreen__this_action_can_not_be_undone">Šo darbību nevar atsaukt</string>
     <!-- Message of the deletion confirmation dialog, shown when the account has a username. Placeholder is the username. -->
-    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Veicot šo darbību, jūsu Signal konts ar lietotājvārdu \"%1$s\" tiks dzēsts un lietotne tiks atiestatīta. Pēc šī procesa pabeigšanas lietotne tiks aizvērta.</string>
+    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Veicot šo darbību, jūsu Cipher konts ar lietotājvārdu \"%1$s\" tiks dzēsts un lietotne tiks atiestatīta. Pēc šī procesa pabeigšanas lietotne tiks aizvērta.</string>
     <!-- Label of the checkbox the user has to tick in the confirmation dialog before they can delete their account -->
     <string name="DeleteAccountScreen__yes_delete_my_account">Jā, dzēst manu kontu</string>
 
@@ -446,7 +446,7 @@
     <!-- Dialog message body explaining that we have to restart the app in order to apply the user\'s new language setting.  -->
     <string name="preferences_language_change_confirmation_message">Lietotne tiks restartēta, lai piemērotu jauno valodas iestatījumu.</string>
     <!-- Dialog message body shown when selecting a language that hasn\'t been downloaded yet, notifying the user that a download will happen and then restart. -->
-    <string name="preferences_language_change_download_confirmation_message">Signal will download the language pack and then restart the app to apply the new language setting.</string>
+    <string name="preferences_language_change_download_confirmation_message">Cipher will download the language pack and then restart the app to apply the new language setting.</string>
     <!-- Dialog message shown while a language pack is being downloaded after the user picks a language. -->
     <string name="preferences_language_change_downloading_message">Downloading language pack…</string>
     <!-- Dialog message shown when downloading a language pack fails for a reason that trying again may fix. %1$d is Google Play\'s numeric error code, for example -6, shown so the user can report it. -->
@@ -479,15 +479,15 @@
     <!-- Section title above two radio buttons for enabling and disabling whether users can find me by my phone number  -->
     <string name="PhoneNumberPrivacySettingsFragment_who_can_find_me_by_number_heading">Kas var mani atrast pēc numura</string>
     <!-- Subtext below radio buttons when who can find me by number is set to everyone -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Ikviens, kuram ir jūsu tālruņa numurs, redzēs, ka izmantojat Signal, un varēs uzsākt ar jums sarunas.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Ikviens, kuram ir jūsu tālruņa numurs, redzēs, ka izmantojat Cipher, un varēs uzsākt ar jums sarunas.</string>
     <!-- Subtext below radio buttons when who can find me by number is set to nobody -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Neviens neredzēs, ka izmantojat Signal, izņemot tos, kuriem nosūtīsiet ziņu vai ar kuriem jau esat sarunājušies iepriekš.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Neviens neredzēs, ka izmantojat Cipher, izņemot tos, kuriem nosūtīsiet ziņu vai ar kuriem jau esat sarunājušies iepriekš.</string>
     <!-- Snackbar text when pressing invalid radio item -->
     <string name="PhoneNumberPrivacySettingsFragment__to_change_this_setting">"Lai mainītu šo iestatījumu, sadaļā \"Kas var redzēt manu numuru\" atzīmējiet \"Neviens\"."</string>
     <!-- Dialog title shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
     <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_title">Vai tiešām turpināt?</string>
     <!-- Dialog warning message shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
-    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Funkcijai \"Kas var mani atrast pēc numura\" iestatot \"Neviens\", cilvēkiem būs grūtāk jūs atrast Signal platformā.</string>
+    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Funkcijai \"Kas var mani atrast pēc numura\" iestatot \"Neviens\", cilvēkiem būs grūtāk jūs atrast Cipher platformā.</string>
     <!-- Dialog button text for canceling change action -->
     <string name="PhoneNumberPrivacySettingsFragment__cancel">Atcelt</string>
     <string name="PhoneNumberPrivacy_everyone">Ikviens</string>
@@ -537,7 +537,7 @@
     <!-- Text shown with toggle that when switched on will enable screen lock -->
     <string name="ScreenLockSettingsFragment__use_screen_lock">Izmantot ekrāna bloķēšanu</string>
     <!-- Description of what screen locking will do and how notification content will not be shown when screen is locked -->
-    <string name="ScreenLockSettingsFragment__your_android_device">Kad aizvērsiet lietotni vai pārslēgsieties uz citu lietotni, lai atbloķētu Signal, būs jāizmanto Android ierīces bloķēšanas iestatījumi. Ja lietotne ir bloķēta, paziņojumu priekšskatījumos netiks rādīts ziņu saturs.</string>
+    <string name="ScreenLockSettingsFragment__your_android_device">Kad aizvērsiet lietotni vai pārslēgsieties uz citu lietotni, lai atbloķētu Cipher, būs jāizmanto Android ierīces bloķēšanas iestatījumi. Ja lietotne ir bloķēta, paziņojumu priekšskatījumos netiks rādīts ziņu saturs.</string>
     <!-- Title text explaining when users should start the screen lock -->
     <string name="ScreenLockSettingsFragment__start_screen_lock">Bloķēt ekrānu</string>
     <!-- Option text explaining that screen lock should start after 1 minute of inactivity -->
@@ -549,9 +549,9 @@
     <!-- Option text explaining that screen lock should start at a custom time set by the user -->
     <string name="ScreenLockSettingsFragment__custom_time">Pielāgots laiks</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn on screen lock -->
-    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Izmantojiet Signal ekrāna bloķēšanu</string>
+    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Izmantojiet Cipher ekrāna bloķēšanu</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn off screen lock -->
-    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Izslēdziet Signal ekrāna bloķēšanu</string>
+    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Izslēdziet Cipher ekrāna bloķēšanu</string>
 
     <!-- HelpSettingsFragment -->
     <string name="preferences__help">Palīdzība</string>
@@ -564,16 +564,16 @@
     <!--    Header for the screen that displays the licenses of the open-source software dependencies of the Signal app-->
     <string name="HelpSettingsFragment__licenses">Licences</string>
     <string name="HelpSettingsFragment__terms_amp_privacy_policy">Noteikumi &amp; privātuma politika</string>
-    <string name="HelpFragment__copyright_signal_messenger">Autortiesības Signal Messenger</string>
+    <string name="HelpFragment__copyright_signal_messenger">Copyright © Flash Team</string>
     <string name="HelpFragment__licenced_under_the_agplv3">Licencēta saskaņā ar GPLv3 AGPLv3</string>
     <!-- Non-English translations should use "Signal is a nonprofit." instead, dropping the 501c3 reference. -->
-    <string name="HelpSettingsFragment__signal_is_a_501c3">Signal ir bezpeļņas organizācija</string>
+    <string name="HelpSettingsFragment__signal_is_a_501c3">Cipher by Flash Team</string>
 
     <!-- AppIconTutorialScreen -->
     <!-- Visible warning label for the limitations of changing the app icon. -->
     <string name="preferences__app_icon_warning">Lietotņu ikonas un nosaukumi ir redzami sākuma ekrānā un lietotņu panelī.</string>
     <!-- Visible warning label explaining that changing the app icon and name does not affect notifications. -->
-    <string name="preferences__app_icon_notification_warning">Paziņojumos vienmēr tiks rādīta Signal noklusējuma ikona un nosaukums.</string>
+    <string name="preferences__app_icon_notification_warning">Paziņojumos vienmēr tiks rādīta Cipher noklusējuma ikona un nosaukums.</string>
     <!--Text description of a graphic illustrating the limitations of the app icon change. -->
     <string name="preferences__graphic_illustrating_where_the_replacement_app_icon_will_be_visible">Grafika, kas demonstrē, kur būs redzama nomainītā lietotnes ikona.</string>
 
@@ -593,9 +593,9 @@
     <!-- Title for the confirmation dialog of changing the app icon. -->
     <string name="preferences__app_icon_dialog_title">Mainīt lietotnes ikonu un nosaukumu uz \"%1$s\"</string>
     <!-- Description for the confirmation dialog of changing the app icon. -->
-    <string name="preferences__app_icon_dialog_description">Lai mainītu lietotnes ikonu un nosaukumu, Signal būs jāaizver. Paziņojumos vienmēr tiks rādīta Signal noklusējuma ikona un nosaukums.</string>
+    <string name="preferences__app_icon_dialog_description">Lai mainītu lietotnes ikonu un nosaukumu, Cipher būs jāaizver. Paziņojumos vienmēr tiks rādīta Cipher noklusējuma ikona un nosaukums.</string>
     <!-- Visible warning label for the limitations of changing the app icon with learn more call to action. -->
-    <string name="preferences__app_icon_warning_learn_more">Atlasiet lietotnes ikonu un nosaukumu, kas būs redzams tālruņa sākuma ekrānā un lietotņu panelī. Paziņojumos vienmēr tiks rādīta Signal noklusējuma ikona un nosaukums. Lasīt vairāk</string>
+    <string name="preferences__app_icon_warning_learn_more">Atlasiet lietotnes ikonu un nosaukumu, kas būs redzams tālruņa sākuma ekrānā un lietotņu panelī. Paziņojumos vienmēr tiks rādīta Cipher noklusējuma ikona un nosaukums. Lasīt vairāk</string>
     <!--Call to action to get more information about the limitations of the change app icon functionality. -->
     <string name="preferences__app_icon_learn_more">Lasīt vairāk</string>
 
@@ -625,7 +625,7 @@
     <string name="ApplicationPreferenceActivity_you_havent_set_a_passphrase_yet">Jūs vēl neesat iestatījuši paroles frāzi!</string>
     <string name="ApplicationPreferencesActivity_disable">Atspējot</string>
     <string name="ApplicationPreferencesActivity_disable_passphrase">Atspējot paroles frāzi?</string>
-    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Šī opcija pastāvīgi atbloķēs Signal un jaunu ziņojumu paziņojumus.</string>
+    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Šī opcija pastāvīgi atbloķēs Cipher un jaunu ziņojumu paziņojumus.</string>
     <string name="PrivacySettingsFragment__app_security">Lietotnes aizsardzība</string>
     <!-- This refers to the multi-tasking overview (recent apps) from the Android operating system.-->
     <string name="PrivacySettingsFragment__block_screenshots_in_the_recents_list_and_inside_the_app">Bloķēt ekrānuzņēmumus pēdējo sarunu sarakstā un pašā lietotnē</string>
@@ -647,10 +647,10 @@
     <!-- Description for the payment lock toggle in privacy settings -->
     <string name="PrivacySettingsFragment__payment_lock_require_lock">Pieprasīt Android ekrāna atbloķēšanas figūru vai pirkstu nospiedumu, lai nosūtītu naudas līdzekļus.</string>
     <string name="PrivacySettingsFragment__set_a_default_disappearing_message_timer_for_all_new_chats_started_by_you">Iestatiet noklusējuma ziņu dzēšanas taimeri visām jaunajām jūsu sāktajām sarunām.</string>
-    <string name="PrivacySettingsFragment__signal_message_and_calls">Signal ziņas un zvani, pastāvīga zvanu pārsūtīšana un šifrēts sūtītājs</string>
+    <string name="PrivacySettingsFragment__signal_message_and_calls">Cipher ziņas un zvani, pastāvīga zvanu pārsūtīšana un šifrēts sūtītājs</string>
     <!-- Text shown when screen lock is not enabled -->
     <string name="ScreenLockSettingsFragment__off">Izslēgta</string>
-    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Automātiski slēgt Signal pēc noteikta bezdarbības intervāla</string>
+    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Automātiski slēgt Cipher pēc noteikta bezdarbības intervāla</string>
     <string name="preferences__change_passphrase">Nomainīt paroli</string>
     <string name="preferences__change_your_passphrase">Mainīt savu paroli</string>
     <!-- Legacy preference menu item to enable a passphrase screen lock that is only available to those who have previously had a passphrase -->
@@ -672,7 +672,7 @@
     <string name="preferences__this_setting_is_not_a_guarantee">Šis iestatījums nesniedz nekādas garantijas, un tastatūra to var ignorēt.</string>
     <string name="preferences__typing_indicators">Rakstīšanas indikatori</string>
     <!-- Subtext below option to launch into phone number privacy settings screen -->
-    <string name="preferences_app_protection__choose_who_can_see">Izvēlieties, kas var redzēt jūsu tālruņa numuru un kas var ar jums sazināties lietotnē Signal, izmantojot to.</string>
+    <string name="preferences_app_protection__choose_who_can_see">Izvēlieties, kas var redzēt jūsu tālruņa numuru un kas var ar jums sazināties lietotnē Cipher, izmantojot to.</string>
     <!-- Privacy settings payments section title -->
     <string name="preferences_app_protection__payments">Maksājumi</string>
     <!-- Snackbar text shown when trying to enable screen lock but the user does not have a password or biometrics enabled -->
@@ -688,7 +688,7 @@
     <!-- Dismiss button on the dialog explaining payment lock needs a device screen lock -->
     <string name="PrivacySettingsScreen__not_now">Ne tagad</string>
     <!-- Title of the authentication prompt shown when turning off payment lock -->
-    <string name="PrivacySettingsScreen__signal">Signal</string>
+    <string name="PrivacySettingsScreen__signal">Cipher</string>
     <!-- Link after the incognito keyboard disclaimer that opens a support article -->
     <string name="PrivacySettingsScreen__learn_more">Uzzināt vairāk</string>
     <!-- Section header in privacy settings above the rows for hidden and blocked contacts -->
@@ -730,7 +730,7 @@
     <!-- String displayed telling user to invite their friends to Signal -->
     <string name="AppSettingsFragment__invite_your_friends">Uzaiciniet draugus</string>
     <!-- String alerting user that something is wrong with their backups subscription -->
-    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Atjaunojiet Signal drošo rezerves kopiju abonementu</string>
+    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Atjaunojiet Cipher drošo rezerves kopiju abonementu</string>
     <!-- App settings row that opens privacy settings -->
     <string name="preferences__privacy">Privātums</string>
     <!-- Title of the top level app settings screen -->
@@ -740,7 +740,7 @@
     <!-- Warning row in app settings shown when the user\'s backups subscription was already redeemed -->
     <string name="AppSettingsScreen__couldnt_redeem_your_backups_subscription">Neizdevās izmantot jūsu rezerves kopiju abonementu</string>
     <!-- App settings row that opens donations -->
-    <string name="AppSettingsScreen__donate_to_signal">Ziedot Signal</string>
+    <string name="AppSettingsScreen__donate_to_signal">Ziedot Cipher</string>
     <!-- App settings row that opens internal-only preferences -->
     <string name="AppSettingsScreen__internal_preferences">Iekšējās preferences</string>
     <!-- App settings row that opens linked devices -->
@@ -800,7 +800,7 @@
     <!-- Error shown under the code field when the service rejected the code -->
     <string name="TwoFactorVerifyScreen__incorrect_code">Nepareizs kods. Ievadiet autentifikācijas lietotnē redzamo kodu.</string>
     <!-- Error shown when the service could not be reached -->
-    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Neizdevās izveidot savienojumu ar Signal. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
+    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Neizdevās izveidot savienojumu ar Cipher. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
     <!-- Dialog shown when verifying with a passkey failed -->
     <string name="TwoFactorVerifyScreen__something_went_wrong_with_your_passkey">Ar jūsu piekļuves atslēgu radās problēma. Lūdzu, mēģiniet vēlreiz vai izvēlieties citu metodi.</string>
 
@@ -930,9 +930,9 @@
     <!-- Explanation below the name, about and badges rows on the profile screen, saying who can see your profile -->
     <string name="CreateProfileActivity_signal_profiles_are_end_to_end_encrypted">Jūsu profilu un tā izmaiņas redzēs lietotāji, kuriem nosūtīsiet ziņas, kā arī jūsu kontakti un grupas.</string>
     <!-- The title of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_title">Atjaunināt Signal</string>
+    <string name="EditProfileFragment_deprecated_dialog_title">Atjaunināt Cipher</string>
     <!-- The body of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_body">Šī Signal versija ir novecojusi. Atjauniniet to, lai turpinātu izmantot Signal.</string>
+    <string name="EditProfileFragment_deprecated_dialog_body">Šī Cipher versija ir novecojusi. Atjauniniet to, lai turpinātu izmantot Cipher.</string>
     <!-- The button on a dialog prompting user to update to the latest version of Signal. When clicked, the user will be taken to the store to update their app. -->
     <string name="EditProfileFragment_deprecated_dialog_update_button">Aktualizēt</string>
     <!-- The title of a dialog informing the user that they cannot use this app feature when they are unregistered. -->
@@ -988,9 +988,9 @@
     <!-- Content description for the button that closes the tip about your username link -->
     <string name="EditProfileScreen__close_tip">Aizvērt</string>
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__get_badges">Iegūstiet nozīmītessavam profilam, atbalstot Signal.</string>
+    <string name="BecomeASustainerFragment__get_badges">Iegūstiet nozīmītessavam profilam, atbalstot Cipher.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Signal irr bezpeļņas organizācija bez reklāmdevējiem vai investoriem, kuru uztur tikai cilvēki kā jūs.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher irr bezpeļņas organizācija bez reklāmdevējiem vai investoriem, kuru uztur tikai cilvēki kā jūs.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">Kļūstiet par Uzturētāju</string>
 
@@ -1048,7 +1048,7 @@
     <!-- Body of a dialog that is displayed when we successfully reset you username link. -->
     <string name="UsernameLinkSettings_reset_link_result_success">Jūsu QR kods un saite tika atiestatīti, un tika izveidots jauns QR kods un saite.</string>
     <!-- Description text for QR code and links in the username link settings -->
-    <string name="UsernameLinkSettings_qr_description">Kopīgojiet savus Signal konta datus tikai ar personām vai lietotnēm, kurām uzticaties. To kopīgojot, citi varēs redzēt jūsu lietotājvārdu un sākt ar jums sarunu.</string>
+    <string name="UsernameLinkSettings_qr_description">Kopīgojiet savus Cipher konta datus tikai ar personām vai lietotnēm, kurām uzticaties. To kopīgojot, citi varēs redzēt jūsu lietotājvārdu un sākt ar jums sarunu.</string>
     <!-- Button label for a button that will reset your username and give you a new link -->
     <string name="UsernameLinkSettings_reset_button_label">Atstatīt</string>
     <!-- Button label for the link button in the username link settings -->
@@ -1064,7 +1064,7 @@
     <!-- Dialog title shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
     <string name="UsernameLinkSettings_qr_code_not_found">QR kods netika atrasts.</string>
     <!-- Dialog message shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
-    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Mēģiniet skenēt citu attēlu, kas satur Signal QR kodu.</string>
+    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Mēģiniet skenēt citu attēlu, kas satur Cipher QR kodu.</string>
     <!-- Body of a dialog that is displayed when the username we looked up could not be found. -->
     <string name="UsernameLinkSettings_qr_result_not_found">Nevarēja atrast lietotāju ar lietotājvārdu %1$s.</string>
     <!-- Description text shown underneath the username QR code scanner -->
@@ -1072,19 +1072,19 @@
     <!-- Shown when the QR code you scanned leads to a username link that no one has -->
     <string name="UsernameLinkSettingsScreen__qr_result_not_found_no_username">Nevarēja atrast šo lietotāju.</string>
     <!-- Shown in place of the camera on the scan tab when the camera permission hasn\'t been granted -->
-    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Lai skenētu QR kodu, atļaujiet Signal piekļuvi kamerai.</string>
+    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Lai skenētu QR kodu, atļaujiet Cipher piekļuvi kamerai.</string>
     <!-- Button on the scan tab that asks for the camera permission -->
     <string name="UsernameLinkSettingsScreen__allow_access">Atļaut piekļuvi</string>
     <!-- Shown when the camera permission was denied, or permanently denied, and a QR code can\'t be scanned -->
-    <string name="UsernameLinkSettingsScreen__camera_needed">Lai varētu skenēt QR kodus, Signal ir nepieciešama piekļuve kamerai</string>
+    <string name="UsernameLinkSettingsScreen__camera_needed">Lai varētu skenēt QR kodus, Cipher ir nepieciešama piekļuve kamerai</string>
 
     <!-- ManageStorageSettingsScreen -->
     <string name="preferences__storage">Krātuve</string>
     <string name="preferences_storage__storage_usage">Krātuves lietojums</string>
     <!-- Setting section title header for storage optimization -->
-    <string name="ManageStorageSettingsFragment__on_device_storage">Signal krātuve</string>
+    <string name="ManageStorageSettingsFragment__on_device_storage">Cipher krātuve</string>
     <!-- Setting row title for storage optimization -->
-    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimizēt Signal krātuvi</string>
+    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimizēt Cipher krātuvi</string>
     <!-- Setting row explanation for storage optimization -->
     <string name="ManageStorageSettingsFragment__unused_media_will_be_offloaded">Neizmantotās multivides lejupielāde tiks atcelta, taču to jebkurā brīdī var lejupielādēt no rezerves kopijas.</string>
     <!-- Settings section title header show above manage settings options for automatic chat history management (deleting) -->
@@ -1106,11 +1106,11 @@
     <string name="preferences_storage__all_message_history_will_be_permanently_removed_this_action_cannot_be_undone_linked_device">No visām ierīcēm tiks neatgriezeniski dzēsta visa ziņu vēsture. Šo darbību nevar atsaukt.</string>
     <string name="preferences_storage__delete_all_now">Izdzēst visas tagad</string>
     <!-- Dialog message for paid tier pending dialog -->
-    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Krātuves optimizāciju var izmantot tikai Signal rezerves kopiju maksas plāna īpašnieki. Jūsu rezerves kopiju abonements joprojām tiek apstrādāts un vēl nav aktīvs. Lūdzu, vēlāk mēģiniet vēlreiz.</string>
+    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Krātuves optimizāciju var izmantot tikai Cipher rezerves kopiju maksas plāna īpašnieki. Jūsu rezerves kopiju abonements joprojām tiek apstrādāts un vēl nav aktīvs. Lūdzu, vēlāk mēģiniet vēlreiz.</string>
     <!-- Title of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
     <string name="ManageStorageSettingsFragment__media_will_be_removed_from_your_on_device_backup">Multivide tiks dzēsta no jūsu ierīces rezerves kopijas</string>
     <!-- Body of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
-    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Ieslēdzot funkciju \"Optimizēt Signal krātuvi\", vecā multivide no jūsu ierīces tiks pārlikta. Varat to lejupielādēt vēlreiz jebkurā laikā. Tāpat tiks dzēsta arī vecā multivide no jūsu ierīces rezerves kopijas.</string>
+    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Ieslēdzot funkciju \"Optimizēt Cipher krātuvi\", vecā multivide no jūsu ierīces tiks pārlikta. Varat to lejupielādēt vēlreiz jebkurā laikā. Tāpat tiks dzēsta arī vecā multivide no jūsu ierīces rezerves kopijas.</string>
     <!-- Dialog action to confirm turning on "Optimize Signal storage" -->
     <string name="ManageStorageSettingsFragment__turn_on">Ieslēgt</string>
 
@@ -1140,15 +1140,15 @@
     <!-- Displayed in a toast when we fail to open the ringtone picker -->
     <string name="NotificationSettingsFragment__failed_to_open_picker">Neizdevās atvērt atlasītāju.</string>
     <!-- Banner title when notification permission is disabled -->
-    <string name="NotificationSettingsFragment__to_enable_notifications">Lai iespējotu paziņojumus, Signal ir nepieciešama atļauja tos rādīt.</string>
+    <string name="NotificationSettingsFragment__to_enable_notifications">Lai iespējotu paziņojumus, Cipher ir nepieciešama atļauja tos rādīt.</string>
     <!-- Banner action when notification permission is disabled -->
     <string name="NotificationSettingsFragment__turn_on">Ieslēgt</string>
     <string name="NotificationsSettingsFragment__calls">Zvani</string>
-    <string name="NotificationsSettingsFragment__contact_joins_signal">Kontaktpersona pievienojas Signal</string>
+    <string name="NotificationsSettingsFragment__contact_joins_signal">Kontaktpersona pievienojas Cipher</string>
     <!-- Notification preference summary text -->
     <string name="NotificationsSettingsFragment__create_a_profile_to_receive_notifications_only_from_people_and_groups_you_choose">Izveidojiet profilu, lai saņemtu paziņojumus un zvanus tikai no cilvēkiem un grupām, no kuriem to vēlaties.</string>
     <!-- Notification body to get notified when someone joins Signal -->
-    <string name="NotificationsSettingsFragment__notify_contact">Rādīt paziņojumu, kad kāda tālrunī saglabāta kontaktpersona pievienojas Signal</string>
+    <string name="NotificationsSettingsFragment__notify_contact">Rādīt paziņojumu, kad kāda tālrunī saglabāta kontaktpersona pievienojas Cipher</string>
     <!-- Option to reset their notification settings -->
     <string name="NotificationsSettingsFragment__reset">Atiestatīt paziņojumu iestatījumus</string>
     <!-- Dialog to reset their notification settings -->
@@ -1234,18 +1234,18 @@
     <!-- AdvancedPrivacySettingsScreen -->
     <string name="preferences__advanced">Papildu</string>
     <string name="preferences_advanced__always_relay_calls">Vienmēr pārslēgt zvanus</string>
-    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Pārraidiet visus zvanus caur Signal serveri, lai izvairītos no IP adreses atklāšanas kontaktpersonai. Aktivizēšana samazinās zvanu kvalitāti.</string>
+    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Pārraidiet visus zvanus caur Cipher serveri, lai izvairītos no IP adreses atklāšanas kontaktpersonai. Aktivizēšana samazinās zvanu kvalitāti.</string>
     <!-- Heading for the \'censorship circumvention\' section of privacy preferences -->
     <string name="preferences_communication__category_censorship_circumvention">Cenzūras apiešana</string>
     <!-- Title of the \'censorship circumvention\' toggle switch -->
     <string name="preferences_communication__censorship_circumvention">Cenzūras apiešana</string>
-    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Ja šī funkcija ir iespējota, Signal mēģinās apiet cenzūru. Neieslēdziet šo funkciju, ja atrodaties vietā, kur Signal tiek cenzēta.</string>
+    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Ja šī funkcija ir iespējota, Cipher mēģinās apiet cenzūru. Neieslēdziet šo funkciju, ja atrodaties vietā, kur Cipher tiek cenzēta.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that we automatically enabled it because we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_has_been_activated_based_on_your_accounts_phone_number">Cenzūras apiešana ir aktivizēta, pamatojoties uz jūsu konta tālruņa numuru.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you disabled it even though we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_you_have_manually_disabled">Jūs manuāli atspējojāt cenzūras apiešanu.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re already connected to the Signal service -->
-    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Cenzūras apiešana nav nepieciešama; jūs jau izveidojāt savienojumu ar Signal pakalpojumu.</string>
+    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Cenzūras apiešana nav nepieciešama; jūs jau izveidojāt savienojumu ar Cipher pakalpojumu.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re not connected to the internet -->
     <string name="preferences_communication__censorship_circumvention_can_only_be_activated_when_connected_to_the_internet">Cenzūras apiešanu var aktivizēt tikai tad, kad ir izveidots savienojums ar internetu.</string>
     <string name="preferences_communication__category_sealed_sender">Aizzīmogots sūtītājs</string>
@@ -1256,7 +1256,7 @@
     <!-- Preference title for automatic key verification -->
     <string name="preferences_automatic_key_verification">Automātiskā atslēgas verifikācija</string>
     <!-- Preference summary for automatic key verification -->
-    <string name="preferences_automatic_key_verification_body">Pēc tās iespējošanas Signal mēģinās automātiski verificēt 1:1 sarunu šifrēšanu.</string>
+    <string name="preferences_automatic_key_verification_body">Pēc tās iespējošanas Cipher mēģinās automātiski verificēt 1:1 sarunu šifrēšanu.</string>
 
     <!-- ExpireTimerSettingsScreen -->
     <!-- Title of the screen for choosing a disappearing messages timer -->
@@ -1286,9 +1286,9 @@
     <!-- Title of toolbar for the advanced pin settings screen -->
     <string name="preferences__advanced_pin_settings_title">Advancētie PIN iestatījumi</string>
     <string name="preferences__enable_pin">Iespējot PIN</string>
-    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN kodos ir informācija, kas lietotnē Signal ir šifrēta, lai šai informācijai varētu piekļūt tikai jūs. Veicot atkārtotu instalēšanu, jūsu profils, iestatījumi un kontaktpersonas tiks atjaunotas. Lai atvērtu lietotni, PIN kods nebūs nepieciešams.</string>
+    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN kodos ir informācija, kas lietotnē Cipher ir šifrēta, lai šai informācijai varētu piekļūt tikai jūs. Veicot atkārtotu instalēšanu, jūsu profils, iestatījumi un kontaktpersonas tiks atjaunotas. Lai atvērtu lietotni, PIN kods nebūs nepieciešams.</string>
     <string name="preferences__disable_pin">Atspējot PIN</string>
-    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Ja atspējosiet PIN, jūs zaudēsiet visus datus, atkārtoti reģistrējoties lietotnē Signal, ja vien manuāli tos nedublēsiet un neatjaunosiet. Reģistrācijas bloķēšanu nevar ieslēgt, kamēr PIN ir atspējots.</string>
+    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Ja atspējosiet PIN, jūs zaudēsiet visus datus, atkārtoti reģistrējoties lietotnē Cipher, ja vien manuāli tos nedublēsiet un neatjaunosiet. Reģistrācijas bloķēšanu nevar ieslēgt, kamēr PIN ir atspējots.</string>
     <string name="ApplicationPreferencesActivity_pins_are_required_for_registration_lock">PIN kodi ir nepieciešami reģistrācijas bloķēšanai. Lai atspējotu PIN, vispirms atspējojiet reģistrācijas bloķēšanu.</string>
     <string name="ApplicationPreferencesActivity_record_payments_recovery_phrase">Ierakstīt maksājumu atkopšanas frāzi</string>
     <string name="ApplicationPreferencesActivity_before_you_can_disable_your_pin">Pirms PIN atspējošanas ir jāieraksta maksājumu atkopšanas frāze, lai nodrošinātu iespēju atgūt savu maksājumu kontu.</string>

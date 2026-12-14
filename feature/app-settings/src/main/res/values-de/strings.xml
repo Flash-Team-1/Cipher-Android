@@ -3,7 +3,7 @@
     <!-- RegistrationLockV2Dialog -->
     <string name="RegistrationLockV2Dialog_turn_on_registration_lock">Registrierungssperre einschalten?</string>
     <string name="RegistrationLockV2Dialog_turn_off_registration_lock">Registrierungssperre ausschalten?</string>
-    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Falls du beim erneuten Registrieren von Signal deine Signal-PIN nicht mehr weißt, wird dein Konto für 7 Tage gesperrt.</string>
+    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Falls du beim erneuten Registrieren von Cipher deine Cipher-PIN nicht mehr weißt, wird dein Konto für 7 Tage gesperrt.</string>
     <string name="RegistrationLockV2Dialog_turn_on">Einschalten</string>
     <string name="RegistrationLockV2Dialog_turn_off">Ausschalten</string>
     <string name="preferences__advanced_pin_settings">Erweiterte PIN-Einstellungen</string>
@@ -12,20 +12,20 @@
     <string name="RegistrationLockFragment__switch_keyboard">Tastatur umschalten</string>
     <string name="preferences_chats__transfer_account">Konto übertragen</string>
     <string name="preferences_chats__transfer_account_to_a_new_android_device">Konto auf ein neues Android-Gerät übertragen</string>
-    <string name="preferences_app_protection__signal_pin">Signal-PIN</string>
+    <string name="preferences_app_protection__signal_pin">Cipher-PIN</string>
     <string name="preferences_app_protection__create_a_pin">Erstelle eine PIN</string>
     <string name="preferences_app_protection__change_your_pin">PIN ändern</string>
     <string name="preferences_app_protection__pin_reminders">PIN-Erinnerungen</string>
     <string name="preferences_app_protection__turn_off">Ausschalten</string>
     <string name="preferences_app_protection__confirm_pin">PIN bestätigen</string>
-    <string name="preferences_app_protection__confirm_your_signal_pin">Bestätige deine Signal-PIN</string>
-    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Sorge dafür, dass du dir deine PIN einprägst oder sicher verwahrst, da sie nicht wiederhergestellt werden kann. Falls du deine PIN vergisst, könntest du bei erneutem Registrieren deines Signal-Kontos deine Daten verlieren.</string>
+    <string name="preferences_app_protection__confirm_your_signal_pin">Bestätige deine Cipher-PIN</string>
+    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Sorge dafür, dass du dir deine PIN einprägst oder sicher verwahrst, da sie nicht wiederhergestellt werden kann. Falls du deine PIN vergisst, könntest du bei erneutem Registrieren deines Cipher-Kontos deine Daten verlieren.</string>
     <string name="preferences_app_protection__incorrect_pin_try_again">Falsche PIN. Bitte versuche es erneut.</string>
     <string name="preferences_app_protection__registration_lock">Registrierungssperre</string>
     <!-- Option in settings that will take use to re-register if they are no longer registered -->
     <string name="preferences_account_reregister">Konto neu registrieren</string>
     <!-- Option in settings that will take user to our website or playstore to update their expired build -->
-    <string name="preferences_account_update_signal">Signal aktualisieren</string>
+    <string name="preferences_account_update_signal">Cipher aktualisieren</string>
     <!-- Option in settings shown when user is no longer registered or expired client that will WIPE ALL THEIR DATA -->
     <string name="preferences_account_delete_all_data">Alle Daten löschen</string>
     <!-- Title for confirmation dialog confirming user wants to delete all their data -->
@@ -40,16 +40,16 @@
     <!-- AccountSettingsFragment -->
     <string name="AccountSettingsFragment__account">Konto</string>
     <string name="AccountSettingsFragment__youll_be_asked_less_frequently">PIN-Erinnerungen werden seltener angezeigt, wenn du die PIN regelmäßig korrekt eingibst.</string>
-    <string name="AccountSettingsFragment__require_your_signal_pin">Erfordert Signal-PIN Eingabe, sobald du deine Telefonnummer erneut bei Signal registrierst.</string>
+    <string name="AccountSettingsFragment__require_your_signal_pin">Erfordert Cipher-PIN Eingabe, sobald du deine Telefonnummer erneut bei Cipher registrierst.</string>
     <string name="AccountSettingsFragment__change_phone_number">Telefonnummer ändern</string>
     <!-- Account setting that allows user to request and export their signal account data -->
     <string name="AccountSettingsFragment__request_account_data">Deine Kontodaten</string>
     <!-- Section header for the Signal Login section of account settings -->
-    <string name="AccountSettingsFragment__signal_login">Signal Login</string>
+    <string name="AccountSettingsFragment__signal_login">Cipher Login</string>
     <!-- Title of the card that opens the user\'s Signal Login account and recovery keys -->
     <string name="AccountSettingsFragment__account_and_recovery">Konto und Wiederherstellung</string>
     <!-- Description of what a Signal Login is, shown below the Signal Login card -->
-    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Dein Signal Login dient dazu, dein Konto wiederherzustellen. Bewahre diese Schlüssel sicher in einem Passwort-Manager auf, dem du vertraust.</string>
+    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Dein Cipher Login dient dazu, dein Konto wiederherzustellen. Bewahre diese Schlüssel sicher in einem Passwort-Manager auf, dem du vertraust.</string>
     <!-- Section header for the two-factor authentication section of account settings -->
     <string name="AccountSettingsFragment__two_factor_authentication">Zwei-Faktor-Authentifizierung</string>
     <!-- Row that opens the menu of second factors the user can add -->
@@ -109,9 +109,9 @@
     <!-- Title of the sheet explaining that the device screen lock is needed before a two-factor authentication method can be removed -->
     <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">Bestätige, dass du es bist, um diese Methode zu entfernen</string>
     <!-- Title of the device screen lock prompt shown before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Entsperren, um Signal Login anzuzeigen</string>
+    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Entsperren, um Cipher Login anzuzeigen</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Bestätige, dass du es bist, um dein Signal Login anzuzeigen</string>
+    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Bestätige, dass du es bist, um dein Cipher Login anzuzeigen</string>
     <!-- Title of the device screen lock prompt shown before the delete account flow can be opened -->
     <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Entsperre das Gerät, um zu bestätigen, dass du es bist</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the delete account flow can be opened -->
@@ -131,7 +131,7 @@
     <!-- Toast shown when an authenticator app couldn\'t be removed -->
     <string name="AccountSettingsFragment__couldnt_remove_authenticator_app">Authentifizierungs-App konnte nicht entfernt werden. Überprüfe deine Internetverbindung und versuche es erneut.</string>
     <!-- Description of two-factor authentication, shown below the two-factor authentication list -->
-    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Nutze eine zweite Authentifizierungsmethode, um dein Konto zu schützen, wenn du Signal Login auf einem neuen Gerät verwendest.</string>
+    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Nutze eine zweite Authentifizierungsmethode, um dein Konto zu schützen, wenn du Cipher Login auf einem neuen Gerät verwendest.</string>
     <!-- Clickable text that takes the user to a support article -->
     <string name="AccountSettingsFragment__learn_more">Mehr erfahren</string>
 
@@ -140,7 +140,7 @@
     <!-- Part of requesting account data flow, this is the section title for requesting that account data -->
     <string name="ExportAccountDataFragment__your_account_data">Deine Kontodaten</string>
     <!-- Explanation of account data the user can request. %1$s is replaced with Learn more with a link -->
-    <string name="ExportAccountDataFragment__export_explanation">Exportiere einen Bericht deiner Signal-Kontodaten. Dieser Bericht beinhaltet keine Nachrichten oder Medien. %1$s</string>
+    <string name="ExportAccountDataFragment__export_explanation">Exportiere einen Bericht deiner Cipher-Kontodaten. Dieser Bericht beinhaltet keine Nachrichten oder Medien. %1$s</string>
     <!-- Learn more link to more information about requesting account data -->
     <string name="ExportAccountDataFragment__learn_more">Mehr erfahren</string>
     <!-- Button action to export the report data to another app (e.g. email) -->
@@ -168,14 +168,14 @@
     <!-- Title for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_confirmation">Daten exportieren?</string>
     <!-- Message for export confirmation dialog -->
-    <string name="ExportAccountDataFragment__export_report_confirmation_message">Teile deine Signal-Kontodaten nur mit Personen oder Apps, denen du vertraust.</string>
+    <string name="ExportAccountDataFragment__export_report_confirmation_message">Teile deine Cipher-Kontodaten nur mit Personen oder Apps, denen du vertraust.</string>
     <!-- Action to export in for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_action">Exportieren</string>
 
     <!-- Shown in a dialog with a spinner while the report is downloading -->
     <string name="ExportAccountDataFragment__download_progress">Bericht wird erstellt …</string>
     <!-- Explanation that the report is only generated on export and is not saved on the device -->
-    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Dein Bericht wird nur zum Zeitpunkt des Exports generiert und nicht von Signal auf deinem Gerät gespeichert.</string>
+    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Dein Bericht wird nur zum Zeitpunkt des Exports generiert und nicht von Cipher auf deinem Gerät gespeichert.</string>
 
     <!-- TotpSetupScreen -->
     <!-- Title of the screen that walks the user through setting up an authenticator app -->
@@ -191,7 +191,7 @@
     <!-- Header of the second step of authenticator app setup -->
     <string name="TotpSetupScreen__step_2">2. Schritt</string>
     <!-- Body of the second step of authenticator app setup -->
-    <string name="TotpSetupScreen__open_your_authenticator_app">Öffne deine Authentifizierungs-App, indem du auf die Schaltfläche unten tippst, um dein Signal-Konto hinzuzufügen.</string>
+    <string name="TotpSetupScreen__open_your_authenticator_app">Öffne deine Authentifizierungs-App, indem du auf die Schaltfläche unten tippst, um dein Cipher-Konto hinzuzufügen.</string>
     <!-- Button that opens the user\'s authenticator app -->
     <string name="TotpSetupScreen__open">Öffnen</string>
     <!-- Text above the setup key explaining that it can be entered by hand instead -->
@@ -205,7 +205,7 @@
     <!-- Dialog message shown when the account already has as many authenticator apps as it\'s allowed -->
     <string name="TotpSetupScreen__you_cant_add_more_than_d">Du kannst maximal %1$d Authentifizierungs-Apps hinzufügen. Entferne zuerst eine, um eine neue hinzuzufügen.</string>
     <!-- Dialog message shown when we couldn\'t reach the service to start setting up an authenticator app -->
-    <string name="TotpSetupScreen__couldnt_reach_signal">Signal konnte nicht aufgerufen werden. Überprüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="TotpSetupScreen__couldnt_reach_signal">Cipher konnte nicht aufgerufen werden. Überprüfe deine Internetverbindung und versuche es erneut.</string>
     <!-- Header of the third step of authenticator app setup -->
     <string name="TotpSetupScreen__step_3">3. Schritt</string>
     <!-- Body of the third step of authenticator app setup -->
@@ -243,7 +243,7 @@
     <!-- Error shown under the code field when the code the user entered was rejected -->
     <string name="TotpCodeEntryScreen__incorrect_code">Falscher Code. Gib jetzt den Code ein, der in deiner Authentifizierungs-App angezeigt wird.</string>
     <!-- Error shown under the code field when we couldn\'t reach the service to check the code -->
-    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Signal konnte nicht aufgerufen werden. Überprüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Cipher konnte nicht aufgerufen werden. Überprüfe deine Internetverbindung und versuche es erneut.</string>
 
     <!-- Default name given to an authenticator app the moment it\'s set up, before the user chooses their own name for it -->
     <string name="TotpRepository__authenticator">Authentifizierungs-App</string>
@@ -294,7 +294,7 @@
     <string name="DeleteAccountFragment__no_number">Keine Telefonnummer angegeben</string>
     <string name="DeleteAccountFragment__the_phone_number">Die eingegebene Telefonnummer entspricht nicht der deines Kontos.</string>
     <string name="DeleteAccountFragment__are_you_sure">Möchtest du dein Konto wirklich löschen?</string>
-    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Dies löscht dein Signal-Konto und setzt die App in ihren Ursprungszustand zurück. Die App wird nach Abschluss des Vorgangs geschlossen.</string>
+    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Dies löscht dein Cipher-Konto und setzt die App in ihren Ursprungszustand zurück. Die App wird nach Abschluss des Vorgangs geschlossen.</string>
     <string name="DeleteAccountFragment__failed_to_delete_local_data">Die lokalen Daten konnten nicht gelöscht werden. In Androids App-Einstellungen kannst du sie manuell löschen.</string>
     <string name="DeleteAccountFragment__launch_app_settings">App-Einstellungen öffnen</string>
     <!-- Title of progress dialog shown when a user deletes their account and the process is leaving all groups -->
@@ -322,7 +322,7 @@
     <!-- Bullet point on the delete account screen warning the user that the deletion is permanent -->
     <string name="DeleteAccountScreen__this_action_can_not_be_undone">Dies kann nicht rückgängig gemacht werden</string>
     <!-- Message of the deletion confirmation dialog, shown when the account has a username. Placeholder is the username. -->
-    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Dadurch wird dein Signal-Konto mit dem Nutzernamen »%1$s« gelöscht und die App zurückgesetzt. Die App wird beendet, wenn dieser Vorgang abgeschlossen ist.</string>
+    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Dadurch wird dein Cipher-Konto mit dem Nutzernamen »%1$s« gelöscht und die App zurückgesetzt. Die App wird beendet, wenn dieser Vorgang abgeschlossen ist.</string>
     <!-- Label of the checkbox the user has to tick in the confirmation dialog before they can delete their account -->
     <string name="DeleteAccountScreen__yes_delete_my_account">Ja, mein Konto löschen</string>
 
@@ -445,7 +445,7 @@
     <!-- Dialog message body explaining that we have to restart the app in order to apply the user\'s new language setting.  -->
     <string name="preferences_language_change_confirmation_message">Die App startet erneut, um die neue Spracheinstellung zu übernehmen.</string>
     <!-- Dialog message body shown when selecting a language that hasn\'t been downloaded yet, notifying the user that a download will happen and then restart. -->
-    <string name="preferences_language_change_download_confirmation_message">Signal will download the language pack and then restart the app to apply the new language setting.</string>
+    <string name="preferences_language_change_download_confirmation_message">Cipher will download the language pack and then restart the app to apply the new language setting.</string>
     <!-- Dialog message shown while a language pack is being downloaded after the user picks a language. -->
     <string name="preferences_language_change_downloading_message">Downloading language pack…</string>
     <!-- Dialog message shown when downloading a language pack fails for a reason that trying again may fix. %1$d is Google Play\'s numeric error code, for example -6, shown so the user can report it. -->
@@ -478,15 +478,15 @@
     <!-- Section title above two radio buttons for enabling and disabling whether users can find me by my phone number  -->
     <string name="PhoneNumberPrivacySettingsFragment_who_can_find_me_by_number_heading">Wer kann mich anhand der Telefonnummer finden</string>
     <!-- Subtext below radio buttons when who can find me by number is set to everyone -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Wer deine Telefonnummer hat, sieht, dass du bei Signal bist und kann mit dir chatten.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Wer deine Telefonnummer hat, sieht, dass du bei Cipher bist und kann mit dir chatten.</string>
     <!-- Subtext below radio buttons when who can find me by number is set to nobody -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Niemand kann sehen, dass du auf Signal bist, es sei denn, du schreibst eine Nachricht oder hast mit der Person einen bereits bestehenden Chat.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Niemand kann sehen, dass du auf Cipher bist, es sei denn, du schreibst eine Nachricht oder hast mit der Person einen bereits bestehenden Chat.</string>
     <!-- Snackbar text when pressing invalid radio item -->
     <string name="PhoneNumberPrivacySettingsFragment__to_change_this_setting">"Um diese Einstellung zu ändern, setze »Wer kann meine Nummer sehen« auf »Niemand«."</string>
     <!-- Dialog title shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
     <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_title">Bist du sicher?</string>
     <!-- Dialog warning message shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
-    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Wenn du »Wer kann mich anhand der Telefonnummer finden?« auf »Niemand« setzt, wird es für andere schwieriger, dich auf Signal zu finden.</string>
+    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Wenn du »Wer kann mich anhand der Telefonnummer finden?« auf »Niemand« setzt, wird es für andere schwieriger, dich auf Cipher zu finden.</string>
     <!-- Dialog button text for canceling change action -->
     <string name="PhoneNumberPrivacySettingsFragment__cancel">Abbrechen</string>
     <string name="PhoneNumberPrivacy_everyone">Jeder</string>
@@ -536,7 +536,7 @@
     <!-- Text shown with toggle that when switched on will enable screen lock -->
     <string name="ScreenLockSettingsFragment__use_screen_lock">Bildschirmsperre verwenden</string>
     <!-- Description of what screen locking will do and how notification content will not be shown when screen is locked -->
-    <string name="ScreenLockSettingsFragment__your_android_device">Zum Entsperren von Signal wird die Entsperrfunktion deines Android-Geräts verwendet, wenn du Apps verlässt oder zwischen Apps wechselst. Wenn dein Gerät gesperrt ist, wird der Inhalt in Benachrichtigungen nicht angezeigt.</string>
+    <string name="ScreenLockSettingsFragment__your_android_device">Zum Entsperren von Cipher wird die Entsperrfunktion deines Android-Geräts verwendet, wenn du Apps verlässt oder zwischen Apps wechselst. Wenn dein Gerät gesperrt ist, wird der Inhalt in Benachrichtigungen nicht angezeigt.</string>
     <!-- Title text explaining when users should start the screen lock -->
     <string name="ScreenLockSettingsFragment__start_screen_lock">Bildschirmsperre aktivieren</string>
     <!-- Option text explaining that screen lock should start after 1 minute of inactivity -->
@@ -548,9 +548,9 @@
     <!-- Option text explaining that screen lock should start at a custom time set by the user -->
     <string name="ScreenLockSettingsFragment__custom_time">Personalisierte Zeit</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn on screen lock -->
-    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Bildschirmsperre von Signal verwenden</string>
+    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Bildschirmsperre von Cipher verwenden</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn off screen lock -->
-    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Schalte die Bildschirmsperre von Signal aus</string>
+    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Schalte die Bildschirmsperre von Cipher aus</string>
 
     <!-- HelpSettingsFragment -->
     <string name="preferences__help">Hilfe</string>
@@ -563,16 +563,16 @@
     <!--    Header for the screen that displays the licenses of the open-source software dependencies of the Signal app-->
     <string name="HelpSettingsFragment__licenses">Lizenzen</string>
     <string name="HelpSettingsFragment__terms_amp_privacy_policy">Nutzungsbedingungen und Datenschutzerklärung</string>
-    <string name="HelpFragment__copyright_signal_messenger">Copyright Signal Messenger</string>
+    <string name="HelpFragment__copyright_signal_messenger">Copyright © Flash Team</string>
     <string name="HelpFragment__licenced_under_the_agplv3">Lizenziert unter GNU AGPLv3</string>
     <!-- Non-English translations should use "Signal is a nonprofit." instead, dropping the 501c3 reference. -->
-    <string name="HelpSettingsFragment__signal_is_a_501c3">Signal ist eine Non-Profit-Organisation</string>
+    <string name="HelpSettingsFragment__signal_is_a_501c3">Cipher by Flash Team</string>
 
     <!-- AppIconTutorialScreen -->
     <!-- Visible warning label for the limitations of changing the app icon. -->
     <string name="preferences__app_icon_warning">App-Symbole und Namen werden auf dem Startbildschirm und im App-Drawer deines Mobiltelefons angezeigt.</string>
     <!-- Visible warning label explaining that changing the app icon and name does not affect notifications. -->
-    <string name="preferences__app_icon_notification_warning">Bei Benachrichtigungen werden immer das Standardsymbol von Signal und der Name angezeigt.</string>
+    <string name="preferences__app_icon_notification_warning">Bei Benachrichtigungen werden immer das Standardsymbol von Cipher und der Name angezeigt.</string>
     <!--Text description of a graphic illustrating the limitations of the app icon change. -->
     <string name="preferences__graphic_illustrating_where_the_replacement_app_icon_will_be_visible">Grafik, die zeigt, wo das neue App-Symbol zu sehen sein wird.</string>
 
@@ -592,9 +592,9 @@
     <!-- Title for the confirmation dialog of changing the app icon. -->
     <string name="preferences__app_icon_dialog_title">Ändere App-Symbol und Name zu »%1$s«</string>
     <!-- Description for the confirmation dialog of changing the app icon. -->
-    <string name="preferences__app_icon_dialog_description">Signal muss beendet werden, um das App-Symbol und den Namen zu ändern. Bei Benachrichtigungen werden immer das Standardsymbol von Signal und der Name angezeigt.</string>
+    <string name="preferences__app_icon_dialog_description">Cipher muss beendet werden, um das App-Symbol und den Namen zu ändern. Bei Benachrichtigungen werden immer das Standardsymbol von Cipher und der Name angezeigt.</string>
     <!-- Visible warning label for the limitations of changing the app icon with learn more call to action. -->
-    <string name="preferences__app_icon_warning_learn_more">Wähle ein App-Symbol und einen Namen aus, die dann auf dem Startbildschirm und im App-Drawer deines Mobiltelefons angezeigt werden. Bei Benachrichtigungen werden immer das Standardsymbol von Signal und der Name angezeigt. Mehr erfahren</string>
+    <string name="preferences__app_icon_warning_learn_more">Wähle ein App-Symbol und einen Namen aus, die dann auf dem Startbildschirm und im App-Drawer deines Mobiltelefons angezeigt werden. Bei Benachrichtigungen werden immer das Standardsymbol von Cipher und der Name angezeigt. Mehr erfahren</string>
     <!--Call to action to get more information about the limitations of the change app icon functionality. -->
     <string name="preferences__app_icon_learn_more">Mehr erfahren</string>
 
@@ -624,7 +624,7 @@
     <string name="ApplicationPreferenceActivity_you_havent_set_a_passphrase_yet">Du hast noch keine Passphrase festgelegt!</string>
     <string name="ApplicationPreferencesActivity_disable">Deaktivieren</string>
     <string name="ApplicationPreferencesActivity_disable_passphrase">Passphrase deaktivieren?</string>
-    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Dies entsperrt Signal und Benachrichtigungen über Nachrichten dauerhaft.</string>
+    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Dies entsperrt Cipher und Benachrichtigungen über Nachrichten dauerhaft.</string>
     <string name="PrivacySettingsFragment__app_security">App-Sicherheit</string>
     <!-- This refers to the multi-tasking overview (recent apps) from the Android operating system.-->
     <string name="PrivacySettingsFragment__block_screenshots_in_the_recents_list_and_inside_the_app">Screenshots in der Anwendung und der Liste der letzten Anwendungen blockieren</string>
@@ -645,10 +645,10 @@
     <!-- Description for the payment lock toggle in privacy settings -->
     <string name="PrivacySettingsFragment__payment_lock_require_lock">Richte eine Android-Bildschirmsperre oder eine Fingerabdruck-ID ein, um Geld zu überweisen</string>
     <string name="PrivacySettingsFragment__set_a_default_disappearing_message_timer_for_all_new_chats_started_by_you">Lege eine Standardablaufzeit für verschwindende Nachrichten fest. Diese gilt für alle von dir begonnenen neuen Chats.</string>
-    <string name="PrivacySettingsFragment__signal_message_and_calls">Signal-Nachrichten und -Anrufe, Anrufe immer indirekt und Vertraulicher Absender</string>
+    <string name="PrivacySettingsFragment__signal_message_and_calls">Cipher-Nachrichten und -Anrufe, Anrufe immer indirekt und Vertraulicher Absender</string>
     <!-- Text shown when screen lock is not enabled -->
     <string name="ScreenLockSettingsFragment__off">Aus</string>
-    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Signal bei Inaktivität nach einer festgelegten Verzögerungszeit automatisch sperren</string>
+    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Cipher bei Inaktivität nach einer festgelegten Verzögerungszeit automatisch sperren</string>
     <string name="preferences__change_passphrase">Passphrase ändern</string>
     <string name="preferences__change_your_passphrase">Deine Passphrase ändern</string>
     <!-- Legacy preference menu item to enable a passphrase screen lock that is only available to those who have previously had a passphrase -->
@@ -670,7 +670,7 @@
     <string name="preferences__this_setting_is_not_a_guarantee">Diese Einstellung ist keine Garantie und wird womöglich von deiner Tastatur ignoriert.</string>
     <string name="preferences__typing_indicators">Tipp-Indikatoren</string>
     <!-- Subtext below option to launch into phone number privacy settings screen -->
-    <string name="preferences_app_protection__choose_who_can_see">Festlegen wer deine Telefonnummer sehen kann und wer dich auf Signal mit ihr kontaktieren kann.</string>
+    <string name="preferences_app_protection__choose_who_can_see">Festlegen wer deine Telefonnummer sehen kann und wer dich auf Cipher mit ihr kontaktieren kann.</string>
     <!-- Privacy settings payments section title -->
     <string name="preferences_app_protection__payments">Zahlungen</string>
     <!-- Snackbar text shown when trying to enable screen lock but the user does not have a password or biometrics enabled -->
@@ -686,7 +686,7 @@
     <!-- Dismiss button on the dialog explaining payment lock needs a device screen lock -->
     <string name="PrivacySettingsScreen__not_now">Jetzt nicht</string>
     <!-- Title of the authentication prompt shown when turning off payment lock -->
-    <string name="PrivacySettingsScreen__signal">Signal</string>
+    <string name="PrivacySettingsScreen__signal">Cipher</string>
     <!-- Link after the incognito keyboard disclaimer that opens a support article -->
     <string name="PrivacySettingsScreen__learn_more">Mehr erfahren</string>
     <!-- Section header in privacy settings above the rows for hidden and blocked contacts -->
@@ -727,7 +727,7 @@
     <!-- String displayed telling user to invite their friends to Signal -->
     <string name="AppSettingsFragment__invite_your_friends">Kontakte einladen</string>
     <!-- String alerting user that something is wrong with their backups subscription -->
-    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Erneuere dein Signal Secure Backup-Abo</string>
+    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Erneuere dein Cipher Secure Backup-Abo</string>
     <!-- App settings row that opens privacy settings -->
     <string name="preferences__privacy">Datenschutz</string>
     <!-- Title of the top level app settings screen -->
@@ -737,7 +737,7 @@
     <!-- Warning row in app settings shown when the user\'s backups subscription was already redeemed -->
     <string name="AppSettingsScreen__couldnt_redeem_your_backups_subscription">Dein Backup-Abo konnte nicht eingelöst werden</string>
     <!-- App settings row that opens donations -->
-    <string name="AppSettingsScreen__donate_to_signal">An Signal spenden</string>
+    <string name="AppSettingsScreen__donate_to_signal">An Cipher spenden</string>
     <!-- App settings row that opens internal-only preferences -->
     <string name="AppSettingsScreen__internal_preferences">Interne Einstellungen</string>
     <!-- App settings row that opens linked devices -->
@@ -797,7 +797,7 @@
     <!-- Error shown under the code field when the service rejected the code -->
     <string name="TwoFactorVerifyScreen__incorrect_code">Falscher Code. Gib jetzt den Code ein, der in deiner Authentifizierungs-App angezeigt wird.</string>
     <!-- Error shown when the service could not be reached -->
-    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Signal konnte nicht aufgerufen werden. Überprüfe deine Verbindung und versuche es erneut.</string>
+    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Cipher konnte nicht aufgerufen werden. Überprüfe deine Verbindung und versuche es erneut.</string>
     <!-- Dialog shown when verifying with a passkey failed -->
     <string name="TwoFactorVerifyScreen__something_went_wrong_with_your_passkey">Bei deinem Passkey ist was schiefgelaufen. Bitte versuch es erneut oder wähle eine andere Methode.</string>
 
@@ -925,9 +925,9 @@
     <!-- Explanation below the name, about and badges rows on the profile screen, saying who can see your profile -->
     <string name="CreateProfileActivity_signal_profiles_are_end_to_end_encrypted">Dein Profil und Änderungen daran sind für Personen, an die du Nachrichten verschickst, deine Kontakte und Gruppen sichtbar.</string>
     <!-- The title of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_title">Signal aktualisieren</string>
+    <string name="EditProfileFragment_deprecated_dialog_title">Cipher aktualisieren</string>
     <!-- The body of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_body">Diese Signal-Version ist abgelaufen. Jetzt aktualisieren, um Signal weiterhin verwenden zu können.</string>
+    <string name="EditProfileFragment_deprecated_dialog_body">Diese Cipher-Version ist abgelaufen. Jetzt aktualisieren, um Cipher weiterhin verwenden zu können.</string>
     <!-- The button on a dialog prompting user to update to the latest version of Signal. When clicked, the user will be taken to the store to update their app. -->
     <string name="EditProfileFragment_deprecated_dialog_update_button">Aktualisieren</string>
     <!-- The title of a dialog informing the user that they cannot use this app feature when they are unregistered. -->
@@ -983,9 +983,9 @@
     <!-- Content description for the button that closes the tip about your username link -->
     <string name="EditProfileScreen__close_tip">Schließen</string>
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__get_badges">Unterstütze Signal und erhalte Abzeichen für dein Profil.</string>
+    <string name="BecomeASustainerFragment__get_badges">Unterstütze Cipher und erhalte Abzeichen für dein Profil.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Signal ist eine gemeinnützige Organisation ohne Werbekunden oder Investoren, die nur von Menschen wie dir unterstützt wird.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher ist eine gemeinnützige Organisation ohne Werbekunden oder Investoren, die nur von Menschen wie dir unterstützt wird.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">Unterstützer*in werden</string>
 
@@ -1059,7 +1059,7 @@
     <!-- Dialog title shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
     <string name="UsernameLinkSettings_qr_code_not_found">QR-Code nicht gefunden</string>
     <!-- Dialog message shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
-    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Versuche, ein anderes Bild zu scannen, das einen QR-Code von Signal enthält.</string>
+    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Versuche, ein anderes Bild zu scannen, das einen QR-Code von Cipher enthält.</string>
     <!-- Body of a dialog that is displayed when the username we looked up could not be found. -->
     <string name="UsernameLinkSettings_qr_result_not_found">Person mit dem Nutzernamen %1$s konnte nicht gefunden werden.</string>
     <!-- Description text shown underneath the username QR code scanner -->
@@ -1067,19 +1067,19 @@
     <!-- Shown when the QR code you scanned leads to a username link that no one has -->
     <string name="UsernameLinkSettingsScreen__qr_result_not_found_no_username">Nutzername konnte nicht gefunden werden.</string>
     <!-- Shown in place of the camera on the scan tab when the camera permission hasn\'t been granted -->
-    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Um QR-Codes zu scannen, erlaube Signal Zugriff auf deine Kamera.</string>
+    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Um QR-Codes zu scannen, erlaube Cipher Zugriff auf deine Kamera.</string>
     <!-- Button on the scan tab that asks for the camera permission -->
     <string name="UsernameLinkSettingsScreen__allow_access">Zugriff erlauben</string>
     <!-- Shown when the camera permission was denied, or permanently denied, and a QR code can\'t be scanned -->
-    <string name="UsernameLinkSettingsScreen__camera_needed">Um QR-Codes zu scannen, benötigt Signal Zugriff auf deine Kamera</string>
+    <string name="UsernameLinkSettingsScreen__camera_needed">Um QR-Codes zu scannen, benötigt Cipher Zugriff auf deine Kamera</string>
 
     <!-- ManageStorageSettingsScreen -->
     <string name="preferences__storage">Speicher</string>
     <string name="preferences_storage__storage_usage">Speicherbelegung</string>
     <!-- Setting section title header for storage optimization -->
-    <string name="ManageStorageSettingsFragment__on_device_storage">Signal-Speicher</string>
+    <string name="ManageStorageSettingsFragment__on_device_storage">Cipher-Speicher</string>
     <!-- Setting row title for storage optimization -->
-    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Signal-Speicher optimieren</string>
+    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Cipher-Speicher optimieren</string>
     <!-- Setting row explanation for storage optimization -->
     <string name="ManageStorageSettingsFragment__unused_media_will_be_offloaded">Nicht verwendete Medien werden zwar ausgelagert, sie können aber jederzeit aus deinem Backup heruntergeladen werden.</string>
     <!-- Settings section title header show above manage settings options for automatic chat history management (deleting) -->
@@ -1101,11 +1101,11 @@
     <string name="preferences_storage__all_message_history_will_be_permanently_removed_this_action_cannot_be_undone_linked_device">Alle Nachrichtenverläufe werden dauerhaft von allen Geräten gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
     <string name="preferences_storage__delete_all_now">Alle jetzt löschen</string>
     <!-- Dialog message for paid tier pending dialog -->
-    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Die Speicheroptimierung kann nur mit der kostenpflichtigen Option von Signal Secure Backups genutzt werden. Dein Backup-Abo wird momentan noch bearbeitet und ist daher noch nicht aktiv. Bitte versuche es später erneut.</string>
+    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Die Speicheroptimierung kann nur mit der kostenpflichtigen Option von Cipher Secure Backups genutzt werden. Dein Backup-Abo wird momentan noch bearbeitet und ist daher noch nicht aktiv. Bitte versuche es später erneut.</string>
     <!-- Title of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
     <string name="ManageStorageSettingsFragment__media_will_be_removed_from_your_on_device_backup">Medien werden aus deinem lokalen Backup entfernt</string>
     <!-- Body of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
-    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Wenn du »Signal-Speicher optimieren« einschaltest, werden alte Medien von deinem Gerät ausgelagert. Du kannst sie jederzeit wieder herunterladen. Außerdem werden alte Medien aus deinem lokalen Backup entfernt.</string>
+    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Wenn du »Cipher-Speicher optimieren« einschaltest, werden alte Medien von deinem Gerät ausgelagert. Du kannst sie jederzeit wieder herunterladen. Außerdem werden alte Medien aus deinem lokalen Backup entfernt.</string>
     <!-- Dialog action to confirm turning on "Optimize Signal storage" -->
     <string name="ManageStorageSettingsFragment__turn_on">Einschalten</string>
 
@@ -1135,15 +1135,15 @@
     <!-- Displayed in a toast when we fail to open the ringtone picker -->
     <string name="NotificationSettingsFragment__failed_to_open_picker">Tonauswahlmenü konnte nicht geöffnet werden.</string>
     <!-- Banner title when notification permission is disabled -->
-    <string name="NotificationSettingsFragment__to_enable_notifications">Um Benachrichtigungen zu aktivieren, benötigt Signal die Erlaubnis, diese anzuzeigen.</string>
+    <string name="NotificationSettingsFragment__to_enable_notifications">Um Benachrichtigungen zu aktivieren, benötigt Cipher die Erlaubnis, diese anzuzeigen.</string>
     <!-- Banner action when notification permission is disabled -->
     <string name="NotificationSettingsFragment__turn_on">Einschalten</string>
     <string name="NotificationsSettingsFragment__calls">Anrufe</string>
-    <string name="NotificationsSettingsFragment__contact_joins_signal">Ein Kontakt Signal beitritt</string>
+    <string name="NotificationsSettingsFragment__contact_joins_signal">Ein Kontakt Cipher beitritt</string>
     <!-- Notification preference summary text -->
     <string name="NotificationsSettingsFragment__create_a_profile_to_receive_notifications_only_from_people_and_groups_you_choose">Erstelle ein Profil, um Benachrichtigungen nur von ausgewählten Personen und Gruppen zu erhalten.</string>
     <!-- Notification body to get notified when someone joins Signal -->
-    <string name="NotificationsSettingsFragment__notify_contact">Eine Benachrichtigung anzeigen, wenn ein Telefonkontakt Signal beitritt</string>
+    <string name="NotificationsSettingsFragment__notify_contact">Eine Benachrichtigung anzeigen, wenn ein Telefonkontakt Cipher beitritt</string>
     <!-- Option to reset their notification settings -->
     <string name="NotificationsSettingsFragment__reset">Benachrichtigungseinstellungen zurücksetzen</string>
     <!-- Dialog to reset their notification settings -->
@@ -1229,18 +1229,18 @@
     <!-- AdvancedPrivacySettingsScreen -->
     <string name="preferences__advanced">Erweiterte Einstellungen</string>
     <string name="preferences_advanced__always_relay_calls">Anrufe immer indirekt</string>
-    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Alle Anrufe über den Signal-Server leiten, um die eigene IP-Adresse gegenüber Kontakten nicht offenzulegen. Dies verringert die Anrufqualität.</string>
+    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Alle Anrufe über den Cipher-Server leiten, um die eigene IP-Adresse gegenüber Kontakten nicht offenzulegen. Dies verringert die Anrufqualität.</string>
     <!-- Heading for the \'censorship circumvention\' section of privacy preferences -->
     <string name="preferences_communication__category_censorship_circumvention">Zensurumgehung</string>
     <!-- Title of the \'censorship circumvention\' toggle switch -->
     <string name="preferences_communication__censorship_circumvention">Zensurumgehung</string>
-    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Bei Aktivierung wird Signal versuchen, Zensurmaßnahmen zu umgehen. Aktiviere diese Funktion nur dann, wenn du dich an einem Ort befindest, an dem Signal zensiert wird.</string>
+    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Bei Aktivierung wird Cipher versuchen, Zensurmaßnahmen zu umgehen. Aktiviere diese Funktion nur dann, wenn du dich an einem Ort befindest, an dem Cipher zensiert wird.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that we automatically enabled it because we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_has_been_activated_based_on_your_accounts_phone_number">Die Zensurumgehung wurde aufgrund der Telefonnummer deines Kontos aktiviert.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you disabled it even though we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_you_have_manually_disabled">Du hast die Zensurumgehung manuell deaktiviert.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re already connected to the Signal service -->
-    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Die Zensurumgehung ist nicht notwendig, da bereits eine Verbindung mit dem Signal-Dienst besteht.</string>
+    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Die Zensurumgehung ist nicht notwendig, da bereits eine Verbindung mit dem Cipher-Dienst besteht.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re not connected to the internet -->
     <string name="preferences_communication__censorship_circumvention_can_only_be_activated_when_connected_to_the_internet">Die Zensurumgehung kann nur aktiviert werden, wenn eine Verbindung zum Internet besteht.</string>
     <string name="preferences_communication__category_sealed_sender">Vertraulicher Absender</string>
@@ -1251,7 +1251,7 @@
     <!-- Preference title for automatic key verification -->
     <string name="preferences_automatic_key_verification">Automatische Schlüssel-Verifizierung</string>
     <!-- Preference summary for automatic key verification -->
-    <string name="preferences_automatic_key_verification_body">Wenn diese Option aktiviert ist, versucht Signal, die Verschlüsselung von Einzelchats automatisch zu verifizieren.</string>
+    <string name="preferences_automatic_key_verification_body">Wenn diese Option aktiviert ist, versucht Cipher, die Verschlüsselung von Einzelchats automatisch zu verifizieren.</string>
 
     <!-- ExpireTimerSettingsScreen -->
     <!-- Title of the screen for choosing a disappearing messages timer -->
@@ -1281,9 +1281,9 @@
     <!-- Title of toolbar for the advanced pin settings screen -->
     <string name="preferences__advanced_pin_settings_title">Erweiterte PIN-Einstellungen</string>
     <string name="preferences__enable_pin">PIN aktivieren</string>
-    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PINs halten bei Signal gespeicherte Informationen verschlüsselt, sodass nur du auf sie zugreifen kannst. Wenn du Signal erneut installierst, werden so dein Profil und deine Einstellungen und Kontakte wiederhergestellt. Für das Öffnen der App wirst du deine PIN nicht benötigen.</string>
+    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PINs halten bei Cipher gespeicherte Informationen verschlüsselt, sodass nur du auf sie zugreifen kannst. Wenn du Cipher erneut installierst, werden so dein Profil und deine Einstellungen und Kontakte wiederhergestellt. Für das Öffnen der App wirst du deine PIN nicht benötigen.</string>
     <string name="preferences__disable_pin">PIN deaktivieren</string>
-    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Falls du deine PIN deaktivierst, wirst du bei erneutem Registrieren von Signal alle Daten verlieren, sofern du sie nicht manuell per Backup sicherst und wiederherstellst. Bei deaktivierter PIN kannst du die Registrierungssperre nicht einschalten.</string>
+    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Falls du deine PIN deaktivierst, wirst du bei erneutem Registrieren von Cipher alle Daten verlieren, sofern du sie nicht manuell per Backup sicherst und wiederherstellst. Bei deaktivierter PIN kannst du die Registrierungssperre nicht einschalten.</string>
     <string name="ApplicationPreferencesActivity_pins_are_required_for_registration_lock">PINs sind für die Registrierungssperre erforderlich. Zum Deaktivieren deiner PIN musst du daher zuerst auch die Registrierungssperre deaktivieren.</string>
     <string name="ApplicationPreferencesActivity_record_payments_recovery_phrase">Wiederherstellungsphrase für Zahlungen notieren</string>
     <string name="ApplicationPreferencesActivity_before_you_can_disable_your_pin">Bevor du deine PIN deaktivieren kannst, musst du deine Wiederherstellungsphrase für Zahlungen notieren. Dies stellt sicher, dass du dein Zahlungskonto wiederherstellen kannst.</string>

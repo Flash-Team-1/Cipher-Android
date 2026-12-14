@@ -3,7 +3,7 @@
     <!-- RegistrationLockV2Dialog -->
     <string name="RegistrationLockV2Dialog_turn_on_registration_lock">Të aktivizohet Kyçja e Regjistrimeve?</string>
     <string name="RegistrationLockV2Dialog_turn_off_registration_lock">Të çaktivizohet Kyçja e Regjistrimeve?</string>
-    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Nëse harroni PIN-in tuaj të Signal-it, kur riregjistroheni në Signal, do të liheni jashtë llogarisë tuaj për 7 ditë.</string>
+    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Nëse harroni PIN-in tuaj të Cipher-it, kur riregjistroheni në Cipher, do të liheni jashtë llogarisë tuaj për 7 ditë.</string>
     <string name="RegistrationLockV2Dialog_turn_on">Aktivizoje</string>
     <string name="RegistrationLockV2Dialog_turn_off">Çaktivizoje</string>
     <string name="preferences__advanced_pin_settings">Parametrat e mëtejshme të PIN</string>
@@ -12,20 +12,20 @@
     <string name="RegistrationLockFragment__switch_keyboard">Ndërro tastierën</string>
     <string name="preferences_chats__transfer_account">Shpërngulni llogari</string>
     <string name="preferences_chats__transfer_account_to_a_new_android_device">Shpërngulni llogari te një pajisje Android e re</string>
-    <string name="preferences_app_protection__signal_pin">PIN Signal-i</string>
+    <string name="preferences_app_protection__signal_pin">PIN Cipher-i</string>
     <string name="preferences_app_protection__create_a_pin">Krijoni PIN</string>
     <string name="preferences_app_protection__change_your_pin">Ndryshoni PIN-in tuaj</string>
     <string name="preferences_app_protection__pin_reminders">Kujtues PIN-i</string>
     <string name="preferences_app_protection__turn_off">Çaktivizoje</string>
     <string name="preferences_app_protection__confirm_pin">Ripohoni PIN-in</string>
-    <string name="preferences_app_protection__confirm_your_signal_pin">Ripohoni PIN-in tuaj për Signal</string>
-    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Sigurohuni që e mbani mend ose e depozitoni diku në mënyrë të sigurt PIN-in tuaj, ngaqë s\\’mund të rimerret. Nëse harroni PIN-in tuaj, mund të humbni të dhëna, kur riregjistroni llogarinë tuaj Signal.</string>
+    <string name="preferences_app_protection__confirm_your_signal_pin">Ripohoni PIN-in tuaj për Cipher</string>
+    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Sigurohuni që e mbani mend ose e depozitoni diku në mënyrë të sigurt PIN-in tuaj, ngaqë s\\’mund të rimerret. Nëse harroni PIN-in tuaj, mund të humbni të dhëna, kur riregjistroni llogarinë tuaj Cipher.</string>
     <string name="preferences_app_protection__incorrect_pin_try_again">PIN i pasaktë. Provo sërish.</string>
     <string name="preferences_app_protection__registration_lock">Kyçje Regjistrimi</string>
     <!-- Option in settings that will take use to re-register if they are no longer registered -->
     <string name="preferences_account_reregister">Regjistro sërish llogarinë</string>
     <!-- Option in settings that will take user to our website or playstore to update their expired build -->
-    <string name="preferences_account_update_signal">Përditësoni Signal-in</string>
+    <string name="preferences_account_update_signal">Përditësoni Cipher-in</string>
     <!-- Option in settings shown when user is no longer registered or expired client that will WIPE ALL THEIR DATA -->
     <string name="preferences_account_delete_all_data">Fshiji të gjitha të dhënat</string>
     <!-- Title for confirmation dialog confirming user wants to delete all their data -->
@@ -40,16 +40,16 @@
     <!-- AccountSettingsFragment -->
     <string name="AccountSettingsFragment__account">Llogari</string>
     <string name="AccountSettingsFragment__youll_be_asked_less_frequently">Me kalimin e kohës, do të pyeteni më rrallë</string>
-    <string name="AccountSettingsFragment__require_your_signal_pin">Kërko që PIN-i i Signal-it tuaj të riregjistrojë numrin e telefonit tuaj me Signal-in</string>
+    <string name="AccountSettingsFragment__require_your_signal_pin">Kërko që PIN-i i Cipher-it tuaj të riregjistrojë numrin e telefonit tuaj me Cipher-in</string>
     <string name="AccountSettingsFragment__change_phone_number">Ndryshoni numrin e telefonit</string>
     <!-- Account setting that allows user to request and export their signal account data -->
     <string name="AccountSettingsFragment__request_account_data">Të dhënat e llogarisë tënde</string>
     <!-- Section header for the Signal Login section of account settings -->
-    <string name="AccountSettingsFragment__signal_login">Signal Login</string>
+    <string name="AccountSettingsFragment__signal_login">Cipher Login</string>
     <!-- Title of the card that opens the user\'s Signal Login account and recovery keys -->
     <string name="AccountSettingsFragment__account_and_recovery">Llogaria dhe rikthimi</string>
     <!-- Description of what a Signal Login is, shown below the Signal Login card -->
-    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Signal Login përdoret për të rikthyer dhe rivendosur llogarinë. Ruaj kodet në mënyrë të sigurt në një menaxher fjalëkalimesh të cilit i beson.</string>
+    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Cipher Login përdoret për të rikthyer dhe rivendosur llogarinë. Ruaj kodet në mënyrë të sigurt në një menaxher fjalëkalimesh të cilit i beson.</string>
     <!-- Section header for the two-factor authentication section of account settings -->
     <string name="AccountSettingsFragment__two_factor_authentication">Autentifikimi me dy faktorë</string>
     <!-- Row that opens the menu of second factors the user can add -->
@@ -109,9 +109,9 @@
     <!-- Title of the sheet explaining that the device screen lock is needed before a two-factor authentication method can be removed -->
     <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">Për ta hequr këtë metodë, konfirmo që je ti</string>
     <!-- Title of the device screen lock prompt shown before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Zhblloko për të parë Signal Login</string>
+    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Zhblloko për të parë Cipher Login</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Për të parë të dhënat e Signal Login, konfirmo që je ti</string>
+    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Për të parë të dhënat e Cipher Login, konfirmo që je ti</string>
     <!-- Title of the device screen lock prompt shown before the delete account flow can be opened -->
     <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Zhblloko për të konfirmuar që je ti</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the delete account flow can be opened -->
@@ -131,7 +131,7 @@
     <!-- Toast shown when an authenticator app couldn\'t be removed -->
     <string name="AccountSettingsFragment__couldnt_remove_authenticator_app">Nuk mund ta hiqja aplikacionin e autentifikimit. Kontrollo lidhjen e internetit dhe riprovo.</string>
     <!-- Description of two-factor authentication, shown below the two-factor authentication list -->
-    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Përdor një formë të dytë autentifikimi për të mbrojtur llogarinë kur përdor Signal Login në pajisje të re.</string>
+    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Përdor një formë të dytë autentifikimi për të mbrojtur llogarinë kur përdor Cipher Login në pajisje të re.</string>
     <!-- Clickable text that takes the user to a support article -->
     <string name="AccountSettingsFragment__learn_more">Mëso më shumë</string>
 
@@ -140,7 +140,7 @@
     <!-- Part of requesting account data flow, this is the section title for requesting that account data -->
     <string name="ExportAccountDataFragment__your_account_data">Të dhënat e llogarisë tënde</string>
     <!-- Explanation of account data the user can request. %1$s is replaced with Learn more with a link -->
-    <string name="ExportAccountDataFragment__export_explanation">Eksporto një raport të të dhënave të llogarisë tënde Signal. Ky raport nuk përfshin asnjë mesazh apo media. %1$s</string>
+    <string name="ExportAccountDataFragment__export_explanation">Eksporto një raport të të dhënave të llogarisë tënde Cipher. Ky raport nuk përfshin asnjë mesazh apo media. %1$s</string>
     <!-- Learn more link to more information about requesting account data -->
     <string name="ExportAccountDataFragment__learn_more">Mëso më shumë</string>
     <!-- Button action to export the report data to another app (e.g. email) -->
@@ -168,14 +168,14 @@
     <!-- Title for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_confirmation">Do t\'i eksportosh të dhënat?</string>
     <!-- Message for export confirmation dialog -->
-    <string name="ExportAccountDataFragment__export_report_confirmation_message">Ndaji të dhënat e llogarisë Signal vetëm me njerëzit apo aplikacionet, të cilave u beson.</string>
+    <string name="ExportAccountDataFragment__export_report_confirmation_message">Ndaji të dhënat e llogarisë Cipher vetëm me njerëzit apo aplikacionet, të cilave u beson.</string>
     <!-- Action to export in for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_action">Eksporto</string>
 
     <!-- Shown in a dialog with a spinner while the report is downloading -->
     <string name="ExportAccountDataFragment__download_progress">Raporti po krijohet…</string>
     <!-- Explanation that the report is only generated on export and is not saved on the device -->
-    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Raporti yt krijohet vetëm në momentin e eksportimit dhe nuk ruhet nga Signal në pajisjen tënde.</string>
+    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Raporti yt krijohet vetëm në momentin e eksportimit dhe nuk ruhet nga Cipher në pajisjen tënde.</string>
 
     <!-- TotpSetupScreen -->
     <!-- Title of the screen that walks the user through setting up an authenticator app -->
@@ -191,7 +191,7 @@
     <!-- Header of the second step of authenticator app setup -->
     <string name="TotpSetupScreen__step_2">Hapi 2</string>
     <!-- Body of the second step of authenticator app setup -->
-    <string name="TotpSetupScreen__open_your_authenticator_app">Hap aplikacionin e autentifikimit duke shtypur butonin më poshtë për të shtuar llogarinë e Signal.</string>
+    <string name="TotpSetupScreen__open_your_authenticator_app">Hap aplikacionin e autentifikimit duke shtypur butonin më poshtë për të shtuar llogarinë e Cipher.</string>
     <!-- Button that opens the user\'s authenticator app -->
     <string name="TotpSetupScreen__open">Hap</string>
     <!-- Text above the setup key explaining that it can be entered by hand instead -->
@@ -205,7 +205,7 @@
     <!-- Dialog message shown when the account already has as many authenticator apps as it\'s allowed -->
     <string name="TotpSetupScreen__you_cant_add_more_than_d">Nuk mund të shtosh më shumë se %1$d aplikacione autentifikimi. Provo fillimisht të heqësh një.</string>
     <!-- Dialog message shown when we couldn\'t reach the service to start setting up an authenticator app -->
-    <string name="TotpSetupScreen__couldnt_reach_signal">Nuk arrite të lidhesh me Signal. Kontrollo lidhjen e internetit dhe riprovo.</string>
+    <string name="TotpSetupScreen__couldnt_reach_signal">Nuk arrite të lidhesh me Cipher. Kontrollo lidhjen e internetit dhe riprovo.</string>
     <!-- Header of the third step of authenticator app setup -->
     <string name="TotpSetupScreen__step_3">Hapi 3</string>
     <!-- Body of the third step of authenticator app setup -->
@@ -243,7 +243,7 @@
     <!-- Error shown under the code field when the code the user entered was rejected -->
     <string name="TotpCodeEntryScreen__incorrect_code">Kod i gabuar. Vendos kodin që shfaqet tani në aplikacionin e autentifikimit.</string>
     <!-- Error shown under the code field when we couldn\'t reach the service to check the code -->
-    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Nuk arrite të lidhesh me Signal. Kontrollo lidhjen e internetit dhe riprovo.</string>
+    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Nuk arrite të lidhesh me Cipher. Kontrollo lidhjen e internetit dhe riprovo.</string>
 
     <!-- Default name given to an authenticator app the moment it\'s set up, before the user chooses their own name for it -->
     <string name="TotpRepository__authenticator">Aplikacioni i autentifikimit</string>
@@ -294,7 +294,7 @@
     <string name="DeleteAccountFragment__no_number">S\\’u tregua numër</string>
     <string name="DeleteAccountFragment__the_phone_number">Numri i telefonit që dhatë nuk përputhet me atë të llogarisë tuaj.</string>
     <string name="DeleteAccountFragment__are_you_sure">Je i sigurt që do të të fshihet llogaria?</string>
-    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Kjo do të të fshijë llogarinë Signal dhe do të kthejë aplikacionin te parazgjedhjet. Aplikacioni do të mbyllet pasi të plotësohet procesi.</string>
+    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Kjo do të të fshijë llogarinë Cipher dhe do të kthejë aplikacionin te parazgjedhjet. Aplikacioni do të mbyllet pasi të plotësohet procesi.</string>
     <string name="DeleteAccountFragment__failed_to_delete_local_data">Nuk u fshinë dot të dhënat vendore. Mund t’i spastroni dorazi, që nga parametrat e sistemit.</string>
     <string name="DeleteAccountFragment__launch_app_settings">Hap parametrat e aplikacionit</string>
     <!-- Title of progress dialog shown when a user deletes their account and the process is leaving all groups -->
@@ -322,7 +322,7 @@
     <!-- Bullet point on the delete account screen warning the user that the deletion is permanent -->
     <string name="DeleteAccountScreen__this_action_can_not_be_undone">Ky veprim nuk mund të zhbëhet</string>
     <!-- Message of the deletion confirmation dialog, shown when the account has a username. Placeholder is the username. -->
-    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Kjo do të fshijë llogarinë në Signal me emrin e përdoruesit \"%1$s\" dhe do të rikthejë aplikacionin. Aplikacioni do të mbyllet pasi të përfundojë ky proces.</string>
+    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Kjo do të fshijë llogarinë në Cipher me emrin e përdoruesit \"%1$s\" dhe do të rikthejë aplikacionin. Aplikacioni do të mbyllet pasi të përfundojë ky proces.</string>
     <!-- Label of the checkbox the user has to tick in the confirmation dialog before they can delete their account -->
     <string name="DeleteAccountScreen__yes_delete_my_account">Po, fshij llogarinë</string>
 
@@ -445,7 +445,7 @@
     <!-- Dialog message body explaining that we have to restart the app in order to apply the user\'s new language setting.  -->
     <string name="preferences_language_change_confirmation_message">Aplikacioni do të riniset për të zbatuar parametrat e reja të gjuhës.</string>
     <!-- Dialog message body shown when selecting a language that hasn\'t been downloaded yet, notifying the user that a download will happen and then restart. -->
-    <string name="preferences_language_change_download_confirmation_message">Signal will download the language pack and then restart the app to apply the new language setting.</string>
+    <string name="preferences_language_change_download_confirmation_message">Cipher will download the language pack and then restart the app to apply the new language setting.</string>
     <!-- Dialog message shown while a language pack is being downloaded after the user picks a language. -->
     <string name="preferences_language_change_downloading_message">Downloading language pack…</string>
     <!-- Dialog message shown when downloading a language pack fails for a reason that trying again may fix. %1$d is Google Play\'s numeric error code, for example -6, shown so the user can report it. -->
@@ -478,15 +478,15 @@
     <!-- Section title above two radio buttons for enabling and disabling whether users can find me by my phone number  -->
     <string name="PhoneNumberPrivacySettingsFragment_who_can_find_me_by_number_heading">Kush mund të më gjejë nëpërmjet numrit</string>
     <!-- Subtext below radio buttons when who can find me by number is set to everyone -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Kushdo që e ka numrin tënd të telefonit do të shohë se ti ke Signal dhe mund të të shkruajë.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Kushdo që e ka numrin tënd të telefonit do të shohë se ti ke Cipher dhe mund të të shkruajë.</string>
     <!-- Subtext below radio buttons when who can find me by number is set to nobody -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Askush nuk do të shohë se je në Signal nëse nuk dërgon mesazhe ose nëse nuk ke biseda ekzistuese.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Askush nuk do të shohë se je në Cipher nëse nuk dërgon mesazhe ose nëse nuk ke biseda ekzistuese.</string>
     <!-- Snackbar text when pressing invalid radio item -->
     <string name="PhoneNumberPrivacySettingsFragment__to_change_this_setting">"Për ta ndryshuar këtë parametër, zgjidh opsionin \"Askush\" te kategoria \"Kush mund ta shohë numrin tim\"."</string>
     <!-- Dialog title shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
     <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_title">Je i sigurt?</string>
     <!-- Dialog warning message shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
-    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Vendosja e parametrit \"Kush mund të më gjejë nëpërmjet numrit\" në \"Askush\" do ta bëjë më të vështirë që njerëzit të të gjejnë në Signal.</string>
+    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Vendosja e parametrit \"Kush mund të më gjejë nëpërmjet numrit\" në \"Askush\" do ta bëjë më të vështirë që njerëzit të të gjejnë në Cipher.</string>
     <!-- Dialog button text for canceling change action -->
     <string name="PhoneNumberPrivacySettingsFragment__cancel">Anulo</string>
     <string name="PhoneNumberPrivacy_everyone">Cilido</string>
@@ -536,7 +536,7 @@
     <!-- Text shown with toggle that when switched on will enable screen lock -->
     <string name="ScreenLockSettingsFragment__use_screen_lock">Përdor kyçjen e ekranit</string>
     <!-- Description of what screen locking will do and how notification content will not be shown when screen is locked -->
-    <string name="ScreenLockSettingsFragment__your_android_device">Parametrat e kyçjes së pajisjes Android do të kërkohen për të shkyçur Signal kur largohesh ose ndërron aplikacionet. Kur kyçet, pamjet paraprake të njoftimeve nuk do të shfaqin përmbajtjen e mesazhit.</string>
+    <string name="ScreenLockSettingsFragment__your_android_device">Parametrat e kyçjes së pajisjes Android do të kërkohen për të shkyçur Cipher kur largohesh ose ndërron aplikacionet. Kur kyçet, pamjet paraprake të njoftimeve nuk do të shfaqin përmbajtjen e mesazhit.</string>
     <!-- Title text explaining when users should start the screen lock -->
     <string name="ScreenLockSettingsFragment__start_screen_lock">Nis kyçjen e ekranit</string>
     <!-- Option text explaining that screen lock should start after 1 minute of inactivity -->
@@ -548,9 +548,9 @@
     <!-- Option text explaining that screen lock should start at a custom time set by the user -->
     <string name="ScreenLockSettingsFragment__custom_time">Kohë e personalizuar</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn on screen lock -->
-    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Përdor kyçjen e ekranit të Signal</string>
+    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Përdor kyçjen e ekranit të Cipher</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn off screen lock -->
-    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Çaktivizo kyçjen e ekranit të Signal</string>
+    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Çaktivizo kyçjen e ekranit të Cipher</string>
 
     <!-- HelpSettingsFragment -->
     <string name="preferences__help">Ndihmë</string>
@@ -563,16 +563,16 @@
     <!--    Header for the screen that displays the licenses of the open-source software dependencies of the Signal app-->
     <string name="HelpSettingsFragment__licenses">Licencat</string>
     <string name="HelpSettingsFragment__terms_amp_privacy_policy">Kushte &amp; Rregulla Privatësie</string>
-    <string name="HelpFragment__copyright_signal_messenger">Të drejta kopjimi Signal Messenger</string>
+    <string name="HelpFragment__copyright_signal_messenger">Copyright © Flash Team</string>
     <string name="HelpFragment__licenced_under_the_agplv3">Licencuar sipas GNU AGPLv3</string>
     <!-- Non-English translations should use "Signal is a nonprofit." instead, dropping the 501c3 reference. -->
-    <string name="HelpSettingsFragment__signal_is_a_501c3">Signal është një ent jofitimprurës</string>
+    <string name="HelpSettingsFragment__signal_is_a_501c3">Cipher by Flash Team</string>
 
     <!-- AppIconTutorialScreen -->
     <!-- Visible warning label for the limitations of changing the app icon. -->
     <string name="preferences__app_icon_warning">Ikonat dhe emrat e aplikacioneve janë të dukshme në ekranin bazë dhe në skedarin e aplikacioneve.</string>
     <!-- Visible warning label explaining that changing the app icon and name does not affect notifications. -->
-    <string name="preferences__app_icon_notification_warning">Njoftimet do të shfaqin gjithmonë ikonën dhe emrin e paracaktuar të Signal.</string>
+    <string name="preferences__app_icon_notification_warning">Njoftimet do të shfaqin gjithmonë ikonën dhe emrin e paracaktuar të Cipher.</string>
     <!--Text description of a graphic illustrating the limitations of the app icon change. -->
     <string name="preferences__graphic_illustrating_where_the_replacement_app_icon_will_be_visible">Grafik që ilustron se ku do të jetë e dukshme ikona e aplikacionit zëvendësues.</string>
 
@@ -592,9 +592,9 @@
     <!-- Title for the confirmation dialog of changing the app icon. -->
     <string name="preferences__app_icon_dialog_title">Ndrysho ikonën dhe emrin e aplikacionit në \"%1$s\"</string>
     <!-- Description for the confirmation dialog of changing the app icon. -->
-    <string name="preferences__app_icon_dialog_description">Signal do të duhet të mbyllet për të ndryshuar ikonën dhe emrin e aplikacionit. Njoftimet do të shfaqin gjithmonë ikonën dhe emrin e paracaktuar të Signal.</string>
+    <string name="preferences__app_icon_dialog_description">Cipher do të duhet të mbyllet për të ndryshuar ikonën dhe emrin e aplikacionit. Njoftimet do të shfaqin gjithmonë ikonën dhe emrin e paracaktuar të Cipher.</string>
     <!-- Visible warning label for the limitations of changing the app icon with learn more call to action. -->
-    <string name="preferences__app_icon_warning_learn_more">Zgjidh një ikonë dhe një emër aplikacioni, i cili do të jetë i dukshëm në ekranin bazë të telefonit tënd dhe në skedarin e aplikacionit. Njoftimet do të shfaqin gjithmonë ikonën dhe emrin e paracaktuar të Signal. Mëso më shumë</string>
+    <string name="preferences__app_icon_warning_learn_more">Zgjidh një ikonë dhe një emër aplikacioni, i cili do të jetë i dukshëm në ekranin bazë të telefonit tënd dhe në skedarin e aplikacionit. Njoftimet do të shfaqin gjithmonë ikonën dhe emrin e paracaktuar të Cipher. Mëso më shumë</string>
     <!--Call to action to get more information about the limitations of the change app icon functionality. -->
     <string name="preferences__app_icon_learn_more">Mëso më shumë</string>
 
@@ -624,7 +624,7 @@
     <string name="ApplicationPreferenceActivity_you_havent_set_a_passphrase_yet">Nuk ke vendosur ende frazëkalimin!</string>
     <string name="ApplicationPreferencesActivity_disable">Çaktivizo</string>
     <string name="ApplicationPreferencesActivity_disable_passphrase">Të çaktivizohet frazëkalimi?</string>
-    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Kjo do të zhbllokojë përgjithmonë njoftimet e Signal dhe të mesazheve.</string>
+    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Kjo do të zhbllokojë përgjithmonë njoftimet e Cipher dhe të mesazheve.</string>
     <string name="PrivacySettingsFragment__app_security">Siguri aplikacioni</string>
     <!-- This refers to the multi-tasking overview (recent apps) from the Android operating system.-->
     <string name="PrivacySettingsFragment__block_screenshots_in_the_recents_list_and_inside_the_app">Blloko foto të ekranit te lista e të rejave dhe brenda aplikacionit</string>
@@ -645,10 +645,10 @@
     <!-- Description for the payment lock toggle in privacy settings -->
     <string name="PrivacySettingsFragment__payment_lock_require_lock">Kërko kyçje të ekranit nga Android ose gjurmën e gishtit për të transferuar fondet</string>
     <string name="PrivacySettingsFragment__set_a_default_disappearing_message_timer_for_all_new_chats_started_by_you">Vendos një kohëmatës të parazgjedhur të mesazheve që zhduken për të gjitha bisedat e reja të nisura nga ti.</string>
-    <string name="PrivacySettingsFragment__signal_message_and_calls">Mesazhe dhe thirrje Signal, thirrjet kaloji përherë përmes relesh, dhe dërgues të vulosur</string>
+    <string name="PrivacySettingsFragment__signal_message_and_calls">Mesazhe dhe thirrje Cipher, thirrjet kaloji përherë përmes relesh, dhe dërgues të vulosur</string>
     <!-- Text shown when screen lock is not enabled -->
     <string name="ScreenLockSettingsFragment__off">Joaktiv</string>
-    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Kyçe vetvetiu Signal-in pas një itervali kohor të caktuar plogështie</string>
+    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Kyçe vetvetiu Cipher-in pas një itervali kohor të caktuar plogështie</string>
     <string name="preferences__change_passphrase">Ndryshoje frazëkalimin</string>
     <string name="preferences__change_your_passphrase">Ndryshoni frazëkalimin tuaj</string>
     <!-- Legacy preference menu item to enable a passphrase screen lock that is only available to those who have previously had a passphrase -->
@@ -670,7 +670,7 @@
     <string name="preferences__this_setting_is_not_a_guarantee">Ky rregullim s\\’është garanci dhe tastiera juaj mund ta shpërfillë.</string>
     <string name="preferences__typing_indicators">Tregues shtypjeje</string>
     <!-- Subtext below option to launch into phone number privacy settings screen -->
-    <string name="preferences_app_protection__choose_who_can_see">Zgjidh se kush mund ta shohë numrin tënd të telefonit dhe kush mund të të kontaktojë nëpërmjet tij në Signal.</string>
+    <string name="preferences_app_protection__choose_who_can_see">Zgjidh se kush mund ta shohë numrin tënd të telefonit dhe kush mund të të kontaktojë nëpërmjet tij në Cipher.</string>
     <!-- Privacy settings payments section title -->
     <string name="preferences_app_protection__payments">Pagesa</string>
     <!-- Snackbar text shown when trying to enable screen lock but the user does not have a password or biometrics enabled -->
@@ -686,7 +686,7 @@
     <!-- Dismiss button on the dialog explaining payment lock needs a device screen lock -->
     <string name="PrivacySettingsScreen__not_now">Jo tani</string>
     <!-- Title of the authentication prompt shown when turning off payment lock -->
-    <string name="PrivacySettingsScreen__signal">Signal</string>
+    <string name="PrivacySettingsScreen__signal">Cipher</string>
     <!-- Link after the incognito keyboard disclaimer that opens a support article -->
     <string name="PrivacySettingsScreen__learn_more">Mëso më shumë</string>
     <!-- Section header in privacy settings above the rows for hidden and blocked contacts -->
@@ -727,7 +727,7 @@
     <!-- String displayed telling user to invite their friends to Signal -->
     <string name="AppSettingsFragment__invite_your_friends">Ftoni shokët tuaj</string>
     <!-- String alerting user that something is wrong with their backups subscription -->
-    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Rinovo abonimin te \"Kopjeruajtjet e sigurta\" të Signal</string>
+    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Rinovo abonimin te \"Kopjeruajtjet e sigurta\" të Cipher</string>
     <!-- App settings row that opens privacy settings -->
     <string name="preferences__privacy">Privatësi</string>
     <!-- Title of the top level app settings screen -->
@@ -737,7 +737,7 @@
     <!-- Warning row in app settings shown when the user\'s backups subscription was already redeemed -->
     <string name="AppSettingsScreen__couldnt_redeem_your_backups_subscription">Abonimi i kopjeruajtjeve nuk mund të përdorej</string>
     <!-- App settings row that opens donations -->
-    <string name="AppSettingsScreen__donate_to_signal">Dhuro për Signal</string>
+    <string name="AppSettingsScreen__donate_to_signal">Dhuro për Cipher</string>
     <!-- App settings row that opens internal-only preferences -->
     <string name="AppSettingsScreen__internal_preferences">Parapëlqimet e brendshme</string>
     <!-- App settings row that opens linked devices -->
@@ -797,7 +797,7 @@
     <!-- Error shown under the code field when the service rejected the code -->
     <string name="TwoFactorVerifyScreen__incorrect_code">Kod i gabuar. Vendos kodin që shfaqet tani në aplikacionin e autentifikimit.</string>
     <!-- Error shown when the service could not be reached -->
-    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Nuk arrite të lidhesh me Signal. Kontrollo lidhjen e internetit dhe riprovo.</string>
+    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Nuk arrite të lidhesh me Cipher. Kontrollo lidhjen e internetit dhe riprovo.</string>
     <!-- Dialog shown when verifying with a passkey failed -->
     <string name="TwoFactorVerifyScreen__something_went_wrong_with_your_passkey">Diçka shkoi keq me çelësin e hyrjes. Të lutem, provo përsëri ose zgjidh një metodë tjetër.</string>
 
@@ -925,9 +925,9 @@
     <!-- Explanation below the name, about and badges rows on the profile screen, saying who can see your profile -->
     <string name="CreateProfileActivity_signal_profiles_are_end_to_end_encrypted">Profili yt dhe ndryshimet e tij do të shihen nga personat, të cilëve u shkruan, nga kontaktet dhe grupet.</string>
     <!-- The title of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_title">Përditësoni Signal-in</string>
+    <string name="EditProfileFragment_deprecated_dialog_title">Përditësoni Cipher-in</string>
     <!-- The body of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_body">Ky version i Signal ka skaduar. Përditëso tani për të vazhduar përdorimin e Signal.</string>
+    <string name="EditProfileFragment_deprecated_dialog_body">Ky version i Cipher ka skaduar. Përditëso tani për të vazhduar përdorimin e Cipher.</string>
     <!-- The button on a dialog prompting user to update to the latest version of Signal. When clicked, the user will be taken to the store to update their app. -->
     <string name="EditProfileFragment_deprecated_dialog_update_button">Përditësoje</string>
     <!-- The title of a dialog informing the user that they cannot use this app feature when they are unregistered. -->
@@ -983,9 +983,9 @@
     <!-- Content description for the button that closes the tip about your username link -->
     <string name="EditProfileScreen__close_tip">Mbyll</string>
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__get_badges">Merr distinktivë për profilin, duke përkrahur Signal.</string>
+    <string name="BecomeASustainerFragment__get_badges">Merr distinktivë për profilin, duke përkrahur Cipher.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Signal-i është një ent jofitimprurës pa rrjete reklamash dhe investues, i përkrahur vetëm nga njerëz si ju.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher-i është një ent jofitimprurës pa rrjete reklamash dhe investues, i përkrahur vetëm nga njerëz si ju.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">Bëhuni një Mbështetës</string>
 
@@ -1059,7 +1059,7 @@
     <!-- Dialog title shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
     <string name="UsernameLinkSettings_qr_code_not_found">Kodi QR nuk u gjet</string>
     <!-- Dialog message shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
-    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Provo të skanosh një imazh tjetër që përmban kodin QR të Signal.</string>
+    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Provo të skanosh një imazh tjetër që përmban kodin QR të Cipher.</string>
     <!-- Body of a dialog that is displayed when the username we looked up could not be found. -->
     <string name="UsernameLinkSettings_qr_result_not_found">Një përdorues me emrin e përdoruesit %1$s nuk mund të gjendej.</string>
     <!-- Description text shown underneath the username QR code scanner -->
@@ -1067,19 +1067,19 @@
     <!-- Shown when the QR code you scanned leads to a username link that no one has -->
     <string name="UsernameLinkSettingsScreen__qr_result_not_found_no_username">Ky përdorues nuk mund të gjendej.</string>
     <!-- Shown in place of the camera on the scan tab when the camera permission hasn\'t been granted -->
-    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Për të skanuar kod QR, lejo përdorimin e kamerës nga Signal.</string>
+    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Për të skanuar kod QR, lejo përdorimin e kamerës nga Cipher.</string>
     <!-- Button on the scan tab that asks for the camera permission -->
     <string name="UsernameLinkSettingsScreen__allow_access">Lejoje Përdorimin</string>
     <!-- Shown when the camera permission was denied, or permanently denied, and a QR code can\'t be scanned -->
-    <string name="UsernameLinkSettingsScreen__camera_needed">Signal duhet të aksesojë kamerën që të skanojë kode QR</string>
+    <string name="UsernameLinkSettingsScreen__camera_needed">Cipher duhet të aksesojë kamerën që të skanojë kode QR</string>
 
     <!-- ManageStorageSettingsScreen -->
     <string name="preferences__storage">Hapësirë</string>
     <string name="preferences_storage__storage_usage">Përdorim hapësire</string>
     <!-- Setting section title header for storage optimization -->
-    <string name="ManageStorageSettingsFragment__on_device_storage">Hapësira ruajtëse e Signal</string>
+    <string name="ManageStorageSettingsFragment__on_device_storage">Hapësira ruajtëse e Cipher</string>
     <!-- Setting row title for storage optimization -->
-    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimizo hapësirën ruajtëse të Signal</string>
+    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimizo hapësirën ruajtëse të Cipher</string>
     <!-- Setting row explanation for storage optimization -->
     <string name="ManageStorageSettingsFragment__unused_media_will_be_offloaded">Media e papërdorur do të shkarkohet, por mund të shkarkohet nga kopjeruajtja në çdo kohë.</string>
     <!-- Settings section title header show above manage settings options for automatic chat history management (deleting) -->
@@ -1101,11 +1101,11 @@
     <string name="preferences_storage__all_message_history_will_be_permanently_removed_this_action_cannot_be_undone_linked_device">I gjithë historiku i mesazheve do të fshihet përgjithmonë nga të gjitha pajisjet. Ky veprim nuk mund të zhbëhet.</string>
     <string name="preferences_storage__delete_all_now">Fshije krejt tani</string>
     <!-- Dialog message for paid tier pending dialog -->
-    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Optimizimi i hapësirës ruajtëse mund të përdoret vetëm me nivelin e paguar të kopjeruajtjeve të Signal. Abonimi i kopjeruajtjeve është ende në përpunim dhe nuk është ende aktiv. Të lutem, provo sërish më vonë.</string>
+    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Optimizimi i hapësirës ruajtëse mund të përdoret vetëm me nivelin e paguar të kopjeruajtjeve të Cipher. Abonimi i kopjeruajtjeve është ende në përpunim dhe nuk është ende aktiv. Të lutem, provo sërish më vonë.</string>
     <!-- Title of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
     <string name="ManageStorageSettingsFragment__media_will_be_removed_from_your_on_device_backup">Media do të hiqet nga kopjeruajtja e ruajtur në pajisjen tënde</string>
     <!-- Body of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
-    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Kur aktivizon \"Optimizo hapësirën e Signal\", media e vjetër do të shkarkohet nga pajisja. Mund ta shkarkosh përsëri në çdo kohë. Gjithashtu, do ta heqë median e vjetër nga kopjeruajtja në pajisjen tënde.</string>
+    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Kur aktivizon \"Optimizo hapësirën e Cipher\", media e vjetër do të shkarkohet nga pajisja. Mund ta shkarkosh përsëri në çdo kohë. Gjithashtu, do ta heqë median e vjetër nga kopjeruajtja në pajisjen tënde.</string>
     <!-- Dialog action to confirm turning on "Optimize Signal storage" -->
     <string name="ManageStorageSettingsFragment__turn_on">Aktivizo</string>
 
@@ -1135,15 +1135,15 @@
     <!-- Displayed in a toast when we fail to open the ringtone picker -->
     <string name="NotificationSettingsFragment__failed_to_open_picker">S\\’u arrit të hapet zgjedhësi.</string>
     <!-- Banner title when notification permission is disabled -->
-    <string name="NotificationSettingsFragment__to_enable_notifications">Për të aktivizuar njoftimet, Signal ka nevojë për leje për t\'i shfaqur ato.</string>
+    <string name="NotificationSettingsFragment__to_enable_notifications">Për të aktivizuar njoftimet, Cipher ka nevojë për leje për t\'i shfaqur ato.</string>
     <!-- Banner action when notification permission is disabled -->
     <string name="NotificationSettingsFragment__turn_on">Aktivizo</string>
     <string name="NotificationsSettingsFragment__calls">Thirrje</string>
-    <string name="NotificationsSettingsFragment__contact_joins_signal">Kontakti vjen në Signal</string>
+    <string name="NotificationsSettingsFragment__contact_joins_signal">Kontakti vjen në Cipher</string>
     <!-- Notification preference summary text -->
     <string name="NotificationsSettingsFragment__create_a_profile_to_receive_notifications_only_from_people_and_groups_you_choose">Krijoni një profil që të merrni njoftime vetëm nga persona dhe grupe që zgjidhni ju.</string>
     <!-- Notification body to get notified when someone joins Signal -->
-    <string name="NotificationsSettingsFragment__notify_contact">Shfaq njoftim kur një kontakt i telefonit bashkohet me Signal</string>
+    <string name="NotificationsSettingsFragment__notify_contact">Shfaq njoftim kur një kontakt i telefonit bashkohet me Cipher</string>
     <!-- Option to reset their notification settings -->
     <string name="NotificationsSettingsFragment__reset">Rikthe parametrat e njoftimeve</string>
     <!-- Dialog to reset their notification settings -->
@@ -1229,18 +1229,18 @@
     <!-- AdvancedPrivacySettingsScreen -->
     <string name="preferences__advanced">Të mëtejshme</string>
     <string name="preferences_advanced__always_relay_calls">Kaloji përherë thirrjet përmes releje</string>
-    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Kaloji krejt thirrjet përmes shërbyesit Signal për të shmangur zbulimin e adresës tuaj IP nga kontakti juaj. Aktivizimi do të ulë cilësinë e thirrjes.</string>
+    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Kaloji krejt thirrjet përmes shërbyesit Cipher për të shmangur zbulimin e adresës tuaj IP nga kontakti juaj. Aktivizimi do të ulë cilësinë e thirrjes.</string>
     <!-- Heading for the \'censorship circumvention\' section of privacy preferences -->
     <string name="preferences_communication__category_censorship_circumvention">Anashkalim censurimi</string>
     <!-- Title of the \'censorship circumvention\' toggle switch -->
     <string name="preferences_communication__censorship_circumvention">Anashkalim censurimi</string>
-    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Në u aktivizoftë, Signal-i do të përpiqet të anashkalojë censurime. Mos e aktivizoni këtë veçori, po qe se nuk gjendeni diku ku Signal-i censurohet.</string>
+    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Në u aktivizoftë, Cipher-i do të përpiqet të anashkalojë censurime. Mos e aktivizoni këtë veçori, po qe se nuk gjendeni diku ku Cipher-i censurohet.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that we automatically enabled it because we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_has_been_activated_based_on_your_accounts_phone_number">Anashkalimi i censurimit është aktivizuar për numrin e telefonit të llogarisë tuaj.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you disabled it even though we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_you_have_manually_disabled">Anashkalimin e censurës e keni çaktivizuar dorazi.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re already connected to the Signal service -->
-    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Anashkalimi i censurimit s’është i nevojshëm; jeni tashmë i lidhur me shërbimin Signal.</string>
+    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Anashkalimi i censurimit s’është i nevojshëm; jeni tashmë i lidhur me shërbimin Cipher.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re not connected to the internet -->
     <string name="preferences_communication__censorship_circumvention_can_only_be_activated_when_connected_to_the_internet">Anashkalimi i censurimit mund të aktivizohet vetëm kur jeni i lidhur në internet.</string>
     <string name="preferences_communication__category_sealed_sender">Dërgues i Vulosur</string>
@@ -1251,7 +1251,7 @@
     <!-- Preference title for automatic key verification -->
     <string name="preferences_automatic_key_verification">Verifikimi automatik i kodit</string>
     <!-- Preference summary for automatic key verification -->
-    <string name="preferences_automatic_key_verification_body">Kur aktivizohet, Signal do të përpiqet të verifikojë automatikisht kodimin e bisedave 1:1.</string>
+    <string name="preferences_automatic_key_verification_body">Kur aktivizohet, Cipher do të përpiqet të verifikojë automatikisht kodimin e bisedave 1:1.</string>
 
     <!-- ExpireTimerSettingsScreen -->
     <!-- Title of the screen for choosing a disappearing messages timer -->
@@ -1281,9 +1281,9 @@
     <!-- Title of toolbar for the advanced pin settings screen -->
     <string name="preferences__advanced_pin_settings_title">Parametrat e mëtejshme të PIN</string>
     <string name="preferences__enable_pin">Aktivizoje PIN-in</string>
-    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN-et i mbajnë të koduara të dhëna e depozituara me Signal, që kështu të mund t’i përdorni. Profili, parametrat dhe kontaktet tuaja do të rikthehen, kur të riinstaloni Signal. S’do t’ju duhet PIN-i për të hapur aplikacionin.</string>
+    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN-et i mbajnë të koduara të dhëna e depozituara me Cipher, që kështu të mund t’i përdorni. Profili, parametrat dhe kontaktet tuaja do të rikthehen, kur të riinstaloni Cipher. S’do t’ju duhet PIN-i për të hapur aplikacionin.</string>
     <string name="preferences__disable_pin">Çaktivizoje PIN-in</string>
-    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Nëse çaktivizoni PIN-in, do të humbni krejt të dhënat, kur riregjistroni Signal-in, veç në i kopjeruajtshi dhe rikthefshi dorazi. S\\’mund të aktivizoni Kyçje Regjistrimi, teksa PIN-i është i çaktivizuar.</string>
+    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Nëse çaktivizoni PIN-in, do të humbni krejt të dhënat, kur riregjistroni Cipher-in, veç në i kopjeruajtshi dhe rikthefshi dorazi. S\\’mund të aktivizoni Kyçje Regjistrimi, teksa PIN-i është i çaktivizuar.</string>
     <string name="ApplicationPreferencesActivity_pins_are_required_for_registration_lock">Numrat PIN kërkohen për kyçjen e regjistrimit. Për të çaktivizuar numrat PIN, së pari çaktivizo kyçjen e regjistrimit.</string>
     <string name="ApplicationPreferencesActivity_record_payments_recovery_phrase">Fraza për rikthimin e pagesave të regjistruara</string>
     <string name="ApplicationPreferencesActivity_before_you_can_disable_your_pin">Përpara se të çaktivizosh numrin PIN, duhet të regjistrosh frazën për rikthimin e pagesave, për t\'u siguruar që mund të rikuperosh llogarinë e pagesave.</string>

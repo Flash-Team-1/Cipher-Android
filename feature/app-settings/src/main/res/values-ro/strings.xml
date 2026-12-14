@@ -3,7 +3,7 @@
     <!-- RegistrationLockV2Dialog -->
     <string name="RegistrationLockV2Dialog_turn_on_registration_lock">Activează Blocarea Înregistrării?</string>
     <string name="RegistrationLockV2Dialog_turn_off_registration_lock">Dezactivează Blocarea Înregistrării?</string>
-    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Dacă îți uiți PIN-ul Signal atunci când te înregistrezi din nou cu Signal, contul tău va fi blocat timp de 7 zile.</string>
+    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Dacă îți uiți PIN-ul Cipher atunci când te înregistrezi din nou cu Cipher, contul tău va fi blocat timp de 7 zile.</string>
     <string name="RegistrationLockV2Dialog_turn_on">Activare</string>
     <string name="RegistrationLockV2Dialog_turn_off">Dezactivare</string>
     <string name="preferences__advanced_pin_settings">Setări PIN avansate</string>
@@ -12,20 +12,20 @@
     <string name="RegistrationLockFragment__switch_keyboard">Schimbă tastaturile</string>
     <string name="preferences_chats__transfer_account">Transfer cont</string>
     <string name="preferences_chats__transfer_account_to_a_new_android_device">Transfer cont pe un nou dispozitiv Android</string>
-    <string name="preferences_app_protection__signal_pin">PIN Signal</string>
+    <string name="preferences_app_protection__signal_pin">PIN Cipher</string>
     <string name="preferences_app_protection__create_a_pin">Creează un PIN</string>
     <string name="preferences_app_protection__change_your_pin">Modificare PIN</string>
     <string name="preferences_app_protection__pin_reminders">Mementouri PIN</string>
     <string name="preferences_app_protection__turn_off">Dezactivare</string>
     <string name="preferences_app_protection__confirm_pin">Confirmare PIN</string>
-    <string name="preferences_app_protection__confirm_your_signal_pin">Confirmă PIN-ul tău Signal</string>
-    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Asigură-te că memorezi sau salvezi în siguranță codul PIN, deoarece acesta nu poate fi recuperat. Dacă uiți codul PIN, este posibil să pierzi date la înregistrarea din nou a contului tău Signal.</string>
+    <string name="preferences_app_protection__confirm_your_signal_pin">Confirmă PIN-ul tău Cipher</string>
+    <string name="preferences_app_protection__make_sure_you_memorize_or_securely_store_your_pin">Asigură-te că memorezi sau salvezi în siguranță codul PIN, deoarece acesta nu poate fi recuperat. Dacă uiți codul PIN, este posibil să pierzi date la înregistrarea din nou a contului tău Cipher.</string>
     <string name="preferences_app_protection__incorrect_pin_try_again">PIN incorect. Încearcă din nou.</string>
     <string name="preferences_app_protection__registration_lock">Blocarea Înregistrării</string>
     <!-- Option in settings that will take use to re-register if they are no longer registered -->
     <string name="preferences_account_reregister">Înregistrează din nou contul</string>
     <!-- Option in settings that will take user to our website or playstore to update their expired build -->
-    <string name="preferences_account_update_signal">Actualizează Signal</string>
+    <string name="preferences_account_update_signal">Actualizează Cipher</string>
     <!-- Option in settings shown when user is no longer registered or expired client that will WIPE ALL THEIR DATA -->
     <string name="preferences_account_delete_all_data">Șterge toate datele</string>
     <!-- Title for confirmation dialog confirming user wants to delete all their data -->
@@ -40,16 +40,16 @@
     <!-- AccountSettingsFragment -->
     <string name="AccountSettingsFragment__account">Cont</string>
     <string name="AccountSettingsFragment__youll_be_asked_less_frequently">Vei fi întrebat mai rar în timp</string>
-    <string name="AccountSettingsFragment__require_your_signal_pin">Solicitare PIN Signal pentru a înregistra din nou numărul tău de telefon la Signal.</string>
+    <string name="AccountSettingsFragment__require_your_signal_pin">Solicitare PIN Cipher pentru a înregistra din nou numărul tău de telefon la Cipher.</string>
     <string name="AccountSettingsFragment__change_phone_number">Schimbare număr de telefon</string>
     <!-- Account setting that allows user to request and export their signal account data -->
     <string name="AccountSettingsFragment__request_account_data">Datele contului tău</string>
     <!-- Section header for the Signal Login section of account settings -->
-    <string name="AccountSettingsFragment__signal_login">Login Signal</string>
+    <string name="AccountSettingsFragment__signal_login">Login Cipher</string>
     <!-- Title of the card that opens the user\'s Signal Login account and recovery keys -->
     <string name="AccountSettingsFragment__account_and_recovery">Cont și recuperare</string>
     <!-- Description of what a Signal Login is, shown below the Signal Login card -->
-    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Loginul Signal este folosit pentru a-ți recupera și restaura contul. Păstrează aceste coduri cheie în siguranță într-un manager de parole în care ai încredere.</string>
+    <string name="AccountSettingsFragment__your_signal_login_is_used_to_recover">Loginul Cipher este folosit pentru a-ți recupera și restaura contul. Păstrează aceste coduri cheie în siguranță într-un manager de parole în care ai încredere.</string>
     <!-- Section header for the two-factor authentication section of account settings -->
     <string name="AccountSettingsFragment__two_factor_authentication">Autentificare în doi pași</string>
     <!-- Row that opens the menu of second factors the user can add -->
@@ -109,9 +109,9 @@
     <!-- Title of the sheet explaining that the device screen lock is needed before a two-factor authentication method can be removed -->
     <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">Ca să elimini această metodă, confirmă că ești tu</string>
     <!-- Title of the device screen lock prompt shown before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Deblochează ca să vezi Login-ul Signal</string>
+    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Deblochează ca să vezi Login-ul Cipher</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the Signal Login details can be viewed -->
-    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Ca să vezi Login-ul Signal, confirmă că ești tu</string>
+    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">Ca să vezi Login-ul Cipher, confirmă că ești tu</string>
     <!-- Title of the device screen lock prompt shown before the delete account flow can be opened -->
     <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Deblochează ca să confirmi că ești chiar tu</string>
     <!-- Title of the sheet explaining that the device screen lock is needed before the delete account flow can be opened -->
@@ -131,7 +131,7 @@
     <!-- Toast shown when an authenticator app couldn\'t be removed -->
     <string name="AccountSettingsFragment__couldnt_remove_authenticator_app">Nu s-a putut elimina aplicația de autentificare. Verifică-ți conexiunea și încearcă din nou.</string>
     <!-- Description of two-factor authentication, shown below the two-factor authentication list -->
-    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Folosește o a doua formă de autentificare ca să-ți protejezi contul când folosești Login Signal pe un dispozitiv nou.</string>
+    <string name="AccountSettingsFragment__use_a_second_form_of_authentication">Folosește o a doua formă de autentificare ca să-ți protejezi contul când folosești Login Cipher pe un dispozitiv nou.</string>
     <!-- Clickable text that takes the user to a support article -->
     <string name="AccountSettingsFragment__learn_more">Află mai multe</string>
 
@@ -140,7 +140,7 @@
     <!-- Part of requesting account data flow, this is the section title for requesting that account data -->
     <string name="ExportAccountDataFragment__your_account_data">Datele contului tău</string>
     <!-- Explanation of account data the user can request. %1$s is replaced with Learn more with a link -->
-    <string name="ExportAccountDataFragment__export_explanation">Exportă un raport al datelor contului tău Signal. Raportul nu include mesaje sau fișiere media. %1$s</string>
+    <string name="ExportAccountDataFragment__export_explanation">Exportă un raport al datelor contului tău Cipher. Raportul nu include mesaje sau fișiere media. %1$s</string>
     <!-- Learn more link to more information about requesting account data -->
     <string name="ExportAccountDataFragment__learn_more">Află mai multe</string>
     <!-- Button action to export the report data to another app (e.g. email) -->
@@ -168,14 +168,14 @@
     <!-- Title for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_confirmation">Exporți datele?</string>
     <!-- Message for export confirmation dialog -->
-    <string name="ExportAccountDataFragment__export_report_confirmation_message">Distribuie datele contului tău de Signal doar către persoane sau aplicații în care ai încredere.</string>
+    <string name="ExportAccountDataFragment__export_report_confirmation_message">Distribuie datele contului tău de Cipher doar către persoane sau aplicații în care ai încredere.</string>
     <!-- Action to export in for export confirmation dialog -->
     <string name="ExportAccountDataFragment__export_report_action">Exportă</string>
 
     <!-- Shown in a dialog with a spinner while the report is downloading -->
     <string name="ExportAccountDataFragment__download_progress">Se generează raportul…</string>
     <!-- Explanation that the report is only generated on export and is not saved on the device -->
-    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Raportul tău este generat numai în momentul exportului și nu este stocat de Signal pe dispozitiv.</string>
+    <string name="ExportAccountDataFragment__report_not_stored_disclaimer">Raportul tău este generat numai în momentul exportului și nu este stocat de Cipher pe dispozitiv.</string>
 
     <!-- TotpSetupScreen -->
     <!-- Title of the screen that walks the user through setting up an authenticator app -->
@@ -191,7 +191,7 @@
     <!-- Header of the second step of authenticator app setup -->
     <string name="TotpSetupScreen__step_2">Pasul 2</string>
     <!-- Body of the second step of authenticator app setup -->
-    <string name="TotpSetupScreen__open_your_authenticator_app">Deschide aplicația de autentificare atingând butonul mai jos ca să-ți adaugi contul de Signal.</string>
+    <string name="TotpSetupScreen__open_your_authenticator_app">Deschide aplicația de autentificare atingând butonul mai jos ca să-ți adaugi contul de Cipher.</string>
     <!-- Button that opens the user\'s authenticator app -->
     <string name="TotpSetupScreen__open">Deschide</string>
     <!-- Text above the setup key explaining that it can be entered by hand instead -->
@@ -205,7 +205,7 @@
     <!-- Dialog message shown when the account already has as many authenticator apps as it\'s allowed -->
     <string name="TotpSetupScreen__you_cant_add_more_than_d">Nu poți adăuga mai mult de %1$d aplicații de autentificare. Încearcă să o elimini pe prima mai întâi.</string>
     <!-- Dialog message shown when we couldn\'t reach the service to start setting up an authenticator app -->
-    <string name="TotpSetupScreen__couldnt_reach_signal">Nu s-a putut accesa Signal. Verifică-ți conexiunea și încearcă din nou.</string>
+    <string name="TotpSetupScreen__couldnt_reach_signal">Nu s-a putut accesa Cipher. Verifică-ți conexiunea și încearcă din nou.</string>
     <!-- Header of the third step of authenticator app setup -->
     <string name="TotpSetupScreen__step_3">Pasul 3</string>
     <!-- Body of the third step of authenticator app setup -->
@@ -294,7 +294,7 @@
     <string name="DeleteAccountFragment__no_number">Niciun număr specificat</string>
     <string name="DeleteAccountFragment__the_phone_number">Numărul de telefon pe care l-ai introdus nu se potrivește cu cel al contului tău.</string>
     <string name="DeleteAccountFragment__are_you_sure">Ești sigur că vrei să ștergi contul?</string>
-    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Această acțiune va șterge contul Signal și va reseta aplicația. Aplicația se va închide după finalizarea procesului.</string>
+    <string name="DeleteAccountFragment__this_will_delete_your_signal_account">Această acțiune va șterge contul Cipher și va reseta aplicația. Aplicația se va închide după finalizarea procesului.</string>
     <string name="DeleteAccountFragment__failed_to_delete_local_data">Ștergerea datelor locale nu a reușit. Le poți șterge manual din setările de sistem pentru aplicație.</string>
     <string name="DeleteAccountFragment__launch_app_settings">Deschide Setările Aplicației</string>
     <!-- Title of progress dialog shown when a user deletes their account and the process is leaving all groups -->
@@ -322,7 +322,7 @@
     <!-- Bullet point on the delete account screen warning the user that the deletion is permanent -->
     <string name="DeleteAccountScreen__this_action_can_not_be_undone">Această acțiune este ireversibilă</string>
     <!-- Message of the deletion confirmation dialog, shown when the account has a username. Placeholder is the username. -->
-    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Această acțiune va elimina contul Signal cu numele de utilizator „%1$s“ și va reseta aplicația. Aplicația se va închide după ce se încheie procesul.</string>
+    <string name="DeleteAccountScreen__this_will_delete_your_signal_account_with_username_s">Această acțiune va elimina contul Cipher cu numele de utilizator „%1$s“ și va reseta aplicația. Aplicația se va închide după ce se încheie procesul.</string>
     <!-- Label of the checkbox the user has to tick in the confirmation dialog before they can delete their account -->
     <string name="DeleteAccountScreen__yes_delete_my_account">Da, elimină-mi contul</string>
 
@@ -446,7 +446,7 @@
     <!-- Dialog message body explaining that we have to restart the app in order to apply the user\'s new language setting.  -->
     <string name="preferences_language_change_confirmation_message">Aplicația va reporni pentru a aplica noua setare de limbă.</string>
     <!-- Dialog message body shown when selecting a language that hasn\'t been downloaded yet, notifying the user that a download will happen and then restart. -->
-    <string name="preferences_language_change_download_confirmation_message">Signal will download the language pack and then restart the app to apply the new language setting.</string>
+    <string name="preferences_language_change_download_confirmation_message">Cipher will download the language pack and then restart the app to apply the new language setting.</string>
     <!-- Dialog message shown while a language pack is being downloaded after the user picks a language. -->
     <string name="preferences_language_change_downloading_message">Downloading language pack…</string>
     <!-- Dialog message shown when downloading a language pack fails for a reason that trying again may fix. %1$d is Google Play\'s numeric error code, for example -6, shown so the user can report it. -->
@@ -479,15 +479,15 @@
     <!-- Section title above two radio buttons for enabling and disabling whether users can find me by my phone number  -->
     <string name="PhoneNumberPrivacySettingsFragment_who_can_find_me_by_number_heading">Cine mă poate găsi după număr</string>
     <!-- Subtext below radio buttons when who can find me by number is set to everyone -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Oricine are numărul tău de telefon va vedea că ești pe Signal și poate începe conversații cu tine.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Oricine are numărul tău de telefon va vedea că ești pe Cipher și poate începe conversații cu tine.</string>
     <!-- Subtext below radio buttons when who can find me by number is set to nobody -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Nimeni nu va putea să vadă că eșți pe Signal decât dacă îi trimiți un mesaj sau dacă ai o conversație existentă cu acesta.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Nimeni nu va putea să vadă că eșți pe Cipher decât dacă îi trimiți un mesaj sau dacă ai o conversație existentă cu acesta.</string>
     <!-- Snackbar text when pressing invalid radio item -->
     <string name="PhoneNumberPrivacySettingsFragment__to_change_this_setting">"Pentru a schimba această setare, setează „Cine poate vedea numărul meu” la „Nimeni”."</string>
     <!-- Dialog title shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
     <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_title">Ești sigur/ă?</string>
     <!-- Dialog warning message shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
-    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Dacă setezi \"Cine mă poate găsi după număr\" la \"Nimeni\", oamenii te vor găsi mai greu pe Signal.</string>
+    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Dacă setezi \"Cine mă poate găsi după număr\" la \"Nimeni\", oamenii te vor găsi mai greu pe Cipher.</string>
     <!-- Dialog button text for canceling change action -->
     <string name="PhoneNumberPrivacySettingsFragment__cancel">Anulează</string>
     <string name="PhoneNumberPrivacy_everyone">Toată lumea</string>
@@ -537,7 +537,7 @@
     <!-- Text shown with toggle that when switched on will enable screen lock -->
     <string name="ScreenLockSettingsFragment__use_screen_lock">Folosește blocarea ecranului</string>
     <!-- Description of what screen locking will do and how notification content will not be shown when screen is locked -->
-    <string name="ScreenLockSettingsFragment__your_android_device">Setările de blocare ale dispozitivului Android vor fi necesare pentru a debloca Signal atunci când părăsești sau schimbi aplicațiile. Atunci când este blocat, previzualizarea notificărilor nu va afișa conținutul mesajului.</string>
+    <string name="ScreenLockSettingsFragment__your_android_device">Setările de blocare ale dispozitivului Android vor fi necesare pentru a debloca Cipher atunci când părăsești sau schimbi aplicațiile. Atunci când este blocat, previzualizarea notificărilor nu va afișa conținutul mesajului.</string>
     <!-- Title text explaining when users should start the screen lock -->
     <string name="ScreenLockSettingsFragment__start_screen_lock">Începe blocarea ecranului</string>
     <!-- Option text explaining that screen lock should start after 1 minute of inactivity -->
@@ -549,9 +549,9 @@
     <!-- Option text explaining that screen lock should start at a custom time set by the user -->
     <string name="ScreenLockSettingsFragment__custom_time">Timp personalizat</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn on screen lock -->
-    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Folosește blocarea ecranului Signal</string>
+    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Folosește blocarea ecranului Cipher</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn off screen lock -->
-    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Dezactivează blocarea ecranului Signal</string>
+    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Dezactivează blocarea ecranului Cipher</string>
 
     <!-- HelpSettingsFragment -->
     <string name="preferences__help">Ajutor</string>
@@ -564,16 +564,16 @@
     <!--    Header for the screen that displays the licenses of the open-source software dependencies of the Signal app-->
     <string name="HelpSettingsFragment__licenses">Licențe</string>
     <string name="HelpSettingsFragment__terms_amp_privacy_policy">Termeni &amp; Politica de confidențialitate</string>
-    <string name="HelpFragment__copyright_signal_messenger">Drepturi de autor Signal Messenger</string>
+    <string name="HelpFragment__copyright_signal_messenger">Copyright © Flash Team</string>
     <string name="HelpFragment__licenced_under_the_agplv3">Licențiat în cadrul GNU AGPLv3</string>
     <!-- Non-English translations should use "Signal is a nonprofit." instead, dropping the 501c3 reference. -->
-    <string name="HelpSettingsFragment__signal_is_a_501c3">Signal este o organizație non-profit</string>
+    <string name="HelpSettingsFragment__signal_is_a_501c3">Cipher by Flash Team</string>
 
     <!-- AppIconTutorialScreen -->
     <!-- Visible warning label for the limitations of changing the app icon. -->
     <string name="preferences__app_icon_warning">Numele și pictogramele aplicațiilor sunt vizibile pe ecranul principal și în categoria aplicații.</string>
     <!-- Visible warning label explaining that changing the app icon and name does not affect notifications. -->
-    <string name="preferences__app_icon_notification_warning">Notificările vor afișa întotdeauna pictograma și numele standard Signal.</string>
+    <string name="preferences__app_icon_notification_warning">Notificările vor afișa întotdeauna pictograma și numele standard Cipher.</string>
     <!--Text description of a graphic illustrating the limitations of the app icon change. -->
     <string name="preferences__graphic_illustrating_where_the_replacement_app_icon_will_be_visible">Ilustrație grafică unde pictograma de rezervă aplicației va fi vizibilă.</string>
 
@@ -593,9 +593,9 @@
     <!-- Title for the confirmation dialog of changing the app icon. -->
     <string name="preferences__app_icon_dialog_title">Schimbă pictograma aplicației și numele la „%1$s“</string>
     <!-- Description for the confirmation dialog of changing the app icon. -->
-    <string name="preferences__app_icon_dialog_description">Signal va trebui să se închidă pentru a schimba pictograma și numele aplicației. Notificările vor afișa întotdeauna pictograma și numele Signal.</string>
+    <string name="preferences__app_icon_dialog_description">Cipher va trebui să se închidă pentru a schimba pictograma și numele aplicației. Notificările vor afișa întotdeauna pictograma și numele Cipher.</string>
     <!-- Visible warning label for the limitations of changing the app icon with learn more call to action. -->
-    <string name="preferences__app_icon_warning_learn_more">Selectează pictograma și numele aplicației, care va fi vizibilă pe ecranul principal al telefonului și în categoria aplicații. Notificările vor afișa întotdeauna pictograma și numele standard Signal. Află mai multe</string>
+    <string name="preferences__app_icon_warning_learn_more">Selectează pictograma și numele aplicației, care va fi vizibilă pe ecranul principal al telefonului și în categoria aplicații. Notificările vor afișa întotdeauna pictograma și numele standard Cipher. Află mai multe</string>
     <!--Call to action to get more information about the limitations of the change app icon functionality. -->
     <string name="preferences__app_icon_learn_more">Află mai multe</string>
 
@@ -625,7 +625,7 @@
     <string name="ApplicationPreferenceActivity_you_havent_set_a_passphrase_yet">Încă nu ai setat o parolă!</string>
     <string name="ApplicationPreferencesActivity_disable">Dezactivează</string>
     <string name="ApplicationPreferencesActivity_disable_passphrase">Dezactivez parola?</string>
-    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Această acțiune va debloca permanent Signal și notificările pentru mesaje.</string>
+    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Această acțiune va debloca permanent Cipher și notificările pentru mesaje.</string>
     <string name="PrivacySettingsFragment__app_security">Securitate aplicație</string>
     <!-- This refers to the multi-tasking overview (recent apps) from the Android operating system.-->
     <string name="PrivacySettingsFragment__block_screenshots_in_the_recents_list_and_inside_the_app">Blochează capturile de ecran în lista cu aplicații recente și în interiorul aplicației</string>
@@ -647,10 +647,10 @@
     <!-- Description for the payment lock toggle in privacy settings -->
     <string name="PrivacySettingsFragment__payment_lock_require_lock">Cere o deblocare a ecranului Android sau amprenta pentru a tranfera fonduri</string>
     <string name="PrivacySettingsFragment__set_a_default_disappearing_message_timer_for_all_new_chats_started_by_you">Setează un temporizator implicit de dispariție a mesajelor pentru toate conversațiile noi inițiate de tine.</string>
-    <string name="PrivacySettingsFragment__signal_message_and_calls">Mesaje și apeluri Signal, redirecționare apeluri și expeditor ascuns</string>
+    <string name="PrivacySettingsFragment__signal_message_and_calls">Mesaje și apeluri Cipher, redirecționare apeluri și expeditor ascuns</string>
     <!-- Text shown when screen lock is not enabled -->
     <string name="ScreenLockSettingsFragment__off">Dezactivat</string>
-    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Blochează automat Signal după o perioadă specificată de timp de inactivitate</string>
+    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Blochează automat Cipher după o perioadă specificată de timp de inactivitate</string>
     <string name="preferences__change_passphrase">Schimbă parola</string>
     <string name="preferences__change_your_passphrase">Schimbă-ți parola</string>
     <!-- Legacy preference menu item to enable a passphrase screen lock that is only available to those who have previously had a passphrase -->
@@ -672,7 +672,7 @@
     <string name="preferences__this_setting_is_not_a_guarantee">Această setare nu este o garanție și este posibil ca tastatura ta să o ignore.</string>
     <string name="preferences__typing_indicators">Indicatori tastare</string>
     <!-- Subtext below option to launch into phone number privacy settings screen -->
-    <string name="preferences_app_protection__choose_who_can_see">Alege cine îți poate vedea numărul de telefon și cine te poate contacta pe Signal cu el.</string>
+    <string name="preferences_app_protection__choose_who_can_see">Alege cine îți poate vedea numărul de telefon și cine te poate contacta pe Cipher cu el.</string>
     <!-- Privacy settings payments section title -->
     <string name="preferences_app_protection__payments">Plăți</string>
     <!-- Snackbar text shown when trying to enable screen lock but the user does not have a password or biometrics enabled -->
@@ -688,7 +688,7 @@
     <!-- Dismiss button on the dialog explaining payment lock needs a device screen lock -->
     <string name="PrivacySettingsScreen__not_now">Nu Acum</string>
     <!-- Title of the authentication prompt shown when turning off payment lock -->
-    <string name="PrivacySettingsScreen__signal">Signal</string>
+    <string name="PrivacySettingsScreen__signal">Cipher</string>
     <!-- Link after the incognito keyboard disclaimer that opens a support article -->
     <string name="PrivacySettingsScreen__learn_more">Află mai multe</string>
     <!-- Section header in privacy settings above the rows for hidden and blocked contacts -->
@@ -730,7 +730,7 @@
     <!-- String displayed telling user to invite their friends to Signal -->
     <string name="AppSettingsFragment__invite_your_friends">Invită-ți prietenii</string>
     <!-- String alerting user that something is wrong with their backups subscription -->
-    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Reînnoiește-ți abonamentul Backup-uri securizate Signal</string>
+    <string name="AppSettingsFragment__renew_your_signal_backups_subscription">Reînnoiește-ți abonamentul Backup-uri securizate Cipher</string>
     <!-- App settings row that opens privacy settings -->
     <string name="preferences__privacy">Confidențialitate</string>
     <!-- Title of the top level app settings screen -->
@@ -740,7 +740,7 @@
     <!-- Warning row in app settings shown when the user\'s backups subscription was already redeemed -->
     <string name="AppSettingsScreen__couldnt_redeem_your_backups_subscription">Nu s-a putut recupera abonamentul pentru copiile de rezervă</string>
     <!-- App settings row that opens donations -->
-    <string name="AppSettingsScreen__donate_to_signal">Donează pentru Signal</string>
+    <string name="AppSettingsScreen__donate_to_signal">Donează pentru Cipher</string>
     <!-- App settings row that opens internal-only preferences -->
     <string name="AppSettingsScreen__internal_preferences">Preferințe interne</string>
     <!-- App settings row that opens linked devices -->
@@ -930,9 +930,9 @@
     <!-- Explanation below the name, about and badges rows on the profile screen, saying who can see your profile -->
     <string name="CreateProfileActivity_signal_profiles_are_end_to_end_encrypted">Profilul și schimbările tale vor fi vizibile pentru persoanele cărora le dai mesaj, pentru contacte și grupuri.</string>
     <!-- The title of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_title">Actualizează Signal</string>
+    <string name="EditProfileFragment_deprecated_dialog_title">Actualizează Cipher</string>
     <!-- The body of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_body">Această versiune a Signal a expirat. Actualizează acum ca să continui să folosești Signal.</string>
+    <string name="EditProfileFragment_deprecated_dialog_body">Această versiune a Cipher a expirat. Actualizează acum ca să continui să folosești Cipher.</string>
     <!-- The button on a dialog prompting user to update to the latest version of Signal. When clicked, the user will be taken to the store to update their app. -->
     <string name="EditProfileFragment_deprecated_dialog_update_button">Actualizează</string>
     <!-- The title of a dialog informing the user that they cannot use this app feature when they are unregistered. -->
@@ -988,9 +988,9 @@
     <!-- Content description for the button that closes the tip about your username link -->
     <string name="EditProfileScreen__close_tip">Închide</string>
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__get_badges">Poți obține insigne pentru profilul tău susținând Signal.</string>
+    <string name="BecomeASustainerFragment__get_badges">Poți obține insigne pentru profilul tău susținând Cipher.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Signal este o organizație non-profit, fără agenți de publicitate sau investitori, susținută doar de oameni ca tine.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher este o organizație non-profit, fără agenți de publicitate sau investitori, susținută doar de oameni ca tine.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">Fii un Susținător</string>
 
@@ -1064,7 +1064,7 @@
     <!-- Dialog title shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
     <string name="UsernameLinkSettings_qr_code_not_found">Codul QR nu a fost găsit</string>
     <!-- Dialog message shown when scanning an image from the gallery for a username QR code and there is no qr code in the image. -->
-    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Încearcă să scanezi o altă imagine care conține un cod QR Signal.</string>
+    <string name="UsernameLinkSettings_try_scanning_another_image_containing_a_signal_qr_code">Încearcă să scanezi o altă imagine care conține un cod QR Cipher.</string>
     <!-- Body of a dialog that is displayed when the username we looked up could not be found. -->
     <string name="UsernameLinkSettings_qr_result_not_found">Un utilizator cu numele de utilizator %1$s nu a putut fi găsit.</string>
     <!-- Description text shown underneath the username QR code scanner -->
@@ -1072,19 +1072,19 @@
     <!-- Shown when the QR code you scanned leads to a username link that no one has -->
     <string name="UsernameLinkSettingsScreen__qr_result_not_found_no_username">Acest utilizator nu a putut fi găsit.</string>
     <!-- Shown in place of the camera on the scan tab when the camera permission hasn\'t been granted -->
-    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Ca să scanezi un cod QR, permite accesul Signal la cameră.</string>
+    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Ca să scanezi un cod QR, permite accesul Cipher la cameră.</string>
     <!-- Button on the scan tab that asks for the camera permission -->
     <string name="UsernameLinkSettingsScreen__allow_access">Permite accesul</string>
     <!-- Shown when the camera permission was denied, or permanently denied, and a QR code can\'t be scanned -->
-    <string name="UsernameLinkSettingsScreen__camera_needed">Signal are nevoie de acces la cameră pentru a scana codurile QR</string>
+    <string name="UsernameLinkSettingsScreen__camera_needed">Cipher are nevoie de acces la cameră pentru a scana codurile QR</string>
 
     <!-- ManageStorageSettingsScreen -->
     <string name="preferences__storage">Spațiu stocare</string>
     <string name="preferences_storage__storage_usage">Utilizare spațiu stocare</string>
     <!-- Setting section title header for storage optimization -->
-    <string name="ManageStorageSettingsFragment__on_device_storage">Stocare Signal</string>
+    <string name="ManageStorageSettingsFragment__on_device_storage">Stocare Cipher</string>
     <!-- Setting row title for storage optimization -->
-    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimizează stocarea Signal</string>
+    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimizează stocarea Cipher</string>
     <!-- Setting row explanation for storage optimization -->
     <string name="ManageStorageSettingsFragment__unused_media_will_be_offloaded">Fișierele neutilizate vor fi mutate, dar pot fi descărcate oricând din backup.</string>
     <!-- Settings section title header show above manage settings options for automatic chat history management (deleting) -->
@@ -1106,11 +1106,11 @@
     <string name="preferences_storage__all_message_history_will_be_permanently_removed_this_action_cannot_be_undone_linked_device">Tot istoricul mesajelor va fi eliminat definitiv de pe toate dispozitivele. Această acțiune este ireversibilă.</string>
     <string name="preferences_storage__delete_all_now">Șterge tot acum</string>
     <!-- Dialog message for paid tier pending dialog -->
-    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Optimizarea stocării poate fi utilizată numai cu nivelul plătit de Backup-uri Signal. Abonamentul pentru backup-uri este încă în procesare și nu este încă activ. Încearcă mai târziu.</string>
+    <string name="ManageStorageSettingsFragment__storage_optimization_can_only_be_used">Optimizarea stocării poate fi utilizată numai cu nivelul plătit de Backup-uri Cipher. Abonamentul pentru backup-uri este încă în procesare și nu este încă activ. Încearcă mai târziu.</string>
     <!-- Title of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
     <string name="ManageStorageSettingsFragment__media_will_be_removed_from_your_on_device_backup">Fișierele media vor fi eliminate din backupul de pe dispozitiv</string>
     <!-- Body of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
-    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Activarea opțiunii „Optimizare stocare Signal” va elimina fișierele media vechi de pe dispozitivul tău. Îl poți descărca din nou oricând. În plus, va elimina fișierele media vechi din backup-ul de pe dispozitiv.</string>
+    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Activarea opțiunii „Optimizare stocare Cipher” va elimina fișierele media vechi de pe dispozitivul tău. Îl poți descărca din nou oricând. În plus, va elimina fișierele media vechi din backup-ul de pe dispozitiv.</string>
     <!-- Dialog action to confirm turning on "Optimize Signal storage" -->
     <string name="ManageStorageSettingsFragment__turn_on">Activare</string>
 
@@ -1140,15 +1140,15 @@
     <!-- Displayed in a toast when we fail to open the ringtone picker -->
     <string name="NotificationSettingsFragment__failed_to_open_picker">Nu s-a putut deschide selectorul.</string>
     <!-- Banner title when notification permission is disabled -->
-    <string name="NotificationSettingsFragment__to_enable_notifications">Pentru a activa notificările, Signal are nevoie de permisiunea ta pentru a le afișa.</string>
+    <string name="NotificationSettingsFragment__to_enable_notifications">Pentru a activa notificările, Cipher are nevoie de permisiunea ta pentru a le afișa.</string>
     <!-- Banner action when notification permission is disabled -->
     <string name="NotificationSettingsFragment__turn_on">Activare</string>
     <string name="NotificationsSettingsFragment__calls">Apeluri</string>
-    <string name="NotificationsSettingsFragment__contact_joins_signal">Un contact se alătură la Signal</string>
+    <string name="NotificationsSettingsFragment__contact_joins_signal">Un contact se alătură la Cipher</string>
     <!-- Notification preference summary text -->
     <string name="NotificationsSettingsFragment__create_a_profile_to_receive_notifications_only_from_people_and_groups_you_choose">Creează un profil pentru a primi notificări numai de la persoanele și grupurile selectate.</string>
     <!-- Notification body to get notified when someone joins Signal -->
-    <string name="NotificationsSettingsFragment__notify_contact">Arată o notificare când un contact de pe telefon se alătură pe Signal</string>
+    <string name="NotificationsSettingsFragment__notify_contact">Arată o notificare când un contact de pe telefon se alătură pe Cipher</string>
     <!-- Option to reset their notification settings -->
     <string name="NotificationsSettingsFragment__reset">Resetează setările notificărilor</string>
     <!-- Dialog to reset their notification settings -->
@@ -1234,18 +1234,18 @@
     <!-- AdvancedPrivacySettingsScreen -->
     <string name="preferences__advanced">Avansat</string>
     <string name="preferences_advanced__always_relay_calls">Redirecționează întotdeauna apelurile</string>
-    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Redirecționează toate apelurile către serverul Signal pentru a evita aflarea adresei IP de către contactul tău. Activarea va reduce calitatea apelului.</string>
+    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Redirecționează toate apelurile către serverul Cipher pentru a evita aflarea adresei IP de către contactul tău. Activarea va reduce calitatea apelului.</string>
     <!-- Heading for the \'censorship circumvention\' section of privacy preferences -->
     <string name="preferences_communication__category_censorship_circumvention">Ocolire cenzură</string>
     <!-- Title of the \'censorship circumvention\' toggle switch -->
     <string name="preferences_communication__censorship_circumvention">Ocolire cenzură</string>
-    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Dacă este activată, Signal va încerca să ocolească cenzura. Nu activa această funcționalitate doar dacă ești într-o locație unde Signal este cenzurat.</string>
+    <string name="preferences_communication__censorship_circumvention_if_enabled_signal_will_attempt_to_circumvent_censorship">Dacă este activată, Cipher va încerca să ocolească cenzura. Nu activa această funcționalitate doar dacă ești într-o locație unde Cipher este cenzurat.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that we automatically enabled it because we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_has_been_activated_based_on_your_accounts_phone_number">Ocolirea cenzurii a fost activată pe baza numărului tău de telefon.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you disabled it even though we believe you\'re in a censored country -->
     <string name="preferences_communication__censorship_circumvention_you_have_manually_disabled">Ai dezactivat manual ocolirea cenzurii.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re already connected to the Signal service -->
-    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Ocolirea cenzurii nu este necesară; ești deja conectat la serviciul Signal.</string>
+    <string name="preferences_communication__censorship_circumvention_is_not_necessary_you_are_already_connected">Ocolirea cenzurii nu este necesară; ești deja conectat la serviciul Cipher.</string>
     <!-- Summary text for \'censorship circumvention\' toggle. Indicates that you cannot use it because you\'re not connected to the internet -->
     <string name="preferences_communication__censorship_circumvention_can_only_be_activated_when_connected_to_the_internet">Ocolirea cenzurii poate fi activată numai atunci când ești conectat la internet.</string>
     <string name="preferences_communication__category_sealed_sender">Expeditor Ascuns</string>
@@ -1256,7 +1256,7 @@
     <!-- Preference title for automatic key verification -->
     <string name="preferences_automatic_key_verification">Verificare automată a codului</string>
     <!-- Preference summary for automatic key verification -->
-    <string name="preferences_automatic_key_verification_body">Când este activat, Signal va încerca să verifice automat criptarea conversațiilor 1:1.</string>
+    <string name="preferences_automatic_key_verification_body">Când este activat, Cipher va încerca să verifice automat criptarea conversațiilor 1:1.</string>
 
     <!-- ExpireTimerSettingsScreen -->
     <!-- Title of the screen for choosing a disappearing messages timer -->
@@ -1286,9 +1286,9 @@
     <!-- Title of toolbar for the advanced pin settings screen -->
     <string name="preferences__advanced_pin_settings_title">Setări PIN avansate</string>
     <string name="preferences__enable_pin">Activare PIN</string>
-    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN-urile păstrează informațiile stocate în Signal criptate, astfel încât numai tu să le poți accesa. Profilul, setările și contactele se vor restabili atunci când reinstalezi Signal. Nu ai nevoie de PIN pentru a deschide aplicația.</string>
+    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">PIN-urile păstrează informațiile stocate în Cipher criptate, astfel încât numai tu să le poți accesa. Profilul, setările și contactele se vor restabili atunci când reinstalezi Cipher. Nu ai nevoie de PIN pentru a deschide aplicația.</string>
     <string name="preferences__disable_pin">Dezactivare PIN</string>
-    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Dacă dezactivezi codul PIN, vei pierde toate datele când te vei înregistra din nou la Signal, cu excepția cazului în care faci backup și restaurezi manual. Nu vei putea activa Blocarea înregistrării cât timp codul PIN este dezactivat.</string>
+    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Dacă dezactivezi codul PIN, vei pierde toate datele când te vei înregistra din nou la Cipher, cu excepția cazului în care faci backup și restaurezi manual. Nu vei putea activa Blocarea înregistrării cât timp codul PIN este dezactivat.</string>
     <string name="ApplicationPreferencesActivity_pins_are_required_for_registration_lock">Codurile PIN sunt necesare pentru blocarea înregistrării. Pentru a dezactiva codurile PIN, te rugăm să dezactivezi mai întâi blocarea înregistrării.</string>
     <string name="ApplicationPreferencesActivity_record_payments_recovery_phrase">Transcrie fraza de recuperare plăți</string>
     <string name="ApplicationPreferencesActivity_before_you_can_disable_your_pin">Înainte de a putea dezactiva PIN-ul, trebuie să transcrii fraza de recuperare pentru a te asigura că poți recăpăta accesul la plățile contului.</string>
