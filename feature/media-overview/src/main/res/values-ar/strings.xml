@@ -113,11 +113,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">تعذَّر حفظ ملفات الوسائط</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">تمَّ نقل ملفات الوسائط هذه من جهازك لأن خاصية \"تحسين التخزين على سيجنال\" مُفعَّلة. يُمكنك تنزيل العناصر واحدًا تلو الآخر، أو إيقاف تشغيل خاصية \"تحسين مساحة التخزين على سيجنال\" لتنزيل جميع ملفات الوسائط إلى جهازك.</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">تمَّ نقل ملفات الوسائط هذه من جهازك لأن خاصية \"تحسين التخزين على Cipher\" مُفعَّلة. يُمكنك تنزيل العناصر واحدًا تلو الآخر، أو إيقاف تشغيل خاصية \"تحسين مساحة التخزين على Cipher\" لتنزيل جميع ملفات الوسائط إلى جهازك.</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">تعذَّر حفظ جميع العناصر</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">تمَّ نقل بعض ملفات الوسائط التي اخترتها من جهازك لأن خاصية \"تحسين مساحة التخزين على سيجنال\" مُفعَّلة. يمكنك حفظ العناصر واحدًا تلو الآخر، أو إيقاف تشغيل خاصية \"تحسين مساحة التخزين على سيجنال\" لتنزيل جميع ملفات الوسائط إلى جهازك.</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">تمَّ نقل بعض ملفات الوسائط التي اخترتها من جهازك لأن خاصية \"تحسين مساحة التخزين على Cipher\" مُفعَّلة. يمكنك حفظ العناصر واحدًا تلو الآخر، أو إيقاف تشغيل خاصية \"تحسين مساحة التخزين على Cipher\" لتنزيل جميع ملفات الوسائط إلى جهازك.</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">عرض إعدادات التخزين</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->

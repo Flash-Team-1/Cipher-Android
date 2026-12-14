@@ -93,11 +93,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">No se puede guardar el archivo</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">Este archivo multimedia se ha eliminado de tu dispositivo porque tienes activada la opción \"Optimizar almacenamiento de Signal\". Puedes descargar los archivos uno por uno o desactivar la opción \"Optimizar almacenamiento de Signal\" para descargarlos todos en tu dispositivo.</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">Este archivo multimedia se ha eliminado de tu dispositivo porque tienes activada la opción \"Optimizar almacenamiento de Cipher\". Puedes descargar los archivos uno por uno o desactivar la opción \"Optimizar almacenamiento de Cipher\" para descargarlos todos en tu dispositivo.</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">No se pueden guardar todos los elementos</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">Algunos de los archivos multimedia que has seleccionado se han eliminado de tu dispositivo porque tienes activada la opción \"Optimizar almacenamiento de Signal\". Puedes guardar los archivos uno por uno o desactivar la opción \"Optimizar almacenamiento de Signal\" para descargarlos todos en tu dispositivo.</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">Algunos de los archivos multimedia que has seleccionado se han eliminado de tu dispositivo porque tienes activada la opción \"Optimizar almacenamiento de Cipher\". Puedes guardar los archivos uno por uno o desactivar la opción \"Optimizar almacenamiento de Cipher\" para descargarlos todos en tu dispositivo.</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">Ver ajustes de almacenamiento</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->

@@ -93,11 +93,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">Мултимедията не може да бъде запазена</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">Тези мултимедийните файлове са разтоварени от устройството ви, защото „Оптимизиране на хранилището на Signal“ е включено. Можете да изтеглите елементите един по един или да изключите „Оптимизиране на хранилището на Signal“, за да изтеглите всичката мултимедия на устройството си.</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">Тези мултимедийните файлове са разтоварени от устройството ви, защото „Оптимизиране на хранилището на Cipher“ е включено. Можете да изтеглите елементите един по един или да изключите „Оптимизиране на хранилището на Cipher“, за да изтеглите всичката мултимедия на устройството си.</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">Не могат да бъдат запазени всички елементи</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">Някои от мултимедийните файлове, които сте избрали, са разтоварени от устройството ви, защото „Оптимизиране на хранилището на Signal“ е включено. Можете да запазите елементите един по един или да изключите „Оптимизиране на хранилището на Signal“, за да изтеглите всичката мултимедия на устройството си.</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">Някои от мултимедийните файлове, които сте избрали, са разтоварени от устройството ви, защото „Оптимизиране на хранилището на Cipher“ е включено. Можете да запазите елементите един по един или да изключите „Оптимизиране на хранилището на Cipher“, за да изтеглите всичката мултимедия на устройството си.</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">Преглед на настройките на хранилището</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->

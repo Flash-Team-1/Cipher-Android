@@ -93,11 +93,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">No es pot guardar l\'arxiu</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">Aquest arxiu ha estat eliminat del dispositiu perquè tens activada l\'opció \"Optimitzar l\'emmagatzematge de Signal\". Pots descarregar els arxius un per un o desactivar l\'opció \"Optimitza l’emmagatzematge de Signal\" per descarregar tots els arxius al dispositiu.</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">Aquest arxiu ha estat eliminat del dispositiu perquè tens activada l\'opció \"Optimitzar l\'emmagatzematge de Cipher\". Pots descarregar els arxius un per un o desactivar l\'opció \"Optimitza l’emmagatzematge de Cipher\" per descarregar tots els arxius al dispositiu.</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">No es poden guardar tots els elements</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">Alguns dels arxius que has seleccionat s’han eliminat del dispositiu perquè tens activada l’opció \"Optimitza l’emmagatzematge de Signal\". Pots guardar els arxius un per un o desactivar l\'opció \"Optimitza l’emmagatzematge de Signal\" per descarregar tots els arxius al dispositiu.</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">Alguns dels arxius que has seleccionat s’han eliminat del dispositiu perquè tens activada l’opció \"Optimitza l’emmagatzematge de Cipher\". Pots guardar els arxius un per un o desactivar l\'opció \"Optimitza l’emmagatzematge de Cipher\" per descarregar tots els arxius al dispositiu.</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">Veure ajustos d\'emmagatzematge</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->

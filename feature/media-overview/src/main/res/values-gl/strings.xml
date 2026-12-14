@@ -93,11 +93,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">Non se poden gardar os arquivos</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">O arquivo que seleccionaches transferiuse do teu dispositivo porque a opción «Optimizar almacenamento de Signal» está activado. Podes descargar os arquivos un a un, ou desactivar esta opción para descargalos todos no teu dispositivo.</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">O arquivo que seleccionaches transferiuse do teu dispositivo porque a opción «Optimizar almacenamento de Cipher» está activado. Podes descargar os arquivos un a un, ou desactivar esta opción para descargalos todos no teu dispositivo.</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">Non se poden gardar todos os elementos</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">Algúns arquivos que seleccionaches transferíronse do teu dispositivo porque a opción «Optimizar almacenamento de Signal» está activado. Podes gardar os arquivos un a un, ou desactivar esta opcións para descargalos todos no teu dispositivo.</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">Algúns arquivos que seleccionaches transferíronse do teu dispositivo porque a opción «Optimizar almacenamento de Cipher» está activado. Podes gardar os arquivos un a un, ou desactivar esta opcións para descargalos todos no teu dispositivo.</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">Ver configuración de almacenamento</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->

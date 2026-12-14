@@ -88,11 +88,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">無法儲存媒體</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">由於裝置開啟了「最佳化 Signal 儲存空間」功能，此媒體已從裝置中卸載。你可以逐一下載項目，或關閉「最佳化 Signal 儲存空間」功能，將所有媒體下載至你的裝置。</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">由於裝置開啟了「最佳化 Cipher 儲存空間」功能，此媒體已從裝置中卸載。你可以逐一下載項目，或關閉「最佳化 Cipher 儲存空間」功能，將所有媒體下載至你的裝置。</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">無法儲存全部項目</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">由於裝置開啟了「最佳化 Signal 儲存空間」功能，你所選的部分媒體已從裝置中卸載。你可以逐一儲存項目，或關閉「最佳化 Signal 儲存空間」功能，將所有媒體下載至你的裝置。</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">由於裝置開啟了「最佳化 Cipher 儲存空間」功能，你所選的部分媒體已從裝置中卸載。你可以逐一儲存項目，或關閉「最佳化 Cipher 儲存空間」功能，將所有媒體下載至你的裝置。</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">檢視儲存空間設定</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->

@@ -88,11 +88,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">مېدىيانى ساقلىغىلى بولمىدى</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">بۇ مېدىيا «Signal ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارى قوزغىتىلغانلىقى سەۋەپلىك، ئۈسكىنىڭىزدىن چۈشۈرۈۋېتىلگەن. مەزمۇنلارنى بىرمۇ-بىر چۈشۈرەلەيسىز، ۋەياكى ھەممە مېدىيانى ئۈسكۈنىڭىزگە چۈشۈرۈش ئۈچۈن «Signal ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارىنى تاقىۋېتىڭ.</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">بۇ مېدىيا «Cipher ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارى قوزغىتىلغانلىقى سەۋەپلىك، ئۈسكىنىڭىزدىن چۈشۈرۈۋېتىلگەن. مەزمۇنلارنى بىرمۇ-بىر چۈشۈرەلەيسىز، ۋەياكى ھەممە مېدىيانى ئۈسكۈنىڭىزگە چۈشۈرۈش ئۈچۈن «Cipher ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارىنى تاقىۋېتىڭ.</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">بارلىق مەزمۇنلارنى ساقلىغىلى بولمىدى</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">سىز تللىغان بەزى مېدىيالار «Signal ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارى قوزغىتىلغانلىقى سەۋەپلىك، ئۈسكىنىڭىزدىن چۈشۈرۈۋېتىلگەن. مەزمۇنلارنى بىرمۇ-بىر ساقلىيالايسىز، ۋەياكى ھەممە مېدىيانى ئۈسكۈنىڭىزگە چۈشۈرۈش ئۈچۈن «Signal ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارىنى تاقىۋېتىڭ.</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">سىز تللىغان بەزى مېدىيالار «Cipher ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارى قوزغىتىلغانلىقى سەۋەپلىك، ئۈسكىنىڭىزدىن چۈشۈرۈۋېتىلگەن. مەزمۇنلارنى بىرمۇ-بىر ساقلىيالايسىز، ۋەياكى ھەممە مېدىيانى ئۈسكۈنىڭىزگە چۈشۈرۈش ئۈچۈن «Cipher ساقلاش بوشلۇقىنى ئەلالاشتۇرۇش» ئىقتىدارىنى تاقىۋېتىڭ.</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">ساقلاش بوشلۇقى تەڭشەكلىرىنى كۆرۈش</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->

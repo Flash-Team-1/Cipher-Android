@@ -103,11 +103,11 @@
   <!-- Title of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_media">Médiá nie je možné uložiť</string>
   <!-- Body of the dialog shown when saving from the media overview, and every selected item has been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__media_offloaded_message">Tieto médiá boli z vášho zariadenia presunuté, pretože je zapnutá možnosť „Optimalizovať úložisko Signal“. Položky môžete stiahnuť jednu po druhej alebo vypnúť možnosť „Optimalizovať úložisko Signal“ a stiahnuť si do zariadenia všetky médiá.</string>
+  <string name="MediaOverviewScreen__media_offloaded_message">Tieto médiá boli z vášho zariadenia presunuté, pretože je zapnutá možnosť „Optimalizovať úložisko Cipher“. Položky môžete stiahnuť jednu po druhej alebo vypnúť možnosť „Optimalizovať úložisko Cipher“ a stiahnuť si do zariadenia všetky médiá.</string>
   <!-- Title of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space -->
   <string name="MediaOverviewScreen__cant_save_all_items">Nie je možné uložiť všetky položky</string>
   <!-- Body of the dialog shown when saving from the media overview, and some of the selected items have been removed from the device to save space. "Optimize Signal storage" is the name of a setting -->
-  <string name="MediaOverviewScreen__some_media_offloaded_message">Niektoré médiá, ktoré ste vybrali, boli z vášho zariadenia presunuté, pretože je zapnutá možnosť „Optimalizovať úložisko Signal“. Položky môžete uložiť jednu po druhej alebo vypnúť možnosť „Optimalizovať úložisko Signal“ a stiahnuť si do zariadenia všetky médiá.</string>
+  <string name="MediaOverviewScreen__some_media_offloaded_message">Niektoré médiá, ktoré ste vybrali, boli z vášho zariadenia presunuté, pretože je zapnutá možnosť „Optimalizovať úložisko Cipher“. Položky môžete uložiť jednu po druhej alebo vypnúť možnosť „Optimalizovať úložisko Cipher“ a stiahnuť si do zariadenia všetky médiá.</string>
   <!-- Button in the dialogs about media removed from the device to save space. Opens the storage settings screen -->
   <string name="MediaOverviewScreen__view_storage_settings">Zobraziť nastavenia úložiska</string>
   <!-- Toast shown when tapping a photo or video in the media overview that is still being sent -->
