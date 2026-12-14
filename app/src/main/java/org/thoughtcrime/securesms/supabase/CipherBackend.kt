@@ -205,12 +205,12 @@ object CipherBackend {
     nameCache[userId]?.let { return it }
     val arr = runCatching {
       JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_profiles?user_id=eq.$userId&select=username,display_name,is_official", null))
+        "/rest/v1/cipher_profiles?user_id=eq.$userId&select=username,display_name,is_official,is_verified", null))
     }.getOrNull()
     val name = if (arr != null && arr.length() > 0) {
       val o = arr.getJSONObject(0)
       val base = o.optString("display_name").ifBlank { o.optString("username").ifBlank { userId.take(8) } }
-      if (o.optBoolean("is_official")) "$base ✓ رسمي" else base
+      when { o.optBoolean("is_official") -> "$base ✓ رسمي"; o.optBoolean("is_verified") -> "$base ✓ موثق"; else -> base }
     } else userId.take(8)
     nameCache[userId] = name
     return name
@@ -446,6 +446,11 @@ object CipherBackend {
   suspend fun adminSetBanned(context: Context, userId: String, banned: Boolean) {
     rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_banned",
       JSONObject().put("p_user_id", userId).put("p_banned", banned).toString())
+  }
+
+  suspend fun adminSetVerified(context: Context, userId: String, verified: Boolean) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_verified",
+      JSONObject().put("p_user_id", userId).put("p_verified", verified).toString())
   }
 
   suspend fun adminRemoveStickerPack(context: Context, packId: String) {

@@ -40,7 +40,10 @@ class UnauthorizedBanner(val context: Context) : Banner<Unit>() {
     get() = flowOf(Unit)
 
   override val stateUpdates: Flow<Unit>
-    get() = Recipient.self()
+    get() = if (SignalStore.account.aci == null && SignalStore.account.e164 == null) {
+      // Cipher-only account: no Signal local self yet, Recipient.self() would throw.
+      flowOf(Unit)
+    } else Recipient.self()
       .live()
       .observable()
       .asFlow()

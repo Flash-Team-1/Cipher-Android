@@ -187,7 +187,7 @@ class CipherHomeActivity : Activity() {
     root.action("ملصقاتي وإنشاء حزمة ملصقات") {
       startActivity(Intent(this, CipherStickersActivity::class.java))
     }
-    root.action("فتح واجهة Cipher الكاملة (ميزات Signal)") {
+    root.action("فتح واجهة Signal (للمسجلين في Signal بس)") {
       startActivity(Intent(this, MainActivity::class.java).putExtra("cipher_signal_ui", true))
     }
     root.action("تسجيل الخروج") {
@@ -543,7 +543,24 @@ class CipherChatActivity : Activity() {
       override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = column()
-        root.title("بلاغات Cipher")
+        root.title("إدارة Cipher")
+    root.label("توثيق الحسابات (للحساب الرسمي بس). العلامة الرسمية مختلفة عن علامة الموثق.")
+    val verifyName = root.input("اسم مستخدم الحساب للتوثيق")
+    root.action("توثيق الحساب ✓") {
+      act {
+        val profile = CipherBackend.findProfileByUsername(this@CipherAdminReportsActivity, verifyName.text.toString())
+          ?: throw IllegalStateException("مفيش مستخدم بالاسم ده")
+        CipherBackend.adminSetVerified(this@CipherAdminReportsActivity, profile.getString("user_id"), true)
+      }
+    }
+    root.action("إلغاء توثيق الحساب") {
+      act {
+        val profile = CipherBackend.findProfileByUsername(this@CipherAdminReportsActivity, verifyName.text.toString())
+          ?: throw IllegalStateException("مفيش مستخدم بالاسم ده")
+        CipherBackend.adminSetVerified(this@CipherAdminReportsActivity, profile.getString("user_id"), false)
+      }
+    }
+    root.label("البلاغات")
         root.label("البلاغات بتوصلك هنا في حسابك الرسمي. مفيش إشعار إيميل/بوش لسه، افتح الصفحة دي للمتابعة.")
         listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(listLayout)

@@ -167,6 +167,8 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       case STATE_RESUME_LINKING_REG:  return getResumeLinkedRegistrationIntent();
       case STATE_CLOCK_SKEW:          return getClockSkewIntent();
       case STATE_RESUME_REGISTRATION: return getResumeRegistrationIntent();
+      case STATE_CIPHER_AUTH:         return new Intent(this, CipherAuthActivity.class);
+      case STATE_CIPHER_HOME:         return new Intent(this, CipherHomeActivity.class);
       default:                        return null;
     }
   }
@@ -181,6 +183,9 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
     } else if (!new CipherSupabaseClient(this).isSignedIn()) {
       // Cipher accounts live on the owner's Supabase, not Signal registration.
       return STATE_CIPHER_AUTH;
+    } else if (!SignalStore.account().isRegistered()) {
+      // No Signal local self exists; Signal UI would crash on Recipient.self().
+      return STATE_CIPHER_HOME;
     } else if (getClass() == MainActivity.class
                && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)
                && !getIntent().getBooleanExtra("cipher_signal_ui", false)) {
@@ -244,7 +249,7 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   }
 
   private boolean userMustSetProfileName() {
-    return !SignalStore.registration().isRegistrationComplete() && Recipient.self().getProfileName().isEmpty();
+    return SignalStore.account().isRegistered() && !SignalStore.registration().isRegistrationComplete() && Recipient.self().getProfileName().isEmpty();
   }
 
   private Intent getCreatePassphraseIntent() {
