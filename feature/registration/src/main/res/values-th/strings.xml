@@ -5,7 +5,7 @@
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">นำความเป็นส่วนตัวไปกับคุณทุกที่\nเป็นตัวคุณในทุกข้อความ</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
-    <string name="RegistrationActivity_terms_and_privacy">Cipher เป็นแอปไม่แสวงหาผลกำไร\nเงื่อนไขและนโยบายความเป็นส่วนตัว</string>
+    <string name="RegistrationActivity_terms_and_privacy">Cipher by Flash Team\nTerms &amp; Privacy Policy</string>
     <string name="RegistrationActivity_continue">ทำต่อ</string>
     <!-- Screen title for restoring or transfering account -->
     <string name="registration_activity__restore_or_transfer">กู้คืนหรือถ่ายโอน</string>
