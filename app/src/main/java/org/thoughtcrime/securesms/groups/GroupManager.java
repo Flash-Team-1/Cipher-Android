@@ -269,6 +269,10 @@ public final class GroupManager {
       throw new GroupChangeFailedException("Not gv2");
     }
 
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.saveMemberLabelBlocking(
+          context, groupId, labelString, labelEmoji)) {
+      return;
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId)) {
       editor.updateMemberLabel(labelString, labelEmoji);
     }
@@ -327,6 +331,10 @@ public final class GroupManager {
                                                   @NonNull GroupAccessControl newRights)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.saveMemberLabelRightsBlocking(
+          context, groupId.requireV2(), newRights.name())) {
+      return;
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateMemberLabelRights(newRights);
     }

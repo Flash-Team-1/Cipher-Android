@@ -597,7 +597,9 @@ object CipherBackend {
     val isOfficial: Boolean = false, val isVerified: Boolean = false,
     val isOfficialLabel: Boolean = false, val avatarPath: String? = null,
     val lastSnippet: String? = null, val lastAtMillis: Long = 0L, val unread: Int = 0,
-    val createdBy: String? = null, val adminIds: Set<String> = emptySet()
+    val createdBy: String? = null, val adminIds: Set<String> = emptySet(),
+    val memberLabels: Map<String, Pair<String, String>> = emptyMap(),
+    val memberLabelAccess: String = "member"
   )
 
   suspend fun listConversations(context: Context): List<Conversation> {
@@ -609,15 +611,21 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access", null))
     val memberRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role", null))
+      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji", null))
     val membersByConv = mutableMapOf<String, MutableList<String>>()
     val adminsByConv = mutableMapOf<String, MutableSet<String>>()
+    val labelsByConv = mutableMapOf<String, MutableMap<String, Pair<String, String>>>()
     val allUserIds = mutableSetOf<String>()
     for (i in 0 until memberRows.length()) {
       val row = memberRows.getJSONObject(i)
       membersByConv.getOrPut(row.getString("conversation_id")) { mutableListOf() }.add(row.getString("user_id"))
+      val labelText = row.optString("label_text")
+      if (labelText.isNotBlank()) {
+        labelsByConv.getOrPut(row.getString("conversation_id")) { mutableMapOf() }[
+          row.getString("user_id")] = labelText to row.optString("label_emoji")
+      }
       if (row.optString("role") in setOf("owner", "admin")) {
         adminsByConv.getOrPut(row.getString("conversation_id")) { mutableSetOf() }
           .add(row.getString("user_id"))
@@ -693,7 +701,9 @@ object CipherBackend {
           avatarPath = peer?.optString("avatar_path")?.ifBlank { null },
           lastSnippet = snippet, lastAtMillis = lastAt, unread = unread,
           createdBy = row.optString("created_by").ifBlank { null },
-          adminIds = adminsByConv[cid].orEmpty()
+          adminIds = adminsByConv[cid].orEmpty(),
+          memberLabels = labelsByConv[cid].orEmpty(),
+          memberLabelAccess = row.optString("member_label_access").ifBlank { "member" }
         )
       )
     }
@@ -889,7 +899,9 @@ object CipherBackend {
       DecryptedMember(
         aciBytes = ServiceId.ACI.parseOrThrow(memberId).toByteString(),
         role = if (memberId in adminIds) Member.Role.ADMINISTRATOR else Member.Role.DEFAULT,
-        joinedAtRevision = 0
+        joinedAtRevision = 0,
+        labelString = conv.memberLabels[memberId]?.first.orEmpty(),
+        labelEmoji = conv.memberLabels[memberId]?.second.orEmpty()
       )
     }
     val state = DecryptedGroup(
@@ -899,7 +911,11 @@ object CipherBackend {
         attributes = AccessControl.AccessRequired.MEMBER,
         members = AccessControl.AccessRequired.MEMBER,
         addFromInviteLink = AccessControl.AccessRequired.UNSATISFIABLE,
-        memberLabel = AccessControl.AccessRequired.MEMBER
+        memberLabel = when (conv.memberLabelAccess) {
+          "administrator" -> AccessControl.AccessRequired.ADMINISTRATOR
+          "unsatisfiable" -> AccessControl.AccessRequired.UNSATISFIABLE
+          else -> AccessControl.AccessRequired.MEMBER
+        }
       ),
       revision = 0,
       members = members
@@ -1503,6 +1519,73 @@ recipient.groupId.orElse(null)?.let {
    * recipient (the "Thread X belongs to RecipientIdA, opened for
    * RecipientIdB" crash).
    */
+  /** Server conversation id for a local Cipher group, or null. */
+  private fun cipherConversationIdForGroup(context: Context, groupId: GroupId.V2): String? {
+    val recipientId = runCatching {
+      Recipient.externalGroupExact(groupId).id.serialize()
+    }.getOrNull() ?: return null
+    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+    for ((key, value) in prefs.all) {
+      if (key.startsWith("recipient_") && value == recipientId) {
+        return key.removePrefix("recipient_")
+      }
+    }
+    // Fallback: deterministic master key per server conversation id.
+    for ((key, _) in prefs.all) {
+      if (key.startsWith("kind_")) {
+        val convId = key.removePrefix("kind_")
+        if (runCatching { cipherGroupId(convId) == groupId }.getOrDefault(false)) {
+          return convId
+        }
+      }
+    }
+    return null
+  }
+
+  /** Original member-label editor save, wired to the Cipher server.
+   *  Returns false when the group is not a Cipher group. */
+  @JvmStatic
+  fun saveMemberLabelBlocking(
+    context: Context, groupId: GroupId.V2, label: String, emoji: String
+  ): Boolean {
+    val convId = cipherConversationIdForGroup(context, groupId) ?: return false
+    runBlocking {
+      val uid = client(context).session?.userId
+        ?: throw IllegalStateException("Not signed in")
+      rest(context, "PATCH",
+        "/rest/v1/cipher_conversation_members?conversation_id=eq.$convId&user_id=eq.$uid",
+        JSONObject()
+          .put("label_text", label.ifBlank { JSONObject.NULL })
+          .put("label_emoji", emoji.ifBlank { JSONObject.NULL })
+          .toString(),
+        "return=minimal")
+      // Re-mirror so the original group UI shows the saved label everywhere.
+      val conv = listConversations(context).firstOrNull { it.id == convId }
+      if (conv != null) mirrorConversations(context, listOf(conv))
+    }
+    return true
+  }
+
+  /** Original member-label rights change, wired to the Cipher server. */
+  @JvmStatic
+  fun saveMemberLabelRightsBlocking(
+    context: Context, groupId: GroupId.V2, accessName: String
+  ): Boolean {
+    val convId = cipherConversationIdForGroup(context, groupId) ?: return false
+    val access = when (accessName) {
+      "ONLY_ADMINS" -> "administrator"
+      "NO_ONE" -> "unsatisfiable"
+      else -> "member"
+    }
+    runBlocking {
+      rest(context, "POST", "/rest/v1/rpc/cipher_set_member_label_access",
+        JSONObject().put("p_conversation_id", convId).put("p_access", access).toString())
+      val conv = listConversations(context).firstOrNull { it.id == convId }
+      if (conv != null) mirrorConversations(context, listOf(conv))
+    }
+    return true
+  }
+
   @JvmStatic
   fun openMirroredChat(context: Context, threadId: Long): Boolean {
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
