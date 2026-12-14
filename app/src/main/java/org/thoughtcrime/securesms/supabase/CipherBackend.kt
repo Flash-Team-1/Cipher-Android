@@ -390,8 +390,11 @@ object CipherBackend {
         val selfThreadId = SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.self())
         SignalDatabase.threads.unarchiveConversation(selfThreadId)
       }
-      markVerified(context, selfId,
-        profile.optBoolean("is_official") || profile.optBoolean("is_verified"))
+      markVerified(context, selfId, profile.optBoolean("is_verified"))
+      markOfficial(context, selfId, profile.optBoolean("is_official"))
+      if (profile.optBoolean("is_official")) {
+        runCatching { SignalDatabase.recipients.setAbout(selfId, officialLabel(context), null) }
+      }
       Recipient.self().live().refresh()
     }
     backendPrefs(context).edit()
@@ -457,6 +460,7 @@ object CipherBackend {
     runCatching { backendPrefs(context).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit().clear().apply() }
+    runCatching { context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit().clear().apply()
     runCatching { context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE).edit().clear().apply() } }
@@ -622,11 +626,12 @@ object CipherBackend {
             runCatching { SignalDatabase.recipients.setUsername(recipient.id, conv.peerUsername) }
           }
           if (conv.isOfficial) {
-            runCatching { SignalDatabase.recipients.setAbout(recipient.id, "@cipher", null) }
+            runCatching { SignalDatabase.recipients.setAbout(recipient.id, officialLabel(context), null) }
             // Original verified rendering: official Cipher = release-notes recipient.
             runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
           }
-          markVerified(context, recipient.id, conv.isOfficial || conv.isVerified)
+          markVerified(context, recipient.id, conv.isVerified)
+          markOfficial(context, recipient.id, conv.isOfficial)
           syncRecipientAvatar(
             context, recipient.id,
             JSONObject().put("avatar_path", conv.avatarPath ?: JSONObject.NULL)
@@ -741,6 +746,23 @@ object CipherBackend {
     runCatching { Recipient.resolved(id).live().refresh() }
   }
 
+  /** Official-account flag is separate from blue-badge verification:
+   *  is_official (server) drives the written official label only,
+   *  is_verified (server) drives the blue badge only. */
+  @JvmStatic
+  fun isOfficialRecipient(context: Context, id: RecipientId): Boolean =
+    context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE)
+      .getBoolean(id.serialize(), false)
+
+  fun markOfficial(context: Context, id: RecipientId, official: Boolean) {
+    context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE).edit()
+      .putBoolean(id.serialize(), official).apply()
+    runCatching { Recipient.resolved(id).live().refresh() }
+  }
+
+  fun officialLabel(context: Context): String =
+    if (context.resources.configuration.locales[0].language == "ar") "حساب رسمي" else "Official account"
+
   /** Materialize a Cipher profile as a fully-formed original contact:
    *  registered + profile-sharing + full username, so the original
    *  NewConversation/CreateGroup picker search and selection keep it. */
@@ -758,8 +780,11 @@ object CipherBackend {
     if (profile.optBoolean("is_official")) {
       runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
     }
-    markVerified(context, recipient.id,
-      profile.optBoolean("is_official") || profile.optBoolean("is_verified"))
+    markVerified(context, recipient.id, profile.optBoolean("is_verified"))
+    markOfficial(context, recipient.id, profile.optBoolean("is_official"))
+    if (profile.optBoolean("is_official")) {
+      runCatching { SignalDatabase.recipients.setAbout(recipient.id, officialLabel(context), null) }
+    }
     syncRecipientAvatar(context, recipient.id, profile)
     return recipient
   }
@@ -981,8 +1006,8 @@ object CipherBackend {
           if (authorProfile.optBoolean("is_official")) {
             runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(author.id) }
           }
-          markVerified(context, author.id,
-            authorProfile.optBoolean("is_official") || authorProfile.optBoolean("is_verified"))
+          markVerified(context, author.id, authorProfile.optBoolean("is_verified"))
+          markOfficial(context, author.id, authorProfile.optBoolean("is_official"))
           syncRecipientAvatar(context, author.id, authorProfile)
         }
         val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)

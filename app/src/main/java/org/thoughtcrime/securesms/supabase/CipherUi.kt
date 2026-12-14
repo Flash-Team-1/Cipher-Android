@@ -596,7 +596,10 @@ class CipherChatActivity : PassphraseRequiredActivity() {
       orientation = LinearLayout.VERTICAL; setBackgroundColor(bg())
     }
     val subtitle = when {
-      conversation.isOfficial -> conversation.peerUsername?.let { "@$it" }
+      conversation.isOfficial -> listOfNotNull(
+        conversation.peerUsername?.let { "@$it" },
+        t("حساب رسمي", "Official account")
+      ).joinToString(" • ")
       conversation.kind == "group" -> "${conversation.memberIds.size} members"
       conversation.peerUsername != null -> "@${conversation.peerUsername}"
       else -> null
@@ -605,7 +608,7 @@ class CipherChatActivity : PassphraseRequiredActivity() {
       toolbar(
         title = conversation.title,
         subtitle = subtitle,
-        badge = if (conversation.isOfficial || conversation.isVerified) "verified" else null,
+        badge = if (conversation.isVerified) "verified" else null,
         avatarName = conversation.title,
         avatarPath = conversation.avatarPath,
         official = conversation.isOfficial,
@@ -953,7 +956,7 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
     nameRow.addView(TextView(this).apply {
       text = title; textSize = 26f; setTextColor(ink()); setTypeface(typeface, Typeface.BOLD)
     })
-    if (official || verified) {
+    if (verified) {
       nameRow.addView(ImageView(this).apply {
         setImageResource(org.thoughtcrime.securesms.R.drawable.ic_official_28)
         layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
@@ -966,6 +969,13 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
     if (username != null) {
       root.addView(TextView(this).apply {
         text = "@$username"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(muted())
+        setPadding(0, dp(4), 0, 0)
+      })
+    }
+    if (official) {
+      root.addView(TextView(this).apply {
+        text = t("حساب رسمي", "Official account")
+        textSize = 15f; gravity = Gravity.CENTER; setTextColor(muted())
         setPadding(0, dp(4), 0, 0)
       })
     }

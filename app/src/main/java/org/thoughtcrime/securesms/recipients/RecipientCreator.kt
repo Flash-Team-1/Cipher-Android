@@ -201,6 +201,7 @@ object RecipientCreator {
       badges = record.badges,
       isReleaseNotes = isReleaseChannel,
       isCipherVerified = CipherBackend.isVerifiedRecipient(AppDependencies.application, record.id),
+      isCipherOfficial = CipherBackend.isOfficialRecipient(AppDependencies.application, record.id),
       needsPniSignature = record.needsPniSignature,
       callLinkRoomId = record.callLinkRoomId,
       groupRecord = groupRecord,
