@@ -16,7 +16,7 @@
 
     <!-- Signal Login view details screen -->
     <!-- Title of the screen that shows the user the full keys that make up their Signal Login. -->
-    <string name="SignalLoginViewDetailsScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginViewDetailsScreen__signal_login">Cipher Login</string>
     <!-- Content description for the back arrow in the top app bar. -->
     <string name="SignalLoginViewDetailsScreen__navigate_back">Visszalépés</string>
     <!-- Section header above the account key. -->
@@ -38,7 +38,7 @@
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginViewDetailsScreen__no_password_manager_available">Nincs beállítva jelszókezelő.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginViewDetailsScreen__only_store_your_credentials">Csak olyan jelszókezelőben tárold a hitelesítő adataid, amelynek biztonságában megbízol. A Signal nem tesz javaslatot arra, hogy melyik jelszókezelő a megfelelő számodra.</string>
+    <string name="SignalLoginViewDetailsScreen__only_store_your_credentials">Csak olyan jelszókezelőben tárold a hitelesítő adataid, amelynek biztonságában megbízol. A Cipher nem tesz javaslatot arra, hogy melyik jelszókezelő a megfelelő számodra.</string>
     <!-- Toast shown when saving the Signal Login PDF fails. -->
     <string name="SignalLoginViewDetailsScreen__unable_to_save_pdf">A PDF mentése sikertelen. Kérjük, próbáld újra!</string>
     <!-- Toast shown when the location the user picked for the Signal Login PDF refuses the write. -->
@@ -46,9 +46,9 @@
 
     <!-- Do not share warning sheet, shown before the user copies or saves their Signal Login -->
     <!-- Title of the sheet warning the user not to share their Signal Login. -->
-    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login">Ne oszd meg a Signal Loginodat</string>
+    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login">Ne oszd meg a Cipher Loginodat</string>
     <!-- Body of the warning sheet. The text inside the <b> tags is shown in bold; keep the tags around the equivalent phrase. -->
-    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login_with_anyone">Senkivel ne oszd meg a Signal Loginodat. Ezzel lehetővé teszed, hogy átvegyék az irányítást a fiókod felett. <b>A Signal soha nem fogja üzenetben kérni tőled</b> a fiókazonosítódat vagy a helyreállítási kulcsodat. Soha ne válaszolj olyan csevegésre, amelyben úgy tesznek, mintha a Signal nevében írnának.</string>
+    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login_with_anyone">Senkivel ne oszd meg a Cipher Loginodat. Ezzel lehetővé teszed, hogy átvegyék az irányítást a fiókod felett. <b>A Cipher soha nem fogja üzenetben kérni tőled</b> a fiókazonosítódat vagy a helyreállítási kulcsodat. Soha ne válaszolj olyan csevegésre, amelyben úgy tesznek, mintha a Cipher nevében írnának.</string>
     <!-- Button acknowledging the warning and continuing with the copy or save the user started. -->
     <string name="DoNotShareLoginBottomSheet__got_it">Rendben</string>
     <!-- Button opening a help article with more information about keeping the Signal Login safe. -->
@@ -56,7 +56,7 @@
 
     <!-- Signal Login PDF -->
     <!-- Title at the top of the PDF that holds the user\'s Signal Login. -->
-    <string name="SignalLoginPdf__your_signal_login">A Signal Loginod</string>
+    <string name="SignalLoginPdf__your_signal_login">A Cipher Loginod</string>
     <!-- Explainer below the title of the PDF that holds the user\'s Signal Login. -->
     <string name="SignalLoginPdf__store_this_in_a_safe_place">Őrizd ezt meg biztonságos helyen, a bejelentkezési adataid szükségesek a fiókod és az adataid helyreállításához. Soha ne oszd meg senkivel!</string>
     <!-- Section header above the account key in the PDF. -->

@@ -16,7 +16,7 @@
 
     <!-- Signal Login view details screen -->
     <!-- Title of the screen that shows the user the full keys that make up their Signal Login. -->
-    <string name="SignalLoginViewDetailsScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginViewDetailsScreen__signal_login">Cipher Login</string>
     <!-- Content description for the back arrow in the top app bar. -->
     <string name="SignalLoginViewDetailsScreen__navigate_back">Zurück</string>
     <!-- Section header above the account key. -->
@@ -38,7 +38,7 @@
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginViewDetailsScreen__no_password_manager_available">Du hast keinen Passwort-Manager eingerichtet.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginViewDetailsScreen__only_store_your_credentials">Speichere deine Zugangsdaten nur in einem sicheren Passwortmanager. Signal gibt keine Empfehlung ab, welcher der passende Passwortmanager für dich ist.</string>
+    <string name="SignalLoginViewDetailsScreen__only_store_your_credentials">Speichere deine Zugangsdaten nur in einem sicheren Passwortmanager. Cipher gibt keine Empfehlung ab, welcher der passende Passwortmanager für dich ist.</string>
     <!-- Toast shown when saving the Signal Login PDF fails. -->
     <string name="SignalLoginViewDetailsScreen__unable_to_save_pdf">PDF konnte nicht gespeichert werden. Bitte versuche es erneut.</string>
     <!-- Toast shown when the location the user picked for the Signal Login PDF refuses the write. -->
@@ -46,9 +46,9 @@
 
     <!-- Do not share warning sheet, shown before the user copies or saves their Signal Login -->
     <!-- Title of the sheet warning the user not to share their Signal Login. -->
-    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login">Gib deinen Signal Login nicht an andere weiter</string>
+    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login">Gib deinen Cipher Login nicht an andere weiter</string>
     <!-- Body of the warning sheet. The text inside the <b> tags is shown in bold; keep the tags around the equivalent phrase. -->
-    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login_with_anyone">Gib deinen Signal Login an niemanden weiter. Dadurch könnte jemand die Kontrolle über dein Konto übernehmen. <b>Signal wird dich nie per Nachricht</b> nach deiner Konto-ID oder deinem Wiederherstellungsschlüssel fragen. Antworte niemals auf eine Chat-Nachricht, die vorgibt, von Signal zu sein.</string>
+    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login_with_anyone">Gib deinen Cipher Login an niemanden weiter. Dadurch könnte jemand die Kontrolle über dein Konto übernehmen. <b>Cipher wird dich nie per Nachricht</b> nach deiner Konto-ID oder deinem Wiederherstellungsschlüssel fragen. Antworte niemals auf eine Chat-Nachricht, die vorgibt, von Cipher zu sein.</string>
     <!-- Button acknowledging the warning and continuing with the copy or save the user started. -->
     <string name="DoNotShareLoginBottomSheet__got_it">Verstanden</string>
     <!-- Button opening a help article with more information about keeping the Signal Login safe. -->
@@ -56,7 +56,7 @@
 
     <!-- Signal Login PDF -->
     <!-- Title at the top of the PDF that holds the user\'s Signal Login. -->
-    <string name="SignalLoginPdf__your_signal_login">Dein Signal Login</string>
+    <string name="SignalLoginPdf__your_signal_login">Dein Cipher Login</string>
     <!-- Explainer below the title of the PDF that holds the user\'s Signal Login. -->
     <string name="SignalLoginPdf__store_this_in_a_safe_place">Bewahre deine Anmeldedaten an einem sicheren Ort auf – du benötigst sie, um dein Konto und deine Daten wiederherzustellen. Gib sie niemals an andere weiter.</string>
     <!-- Section header above the account key in the PDF. -->

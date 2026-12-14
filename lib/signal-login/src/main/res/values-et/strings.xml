@@ -16,7 +16,7 @@
 
     <!-- Signal Login view details screen -->
     <!-- Title of the screen that shows the user the full keys that make up their Signal Login. -->
-    <string name="SignalLoginViewDetailsScreen__signal_login">Signal Login</string>
+    <string name="SignalLoginViewDetailsScreen__signal_login">Cipher Login</string>
     <!-- Content description for the back arrow in the top app bar. -->
     <string name="SignalLoginViewDetailsScreen__navigate_back">Liigu tagasi</string>
     <!-- Section header above the account key. -->
@@ -38,7 +38,7 @@
     <!-- Toast shown when the user taps the disabled save to password manager button and the device has no password manager. -->
     <string name="SignalLoginViewDetailsScreen__no_password_manager_available">Sul ei ole paroolihaldurit seadistatud.</string>
     <!-- Body of the dialog asking the user to confirm saving their Signal Login credentials to the device password manager. -->
-    <string name="SignalLoginViewDetailsScreen__only_store_your_credentials">Salvesta oma sisselogimisandmed vaid paroolihaldurisse, mida sa täielikult usaldad. Signal ei anna soovitust, milline paroolihaldur sulle sobib.</string>
+    <string name="SignalLoginViewDetailsScreen__only_store_your_credentials">Salvesta oma sisselogimisandmed vaid paroolihaldurisse, mida sa täielikult usaldad. Cipher ei anna soovitust, milline paroolihaldur sulle sobib.</string>
     <!-- Toast shown when saving the Signal Login PDF fails. -->
     <string name="SignalLoginViewDetailsScreen__unable_to_save_pdf">PDF-i ei saa salvestada. Palun proovi uuesti.</string>
     <!-- Toast shown when the location the user picked for the Signal Login PDF refuses the write. -->
@@ -46,9 +46,9 @@
 
     <!-- Do not share warning sheet, shown before the user copies or saves their Signal Login -->
     <!-- Title of the sheet warning the user not to share their Signal Login. -->
-    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login">Ära jaga oma Signal Logini</string>
+    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login">Ära jaga oma Cipher Logini</string>
     <!-- Body of the warning sheet. The text inside the <b> tags is shown in bold; keep the tags around the equivalent phrase. -->
-    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login_with_anyone">Ära jaga oma Signal Logini mitte kellegagi. Selle abil on teistel isikutel võimalik su konto üle võtta. <b>Signal ei küsi sult kunagi sõnumi teel</b> su konto ID-d ega taastevõtit. Ära vasta kunagi sõnumitele, milles väidetakse, et need on Signalilt.</string>
+    <string name="DoNotShareLoginBottomSheet__do_not_share_your_signal_login_with_anyone">Ära jaga oma Cipher Logini mitte kellegagi. Selle abil on teistel isikutel võimalik su konto üle võtta. <b>Cipher ei küsi sult kunagi sõnumi teel</b> su konto ID-d ega taastevõtit. Ära vasta kunagi sõnumitele, milles väidetakse, et need on Signalilt.</string>
     <!-- Button acknowledging the warning and continuing with the copy or save the user started. -->
     <string name="DoNotShareLoginBottomSheet__got_it">Sain aru</string>
     <!-- Button opening a help article with more information about keeping the Signal Login safe. -->
@@ -56,7 +56,7 @@
 
     <!-- Signal Login PDF -->
     <!-- Title at the top of the PDF that holds the user\'s Signal Login. -->
-    <string name="SignalLoginPdf__your_signal_login">Sinu Signal Login</string>
+    <string name="SignalLoginPdf__your_signal_login">Sinu Cipher Login</string>
     <!-- Explainer below the title of the PDF that holds the user\'s Signal Login. -->
     <string name="SignalLoginPdf__store_this_in_a_safe_place">Hoia seda turvalises kohas, sisselogimisinfot on vaja sinu andmete ja konto taastamiseks. Ära jaga seda kunagi kellegagi.</string>
     <!-- Section header above the account key in the PDF. -->
