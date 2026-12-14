@@ -37,6 +37,9 @@ import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.registration.ui.RegistrationIntents;
 import org.thoughtcrime.securesms.service.KeyCachingService;
 import org.thoughtcrime.securesms.util.AppStartup;
+import org.thoughtcrime.securesms.supabase.CipherAuthActivity;
+import org.thoughtcrime.securesms.supabase.CipherHomeActivity;
+import org.thoughtcrime.securesms.supabase.CipherSupabaseClient;
 
 import java.util.Locale;
 
@@ -61,6 +64,8 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   private static final int STATE_RESUME_LINKING_REG  = 12;
   private static final int STATE_CLOCK_SKEW          = 13;
   private static final int STATE_RESUME_REGISTRATION = 14;
+  private static final int STATE_CIPHER_AUTH          = 15;
+  private static final int STATE_CIPHER_HOME          = 16;
 
   private SignalServiceNetworkAccess networkAccess;
   private BroadcastReceiver          clearKeyReceiver;
@@ -173,6 +178,13 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       return STATE_PROMPT_PASSPHRASE;
     } else if (ApplicationMigrations.isUpdate(this) && ApplicationMigrations.isUiBlockingMigrationRunning()) {
       return STATE_UI_BLOCKING_UPGRADE;
+    } else if (!new CipherSupabaseClient(this).isSignedIn()) {
+      // Cipher accounts live on the owner's Supabase, not Signal registration.
+      return STATE_CIPHER_AUTH;
+    } else if (getClass() == MainActivity.class
+               && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)
+               && !getIntent().getBooleanExtra("cipher_signal_ui", false)) {
+      return STATE_CIPHER_HOME;
     } else if (!SignalStore.registration().getHasPromptedPushRegistration()) {
       return STATE_WELCOME_PUSH_SCREEN;
     } else if (shouldResumeLinkingRegistration()) {
