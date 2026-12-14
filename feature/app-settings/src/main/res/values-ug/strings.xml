@@ -980,7 +980,7 @@
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
     <string name="BecomeASustainerFragment__get_badges">Cipher نى قوللاپ ئارخىپىڭىزدا كۆرۈنىدىغان ئىزنەكلەرگە ئېرىشىڭ.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher خۇددى سىزگە ئوخشاش كىشىلەرلا قوللايدىغان، ئېلان بەرگۈچىسى ياكى مەبلەغ سالغۇچىسى يوق، پايدا ئالمايدىغان ئەپ.</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher by Flash Team, supported only by people like you.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">قۇۋۋەتلىگۈچى بولۇڭ</string>
 

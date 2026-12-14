@@ -980,7 +980,7 @@
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
     <string name="BecomeASustainerFragment__get_badges">支持 Cipher 以獲取你的個人檔案徽章。</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher 是非牟利機構，並無廣告商或投資者，純粹仰賴像您這樣的人撐起。</string>
+    <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher by Flash Team, supported only by people like you.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
     <string name="EditProfileScreen__become_a_sustainer">成為延續人</string>
 
