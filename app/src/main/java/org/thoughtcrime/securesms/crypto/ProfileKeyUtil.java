@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import org.signal.core.util.logging.Log;
 import org.signal.libsignal.zkgroup.InvalidInputException;
 import org.signal.libsignal.zkgroup.profiles.ProfileKey;
+import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.signal.core.util.Base64;
 import org.signal.core.util.Util;
@@ -22,11 +23,24 @@ public final class ProfileKeyUtil {
   }
 
   public static synchronized @NonNull ProfileKey getSelfProfileKey() {
-    try {
-      return new ProfileKey(Recipient.self().getProfileKey());
-    } catch (InvalidInputException e) {
-      throw new AssertionError(e);
+    // Cipher (Supabase email) accounts have no Signal registration, so the
+    // self recipient may have no profile key yet. Generate + persist one
+    // instead of crashing with an NPE on a null byte[].
+    ProfileKey existing = profileKeyOrNull(Recipient.self().getProfileKey());
+    if (existing != null) {
+      return existing;
     }
+    ProfileKey created = createNew();
+    try {
+      SignalDatabase.recipients().setProfileKeyIfAbsent(Recipient.self().getId(), created);
+      ProfileKey stored = profileKeyOrNull(Recipient.self().getProfileKey());
+      if (stored != null) {
+        return stored;
+      }
+    } catch (Exception e) {
+      Log.w(TAG, "Could not persist generated self profile key", e);
+    }
+    return created;
   }
 
   public static @Nullable ProfileKey profileKeyOrNull(@Nullable byte[] profileKey) {

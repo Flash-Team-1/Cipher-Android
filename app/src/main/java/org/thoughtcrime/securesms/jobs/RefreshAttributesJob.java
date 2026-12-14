@@ -47,7 +47,9 @@ public class RefreshAttributesJob extends BaseJob {
    * Enqueues a routine refresh if it's been long enough since our last successful one.
    */
   public static void enqueueIfNecessary() {
-    if (!SignalStore.account().isRegistered()) {
+    if (!SignalStore.account().isRegistered() || TextUtils.isEmpty(SignalStore.account().getE164())) {
+      // Cipher Supabase accounts are marked registered locally but have no
+      // Signal phone registration; Signal account jobs must not run for them.
       return;
     }
 
@@ -103,7 +105,8 @@ public class RefreshAttributesJob extends BaseJob {
 
   @Override
   public void onRun() throws IOException {
-    if (!SignalStore.account().isRegistered() || SignalStore.account().getAci() == null) {
+    if (!SignalStore.account().isRegistered() || SignalStore.account().getAci() == null
+        || TextUtils.isEmpty(SignalStore.account().getE164())) {
       Log.w(TAG, "Not yet registered. Skipping.");
       return;
     }
