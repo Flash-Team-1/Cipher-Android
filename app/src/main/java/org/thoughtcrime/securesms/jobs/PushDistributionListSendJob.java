@@ -116,6 +116,7 @@ public final class PushDistributionListSendJob extends PushSendJob {
           } else {
             SignalDatabase.messages().markAsSentFailed(messageId);
           }
+          return kotlin.Unit.INSTANCE;
         });
         return;
       }
