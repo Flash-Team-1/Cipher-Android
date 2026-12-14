@@ -155,7 +155,7 @@ object CipherBackend {
   suspend fun findProfileByUsername(context: Context, username: String): JSONObject? {
     val clean = username.trim().lowercase().removePrefix("@")
     val text = rest(context, "GET",
-      "/rest/v1/cipher_profiles?username=eq.$clean&select=user_id,username,display_name", null)
+      "/rest/v1/cipher_profiles?username=eq.$clean&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null)
     val arr = JSONArray(text)
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
@@ -163,8 +163,16 @@ object CipherBackend {
   suspend fun myProfile(context: Context): JSONObject? {
     val uid = client(context).session?.userId ?: return null
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,display_name", null))
+      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned", null))
     return if (arr.length() > 0) arr.getJSONObject(0) else null
+  }
+
+  /** Update own Cipher profile (display name + about). Username/badges are server-controlled. */
+  suspend fun updateMyProfile(context: Context, displayName: String, about: String) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    val body = JSONObject().put("display_name", displayName.trim()).put("about", about.trim())
+    rest(context, "PATCH", "/rest/v1/cipher_profiles?user_id=eq.$uid", body.toString(), "return=minimal")
+    nameCache.remove(uid)
   }
 
   data class Conversation(val id: String, val kind: String, val title: String, val memberIds: List<String>, val readOnly: Boolean = false)

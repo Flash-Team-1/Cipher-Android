@@ -1668,6 +1668,10 @@
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
         <activity
+            android:name=".supabase.CipherProfileActivity"
+            android:exported="false"
+            android:theme="@style/Signal.DayNight.NoActionBar" />
+        <activity
             android:name=".supabase.CipherAdminReportsActivity"
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />

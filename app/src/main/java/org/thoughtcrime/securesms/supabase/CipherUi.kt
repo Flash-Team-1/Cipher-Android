@@ -142,8 +142,11 @@ class CipherHomeActivity : Activity() {
     super.onCreate(savedInstanceState)
     val root = column()
     root.title("Cipher")
-    status = TextView(this)
+    status = TextView(this).apply { textSize = 17f; setPadding(0, 0, 0, 8) }
     root.addView(status)
+    root.action("بروفايلي • My profile") {
+      startActivity(Intent(this, CipherProfileActivity::class.java))
+    }
     val peer = root.input("اسم مستخدم الطرف التاني")
     root.action("بدء محادثة") {
       scope.launch {
@@ -213,7 +216,12 @@ class CipherHomeActivity : Activity() {
       runCatching {
         val profile = CipherBackend.myProfile(this@CipherHomeActivity)
         val username = profile?.optString("username").orEmpty()
-        status.text = if (username.isNotBlank()) "حسابك: @$username" else "حسابك على Cipher"
+        val display = profile?.optString("display_name").orEmpty().ifBlank { username }
+        val badges = buildString {
+          if (profile?.optBoolean("is_official") == true) append("  ✓ رسمي")
+          if (profile?.optBoolean("is_verified") == true) append("  ✓ موثق")
+        }
+        status.text = if (username.isNotBlank()) "$display  @$username$badges" else "حسابك على Cipher"
         val conversations = CipherBackend.listConversations(this@CipherHomeActivity)
         listLayout.removeAllViews()
         if (conversations.isEmpty()) {
@@ -743,3 +751,84 @@ class CipherChatActivity : Activity() {
         }
       }
     }
+
+/** Cipher profile (Supabase-backed), replacing the empty Signal-local profile. */
+class CipherProfileActivity : Activity() {
+  private val scope = CoroutineScope(Dispatchers.Main + Job())
+  private val ink = Color.rgb(18, 38, 34)
+  private val teal = Color.rgb(16, 122, 96)
+  private val blue = Color.rgb(30, 100, 200)
+  private val muted = Color.rgb(96, 116, 110)
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    val root = column()
+    root.title("Profile • البروفايل")
+    val state = TextView(this).apply { textSize = 16f; setTextColor(muted) }
+    state.text = "جاري تحميل بروفايلك من Cipher…"
+    root.addView(state)
+    val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    root.addView(content)
+    scope.launch {
+      runCatching { CipherBackend.myProfile(this@CipherProfileActivity) }
+        .onSuccess { profile ->
+          if (profile == null) {
+            state.text = "لسه مفيش بروفايل Cipher للحساب ده. سجل دخولك تاني عشان يتعمل."
+            return@onSuccess
+          }
+          state.text = ""
+          val username = profile.optString("username")
+          val display = profile.optString("display_name").ifBlank { username.ifBlank { "Cipher" } }
+          val official = profile.optBoolean("is_official")
+          val verified = profile.optBoolean("is_verified")
+          // Avatar: initial in a teal circle (official = teal, verified = blue ring effect via label).
+          content.addView(TextView(this@CipherProfileActivity).apply {
+            text = display.take(1).uppercase(); textSize = 44f; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (official) teal else muted) }
+            layoutParams = LinearLayout.LayoutParams(220, 220).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = 24 }
+          })
+          content.addView(TextView(this@CipherProfileActivity).apply {
+            text = display; textSize = 26f; gravity = Gravity.CENTER; setTextColor(ink)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+          })
+          if (username.isNotBlank()) content.addView(TextView(this@CipherProfileActivity).apply {
+            text = "@$username"; textSize = 17f; gravity = Gravity.CENTER; setTextColor(muted); setPadding(0, 6, 0, 12)
+          })
+          val pills = LinearLayout(this@CipherProfileActivity).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+          }
+          fun pill(text: String, bg: Int) {
+            pills.addView(TextView(this@CipherProfileActivity).apply {
+              this.text = text; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+              setPadding(32, 14, 32, 14)
+              background = GradientDrawable().apply { cornerRadius = 999f; setColor(bg) }
+              layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+              ).apply { marginEnd = 16 }
+            })
+          }
+          if (official) pill("✓ رسمي • OFFICIAL", teal)
+          if (verified) pill("✓ موثق • Verified", blue)
+          if (official || verified) content.addView(pills)
+          if (official) content.label("ده الحساب الرسمي لـ Cipher. علامة «رسمي» خاصة بيه ومختلفة عن علامة «موثق» للمستخدمين.")
+          val nameInput = content.input("Profile name • الاسم الظاهر").apply { setText(display) }
+          val aboutInput = content.input("About • نبذة").apply { setText(profile.optString("about")) }
+          content.action("حفظ البروفايل • Save") {
+            scope.launch {
+              runCatching {
+                CipherBackend.updateMyProfile(this@CipherProfileActivity,
+                  nameInput.text.toString(), aboutInput.text.toString())
+              }.onSuccess { toast("اتحفظ البروفايل ✅"); recreate() }
+                .onFailure { toast("خطأ: ${it.message}") }
+            }
+          }
+          if (official) content.action("قسم الإدارة • Admin dashboard") {
+            startActivity(Intent(this@CipherProfileActivity, CipherAdminReportsActivity::class.java))
+          }
+          content.action("رجوع • Back") { finish() }
+        }
+        .onFailure { state.text = "حصل خطأ في تحميل البروفايل: ${it.message}\nحاول تاني." }
+    }
+  }
+}
