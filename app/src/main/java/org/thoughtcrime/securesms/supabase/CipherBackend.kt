@@ -42,6 +42,7 @@ import org.thoughtcrime.securesms.profiles.ProfileName
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.database.MessageType
 import org.thoughtcrime.securesms.database.model.StoryType
+import org.thoughtcrime.securesms.database.model.Mention
 import org.thoughtcrime.securesms.database.model.databaseprotos.StoryTextPost
 import org.thoughtcrime.securesms.attachments.Attachment
 import org.thoughtcrime.securesms.attachments.UriAttachment
@@ -921,8 +922,9 @@ object CipherBackend {
     return when {
       parsed.optBoolean("cipher_attachment") || parsed.optBoolean("cipher_attachments") ->
         parsed.optString("caption")
+      parsed.optBoolean("cipher_mentions") -> parsed.optString("text")
       parsed.optBoolean("cipher_poll") -> parsed.optString("question")
-      parsed.optBoolean("cipher_story_reply") -> parsed.optString("text")
+      parsed.optBoolean("cipher_story_reply") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_sticker") -> "ملصق"
       else -> text
     }
@@ -1075,6 +1077,8 @@ object CipherBackend {
       val storyReplyLocalId = if (isStoryReply) {
         storyMap(context).getLong("s_${parsed?.optString("story")}", -1L)
       } else -1L
+      val mentions = parseMentions(context, conv, msg.text)
+      val mentionsSelf = mentions.any { it.recipientId == Recipient.self().id }
       val isTerminate = parsed?.optBoolean("cipher_poll_terminate") == true
       val terminateTargetLocalId = if (isTerminate) {
         seen.getLong("s_${parsed?.optString("target")}", -1L)
@@ -1093,6 +1097,7 @@ object CipherBackend {
               parentStoryId = if (storyReplyLocalId > 0)
                 org.thoughtcrime.securesms.database.model.ParentStoryId.DirectReply(storyReplyLocalId)
                 else null,
+              mentions = mentions,
               poll = pollFromPayload(msg.text, Recipient.self().id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
                 pollTerminate = PollTerminate(
@@ -1121,6 +1126,7 @@ object CipherBackend {
                 org.thoughtcrime.securesms.database.model.ParentStoryId.DirectReply(storyReplyLocalId)
                 else null,
               isStoryReaction = isStoryReply && parsed?.optBoolean("reaction") == true,
+              mentions = mentions,
               poll = pollFromPayload(msg.text, author.id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
                 pollTerminate = PollTerminate(
@@ -1139,7 +1145,7 @@ object CipherBackend {
         .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt)
         .putBoolean("a_${msg.id}", payloads.isNotEmpty()).commit()
       if (!msg.mine && System.currentTimeMillis() - sentAt < 10 * 60_000 &&
-        !recipient.isMuted
+        (!recipient.isMuted || mentionsSelf)
       ) {
         val senderName = runCatching { profileName(context, msg.senderId) }
           .getOrDefault(conv.title)
@@ -1149,7 +1155,11 @@ object CipherBackend {
         }
         notifyCipherItem(
           context, (threadId and 0x3fffffff).toInt(), title,
-          if (conv.kind == "group") "$senderName: $text" else text,
+          when {
+            mentionsSelf && conv.kind == "group" -> "$senderName ذكرك: $text"
+            conv.kind == "group" -> "$senderName: $text"
+            else -> text
+          },
           threadId, recipient.id
         )
       }
@@ -1301,9 +1311,10 @@ recipient.groupId.orElse(null)?.let {
         .put("cipher_attachments", true)
         .put("items", items)
         .put("caption", expandMentions(context, outgoing))
+        .put("mentions", mentionsJson(context, outgoing))
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment"))
     } else {
-      serverIds.add(sendMessage(context, conv, wrapStoryReply(expandMentions(context, outgoing))))
+      serverIds.add(sendMessage(context, conv, wrapStoryReply(mentionPayload(context, outgoing))))
     }
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
     for (serverId in serverIds) {
@@ -1330,6 +1341,87 @@ recipient.groupId.orElse(null)?.let {
       body = body.replaceRange(start, end, "@$name")
     }
     return body
+  }
+
+  /** Mention ranges + Cipher user ids for transport, ranges in expanded text. */
+  private fun mentionsJson(context: Context, outgoing: OutgoingMessage): JSONArray {
+    val result = JSONArray()
+    var shift = 0
+    for (mention in outgoing.mentions.sortedBy { it.start }) {
+      val recipient = runCatching { Recipient.resolved(mention.recipientId) }.getOrNull()
+        ?: continue
+      val userId = recipient.aci.orElse(null)?.toString() ?: continue
+      val name = runCatching { recipient.getDisplayName(context) }.getOrDefault("Cipher")
+      val expandedLength = name.length + 1
+      result.put(JSONObject()
+        .put("user_id", userId)
+        .put("start", mention.start + shift)
+        .put("length", expandedLength))
+      shift += expandedLength - mention.length
+    }
+    return result
+  }
+
+  private fun mentionPayload(context: Context, outgoing: OutgoingMessage): String {
+    val text = expandMentions(context, outgoing)
+    if (outgoing.mentions.isEmpty()) return text
+    return JSONObject()
+      .put("cipher_mentions", true)
+      .put("text", text)
+      .put("mentions", mentionsJson(context, outgoing))
+      .toString()
+  }
+
+  /** Mentions for an incoming Cipher message: structured payload when the
+   *  sender included it, else legacy "@Name" matching against group members
+   *  so older messages still highlight and badge correctly. */
+  private suspend fun parseMentions(
+    context: Context, conv: Conversation, text: String
+  ): List<Mention> {
+    val parsed = runCatching { JSONObject(text) }.getOrNull()
+    val structured = when {
+      parsed?.optBoolean("cipher_mentions") == true -> parsed.optJSONArray("mentions")
+      parsed?.optBoolean("cipher_attachments") == true -> parsed.optJSONArray("mentions")
+      parsed?.optBoolean("cipher_story_reply") == true ->
+        runCatching { JSONObject(parsed.optString("text")) }.getOrNull()
+          ?.takeIf { it.optBoolean("cipher_mentions") }?.optJSONArray("mentions")
+      else -> null
+    }
+    val body = displayBody(text)
+    if (structured != null && structured.length() > 0) {
+      val uid = client(context).session?.userId
+      return (0 until structured.length()).mapNotNull { i ->
+        val item = structured.optJSONObject(i) ?: return@mapNotNull null
+        val userId = item.optString("user_id")
+        val start = item.optInt("start", -1)
+        val length = item.optInt("length", 0)
+        if (userId.isBlank() || start < 0 || length <= 0 ||
+          start + length > body.length) return@mapNotNull null
+        val recipientId = if (userId == uid) Recipient.self().id
+          else runCatching {
+            Recipient.externalPush(ServiceId.ACI.parseOrThrow(userId)).id
+          }.getOrNull() ?: return@mapNotNull null
+        Mention(recipientId, start, length)
+      }
+    }
+    if (conv.kind != "group" || !body.contains('@')) return emptyList()
+    val result = mutableListOf<Mention>()
+    for (memberId in conv.memberIds) {
+      val name = runCatching { profileName(context, memberId) }.getOrNull()
+        ?.takeIf { it.isNotBlank() } ?: continue
+      val needle = "@$name"
+      var index = body.indexOf(needle)
+      while (index >= 0) {
+        val recipientId = if (memberId == client(context).session?.userId)
+          Recipient.self().id
+        else runCatching {
+          Recipient.externalPush(ServiceId.ACI.parseOrThrow(memberId)).id
+        }.getOrNull()
+        if (recipientId != null) result.add(Mention(recipientId, index, needle.length))
+        index = body.indexOf(needle, index + needle.length)
+      }
+    }
+    return result.sortedBy { it.start }
   }
 
   @JvmStatic
