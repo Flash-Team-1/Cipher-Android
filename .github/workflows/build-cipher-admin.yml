@@ -1,0 +1,27 @@
+name: Build Cipher Admin Release APK
+on:
+  push:
+    branches: [cipher-admin]
+    paths: ["cipher-admin/**", ".github/workflows/build-cipher-admin.yml"]
+  workflow_dispatch: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: cipher-admin } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Build Release APK
+        run: gradle :app:assembleRelease --stacktrace
+      - name: Sign Release APK (ephemeral CI key)
+        run: |
+          keytool -genkeypair -keystore /tmp/admin.jks -storepass cipheradmin -keypass cipheradmin -alias admin -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Cipher Admin, O=Flash Team"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
+          $BT/apksigner sign --ks /tmp/admin.jks --ks-pass pass:cipheradmin --key-pass pass:cipheradmin --out cipher-admin.apk /tmp/aligned.apk
+          $BT/apksigner verify cipher-admin.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: cipher-admin-apk, path: cipher-admin/cipher-admin.apk }

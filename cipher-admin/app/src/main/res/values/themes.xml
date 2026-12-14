@@ -1,0 +1,4 @@
+<resources><style name="Theme.CipherAdmin" parent="android:Theme.Material.Light.NoActionBar">
+<item name="android:windowBackground">#FFFFFF</item><item name="android:statusBarColor">#FFFFFF</item>
+<item name="android:navigationBarColor">#FFFFFF</item><item name="android:windowLightStatusBar">true</item>
+</style></resources>
