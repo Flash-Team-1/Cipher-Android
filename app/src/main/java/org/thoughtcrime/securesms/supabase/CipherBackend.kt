@@ -201,14 +201,15 @@ object CipherBackend {
 
   suspend fun findProfileByUsername(context: Context, username: String): JSONObject? {
     val clean = username.trim().lowercase().removePrefix("@")
-    if (!isValidUsername(clean)) return null
+    if (!isValidUsername(clean.substringBefore("."))) return null
     // Server search RPC: any signed-in Cipher user can find any Cipher
     // username (exact first, then prefix), case/@ insensitive.
     val arr = JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_search_profiles",
       JSONObject().put("p_query", clean).toString()))
     for (i in 0 until arr.length()) {
       val row = arr.getJSONObject(i)
-      if (row.optString("username").equals(clean, ignoreCase = true)) return row
+      if (row.optString("username").equals(clean, ignoreCase = true) ||
+          fullUsername(row).equals(clean, ignoreCase = true)) return row
     }
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
@@ -216,7 +217,7 @@ object CipherBackend {
   suspend fun myProfile(context: Context): JSONObject? {
     val uid = client(context).session?.userId ?: return null
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,display_name,about,avatar_path,is_official,is_verified,is_banned,can_contact_official", null))
+      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_banned,can_contact_official", null))
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
 
@@ -315,10 +316,11 @@ object CipherBackend {
       profile.optString("about").ifBlank { null }?.let {
         runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
       }
-      runCatching { SignalDatabase.recipients.setUsername(selfId, profile.optString("username").ifBlank { null }) }
+      val fullUsername = fullUsername(profile)
+      runCatching { SignalDatabase.recipients.setUsername(selfId, fullUsername) }
       runCatching {
-        SignalStore.account.username = profile.optString("username").ifBlank { null }
-        if (!profile.optString("username").isNullOrBlank()) {
+        SignalStore.account.username = fullUsername
+        if (!fullUsername.isNullOrBlank()) {
           SignalStore.uiHints.markHasDismissedSetUpUsernameBanner()
         }
       }
@@ -335,7 +337,7 @@ object CipherBackend {
       .putBoolean("is_official", profile.optBoolean("is_official"))
       .putBoolean("is_verified", profile.optBoolean("is_verified"))
       .putBoolean("is_banned", profile.optBoolean("is_banned"))
-      .putString("cipher_username", profile.optString("username").ifBlank { null })
+      .putString("cipher_username", fullUsername(profile))
       .putString("avatar_path", profile.optString("avatar_path").ifBlank { null })
       .apply()
     // Avatar down-sync: fetch server avatar into the local recipient avatar.
@@ -851,8 +853,37 @@ object CipherBackend {
       val sentAt = runCatching {
         java.time.Instant.parse(row.getString("created_at")).toEpochMilli()
       }.getOrDefault(System.currentTimeMillis())
+      val authorProfile = runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_profiles?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_banned", null))
+          .optJSONObject(0)
+      }.getOrNull()
       withContext(Dispatchers.IO) {
         val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId))
+        if (authorProfile != null) {
+          val name = authorProfile.optString("display_name")
+            .ifBlank { authorProfile.optString("username") }
+          if (name.isNotBlank()) {
+            SignalDatabase.recipients.setProfileName(author.id, ProfileName.fromParts(name, ""))
+          }
+          runCatching { SignalDatabase.recipients.setUsername(author.id, fullUsername(authorProfile)) }
+          if (authorProfile.optBoolean("is_official")) {
+            runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(author.id) }
+          }
+          markVerified(context, author.id,
+            authorProfile.optBoolean("is_official") || authorProfile.optBoolean("is_verified"))
+          avatarPublicUrl(authorProfile.optString("avatar_path"))?.let { url ->
+            runCatching {
+              val bytes = http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+                if (r.isSuccessful) r.body?.bytes() else null
+              }
+              if (bytes != null) {
+                org.thoughtcrime.securesms.avatars.ProfileAvatarHelper.setAvatar(
+                  context, author.id, java.io.ByteArrayInputStream(bytes))
+              }
+            }
+          }
+        }
         val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)
         SignalDatabase.messages.insertMessageInbox(
           IncomingMessage(
@@ -1034,6 +1065,29 @@ object CipherBackend {
 
   private fun cachedPlaintext(context: Context, messageId: String): String? =
     context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).getString(messageId, null)
+
+  fun fullUsername(profile: JSONObject): String? {
+    val name = profile.optString("username").ifBlank { return null }
+    val disc = profile.optString("discriminator")
+    return if (disc.isBlank()) name else "$name.$disc"
+  }
+
+  suspend fun setMyUsername(context: Context, nickname: String): String {
+    val text = rest(context, "POST", "/rest/v1/rpc/cipher_set_username",
+      JSONObject().put("p_username", nickname.trim().lowercase().removePrefix("@")).toString())
+    val full = text.trim().trim('"')
+    SignalStore.account.username = full
+    backendPrefs(context).edit().putString("cipher_username", full).apply()
+    runCatching { SignalDatabase.recipients.setUsername(Recipient.self().id, full) }
+    return full
+  }
+
+  suspend fun deleteMyUsername(context: Context) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_delete_username", "{}")
+    SignalStore.account.username = null
+    backendPrefs(context).edit().remove("cipher_username").apply()
+    runCatching { SignalDatabase.recipients.setUsername(Recipient.self().id, null) }
+  }
 
   suspend fun adminSetCanContactOfficial(context: Context, userId: String, allowed: Boolean) {
     rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_can_contact_official",

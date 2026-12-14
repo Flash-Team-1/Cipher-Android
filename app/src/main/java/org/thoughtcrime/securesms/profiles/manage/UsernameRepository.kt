@@ -33,6 +33,9 @@ import org.thoughtcrime.securesms.profiles.manage.UsernameRepository.reserveUser
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository.updateUsernameDisplayForCurrentLink
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.storage.StorageSyncHelper
+import kotlinx.coroutines.runBlocking
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.util.NetworkUtil
 import org.whispersystems.signalservice.api.SignalServiceAccountManager
 import org.whispersystems.signalservice.api.getCause
@@ -392,6 +395,12 @@ object UsernameRepository {
   }
 
   private suspend fun reserveUsernameInternal(nickname: String, discriminator: String?): Result<UsernameState.Reserved, UsernameSetResult> {
+    if (CipherMode.isCipherAccount()) {
+      return runCatching {
+        val full = CipherBackend.setMyUsername(AppDependencies.application, nickname)
+        success(UsernameState.Reserved(Username(full)))
+      }.getOrElse { failure(UsernameSetResult.USERNAME_UNAVAILABLE) }
+    }
     return when (val result = SignalNetwork.usernameService.reserveUsername(nickname, discriminator)) {
       is RequestResult.Success -> success(UsernameState.Reserved(result.result))
       is RequestResult.NonSuccess -> when (result.error) {
@@ -434,6 +443,11 @@ object UsernameRepository {
   }
 
   private suspend fun confirmUsernameAndCreateNewLinkInternal(username: Username): UsernameSetResult {
+    if (CipherMode.isCipherAccount()) {
+      SignalStore.account.username = username.username
+      SignalStore.account.usernameSyncState = AccountValues.UsernameSyncState.IN_SYNC
+      return UsernameSetResult.SUCCESS
+    }
     Log.i(TAG, "[confirmUsernameAndCreateNewLink] Beginning username confirmation...")
 
     if (!NetworkUtil.isConnected(AppDependencies.application)) {
@@ -468,6 +482,14 @@ object UsernameRepository {
 
   @WorkerThread
   private fun deleteUsernameInternal(): UsernameDeleteResult {
+    if (CipherMode.isCipherAccount()) {
+      return runCatching {
+        runBlocking { CipherBackend.deleteMyUsername(AppDependencies.application) }
+        SignalStore.account.usernameLink = null
+        SignalStore.account.usernameSyncState = AccountValues.UsernameSyncState.IN_SYNC
+        UsernameDeleteResult.SUCCESS
+      }.getOrDefault(UsernameDeleteResult.NETWORK_ERROR)
+    }
     if (!NetworkUtil.isConnected(AppDependencies.application)) {
       Log.w(TAG, "[deleteUsernameInternal] No network connection! Not attempting the request.")
       return UsernameDeleteResult.NETWORK_ERROR
