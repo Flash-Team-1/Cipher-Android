@@ -167,7 +167,7 @@ object CipherBackend {
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
 
-  data class Conversation(val id: String, val kind: String, val title: String, val memberIds: List<String>)
+  data class Conversation(val id: String, val kind: String, val title: String, val memberIds: List<String>, val readOnly: Boolean = false)
 
   suspend fun listConversations(context: Context): List<Conversation> {
     val uid = client(context).session?.userId ?: return emptyList()
@@ -188,7 +188,14 @@ object CipherBackend {
         val others = ids.filter { it != uid }
         title = others.map { profileName(context, it) }.joinToString(", ").ifBlank { "Cipher" }
       }
-      result.add(Conversation(cid, kind, title, ids))
+      val officialIds = runCatching {
+        val arr = JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_profiles?is_official=eq.true&select=user_id", null))
+        (0 until arr.length()).map { arr.getJSONObject(it).getString("user_id") }.toSet()
+      }.getOrDefault(emptySet())
+      val readOnly = ids.any { it in officialIds && it != uid }
+      if (readOnly && !title.contains("رسمي")) title = "$title ✓ رسمي"
+      result.add(Conversation(cid, kind, title, ids, readOnly))
     }
     return result
   }
@@ -198,11 +205,12 @@ object CipherBackend {
     nameCache[userId]?.let { return it }
     val arr = runCatching {
       JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_profiles?user_id=eq.$userId&select=username,display_name", null))
+        "/rest/v1/cipher_profiles?user_id=eq.$userId&select=username,display_name,is_official", null))
     }.getOrNull()
     val name = if (arr != null && arr.length() > 0) {
       val o = arr.getJSONObject(0)
-      o.optString("display_name").ifBlank { o.optString("username").ifBlank { userId.take(8) } }
+      val base = o.optString("display_name").ifBlank { o.optString("username").ifBlank { userId.take(8) } }
+      if (o.optBoolean("is_official")) "$base ✓ رسمي" else base
     } else userId.take(8)
     nameCache[userId] = name
     return name
@@ -287,13 +295,18 @@ object CipherBackend {
   suspend fun fetchMessages(context: Context, conversation: Conversation): List<ChatMessage> {
     val uid = client(context).session?.userId ?: return emptyList()
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,sender_id,ciphertext,sent_at&order=sent_at.asc&limit=200", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,sender_id,ciphertext,sent_at,kind&order=sent_at.asc&limit=200", null))
     val out = mutableListOf<ChatMessage>()
     for (i in 0 until arr.length()) {
       val row = arr.getJSONObject(i)
       val id = row.getString("id")
       val sender = row.getString("sender_id")
-      val cached = cachedPlaintext(context, id)
+      val cached = if (row.optString("kind") == "welcome") {
+        runCatching {
+          JSONObject(String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8))
+            .optString("text")
+        }.getOrNull()
+      } else cachedPlaintext(context, id)
       val text = cached ?: decryptRow(context, sender, row.getString("ciphertext"), uid)
         ?.also { cachePlaintext(context, id, it) }
         ?: "🔒 رسالة مشفرة (مش قادر أفكها على الجهاز ده)"
@@ -329,6 +342,10 @@ object CipherBackend {
   private fun cachedPlaintext(context: Context, messageId: String): String? =
     context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).getString(messageId, null)
 
+  suspend fun announce(context: Context, text: String): String =
+    rest(context, "POST", "/rest/v1/rpc/cipher_official_announce",
+      JSONObject().put("p_text", text).toString())
+
   // ------------------------------------------------------------ attachments
 
   /** AES-GCM encrypts bytes, uploads to private bucket, returns payload JSON for E2E message. */
@@ -344,6 +361,66 @@ object CipherBackend {
       .put("cipher_attachment", true).put("name", name).put("mime", mime)
       .put("object", objectName).put("key", b64(key)).put("iv", b64(iv))
       .put("size", bytes.size).toString()
+  }
+
+  // -------------------------------------------------------------- stickers
+
+  suspend fun listStickerPacks(context: Context): JSONArray =
+    JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_sticker_packs?select=id,slug,title,description,is_published&order=created_at.asc", null))
+
+  suspend fun listStickers(context: Context, packId: String): JSONArray =
+    JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_stickers?pack_id=eq.$packId&select=id,emoji,object_path&order=sort_order.asc", null))
+
+  fun stickerPublicUrl(objectPath: String): String =
+    "${CipherSupabaseConfig.url}/storage/v1/object/public/cipher-stickers/$objectPath"
+
+  /** Official account only (RLS): create/update a pack. */
+  suspend fun upsertStickerPack(context: Context, slug: String, title: String, published: Boolean): JSONObject {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    val row = JSONObject().put("slug", slug.trim().lowercase()).put("title", title.trim())
+      .put("is_published", published).put("created_by", uid)
+    val arr = JSONArray(rest(context, "POST",
+      "/rest/v1/cipher_sticker_packs?on_conflict=slug",
+      JSONArray().put(row).toString(), "resolution=merge-duplicates,return=representation"))
+    return arr.getJSONObject(0)
+  }
+
+  /** Official account only (RLS): upload sticker image + register row. */
+  suspend fun uploadSticker(context: Context, packId: String, packSlug: String, name: String, mime: String, bytes: ByteArray) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    val objectPath = "$uid/$packSlug/${java.util.UUID.randomUUID()}-$name"
+    val token = client(context).session?.accessToken ?: throw IllegalStateException("Not signed in")
+    withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token")
+        .header("Content-Type", mime)
+        .post(bytes.toRequestBody(mime.toMediaType()))
+        .build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+      }
+    }
+    val row = JSONObject().put("pack_id", packId).put("object_path", objectPath)
+    rest(context, "POST", "/rest/v1/cipher_stickers?on_conflict=pack_id,object_path",
+      JSONArray().put(row).toString(), "resolution=ignore-duplicates,return=minimal")
+  }
+
+  suspend fun installStickerPack(context: Context, packId: String) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    rest(context, "POST", "/rest/v1/cipher_sticker_installs?on_conflict=user_id,pack_id",
+      JSONArray().put(JSONObject().put("user_id", uid).put("pack_id", packId)).toString(),
+      "resolution=ignore-duplicates,return=minimal")
+  }
+
+  suspend fun reportStickerPack(context: Context, packId: String, reason: String) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    rest(context, "POST", "/rest/v1/cipher_sticker_reports?on_conflict=pack_id,reporter_id",
+      JSONArray().put(JSONObject().put("pack_id", packId).put("reporter_id", uid).put("reason", reason)).toString(),
+      "resolution=ignore-duplicates,return=minimal")
   }
 
   suspend fun downloadAttachment(context: Context, conversationId: String, payload: JSONObject): ByteArray {

@@ -5,7 +5,7 @@
   -->
 <!-- smartling.instruction_comments_enabled = on -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-  <!-- Removed by excludeNonTranslatables <string name="app_name" translatable="false">Signal</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="app_name" translatable="false">Cipher</string> -->
 
   <!-- Removed by excludeNonTranslatables <string name="donate_url" translatable="false">https://signal.org/donate</string> -->
   <!-- Removed by excludeNonTranslatables <string name="backup_support_url" translatable="false">https://support.signal.org/hc/articles/360007059752</string> -->
@@ -1222,7 +1222,7 @@
 
     <!-- LanguagePackReadyBanner -->
     <!-- Banner shown after a language finished downloading in the background. %1$s is the language\'s name written in that language, for example "Deutsch". -->
-    <string name="LanguagePackReadyBanner__body">"The app language %1$s is ready to use. Restart Signal to switch to it."</string>
+    <string name="LanguagePackReadyBanner__body">"The app language %1$s is ready to use. Restart Cipher to switch to it."</string>
     <!-- Button on the banner shown after a language finished downloading. Restarts the app so the language takes effect. -->
     <string name="LanguagePackReadyBanner__restart">Restart</string>
     <!-- Button on the banner shown after a language finished downloading. Hides the banner without restarting and applying the new language. -->
@@ -2784,8 +2784,8 @@
     <string name="SupportEmailUtil_filter">فیلتر:</string>
     <string name="SupportEmailUtil_device_info">اطلاعات دستگاه:</string>
     <string name="SupportEmailUtil_android_version">نسخهٔ اندروید:</string>
-  <!-- Removed by excludeNonTranslatables <string name="SupportEmailUtil_signal_version" translatable="false">Signal version:</string> -->
-  <!-- Removed by excludeNonTranslatables <string name="SupportEmailUtil_signal_package" translatable="false">Signal package:</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="SupportEmailUtil_signal_version" translatable="false">Cipher version:</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="SupportEmailUtil_signal_package" translatable="false">Cipher package:</string> -->
     <string name="SupportEmailUtil_registration_lock">قفل ثبت‌نام:</string>
   <!-- Removed by excludeNonTranslatables <string name="SupportEmailUtil_locale" translatable="false">Locale:</string> -->
   <!-- Removed by excludeNonTranslatables <string name="SupportEmailUtil_challenge_received" translatable="false">Challenge Received:</string> -->
@@ -4235,11 +4235,11 @@
 
     <string name="CallNotificationBuilder_connecting">در حال اتصال…</string>
     <!-- Notification title shown when Signal needs to be opened to use the microphone during a call -->
-    <string name="CallNotificationBuilder__open_signal">Open Signal</string>
+    <string name="CallNotificationBuilder__open_signal">Open Cipher</string>
     <!-- Notification body shown when a call was answered from a watch or other device but Signal needs microphone permission before it can connect -->
-    <string name="CallNotificationBuilder__to_answer_this_call_allow_signal_access_to_your_microphone">To answer this call, allow Signal access to your microphone.</string>
+    <string name="CallNotificationBuilder__to_answer_this_call_allow_signal_access_to_your_microphone">To answer this call, allow Cipher access to your microphone.</string>
     <!-- Notification body shown during a call when Android blocked microphone access because Signal was in the background -->
-    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">The other person can\'t hear you until you open Signal.</string>
+    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">The other person can\'t hear you until you open Cipher.</string>
     <string name="enter_backup_passphrase_dialog__backup_passphrase">گذرواژهٔ پشتیبان‌</string>
     <string name="backup_enable_dialog__backups_will_be_saved_to_external_storage_and_encrypted_with_the_passphrase_below_you_must_have_this_passphrase_in_order_to_restore_a_backup">پشتیبان‌ها روی یک حافظهٔ خارجی ذخیره و با گذرواژهٔ زیر رمزگذاری خواهند شد. شما برای بازیابی پشتیبان خود باید گذرواژهٔ زیر را داشته باشید.</string>
     <string name="backup_enable_dialog__you_must_have_this_passphrase">شما باید این گذرواژه را برای بازیابی پشتیبان داشته باشید.</string>
@@ -4265,7 +4265,7 @@
     <string name="BackupDialog_passphrase_was_not_correct">گذرواژه نادرست بود</string>
     <string name="LocalBackupJob_creating_signal_backup">در حال ایجاد پشتیبان سیگنال…</string>
     <!-- Title for progress notification shown in a system notification while verifying a recent backup. -->
-    <string name="LocalBackupJob_verifying_signal_backup">در حال تایید پشتیبان Signal…</string>
+    <string name="LocalBackupJob_verifying_signal_backup">در حال تایید پشتیبان Cipher…</string>
     <string name="LocalBackupJobApi29_backup_failed">پشتیبان‌گیری ناموفق بود</string>
     <string name="LocalBackupJobApi29_your_backup_directory_has_been_deleted_or_moved">آدرس ذخیره‌سازی پشتیبان شما پاک شده یا به جای دیگری انتقال یافته است.</string>
     <string name="LocalBackupJobApi29_your_backup_file_is_too_large">حجم فایل پشتیبان شما برای نگهداری در این محل زیاد است.</string>
@@ -6969,7 +6969,7 @@
     <string name="TwoFactorReminderMegaphone__thanks_for_confirming_your_passkey">از اینکه کلید عبور خود را تأیید کردید سپاسگزاریم.</string>
 
     <!-- Title of a megaphone shown to prompt a user without a phone number to verify they still know their Signal Login (their account ID and recovery key) -->
-    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">Signal Login خود را تأیید کنید</string>
+    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">Cipher Login خود را تأیید کنید</string>
     <!-- Body of a megaphone shown to prompt a user without a phone number to verify they still know their Signal Login -->
     <string name="SignalLoginReminderMegaphone__well_occasionally_ask_you_to_verify">هرازگاهی از شما می‌خواهیم اطلاعات ورودتان را تأیید کنید تا مطمئن شویم هنوز آن را به یاد دارید.</string>
     <!-- Button of a megaphone that will take users to the screen where they enter their Signal Login to verify it -->
@@ -6977,7 +6977,7 @@
     <!-- Button of a megaphone that will snooze the reminder to verify the Signal Login -->
     <string name="SignalLoginReminderMegaphone__not_now">حالا نه</string>
     <!-- Snackbar text shown after the user verified their Signal Login from the reminder -->
-    <string name="SignalLoginReminderMegaphone__thanks_for_confirming_your_signal_login">از اینکه Signal Login خود را تأیید کردید سپاسگزاریم.</string>
+    <string name="SignalLoginReminderMegaphone__thanks_for_confirming_your_signal_login">از اینکه Cipher Login خود را تأیید کردید سپاسگزاریم.</string>
 
     <!-- Title of a megaphone shown at the bottom of the chat list when a user has disable the system setting for showing full screen notifications used showing incoming calls -->
     <string name="GrantFullScreenIntentPermission_megaphone_title">اعلان‌های تمام‌صفحه روشن شود؟</string>
@@ -7794,13 +7794,13 @@
     <!-- Confirm your key button text to return to record key screen. -->
     <string name="MessageBackupsKeyVerifyScreen__see_key_again">مشاهده دوباره کلید</string>
     <!-- Confirm your key subtitle shown to users whose recovery key came with their Signal Login rather than being recorded during this flow -->
-    <string name="MessageBackupsKeyVerifyScreen__enter_the_recovery_key_from_your_signal_login">رمز بازیابی را از Signal Login خود وارد کنید</string>
+    <string name="MessageBackupsKeyVerifyScreen__enter_the_recovery_key_from_your_signal_login">رمز بازیابی را از Cipher Login خود وارد کنید</string>
 
     <!-- MessageBackupsConfirmRecoveryKeyScreen -->
     <!-- Screen headline asking the user to confirm the recovery key they received with their Signal Login -->
     <string name="MessageBackupsConfirmRecoveryKeyScreen__confirm_your_recovery_key">رمز بازیابی خود را تأیید کنید</string>
     <!-- Screen subtitle explaining what the recovery key is and why it is needed -->
-    <string name="MessageBackupsConfirmRecoveryKeyScreen__your_recovery_key_is_a_64_character_code">رمز بازیابی شما یک کد ۶۴ نویسه‌ای است که با Signal Login خود دریافت کرده‌اید. برای بازیابی نسخه پشتیبان شما ضروری است. اگر رمز خود را فراموش کنید، نمی‌توانید حسابتان را بازیابی کنید.</string>
+    <string name="MessageBackupsConfirmRecoveryKeyScreen__your_recovery_key_is_a_64_character_code">رمز بازیابی شما یک کد ۶۴ نویسه‌ای است که با Cipher Login خود دریافت کرده‌اید. برای بازیابی نسخه پشتیبان شما ضروری است. اگر رمز خود را فراموش کنید، نمی‌توانید حسابتان را بازیابی کنید.</string>
     <!-- Caption above the action buttons warning the user that the password manager will prompt them next -->
     <string name="MessageBackupsConfirmRecoveryKeyScreen__you_will_be_prompted_with_your_saved_password">در مرحله بعد، رمز عبور ذخیره شده‌تان از شما خواسته می‌شود.</string>
     <!-- Action button label to confirm the recovery key using the saved password manager credential -->
@@ -7810,7 +7810,7 @@
     <!-- Title of the dialog shown when the recovery key from the password manager did not match -->
     <string name="MessageBackupsConfirmRecoveryKeyScreen__error_confirming_recovery_key">خطا در تأیید رمز بازیابی</string>
     <!-- Body of the dialog shown when the recovery key from the password manager did not match -->
-    <string name="MessageBackupsConfirmRecoveryKeyScreen__your_recovery_key_could_not_be_confirmed">رمز بازیابی تأیید نشد. مطمئن شوید که Signal Login را در مدیر رمز عبور خود ذخیره کرده‌اید، یا رمز بازیابی را به‌صورت دستی وارد کنید.</string>
+    <string name="MessageBackupsConfirmRecoveryKeyScreen__your_recovery_key_could_not_be_confirmed">رمز بازیابی تأیید نشد. مطمئن شوید که Cipher Login را در مدیر رمز عبور خود ذخیره کرده‌اید، یا رمز بازیابی را به‌صورت دستی وارد کنید.</string>
     <!-- Toast shown when the recovery key from the password manager matched -->
     <string name="MessageBackupsConfirmRecoveryKeyScreen__recovery_key_confirmed">رمز بازیابی تأیید شد</string>
 
@@ -7872,7 +7872,7 @@
     <!-- Email subject when contacting support on a create backup failure -->
     <string name="BackupAlertBottomSheet_network_failure_support_email">خطای شبکه خروجی «پشتیبان‌گیری سیگنال اندروید»</string>
     <!-- Email filter when contacting support on a create backup failure -->
-  <!-- Removed by excludeNonTranslatables <string name="BackupAlertBottomSheet_export_failure_filter" translatable="false">Android SignalBackups Export Failed</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="BackupAlertBottomSheet_export_failure_filter" translatable="false">Android CipherBackups Export Failed</string> -->
 
     <!-- Title of dialog asking to submit debuglogs -->
     <string name="ContactSupportDialog_submit_debug_log">گزارش اشکال‌زدایی ارسال شود؟</string>
@@ -8445,7 +8445,7 @@
     <!-- Title of the bottom sheet that confirms the user wants a brand new recovery key. -->
     <string name="ResetRecoveryKeyBottomSheet__reset_your_recovery_key">بازنشانی رمز بازیابی</string>
     <!-- First paragraph of the bottom sheet body, explaining what a reset does. -->
-    <string name="ResetRecoveryKeyBottomSheet__resetting_your_recovery_key_will_create_a_new_key">با بازنشانی رمز بازیابی، رمز جدیدی برای Signal Login شما ایجاد می‌شود. این کار تنها در صورتی ضروری است که فرد دیگری رمزتان را بداند.</string>
+    <string name="ResetRecoveryKeyBottomSheet__resetting_your_recovery_key_will_create_a_new_key">با بازنشانی رمز بازیابی، رمز جدیدی برای Cipher Login شما ایجاد می‌شود. این کار تنها در صورتی ضروری است که فرد دیگری رمزتان را بداند.</string>
     <!-- Second paragraph of the bottom sheet body, explaining what a reset means for backups. -->
     <string name="ResetRecoveryKeyBottomSheet__if_backups_are_enabled_you_will_have_to_re_upload">اگر قابلیت پشتیبان‌گیری فعال باشد، باید نسخه پشتیبان خود، از‌جمله فایل‌های رسانه را مجدداً بارگذاری کنید. اگر از «بهینه‌سازی فضای ذخیره‌سازی سیگنال» استفاده می‌کنید، ابتدا باید فایل رسانه آفلودشده را دانلود کنید.</string>
     <!-- Bottom sheet action that continues on to reset the recovery key. -->

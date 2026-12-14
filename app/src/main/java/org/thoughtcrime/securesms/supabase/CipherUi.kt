@@ -15,6 +15,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ImageView
+import android.graphics.BitmapFactory
+import java.net.URL
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -170,6 +173,17 @@ class CipherHomeActivity : Activity() {
     root.label("المحادثات")
     listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     root.addView(listLayout)
+    val announceText = root.input("إعلان رسمي لكل المستخدمين (للحساب الرسمي بس)")
+    root.action("نشر إعلان رسمي") {
+      scope.launch {
+        runCatching { CipherBackend.announce(this@CipherHomeActivity, announceText.text.toString().trim()) }
+          .onSuccess { toast("اتنشر الإعلان لـ $it محادثة ✅"); announceText.setText("") }
+          .onFailure { toast("خطأ: ${it.message}") }
+      }
+    }
+    root.action("ملصقاتي وإنشاء حزمة ملصقات") {
+      startActivity(Intent(this, CipherStickersActivity::class.java))
+    }
     root.action("فتح واجهة Cipher الكاملة (ميزات Signal)") {
       startActivity(Intent(this, MainActivity::class.java).putExtra("cipher_signal_ui", true))
     }
@@ -211,7 +225,8 @@ class CipherHomeActivity : Activity() {
       .putExtra("conversation_id", conv.id)
       .putExtra("kind", conv.kind)
       .putExtra("title", conv.title)
-      .putStringArrayListExtra("members", ArrayList(conv.memberIds)))
+      .putStringArrayListExtra("members", ArrayList(conv.memberIds))
+      .putExtra("read_only", conv.readOnly))
   }
 }
 
@@ -229,7 +244,8 @@ class CipherChatActivity : Activity() {
       intent.getStringExtra("conversation_id") ?: "",
       intent.getStringExtra("kind") ?: "direct",
       intent.getStringExtra("title") ?: "Cipher",
-      intent.getStringArrayListExtra("members") ?: emptyList()
+      intent.getStringArrayListExtra("members") ?: emptyList(),
+      intent.getBooleanExtra("read_only", false)
     )
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 32) }
     root.title(conversation.title)
@@ -239,8 +255,12 @@ class CipherChatActivity : Activity() {
     messagesLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     scroll.addView(messagesLayout)
     root.addView(scroll)
+    if (conversation.readOnly) {
+      root.label("دي المحادثة الرسمية لـ Cipher ✓ للقراءة بس، مش هتقدر ترد عليها.")
+    }
     val input = root.input("اكتب رسالة مشفرة…")
-    root.action("إرسال") {
+    input.isEnabled = !conversation.readOnly
+    if (!conversation.readOnly) root.action("إرسال") {
       val text = input.text.toString().trim()
       if (text.isEmpty()) return@action
       input.setText("")
@@ -250,11 +270,14 @@ class CipherChatActivity : Activity() {
           .onFailure { toast("خطأ في الإرسال: ${it.message}") }
       }
     }
-    root.action("إرفاق ملف مشفر") {
+    if (!conversation.readOnly) root.action("إرفاق ملف مشفر") {
       val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
       }
       @Suppress("DEPRECATION") startActivityForResult(intent, 42)
+    }
+    if (!conversation.readOnly) root.action("ملصقات") {
+      @Suppress("DEPRECATION") startActivityForResult(Intent(this, CipherStickersActivity::class.java), 43)
     }
     setContentView(root)
     scope.launch {
@@ -268,6 +291,15 @@ class CipherChatActivity : Activity() {
   @Deprecated("Deprecated in Java")
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode == 43 && resultCode == RESULT_OK) {
+      val payload = data?.getStringExtra("sticker_payload") ?: return
+      scope.launch {
+        runCatching { CipherBackend.sendMessage(this@CipherChatActivity, conversation, payload, kind = "sticker") }
+          .onSuccess { lastCount = -1; refresh() }
+          .onFailure { toast("خطأ: ${it.message}") }
+      }
+      return
+    }
     if (requestCode != 42 || resultCode != RESULT_OK) return
     val uri = data?.data ?: return
     scope.launch {
@@ -304,6 +336,26 @@ class CipherChatActivity : Activity() {
           for (message in messages) {
             val attachment = runCatching { JSONObject(message.text) }.getOrNull()
               ?.takeIf { it.optBoolean("cipher_attachment") }
+            val sticker = runCatching { JSONObject(message.text) }.getOrNull()
+              ?.takeIf { it.optBoolean("cipher_sticker") }
+            if (sticker != null) {
+              val image = ImageView(this@CipherChatActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(320, 320).apply {
+                  topMargin = 12
+                  gravity = if (message.mine) Gravity.END else Gravity.START
+                }
+                scaleType = ImageView.ScaleType.FIT_CENTER
+              }
+              messagesLayout.addView(image)
+              scope.launch {
+                runCatching {
+                  withContext(Dispatchers.IO) {
+                    URL(sticker.getString("url")).openStream().use { BitmapFactory.decodeStream(it) }
+                  }
+                }.onSuccess { image.setImageBitmap(it) }
+              }
+              continue
+            }
             val bubble = TextView(this@CipherChatActivity).apply {
               text = when {
                 attachment != null -> "📎 ${attachment.optString("name")} (اضغط للتنزيل)"
@@ -343,3 +395,126 @@ class CipherChatActivity : Activity() {
     }
   }
 }
+
+
+    /** Sticker packs on Cipher Supabase: browse/install published packs,
+     *  create your own pack (pick images, name, publish), report packs. */
+    class CipherStickersActivity : Activity() {
+      private val scope = CoroutineScope(Dispatchers.Main + Job())
+      private lateinit var packsLayout: LinearLayout
+      private var selectedPack: JSONObject? = null
+
+      override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = column()
+        root.title("ملصقات Cipher")
+        root.label("اعمل حزمة ملصقاتك زي واتساب: سمّيها، اختار صور، وانشرها. أو ثبّت حزم غيرك.")
+        val slug = root.input("معرف الحزمة بالإنجليزي (مثال: my-pack)")
+        val title = root.input("اسم الحزمة")
+        root.action("إنشاء/تحديث حزمتي ونشرها") {
+          scope.launch {
+            runCatching {
+              selectedPack = CipherBackend.upsertStickerPack(
+                this@CipherStickersActivity, slug.text.toString(), title.text.toString(), published = true)
+            }.onSuccess { toast("الحزمة جاهزة ✅ دلوقتي اختار صور الملصقات"); refresh() }
+              .onFailure { toast("خطأ: ${it.message}") }
+          }
+        }
+        root.action("إضافة صور ملصقات للحزمة المختارة") {
+          if (selectedPack == null) { toast("اختار أو اعمل حزمة الأول"); return@action }
+          val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+          }
+          @Suppress("DEPRECATION") startActivityForResult(intent, 44)
+        }
+        root.label("الحزم المنشورة")
+        packsLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(packsLayout)
+        refresh()
+      }
+
+      private fun refresh() {
+        scope.launch {
+          runCatching { CipherBackend.listStickerPacks(this@CipherStickersActivity) }
+            .onSuccess { packs ->
+              packsLayout.removeAllViews()
+              if (packs.length() == 0) packsLayout.label("لسه مفيش حزم منشورة.")
+              for (i in 0 until packs.length()) {
+                val pack = packs.getJSONObject(i)
+                packsLayout.label("📦 ${pack.optString("title")} (${pack.optString("slug")})")
+                packsLayout.action("اختيار الحزمة وعرض ملصقاتها") {
+                  selectedPack = pack
+                  showStickers(pack)
+                }
+                packsLayout.action("تثبيت الحزمة") {
+                  scope.launch {
+                    runCatching { CipherBackend.installStickerPack(this@CipherStickersActivity, pack.getString("id")) }
+                      .onSuccess { toast("اتثبتت ✅") }.onFailure { toast("خطأ: ${it.message}") }
+                  }
+                }
+                packsLayout.action("إبلاغ عن الحزمة") {
+                  scope.launch {
+                    runCatching { CipherBackend.reportStickerPack(this@CipherStickersActivity, pack.getString("id"), "reported from app") }
+                      .onSuccess { toast("وصل البلاغ، شكرًا") }.onFailure { toast("خطأ: ${it.message}") }
+                  }
+                }
+              }
+            }.onFailure { toast("خطأ: ${it.message}") }
+        }
+      }
+
+      private fun showStickers(pack: JSONObject) {
+        scope.launch {
+          runCatching { CipherBackend.listStickers(this@CipherStickersActivity, pack.getString("id")) }
+            .onSuccess { stickers ->
+              packsLayout.label("ملصقات ${pack.optString("title")}: ${stickers.length()} — اضغط ملصق لإرساله في المحادثة")
+              for (i in 0 until stickers.length()) {
+                val sticker = stickers.getJSONObject(i)
+                val url = CipherBackend.stickerPublicUrl(sticker.getString("object_path"))
+                val image = ImageView(this@CipherStickersActivity).apply {
+                  layoutParams = LinearLayout.LayoutParams(240, 240).apply { topMargin = 12 }
+                  scaleType = ImageView.ScaleType.FIT_CENTER
+                  setOnClickListener {
+                    val payload = JSONObject().put("cipher_sticker", true).put("url", url)
+                      .put("pack", pack.optString("slug")).toString()
+                    setResult(RESULT_OK, Intent().putExtra("sticker_payload", payload))
+                    finish()
+                  }
+                }
+                packsLayout.addView(image)
+                scope.launch {
+                  runCatching {
+                    withContext(Dispatchers.IO) { URL(url).openStream().use { BitmapFactory.decodeStream(it) } }
+                  }.onSuccess { image.setImageBitmap(it) }
+                }
+              }
+            }.onFailure { toast("خطأ: ${it.message}") }
+        }
+      }
+
+      @Deprecated("Deprecated in Java")
+      override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 44 || resultCode != RESULT_OK) return
+        val pack = selectedPack ?: return
+        val uris = mutableListOf<Uri>()
+        data?.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
+        data?.data?.let { uris.add(it) }
+        scope.launch {
+          runCatching {
+            for (uri in uris) {
+              val name = "sticker-${System.currentTimeMillis()}.png"
+              val mime = contentResolver.getType(uri) ?: "image/png"
+              val bytes = withContext(Dispatchers.IO) {
+                contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                  ?: throw IllegalStateException("مش قادر أقرأ الصورة")
+              }
+              CipherBackend.uploadSticker(this@CipherStickersActivity,
+                pack.getString("id"), pack.getString("slug"), name, mime, bytes)
+            }
+          }.onSuccess { toast("اترفعت الملصقات ✅"); showStickers(pack) }
+            .onFailure { toast("خطأ في الرفع: ${it.message}") }
+        }
+      }
+    }
