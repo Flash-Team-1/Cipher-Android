@@ -423,6 +423,35 @@ object CipherBackend {
       "resolution=ignore-duplicates,return=minimal")
   }
 
+  // --------------------------------------------------------------- reports
+
+  suspend fun report(context: Context, targetType: String, targetId: String, reason: String) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    rest(context, "POST", "/rest/v1/cipher_reports?on_conflict=reporter_id,target_type,target_id",
+      JSONArray().put(JSONObject().put("reporter_id", uid).put("target_type", targetType)
+        .put("target_id", targetId).put("reason", reason)).toString(),
+      "resolution=ignore-duplicates,return=minimal")
+  }
+
+  /** Official account only (RLS): admin reports inbox. */
+  suspend fun listReports(context: Context): JSONArray =
+    JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,reason,status,created_at&order=created_at.desc&limit=100", null))
+
+  suspend fun adminSetReportStatus(context: Context, reportId: String, status: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_report_status",
+      JSONObject().put("p_report_id", reportId).put("p_status", status).toString())
+  }
+
+  suspend fun adminSetBanned(context: Context, userId: String, banned: Boolean) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_admin_set_banned",
+      JSONObject().put("p_user_id", userId).put("p_banned", banned).toString())
+  }
+
+  suspend fun adminRemoveStickerPack(context: Context, packId: String) {
+    rest(context, "DELETE", "/rest/v1/cipher_sticker_packs?id=eq.$packId", null)
+  }
+
   suspend fun downloadAttachment(context: Context, conversationId: String, payload: JSONObject): ByteArray {
     val encrypted = client(context).downloadEncryptedAttachment(conversationId, payload.getString("object"))
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")

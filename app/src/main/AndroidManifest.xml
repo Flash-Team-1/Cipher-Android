@@ -1667,5 +1667,9 @@
             android:name=".supabase.CipherStickersActivity"
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
+        <activity
+            android:name=".supabase.CipherAdminReportsActivity"
+            android:exported="false"
+            android:theme="@style/Signal.DayNight.NoActionBar" />
     </application>
 </manifest>

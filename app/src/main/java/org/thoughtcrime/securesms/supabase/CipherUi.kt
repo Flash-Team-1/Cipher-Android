@@ -181,6 +181,9 @@ class CipherHomeActivity : Activity() {
           .onFailure { toast("خطأ: ${it.message}") }
       }
     }
+    root.action("بلاغات الإدارة (للحساب الرسمي)") {
+      startActivity(Intent(this, CipherAdminReportsActivity::class.java))
+    }
     root.action("ملصقاتي وإنشاء حزمة ملصقات") {
       startActivity(Intent(this, CipherStickersActivity::class.java))
     }
@@ -275,6 +278,18 @@ class CipherChatActivity : Activity() {
         addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
       }
       @Suppress("DEPRECATION") startActivityForResult(intent, 42)
+    }
+    root.action("إبلاغ عن المحادثة") {
+      scope.launch {
+        runCatching {
+          val type = if (conversation.kind == "group") "group" else "user"
+          val target = if (conversation.kind == "group") conversation.id
+            else conversation.memberIds.firstOrNull { it != CipherBackend.client(this@CipherChatActivity).session?.userId }
+              ?: conversation.id
+          CipherBackend.report(this@CipherChatActivity, type, target, "reported from chat")
+        }.onSuccess { toast("وصل البلاغ لإدارة Cipher ✅") }
+          .onFailure { toast("خطأ: ${it.message}") }
+      }
     }
     if (!conversation.readOnly) root.action("ملصقات") {
       @Suppress("DEPRECATION") startActivityForResult(Intent(this, CipherStickersActivity::class.java), 43)
@@ -515,6 +530,64 @@ class CipherChatActivity : Activity() {
             }
           }.onSuccess { toast("اترفعت الملصقات ✅"); showStickers(pack) }
             .onFailure { toast("خطأ في الرفع: ${it.message}") }
+        }
+      }
+    }
+
+
+    /** Admin reports inbox: official account only (RLS). Dismiss, ban, remove pack. */
+    class CipherAdminReportsActivity : Activity() {
+      private val scope = CoroutineScope(Dispatchers.Main + Job())
+      private lateinit var listLayout: LinearLayout
+
+      override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = column()
+        root.title("بلاغات Cipher")
+        root.label("البلاغات بتوصلك هنا في حسابك الرسمي. مفيش إشعار إيميل/بوش لسه، افتح الصفحة دي للمتابعة.")
+        listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(listLayout)
+        refresh()
+      }
+
+      private fun refresh() {
+        scope.launch {
+          runCatching { CipherBackend.listReports(this@CipherAdminReportsActivity) }
+            .onSuccess { reports ->
+              listLayout.removeAllViews()
+              if (reports.length() == 0) listLayout.label("مفيش بلاغات، أو الحساب ده مش الحساب الرسمي.")
+              for (i in 0 until reports.length()) {
+                val report = reports.getJSONObject(i)
+                listLayout.label("🚨 ${report.optString("target_type")} • ${report.optString("status")} • ${report.optString("reason")}")
+                listLayout.label("الهدف: ${report.optString("target_id")}")
+                listLayout.action("تجاهل البلاغ") {
+                  act { CipherBackend.adminSetReportStatus(this@CipherAdminReportsActivity, report.getString("id"), "dismissed") }
+                }
+                if (report.optString("target_type") == "user") {
+                  listLayout.action("حظر المستخدم") {
+                    act {
+                      CipherBackend.adminSetBanned(this@CipherAdminReportsActivity, report.getString("target_id"), true)
+                      CipherBackend.adminSetReportStatus(this@CipherAdminReportsActivity, report.getString("id"), "actioned")
+                    }
+                  }
+                }
+                if (report.optString("target_type") == "sticker_pack") {
+                  listLayout.action("حذف حزمة الملصقات") {
+                    act {
+                      CipherBackend.adminRemoveStickerPack(this@CipherAdminReportsActivity, report.getString("target_id"))
+                      CipherBackend.adminSetReportStatus(this@CipherAdminReportsActivity, report.getString("id"), "actioned")
+                    }
+                  }
+                }
+              }
+            }.onFailure { toast("خطأ: ${it.message}") }
+        }
+      }
+
+      private fun act(block: suspend () -> Unit) {
+        scope.launch {
+          runCatching { block() }.onSuccess { toast("تم ✅"); refresh() }
+            .onFailure { toast("خطأ: ${it.message}") }
         }
       }
     }
