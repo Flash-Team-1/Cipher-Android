@@ -1396,7 +1396,7 @@ object CipherBackend {
     // the real latest bubble.
     val text = when {
       kind == "welcome" -> runCatching {
-        JSONObject(String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)).optString("text")
+        String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)
       }.getOrNull()
       else -> cachedPlaintext(context, row.optString("id"))
         ?: localBodyForServerMessage(context, row.optString("id"))
@@ -1952,6 +1952,7 @@ object CipherBackend {
       parsed.optBoolean("cipher_quote") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_mentions") -> parsed.optString("text")
       parsed.optBoolean("cipher_poll") -> parsed.optString("question")
+      parsed.optBoolean("cipher_welcome") -> parsed.optString("text")
       parsed.optBoolean("cipher_story_reply") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_edit") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_delete") -> "رسالة محذوفة"
@@ -4875,8 +4876,7 @@ object CipherBackend {
       val sender = row.getString("sender_id")
       val cached = if (row.optString("kind") == "welcome") {
         runCatching {
-          JSONObject(String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8))
-            .optString("text")
+          String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)
         }.getOrNull()
       } else cachedPlaintext(context, id)
       val text = cached ?: decryptRowCached(context, id, sender, row.getString("ciphertext"), uid)
@@ -5206,6 +5206,21 @@ object CipherBackend {
       throw IllegalStateException("المرفق ده من محادثة تانية")
     }
     val objectName = payload.getString("object")
+    if (payload.optString("bucket") == "cipher-announcements" && payload.optBoolean("public")) {
+      if (!objectName.matches(Regex("[A-Za-z0-9._/-]+")) || objectName.contains("..")) {
+        throw IllegalStateException("مرفق غير صالح")
+      }
+      return withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/public/cipher-announcements/$objectName")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+          response.body?.bytes() ?: throw IllegalStateException("الصورة فاضية")
+        }
+      }
+    }
     if (objectName.contains('/') || objectName.contains("..")) {
       throw IllegalStateException("مرفق غير صالح")
     }
