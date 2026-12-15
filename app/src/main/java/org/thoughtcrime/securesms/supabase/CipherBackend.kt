@@ -300,7 +300,7 @@ object CipherBackend {
    *  it falls back to the plain initial (the plain "C" bug). Official
    *  accounts fall back to the bundled Cipher logo when no photo is set. */
   fun syncRecipientAvatar(context: Context, recipientId: RecipientId, profile: JSONObject) {
-    val avatarPath = profile.optString("avatar_path").ifBlank { null }
+    val avatarPath = profile.optStringOrNull("avatar_path")
     val isOfficial = profile.optBoolean("is_official")
     if (avatarPath == null && !isOfficial) return
     val cacheKey = avatarPath ?: "bundled-cipher-logo-v1"
@@ -608,7 +608,8 @@ object CipherBackend {
     val membershipAccess: String = "member",
     val attributesAccess: String = "member",
     val announcementOnly: Boolean = false,
-    val description: String? = null
+    val description: String? = null,
+    val groupAvatarPath: String? = null
   )
 
   suspend fun listConversations(context: Context): List<Conversation> {
@@ -620,7 +621,7 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path", null))
     val memberRows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji", null))
     val membersByConv = mutableMapOf<String, MutableList<String>>()
@@ -716,7 +717,8 @@ object CipherBackend {
           membershipAccess = row.optStringOrNull("membership_access") ?: "member",
           attributesAccess = row.optStringOrNull("attributes_access") ?: "member",
           announcementOnly = row.optBoolean("announcement_only"),
-          description = row.optStringOrNull("description")
+          description = row.optStringOrNull("description"),
+          groupAvatarPath = row.optStringOrNull("avatar_path")
         )
       )
     }
@@ -790,7 +792,9 @@ object CipherBackend {
           markOfficial(context, recipient.id, conv.isOfficialLabel)
           syncRecipientAvatar(
             context, recipient.id,
-            JSONObject().put("avatar_path", conv.avatarPath ?: JSONObject.NULL)
+            JSONObject().put("avatar_path",
+                (if (conv.kind == "group") conv.groupAvatarPath else conv.avatarPath)
+                  ?: JSONObject.NULL)
               .put("is_official", conv.isOfficial)
           )
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
@@ -1647,17 +1651,47 @@ recipient.groupId.orElse(null)?.let {
     context: Context, groupId: GroupId.V2, accessName: String
   ): Boolean = saveGroupPermissionBlocking(context, groupId, "member_label", accessName)
 
-  /** Original edit-group-info (name/description), wired to the Cipher
-   *  server with attributes permission enforced server-side. */
+  /** Original edit-group-info (name/description/avatar), wired to the
+   *  Cipher server with attributes permission enforced server-side. */
   @JvmStatic
   fun saveGroupDetailsBlocking(
-    context: Context, groupId: GroupId.V2, name: String, description: String
+    context: Context, groupId: GroupId.V2, name: String, description: String,
+    avatar: ByteArray?, avatarChanged: Boolean
   ): Boolean {
     val convId = cipherConversationIdForGroup(context, groupId) ?: return false
     runBlocking {
+      var avatarPath: String? = null
+      var clearAvatar = false
+      if (avatarChanged) {
+        if (avatar == null || avatar.isEmpty()) {
+          clearAvatar = true
+        } else {
+          val uid = client(context).session?.userId
+            ?: throw IllegalStateException("Not signed in")
+          avatarPath = "$uid/group-$convId-${System.currentTimeMillis()}.jpg"
+          val token = client(context).validAccessToken()
+          withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+              .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$avatarPath")
+              .header("apikey", CipherSupabaseConfig.publishableKey)
+              .header("Authorization", "Bearer $token")
+              .header("x-upsert", "true")
+              .header("Content-Type", "image/jpeg")
+              .post(avatar.toRequestBody("image/jpeg".toMediaType()))
+              .build()
+            http.newCall(request).execute().use { response ->
+              if (!response.isSuccessful) {
+                throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+              }
+            }
+          }
+        }
+      }
       rest(context, "POST", "/rest/v1/rpc/cipher_set_group_details",
         JSONObject().put("p_conversation_id", convId)
-          .put("p_title", name).put("p_description", description).toString())
+          .put("p_title", name).put("p_description", description)
+          .put("p_avatar_path", avatarPath ?: JSONObject.NULL)
+          .put("p_clear_avatar", clearAvatar).toString())
       val conv = listConversations(context).firstOrNull { it.id == convId }
       if (conv != null) mirrorConversations(context, listOf(conv))
     }
