@@ -108,16 +108,13 @@ public final class PushDistributionListSendJob extends PushSendJob {
       }
 
       if (new CipherSupabaseClient(context).isSignedIn()) {
-        // Cipher story (text/photo/video): original composer/UI, owner's server.
+        // Cipher story (text/photo/video): original composer/UI, owner's
+        // server. Enqueue the real persisted job instead of a
+        // fire-and-forget thread: if the process died mid-upload nothing
+        // retried and the story stayed "Sending" forever with no server
+        // row. onPushSend below does the Cipher publish with job retry.
         SignalDatabase.messages().markAsSending(messageId);
-        CipherBackend.postStoryAsync(context, messageId, ok -> {
-          if (ok) {
-            SignalDatabase.messages().markAsSent(messageId);
-          } else {
-            SignalDatabase.messages().markAsSentFailed(messageId);
-          }
-          return kotlin.Unit.INSTANCE;
-        });
+        jobManager.add(new PushDistributionListSendJob(messageId, destination, !message.getAttachments().isEmpty(), filterRecipientIds), Collections.emptySet(), destination.toQueueKey());
         return;
       }
 
@@ -169,6 +166,16 @@ public final class PushDistributionListSendJob extends PushSendJob {
 
     if (!message.getStoryType().isStory()) {
       throw new MmsException("Only story sends are currently supported!");
+    }
+
+    if (new CipherSupabaseClient(context).isSignedIn()) {
+      // Cipher story publish on the owner's server, inside the original
+      // persisted job so retries/process death cannot strand it Sending.
+      if (CipherBackend.postStoryBlocking(context, messageId)) {
+        database.markAsSent(messageId);
+        return;
+      }
+      throw new RetryLaterException(new IOException("Cipher story publish failed, will retry"));
     }
 
     if (database.isSent(messageId)) {
