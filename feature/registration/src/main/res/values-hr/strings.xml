@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <resources>
-  <!-- Removed by excludeNonTranslatables <string name="terms_and_privacy_policy_url" translatable="false">https://signal.org/legal</string> -->
-  <!-- Removed by excludeNonTranslatables <string name="AccountLockedScreen__learn_more_url" translatable="false">https://support.signal.org/hc/articles/360007059792</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="terms_and_privacy_policy_url" translatable="false">https://Cipher/legal</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="AccountLockedScreen__learn_more_url" translatable="false">https://Cipher/hc/articles/360007059792</string> -->
 
     <string name="RegistrationActivity_take_privacy_with_you_be_yourself_in_every_message">Ponesite privatnost sa sobom.\nBudite svoji u svakoj poruci.</string>
     <!-- Non-English translations should use "Signal is a nonprofit" instead, dropping the 501c3 reference. -->
@@ -138,11 +138,11 @@
     <!-- Clickable substring linking to contacting support within VerificationCodeScreen__support_bottom_sheet_body_call_to_action -->
     <string name="VerificationCodeScreen__support_bottom_sheet_cta_contact_support_substring">Kontaktiraj podršku</string>
     <!-- Email subject used when contacting support from the verification code screen -->
-    <string name="VerificationCodeScreen__contact_support_email_subject">Registracija Signala - Potvrdni kôd za Android</string>
+    <string name="VerificationCodeScreen__contact_support_email_subject">Registracija Cipher - Potvrdni kôd za Android</string>
     <!-- Text placed in the body of the support email composed from the verification code screen. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__contact_support_email_filter" translatable="false">Cipher Registration - Verification Code for Android</string> -->
     <!-- URL opened for troubleshooting steps from the verification code screen -->
-  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://support.signal.org/</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="VerificationCodeScreen__support_center_url" translatable="false">https://Cipher/</string> -->
 
     <!-- RestoreWelcomeBottomSheet -->
     <!-- Row title for restore/transfer using a previous registered phone/device -->
@@ -160,9 +160,9 @@
     <!-- Subtitle text for the archive restore selection screen -->
     <string name="ArchiveRestoreSelectionScreen__subheading">Odaberite kako želite vratiti svoju povijest poruka i podatke o vašem računu.</string>
     <!-- Title for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Iz sigurnosne kopije Signala</string>
+    <string name="ArchiveRestoreSelectionScreen__from_signal_backups">Iz sigurnosne kopije Cipher</string>
     <!-- Subtitle for the Signal Backups option card -->
-    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Vaš besplatni ili plaćeni plan za sigurnosno kopiranje Signala</string>
+    <string name="ArchiveRestoreSelectionScreen__your_free_or_paid_signal_backup_plan">Vaš besplatni ili plaćeni plan za sigurnosno kopiranje Cipher</string>
     <!-- Title for an option that, when clicked, will take the user to a flow to restore form a local backup -->
     <string name="ArchiveRestoreSelectionScreen__local_backup_card_title">Vratite podatke iz sigurnosne kopije spremljene na uređaju</string>
     <!-- Description for an option that, when clicked, will take the user to a flow to restore form a local backup -->
@@ -208,7 +208,7 @@
     <!-- Title when no backup is found -->
     <string name="LocalBackupRestoreScreen__no_backup_found">Nije pronađena sigurnosna kopija</string>
     <!-- Description when no backup is found -->
-    <string name="LocalBackupRestoreScreen__no_backup_found_description">Sigurnosna kopija Signala nije pronađena u odabranoj mapi. Molimo odaberite drugu mapu.</string>
+    <string name="LocalBackupRestoreScreen__no_backup_found_description">Sigurnosna kopija Cipher nije pronađena u odabranoj mapi. Molimo odaberite drugu mapu.</string>
     <!-- Button to try a different folder -->
     <string name="LocalBackupRestoreScreen__try_different_folder">Pokušajte s drugom mapom</string>
     <!-- Title for V1 passphrase entry screen -->
@@ -241,17 +241,17 @@
     <!-- Title of the dialog warning that the backup being restored was created with a different account -->
     <string name="EnterAepScreen__restore_to_new_account">Želite li vratiti podatke na novi račun?</string>
     <!-- Body of the dialog warning the user that the backup was created with a different account and they will lose group memberships -->
-    <string name="EnterAepScreen__restore_to_new_account_body">Sigurnosna kopija koju želite vratiti stvorena je pomoću drugog računa na Signalu. Možete vratiti podatke iz sigurnosne kopije na novi račun, ali više nećete biti dio nijednog grupnog razgovora koji je vraćen.</string>
+    <string name="EnterAepScreen__restore_to_new_account_body">Sigurnosna kopija koju želite vratiti stvorena je pomoću drugog računa na Cipher. Možete vratiti podatke iz sigurnosne kopije na novi račun, ali više nećete biti dio nijednog grupnog razgovora koji je vraćen.</string>
     <!-- Confirm button label for the restore to new account dialog -->
     <string name="EnterAepScreen__restore">Vrati</string>
     <!-- Title of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
     <string name="EnterAepScreen__no_backup_found">Nije pronađena sigurnosna kopija</string>
     <!-- Body of the dialog shown when the entered recovery key is correct, but the account has no Signal Backup to restore -->
-    <string name="EnterAepScreen__no_backup_found_body">Ključ za oporavak je ispravan, ali nije pronađena sigurnosna kopija Signala povezana s ovim računom. Vratite se i odaberite drugi način za oporavak podataka ili nastavite bez oporavka.</string>
+    <string name="EnterAepScreen__no_backup_found_body">Ključ za oporavak je ispravan, ali nije pronađena sigurnosna kopija Cipher povezana s ovim računom. Vratite se i odaberite drugi način za oporavak podataka ili nastavite bez oporavka.</string>
     <!-- Title of the dialog shown when the entered recovery key does not match the account being registered -->
     <string name="EnterAepScreen__incorrect_recovery_key_dialog_title">Netočan ključ za oporavak</string>
     <!-- Body of the dialog shown when the entered recovery key does not match the account being registered -->
-    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Provjerite jeste li se registrirali s istim brojem telefona i 64-znamenkastim ključem za oporavak koji ste postavili kada ste omogućili sigurnosne kopije Signala. Sigurnosne kopije nije moguće oporaviti bez tog ključa.</string>
+    <string name="EnterAepScreen__incorrect_recovery_key_dialog_body">Provjerite jeste li se registrirali s istim brojem telefona i 64-znamenkastim ključem za oporavak koji ste postavili kada ste omogućili sigurnosne kopije Cipher. Sigurnosne kopije nije moguće oporaviti bez tog ključa.</string>
     <!-- Button in the incorrect recovery key dialog that dismisses it so the user can re-enter their key -->
     <string name="EnterAepScreen__try_again">Pokušajte ponovo</string>
     <!-- Button in the incorrect recovery key dialog that offers to verify the phone number over SMS instead -->
@@ -321,7 +321,7 @@
     <!-- Title for the invalid backup version dialog -->
     <string name="RemoteRestoreScreen__couldnt_restore_this_backup">Nije moguće vratiti podatke iz sigurnosne kopije</string>
     <!-- Body for the invalid backup version dialog -->
-    <string name="RemoteRestoreScreen__update_latest">Ova verzija Signala ne može vratiti vaše podatke iz sigurnosne kopije. Instalirajte najnoviju verziju aplikacije i pokušajte ponovno.</string>
+    <string name="RemoteRestoreScreen__update_latest">Ova verzija Cipher ne može vratiti vaše podatke iz sigurnosne kopije. Instalirajte najnoviju verziju aplikacije i pokušajte ponovno.</string>
     <!-- Button to update Signal -->
     <string name="RemoteRestoreScreen__update_signal">Ažuriraj Cipher</string>
     <!-- Button to dismiss update dialog -->
@@ -462,7 +462,7 @@
     <!-- Labels the button in the no-data-to-restore dialog that lets the user contact support. -->
     <string name="PinEntryScreen__contact_support">Kontaktiraj podršku</string>
     <!-- Subject line of the support email composed when the user contacts support about PIN entry. -->
-    <string name="PinEntryScreen__contact_support_email_subject">Registracija Signala - Trebate pomoć s PIN-om za Android</string>
+    <string name="PinEntryScreen__contact_support_email_subject">Registracija Cipher - Trebate pomoć s PIN-om za Android</string>
     <!-- Text placed in the body of the support email composed when the user contacts support about PIN entry. Used to route the request, so it is not translated. -->
   <!-- Removed by excludeNonTranslatables <string name="PinEntryScreen__contact_support_email_filter" translatable="false">Cipher Registration - Need Help with PIN for Android</string> -->
 
@@ -507,7 +507,7 @@
     <!-- Step in the link-account instructions: open Signal on the user\'s existing phone -->
     <string name="LinkAccountScreen__open_signal_on_your_phone">Otvorite Cipher na vašem telefonu</string>
     <!-- Step in the link-account instructions: tap profile picture to open Signal Settings -->
-    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Dodirnite svoju sliku profila kako biste otvorili postavke Signala</string>
+    <string name="LinkAccountScreen__tap_your_profile_picture_to_open_signal_settings">Dodirnite svoju sliku profila kako biste otvorili postavke Cipher</string>
     <!-- Step in the link-account instructions: navigate to the Linked devices section and tap Link new device. The quoted strings should match the button/menu labels in the primary device\'s settings. -->
     <string name="LinkAccountScreen__tap_linked_devices_and_link_new_device">Dodirnite „Povezani uređaji“, a zatim „Poveži novi uređaj“</string>
     <!-- Button label opening help content for users who can\'t complete the link-account steps -->
@@ -533,7 +533,7 @@
     <!-- Title of the confirmation dialog shown when the scanned QR code belongs to a different account than the one this device is currently linked to -->
     <string name="LinkAccountScreen__delete_app_data_question">Želite li izbrisati sve podatke?</string>
     <!-- Body of the confirmation dialog warning that continuing will erase all local data before relinking to a different account -->
-    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Pokušavate povezati drugi Cipher korisnički račun s ovim uređajem. Nastavite li, trenutni podaci Signala na ovom uređaju bit će izbrisani.</string>
+    <string name="LinkAccountScreen__you_are_attempting_to_link_a_different_account">Pokušavate povezati drugi Cipher korisnički račun s ovim uređajem. Nastavite li, trenutni podaci Cipher na ovom uređaju bit će izbrisani.</string>
     <!-- Destructive confirmation button that deletes all local data and restarts the app so it can be linked to a different account -->
     <string name="LinkAccountScreen__delete_and_restart">Izbriši i ponovno pokreni</string>
     <!-- Content description for the button that closes the maximized QR code overlay -->
@@ -573,7 +573,7 @@
     <string name="DeviceTransferProgress__transferring_data">Prijenos podataka</string>
     <string name="DeviceTransferProgress__d_messages_so_far">%1$d poruke/a dosada</string>
     <string name="DeviceTransferProgress__unable_to_transfer">Nije moguće prenijeti</string>
-    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Nije moguć prijenos s novijih verzija Signala.</string>
+    <string name="DeviceTransferProgress__cannot_transfer_from_newer_signal">Nije moguć prijenos s novijih verzija Cipher.</string>
     <string name="DeviceTransferProgress__failure_foreign_key">Prijenos određenih podataka nije moguć zbog ograničenja u bazi podataka.</string>
     <string name="DeviceTransferProgress__transfer_failed">Prijenos nije uspio. Molimo pokušajte ponovno.</string>
     <string name="DeviceTransferProgress__try_again">Pokušaj ponovno</string>
@@ -665,7 +665,7 @@
     <!-- Body of the dialog shown when Google Play services works but nobody is signed into the Play Store. -->
     <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Prijavite se u trgovinu Google Play kako biste kupili Cipher Login.</string>
     <!-- Body of the dialog shown when this version of Signal cannot make Google Play purchases at all. -->
-    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Nije moguće kupiti Cipher Login u ovoj verziji Signala. Instalirajte Cipher putem trgovine Google Play za nastavak.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Nije moguće kupiti Cipher Login u ovoj verziji Cipher. Instalirajte Cipher putem trgovine Google Play za nastavak.</string>
     <!-- Button that opens the Google Play store so the user can sign into it. -->
     <string name="SignalLoginPaymentScreen__open_play_store">Otvori trgovinu Play</string>
 
@@ -793,7 +793,7 @@
     <!-- Title of the dialog confirming the user wants to skip choosing a username. -->
     <string name="AddUsernameScreen__are_you_sure">Sigurno želite nastaviti?</string>
     <!-- Body of the dialog confirming the user wants to skip choosing a username. -->
-    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Bez korisničkog imena neće vas biti moguće pronaći na Signalu.</string>
+    <string name="AddUsernameScreen__without_a_username_people_wont_be_able_to_find_you">Bez korisničkog imena neće vas biti moguće pronaći na Cipher.</string>
     <!-- Button in the skip-username confirmation dialog that returns to the screen without skipping. -->
     <string name="AddUsernameScreen__cancel">Poništi</string>
     <!-- Button in the skip-username confirmation dialog that skips choosing a username. -->

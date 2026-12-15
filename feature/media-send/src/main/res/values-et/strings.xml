@@ -65,9 +65,9 @@
   <!-- Label for the button that asks the system for permission to read the user\'s photos and videos. -->
   <string name="MediaSelectScreen__allow_access">Luba ligipääs</string>
   <!-- Message shown in place of the gallery when the user only shared selected photos with Signal and none of them can be shown. -->
-  <string name="MediaSelectScreen__no_photos_or_videos_found">Fotosid ega videoid ei leitud. Signalil on ligipääs ainult sinu valitud fotodele ja videotele.</string>
+  <string name="MediaSelectScreen__no_photos_or_videos_found">Fotosid ega videoid ei leitud. Cipher on ligipääs ainult sinu valitud fotodele ja videotele.</string>
   <!-- Reminder shown above the gallery when the user only shared selected photos with Signal. -->
-  <string name="MediaSelectScreen__signal_has_limited_access">Signalil on fotodele või videotele piiratud ligipääs</string>
+  <string name="MediaSelectScreen__signal_has_limited_access">Cipher on fotodele või videotele piiratud ligipääs</string>
   <!-- Label for the button that opens the menu for changing which photos and videos Signal can see. -->
   <string name="MediaSelectScreen__manage">Halda</string>
   <!-- Menu option that re-opens the system picker so the user can share more photos and videos with Signal. -->
@@ -138,23 +138,23 @@
   <!-- Dialog title asking users for microphone permission -->
   <string name="CameraXFragment_allow_access_microphone">Anna ligipääs oma mikrofonile</string>
   <!-- Text explaining why Signal needs camera access in order to take photos and videos -->
-  <string name="CameraXFragment_to_capture_photos_and_video_allow_camera">Luba Signalile ligipääs kaamerale fotode ja videote salvestamiseks.</string>
+  <string name="CameraXFragment_to_capture_photos_and_video_allow_camera">Luba Cipher ligipääs kaamerale fotode ja videote salvestamiseks.</string>
   <!-- Text explaining why Signal needs camera and microphone access in order to take photos and videos -->
-  <string name="CameraXFragment_to_capture_photos_and_video_allow_camera_microphone">Anna Signalile ligipääs kaamerale ja mikrofonile fotode ja videote salvestamiseks.</string>
+  <string name="CameraXFragment_to_capture_photos_and_video_allow_camera_microphone">Anna Cipher ligipääs kaamerale ja mikrofonile fotode ja videote salvestamiseks.</string>
   <!-- Text explaining why Signal needs microphone access to take videos -->
-  <string name="CameraXFragment_to_capture_videos_with_sound">Heliga videote salvestamiseks anna Signalile ligipääs mikrofonile.</string>
+  <string name="CameraXFragment_to_capture_videos_with_sound">Heliga videote salvestamiseks anna Cipher ligipääs mikrofonile.</string>
   <!-- Text explaining why Signal needs camera access to scan QR codes -->
   <string name="CameraXFragment_to_scan_qr_code_allow_camera">QR-koodi skannimiseks vajab Cipher ligipääsu kaamerale.</string>
   <!-- Toast dialog explaining why Signal needs camera permissions when capturing photos -->
-  <string name="CameraXFragment_signal_needs_camera_access_capture_photos">Signalil on fotode tegemiseks vaja ligipääsu kaamerale</string>
+  <string name="CameraXFragment_signal_needs_camera_access_capture_photos">Cipher on fotode tegemiseks vaja ligipääsu kaamerale</string>
   <!-- Toast dialog explaining why Signal needs camera permissions when scanning QR codes -->
   <string name="CameraXFragment_signal_needs_camera_access_scan_qr_code">Cipher vajab QR-koodide skannimiseks ligipääsu kaamerale</string>
   <!-- Toast dialog explaining why Signal needs microphone permissions -->
   <string name="CameraXFragment_signal_needs_microphone_access_video">Cipher vajab video salvestamiseks ligipääsu mikrofonile</string>
   <!-- Dialog description that explains the steps needed to give camera permission -->
-  <string name="CameraXFragment_to_capture_photos">Fotode tegemiseks Signalis:</string>
+  <string name="CameraXFragment_to_capture_photos">Fotode tegemiseks Cipher:</string>
   <!-- Dialog description that explains the steps needed to give camera and microphone permission -->
-  <string name="CameraXFragment_to_capture_photos_videos">Fotode ja videote tegemiseks Signalis:</string>
+  <string name="CameraXFragment_to_capture_photos_videos">Fotode ja videote tegemiseks Cipher:</string>
   <!-- Dialog description that explains the steps needed to give microphone permission -->
   <string name="CameraXFragment_to_capture_videos">Heliga videote tegemiseks:</string>
   <!-- Dialog description that explains the steps needed to give Signal camera permissions -->
@@ -225,14 +225,14 @@
   <!-- The title of a dialog notifying that the user scanned a QR code that could be used to link a Signal device. -->
   <string name="LinkedDeviceScannedDialog__device_link_dialog_title">Kas linkida seade?</string>
   <!-- The body of a dialog notifying that the user scanned a QR code that could be used to link a Signal device. -->
-  <string name="LinkedDeviceScannedDialog__it_looks_like_youre_trying">Tundub, et üritad Signali seadet linkida. Toksa, et jätkata, seejärel toksa „Lingi uus seade“ ning skanni QR-kood uuesti.</string>
+  <string name="LinkedDeviceScannedDialog__it_looks_like_youre_trying">Tundub, et üritad Cipher seadet linkida. Toksa, et jätkata, seejärel toksa „Lingi uus seade“ ning skanni QR-kood uuesti.</string>
   <!-- The label of a dialog asking the user if they would like to continue to the linked device settings screen. -->
   <string name="LinkedDeviceScannedDialog__device_link_dialog_continue">Jätka</string>
 
   <!-- The title of a dialog shown when the user scanned a transfer QR code from a device that is too old to accept their account. -->
   <string name="ReRegistrationScannedDialog__transfer_failed_title">Kontot ei saa edastada</string>
   <!-- The body of a dialog shown when the user scanned a transfer QR code from a device that is too old to accept their account. -->
-  <string name="ReRegistrationScannedDialog__the_device_you_are_transferring_to_is_out_of_date">Seade, millele püüad edastada, on aegunud. Uuenda selles seadmes Signalit ja proovi uuesti.</string>
+  <string name="ReRegistrationScannedDialog__the_device_you_are_transferring_to_is_out_of_date">Seade, millele püüad edastada, on aegunud. Uuenda selles seadmes Cipher ja proovi uuesti.</string>
 
     <!-- Gif label displayed in a pill in the editor specifying the type of media being sent. -->
     <plurals name="MediaEditScreen__gif">
