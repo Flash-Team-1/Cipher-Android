@@ -3008,6 +3008,48 @@ class ConversationFragment :
     )
   }
 
+  /** Official account only: create a tappable button bubble from chat. */
+  private fun showOfficialButtonDialog() {
+    if (!org.thoughtcrime.securesms.supabase.CipherBackend.cachedOfficial(requireContext())) return
+    val ctx = requireContext()
+    val pad = (20 * resources.displayMetrics.density).toInt()
+    val layout = android.widget.LinearLayout(ctx).apply {
+      orientation = android.widget.LinearLayout.VERTICAL
+      setPadding(pad, pad / 2, pad, 0)
+    }
+    val messageInput = EditText(ctx).apply { hint = "نص الرسالة" }
+    val labelInput = EditText(ctx).apply { hint = "نص الزرار" }
+    val linkInput = EditText(ctx).apply {
+      hint = "رابط الزرار https:// أو cipher://"
+      inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+    }
+    layout.addView(messageInput); layout.addView(labelInput); layout.addView(linkInput)
+    MaterialAlertDialogBuilder(ctx)
+      .setTitle("زر")
+      .setView(layout)
+      .setNegativeButton(android.R.string.cancel, null)
+      .setPositiveButton(android.R.string.ok) { _, _ ->
+        val body = messageInput.text.toString().trim()
+        val label = labelInput.text.toString().trim()
+        val action = linkInput.text.toString().trim()
+        val valid = body.isNotEmpty() && label.isNotEmpty() && label.length <= 64 &&
+          (action.startsWith("https://") || action.startsWith("cipher://")) && !action.contains(' ')
+        if (!valid) {
+          toast("اكتب الرسالة ونص الزرار ورابط صحيح https:// أو cipher://", Toast.LENGTH_LONG)
+          return@setPositiveButton
+        }
+        val ranges = BodyRangeList.Builder().apply {
+          ranges += BodyRangeList.BodyRange(
+            button = BodyRangeList.BodyRange.Button(label = label, action = action),
+            start = 0, length = body.length
+          )
+        }.build()
+        sendMessage(body = body, mentions = emptyList(), bodyRanges = ranges,
+          messageToEdit = null, quote = null, clearCompose = false, linkPreviews = emptyList())
+      }
+      .show()
+  }
+
   private fun sendPoll(recipient: Recipient, poll: Poll) {
     val send = viewModel.sendPoll(recipient, poll)
 
@@ -5808,6 +5850,8 @@ class ConversationFragment :
               sendPoll(recipient, Poll.fromBundle(bundle))
             }
           }
+
+          AttachmentKeyboardButton.BUTTON -> showOfficialButtonDialog()
         }
       } else if (media != null) {
         conversationActivityResultContracts.launchMediaEditor(listOf(media), recipient.id, composeText.textTrimmed)

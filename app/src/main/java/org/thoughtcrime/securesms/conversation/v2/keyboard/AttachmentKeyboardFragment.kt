@@ -27,6 +27,7 @@ import org.thoughtcrime.securesms.conversation.ManageContextMenu
 import org.thoughtcrime.securesms.conversation.v2.ConversationViewModel
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import java.util.function.Predicate
 
 /**
@@ -129,11 +130,11 @@ class AttachmentKeyboardFragment : LoggingFragment(R.layout.attachment_keyboard_
   private fun updateButtonsAvailable(recipient: Recipient) {
     val paymentsValues = SignalStore.payments
     val isPaymentsAvailable = paymentsValues.paymentsAvailability.isSendAllowed && !recipient.isSelf && !recipient.isGroup && recipient.isRegistered && SignalStore.account.isPrimaryDevice
-
-    if (!isPaymentsAvailable) {
-      attachmentKeyboardView.filterAttachmentKeyboardButtons(removePaymentFilter)
-    } else {
-      attachmentKeyboardView.filterAttachmentKeyboardButtons(null)
-    }
+    // Official-account-only button creation; ordinary users never see it.
+    val isOfficial = CipherBackend.cachedOfficial(requireContext())
+    attachmentKeyboardView.filterAttachmentKeyboardButtons(Predicate { button ->
+      (isPaymentsAvailable || button != AttachmentKeyboardButton.PAYMENT) &&
+        (isOfficial || button != AttachmentKeyboardButton.BUTTON)
+    })
   }
 }
