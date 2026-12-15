@@ -269,7 +269,9 @@ object CipherBackend {
       if (row.optString("username").equals(clean, ignoreCase = true) ||
           fullUsername(row).equals(clean, ignoreCase = true)) return row
     }
-    return if (arr.length() > 0) arr.getJSONObject(0) else null
+    // Exact only: returning a prefix match here could add/message the
+    // wrong person when a stale recipient username no longer resolves.
+    return null
   }
 
   suspend fun myProfile(context: Context): JSONObject? {
@@ -588,8 +590,10 @@ object CipherBackend {
   private suspend fun syncProfileLocked(context: Context, force: Boolean = false) {
     if (!CipherMode.isCipherAccount() && client(context).session == null) return
     val now = System.currentTimeMillis()
-    if (!force && now - lastSyncAt < 60_000) return
-    lastSyncAt = now
+    // The fallback loop runs every 30s; a 60s throttle silently halved it
+    // and, because lastSyncAt was stamped before the work, one failed
+    // mirror suppressed the next two polls as well. Stamp only on success.
+    if (!force && now - lastSyncAt < 25_000) return
     val profile = syncProfileInternal(context)
     if (profile?.optBoolean("is_banned") == true) {
       throw IllegalStateException("الحساب ده محظور من إدارة Cipher")
@@ -597,7 +601,8 @@ object CipherBackend {
     runCatching { replenishPrekeysIfLow(context) }
     runCatching { processResendRequests(context) }
     runCatching { syncCipherContacts(context) }
-    runCatching { mirrorConversations(context, listConversations(context)) }
+    mirrorConversations(context, listConversations(context), authoritative = true)
+    lastSyncAt = System.currentTimeMillis()
   }
 
   @Volatile private var notificationLoopStarted = false
@@ -654,15 +659,23 @@ object CipherBackend {
           }
         }
         if (done) break
-        runCatching {
-          runBlocking {
-            realtimeSyncMutex.withLock {
-              if (client(appContext).session != null) {
-                runCatching { processResendRequests(appContext) }
-                runCatching { mirrorConversations(appContext, listConversations(appContext)) }
-                if (doStories) runCatching { syncStories(appContext) }
-                lastSyncAt = System.currentTimeMillis()
+        runBlocking {
+          realtimeSyncMutex.withLock {
+            if (client(appContext).session != null) {
+              runCatching { processResendRequests(appContext) }
+              // One immediate retry: a transient REST failure must not
+              // leave a new group/message invisible until the next poll.
+              val mirrored = runCatching {
+                mirrorConversations(appContext, listConversations(appContext), authoritative = true)
               }
+              if (mirrored.isFailure) {
+                Thread.sleep(2_000)
+                runCatching {
+                  mirrorConversations(appContext, listConversations(appContext), authoritative = true)
+                }
+              }
+              if (doStories) runCatching { syncStories(appContext) }
+              lastSyncAt = System.currentTimeMillis()
             }
           }
         }
@@ -934,7 +947,8 @@ object CipherBackend {
     for (name in listOf(
       "cipher_thread_seen", "cipher_decrypt_repair", "cipher_avatar_sync",
       "cipher_stories_seen", "cipher_story_map", "cipher_story_pending",
-      "cipher_resend_requested", "cipher_peer_device", "cipher_group_added_notified"
+      "cipher_resend_requested", "cipher_peer_device", "cipher_group_added_notified",
+      "cipher_pending_group_create"
     )) {
       runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply() }
     }
@@ -993,15 +1007,22 @@ object CipherBackend {
   suspend fun listConversations(context: Context): List<Conversation> {
     val uid = client(context).session?.userId ?: return emptyList()
     val mine = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversation_members?user_id=eq.$uid&select=conversation_id", null))
+      "/rest/v1/cipher_conversation_members?user_id=eq.$uid&select=conversation_id&limit=10000", null))
     val convIds = (0 until mine.length()).map { mine.getJSONObject(it).getString("conversation_id") }
     if (convIds.isEmpty()) return emptyList()
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval&limit=10000", null))
+    // Membership is authoritative: a partial conversation response must
+    // fail the whole sync instead of looking like groups were removed.
+    val returnedConvIds = (0 until convRows.length())
+      .map { convRows.getJSONObject(it).getString("id") }.toSet()
+    if (returnedConvIds != convIds.toSet()) {
+      throw IllegalStateException("قائمة المحادثات رجعت ناقصة من السيرفر، هنعيد المزامنة")
+    }
     val memberRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji,joined_at", null))
+      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji,joined_at&limit=10000", null))
     val membersByConv = mutableMapOf<String, MutableList<String>>()
     val myJoinedByConv = mutableMapOf<String, String>()
     val adminsByConv = mutableMapOf<String, MutableSet<String>>()
@@ -1023,6 +1044,9 @@ object CipherBackend {
           .add(row.getString("user_id"))
       }
       allUserIds.add(row.getString("user_id"))
+    }
+    if (convIds.any { uid !in membersByConv[it].orEmpty() }) {
+      throw IllegalStateException("عضوية محادثة رجعت ناقصة من السيرفر، هنعيد المزامنة")
     }
     val bannedByConv = mutableMapOf<String, MutableSet<String>>()
     runCatching {
@@ -1203,14 +1227,35 @@ object CipherBackend {
    * Group: recipient ACI = conversation id (pseudo-recipient named as group;
    * clicking is intercepted to the Cipher chat). Official chat pinned.
    */
-  suspend fun mirrorConversations(context: Context, conversations: List<Conversation>) {
+  private val mirrorMutex = Mutex()
+
+  /**
+   * Mirror server conversations into the original local thread DB.
+   *
+   * [authoritative] must be true only for the complete membership list
+   * from [listConversations]. Partial mirrors (opening one chat, editing
+   * one group, adding a member) previously reconciled every other known
+   * group as "removed" and archived it, which is why groups kept
+   * disappearing after ordinary actions. Partial mirrors now only
+   * upsert the conversations they were given.
+   */
+  suspend fun mirrorConversations(
+    context: Context, conversations: List<Conversation>, authoritative: Boolean = false
+  ) {
+    mirrorMutex.withLock { mirrorConversationsLocked(context, conversations, authoritative) }
+  }
+
+  private suspend fun mirrorConversationsLocked(
+    context: Context, conversations: List<Conversation>, authoritative: Boolean
+  ) {
     runCatching { cleanSelfIdentityAndStuckMessages(context) }
     runCatching { repairMentionsSelf(context) }
     runCatching { cleanupDecryptPlaceholders(context) }
-    // Reconcile groups we are no longer a member of (left / removed /
-    // banned): archive the thread and clear local membership so the group
-    // disappears from the list instead of a stale mirror unarchiving it.
-    runCatching { reconcileRemovedGroups(context, conversations) }
+    if (authoritative && client(context).session != null) {
+      // Reconcile groups we are no longer a member of (left / removed /
+      // banned) only against the complete server membership list.
+      runCatching { reconcileRemovedGroups(context, conversations) }
+    }
     if (conversations.isEmpty()) return
     val syncPairs = mutableListOf<Pair<Conversation, Long>>()
     val claimedThreadIds = mutableSetOf<Long>()
@@ -1283,6 +1328,17 @@ object CipherBackend {
           val isNewGroup = conv.kind == "group" && conv.id !in knownGroupIds &&
             existingThreadId == null
           if (isNewGroup) newlyAddedGroups.add(conv)
+          // Server membership is authoritative for visibility: a group
+          // (or direct/official chat) we belong to must stay in the
+          // original list across reopen/relogin/reinstall, even before
+          // its first decryptable bubble exists. Only leave/remove/ban
+          // (authoritative reconcile above) may hide it.
+          runCatching {
+            SignalDatabase.rawDatabase.execSQL(
+              "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
+              arrayOf<Any>(threadId)
+            )
+          }
           val snippet = conv.lastSnippet
           if (snippet != null) {
             SignalDatabase.threads.updateSnippet(
@@ -1342,6 +1398,13 @@ object CipherBackend {
       runCatching {
         withContext(Dispatchers.IO) {
           SignalDatabase.threads.update(threadId, true, false)
+          // threads.update recomputes meaningful/archived from local
+          // bubbles; an undecryptable or not-yet-synced latest message
+          // must not hide a conversation the server says we belong to.
+          SignalDatabase.rawDatabase.execSQL(
+            "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
+            arrayOf<Any>(threadId)
+          )
         }
       }
     }
@@ -1951,6 +2014,16 @@ object CipherBackend {
             seen.edit().putBoolean("a_${msg.id}", true).apply()
           }
         }
+        // Receipt retry: if the bubble materialized but the receipt POST
+        // failed, the seen branch used to skip forever and the sender
+        // never saw delivery even though the message was visible here.
+        if (!msg.mine) {
+          val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
+          if (!receipted.getBoolean(msg.id, false)) {
+            runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
+              .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+          }
+        }
         continue
       }
       val sentAt = parseInstantMillis(msg.sentAt)
@@ -2205,6 +2278,11 @@ object CipherBackend {
     prefs.edit().putString("thread_${record.threadId}", conv.id)
       .putString("kind_${conv.id}", conv.kind).apply()
     val serverIds = mutableListOf<String>()
+    // Stable across send-job retries of this exact local message.
+    val clientMessageId = UUID.nameUUIDFromBytes(
+      "cipher-local:${client(context).session?.userId}:${record.threadId}:$messageId:${outgoing.sentTimeMillis}"
+        .toByteArray(Charsets.UTF_8)
+    ).toString()
     val parentStoryLocalId = outgoing.parentStoryId?.asMessageId()?.id ?: -1L
     val parentStoryServerId = if (parentStoryLocalId > 0) {
       storyMap(context).getString("l_$parentStoryLocalId", null)
@@ -2238,7 +2316,7 @@ object CipherBackend {
         .put("cipher_edit", true)
         .put("target", targetServerId)
         .put("text", mentionPayload(context, outgoing))
-      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "edit"))
+      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "edit", clientMessageId = clientMessageId))
     } else if (outgoing.poll != null) {
       val poll = outgoing.poll
       val payload = JSONObject()
@@ -2248,7 +2326,8 @@ object CipherBackend {
         .put("options", JSONArray(poll.pollOptions))
       serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll",
         expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
-          .takeIf { it > 0 } ?: conv.disappearingTimer))
+          .takeIf { it > 0 } ?: conv.disappearingTimer,
+        clientMessageId = clientMessageId))
     } else if (terminate != null) {
       val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
       val targetServerId = seenPrefs.getString("l_${terminate.messageId}", null)
@@ -2261,7 +2340,7 @@ object CipherBackend {
         .put("cipher_poll_terminate", true)
         .put("target", targetServerId)
         .put("question", terminate.question ?: "")
-      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll_terminate"))
+      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll_terminate", clientMessageId = clientMessageId))
     } else if (outgoing.attachments.isNotEmpty()) {
       val items = JSONArray()
       for (attachment in outgoing.attachments) {
@@ -2292,13 +2371,15 @@ object CipherBackend {
         .put("mentions", mentionsJson(context, outgoing))
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment",
         expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
-          .takeIf { it > 0 } ?: conv.disappearingTimer))
+          .takeIf { it > 0 } ?: conv.disappearingTimer,
+        clientMessageId = clientMessageId))
     } else {
       serverIds.add(sendMessage(
         context, conv, wrapStoryReply(mentionPayload(context, outgoing)),
         kind = if (parentStoryServerId != null) "story_reply" else "text",
         expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
-          .takeIf { it > 0 } ?: conv.disappearingTimer))
+          .takeIf { it > 0 } ?: conv.disappearingTimer,
+        clientMessageId = clientMessageId))
     }
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
     for (serverId in serverIds) {
@@ -2701,7 +2782,13 @@ object CipherBackend {
   fun addGroupMembersBlocking(
     context: Context, groupId: GroupId.V2, recipientIds: Collection<RecipientId>
   ): Int = runBlocking {
-    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking -1
+    // Refresh Cipher contacts first so the original picker selection
+    // resolves by ACI/username against current server profiles.
+    runCatching { syncCipherContacts(context) }
+    val conv = groupConversationOrNull(context, groupId)
+      ?: if (client(context).session != null) {
+        throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+      } else return@runBlocking -1
     val toAdd = mutableListOf<String>()
     for (recipientId in recipientIds) {
       val userId = resolveCipherUserId(context, recipientId)
@@ -3033,8 +3120,12 @@ object CipherBackend {
   fun saveMemberLabelBlocking(
     context: Context, groupId: GroupId.V2, label: String, emoji: String
   ): Boolean {
-    val convId = cipherConversationIdForGroup(context, groupId) ?: return false
+    var handled = false
     runBlocking {
+      val convId = groupConversationOrNull(context, groupId)?.id
+        ?: if (client(context).session != null) {
+          throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+        } else return@runBlocking
       val uid = client(context).session?.userId
         ?: throw IllegalStateException("Not signed in")
       rest(context, "PATCH",
@@ -3047,8 +3138,9 @@ object CipherBackend {
       // Re-mirror so the original group UI shows the saved label everywhere.
       val conv = listConversations(context).firstOrNull { it.id == convId }
       if (conv != null) mirrorConversations(context, listOf(conv))
+      handled = true
     }
-    return true
+    return handled
   }
 
   /** Original group Permissions rows, wired to the Cipher server.
@@ -3059,21 +3151,26 @@ object CipherBackend {
   fun saveGroupPermissionBlocking(
     context: Context, groupId: GroupId.V2, kind: String, accessName: String
   ): Boolean {
-    val convId = cipherConversationIdForGroup(context, groupId) ?: return false
     val access = when (accessName) {
       "ONLY_ADMINS" -> "administrator"
       "NO_ONE" -> "unsatisfiable"
       "true", "false" -> accessName
       else -> "member"
     }
+    var handled = false
     runBlocking {
+      val convId = groupConversationOrNull(context, groupId)?.id
+        ?: if (client(context).session != null) {
+          throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+        } else return@runBlocking
       rest(context, "POST", "/rest/v1/rpc/cipher_set_group_permission",
         JSONObject().put("p_conversation_id", convId)
           .put("p_kind", kind).put("p_access", access).toString())
       val conv = listConversations(context).firstOrNull { it.id == convId }
       if (conv != null) mirrorConversations(context, listOf(conv))
+      handled = true
     }
-    return true
+    return handled
   }
 
   /** Original member-label rights change, wired to the Cipher server. */
@@ -3084,49 +3181,76 @@ object CipherBackend {
 
   /** Original edit-group-info (name/description/avatar), wired to the
    *  Cipher server with attributes permission enforced server-side. */
+  /** Upload + persist group name/description/avatar on Cipher server. */
+  private suspend fun saveGroupDetailsInternal(
+    context: Context, convId: String, name: String, description: String,
+    avatar: ByteArray?, avatarChanged: Boolean
+  ) {
+    var avatarPath: String? = null
+    var clearAvatar = false
+    if (avatarChanged) {
+      if (avatar == null || avatar.isEmpty()) {
+        clearAvatar = true
+      } else {
+        val uid = client(context).session?.userId
+          ?: throw IllegalStateException("Not signed in")
+        // Original avatar crop produces PNG bytes; uploading them as
+        // .jpg/image/jpeg made some viewers reject the group photo.
+        val (extension, mime) = when {
+          avatar.size >= 8 && avatar[0] == 0x89.toByte() && avatar[1] == 0x50.toByte() ->
+            "png" to "image/png"
+          avatar.size >= 12 && String(avatar.copyOfRange(0, 4), Charsets.US_ASCII) == "RIFF" &&
+            String(avatar.copyOfRange(8, 12), Charsets.US_ASCII) == "WEBP" ->
+            "webp" to "image/webp"
+          else -> "jpg" to "image/jpeg"
+        }
+        avatarPath = "$uid/group-$convId-${System.currentTimeMillis()}.$extension"
+        val token = client(context).validAccessToken()
+        withContext(Dispatchers.IO) {
+          val request = Request.Builder()
+            .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$avatarPath")
+            .header("apikey", CipherSupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer $token")
+            .header("x-upsert", "true")
+            .header("Content-Type", mime)
+            .post(avatar.toRequestBody(mime.toMediaType()))
+            .build()
+          http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+              throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+            }
+          }
+        }
+      }
+    }
+    rest(context, "POST", "/rest/v1/rpc/cipher_set_group_details",
+      JSONObject().put("p_conversation_id", convId)
+        .put("p_title", name).put("p_description", description)
+        .put("p_avatar_path", avatarPath ?: JSONObject.NULL)
+        .put("p_clear_avatar", clearAvatar).toString())
+    val conv = listConversations(context).firstOrNull { it.id == convId }
+    if (conv != null) mirrorConversations(context, listOf(conv))
+  }
+
   @JvmStatic
   fun saveGroupDetailsBlocking(
     context: Context, groupId: GroupId.V2, name: String, description: String,
     avatar: ByteArray?, avatarChanged: Boolean
   ): Boolean {
-    val convId = cipherConversationIdForGroup(context, groupId) ?: return false
+    var handled = false
     runBlocking {
-      var avatarPath: String? = null
-      var clearAvatar = false
-      if (avatarChanged) {
-        if (avatar == null || avatar.isEmpty()) {
-          clearAvatar = true
-        } else {
-          val uid = client(context).session?.userId
-            ?: throw IllegalStateException("Not signed in")
-          avatarPath = "$uid/group-$convId-${System.currentTimeMillis()}.jpg"
-          val token = client(context).validAccessToken()
-          withContext(Dispatchers.IO) {
-            val request = Request.Builder()
-              .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$avatarPath")
-              .header("apikey", CipherSupabaseConfig.publishableKey)
-              .header("Authorization", "Bearer $token")
-              .header("x-upsert", "true")
-              .header("Content-Type", "image/jpeg")
-              .post(avatar.toRequestBody("image/jpeg".toMediaType()))
-              .build()
-            http.newCall(request).execute().use { response ->
-              if (!response.isSuccessful) {
-                throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
-              }
-            }
-          }
-        }
-      }
-      rest(context, "POST", "/rest/v1/rpc/cipher_set_group_details",
-        JSONObject().put("p_conversation_id", convId)
-          .put("p_title", name).put("p_description", description)
-          .put("p_avatar_path", avatarPath ?: JSONObject.NULL)
-          .put("p_clear_avatar", clearAvatar).toString())
-      val conv = listConversations(context).firstOrNull { it.id == convId }
-      if (conv != null) mirrorConversations(context, listOf(conv))
+      // Deterministic server identity, not the thread-map cache: a fresh
+      // group / cleared prefs / archived-then-restored group used to
+      // return false here and fall through to Signal transport, so
+      // photo+description edits simply refused with a network error.
+      val convId = groupConversationOrNull(context, groupId)?.id
+        ?: if (client(context).session != null) {
+          throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+        } else return@runBlocking
+      saveGroupDetailsInternal(context, convId, name, description, avatar, avatarChanged)
+      handled = true
     }
-    return true
+    return handled
   }
 
   @JvmStatic
@@ -3287,7 +3411,7 @@ object CipherBackend {
     runBlocking {
       syncCipherContacts(context.applicationContext)
       runCatching {
-        mirrorConversations(context.applicationContext, listConversations(context.applicationContext))
+        mirrorConversations(context.applicationContext, listConversations(context.applicationContext), authoritative = true)
       }
     }
   }
@@ -3372,7 +3496,9 @@ object CipherBackend {
 
   /** Original AddGroupDetails create -> Cipher Supabase group. */
   suspend fun createCipherGroup(
-    context: Context, name: String?, memberRecipientIds: Set<RecipientId>
+    context: Context, name: String?, memberRecipientIds: Set<RecipientId>,
+    avatar: ByteArray? = null, disappearingMessagesTimer: Int = 0,
+    description: String = ""
   ): CreatedGroup {
     // Original CreateGroup picks local recipients; resolve each one to a
     // Cipher Supabase profile (ACI first, then stored username) so contacts
@@ -3413,12 +3539,55 @@ object CipherBackend {
         else "Select at least one member with a Cipher account"
       )
     }
-    val convId = createGroup(context, name?.trim().orEmpty().ifBlank { "Cipher" }, memberIds)
-    val conv = listConversations(context).first { it.id == convId }
+    val title = name?.trim().orEmpty().ifBlank { "Cipher" }
+    // Idempotent create: if the RPC lands but the response/avatar upload
+    // fails, retrying the same name+members returns the same server
+    // group instead of creating another duplicate "Cipher" group.
+    val pendingPrefs = context.getSharedPreferences("cipher_pending_group_create", Context.MODE_PRIVATE)
+    val pendingKey = sha256Hex(
+      "$selfId|$title|${memberIds.sorted().joinToString(",")}".toByteArray(Charsets.UTF_8)
+    )
+    val clientCreateId = pendingPrefs.getString(pendingKey, null)
+      ?: UUID.randomUUID().toString().also {
+        pendingPrefs.edit().putString(pendingKey, it).commit()
+      }
+    val convId = createGroup(
+      context, title, memberIds,
+      clientCreateId = clientCreateId,
+      description = description.trim(),
+      disappearingTimer = disappearingMessagesTimer
+    )
+    try {
+      // Photo picked on the original AddGroupDetails screen must persist
+      // at creation (it was previously dropped entirely), and the
+      // disappearing timer chosen there must apply to the new group.
+      if (avatar != null && avatar.isNotEmpty()) {
+        saveGroupDetailsInternal(
+          context, convId, title, description.trim(), avatar, avatarChanged = true
+        )
+      }
+      if (disappearingMessagesTimer > 0) {
+        rest(context, "POST", "/rest/v1/rpc/cipher_group_set_timer",
+          JSONObject().put("p_conversation_id", convId)
+            .put("p_seconds", disappearingMessagesTimer).toString())
+      }
+    } catch (e: Exception) {
+      // Keep the pending id so the original retry flow reuses this group
+      // and reapplies photo/description/timer instead of duplicating it.
+      throw java.io.IOException("الجروب اتعمل بس الصورة/الوصف لسه ما اتحفظوش، حاول تاني", e)
+    }
+    val conv = listConversations(context).firstOrNull { it.id == convId }
+      ?: throw java.io.IOException("الجروب اتعمل بس لسه ما ظهرش في المزامنة، حاول تاني")
     mirrorConversations(context, listOf(conv))
+    pendingPrefs.edit().remove(pendingKey).commit()
     return withContext(Dispatchers.IO) {
       val recipient = ensureGroupRecipient(context, conv)
-      CreatedGroup(recipient.id, SignalDatabase.threads.getOrCreateThreadIdFor(recipient))
+      val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
+      SignalDatabase.rawDatabase.execSQL(
+        "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
+        arrayOf<Any>(threadId)
+      )
+      CreatedGroup(recipient.id, threadId)
     }
   }
 
@@ -3905,10 +4074,17 @@ object CipherBackend {
     return text.trim().trim('"')
   }
 
-  suspend fun createGroup(context: Context, title: String, memberIds: List<String>): String {
-    val text = rest(context, "POST", "/rest/v1/rpc/cipher_create_conversation",
-      JSONObject().put("p_kind", "group").put("p_title", title)
-        .put("p_member_ids", JSONArray(memberIds)).toString())
+  suspend fun createGroup(
+    context: Context, title: String, memberIds: List<String>,
+    clientCreateId: String? = null, description: String = "",
+    disappearingTimer: Int = 0
+  ): String {
+    val body = JSONObject().put("p_kind", "group").put("p_title", title)
+      .put("p_member_ids", JSONArray(memberIds))
+      .put("p_description", description)
+      .put("p_disappearing_timer", disappearingTimer.coerceAtLeast(0))
+    if (!clientCreateId.isNullOrBlank()) body.put("p_client_create_id", clientCreateId)
+    val text = rest(context, "POST", "/rest/v1/rpc/cipher_create_conversation", body.toString())
     return text.trim().trim('"')
   }
 
@@ -4004,32 +4180,52 @@ object CipherBackend {
   /** Encrypts per-recipient (pairwise Signal sessions) and stores ciphertext only. */
   suspend fun sendMessage(
     context: Context, conversation: Conversation, plaintext: String,
-    kind: String = "text", expiresInSeconds: Int = 0
+    kind: String = "text", expiresInSeconds: Int = 0,
+    clientMessageId: String = UUID.randomUUID().toString()
   ): String {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
     runCatching { UUID.fromString(conversation.id) }
       .getOrElse { throw IllegalStateException("محادثة غير صالحة") }
-    if (uid !in conversation.memberIds) {
+    // Encrypt for the server's current membership, never a stale cached
+    // member list: a member added after this conversation object was
+    // built must receive an envelope, and a removed/banned member must
+    // not. This also covers the official account inside groups.
+    val memberRows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_conversation_members?conversation_id=eq.${conversation.id}" +
+        "&select=user_id&limit=10000", null))
+    val currentMemberIds = (0 until memberRows.length())
+      .map { memberRows.getJSONObject(it).getString("user_id") }.distinct()
+    if (uid !in currentMemberIds) {
       throw IllegalStateException("انت مش عضو في المحادثة دي")
     }
     val envelopes = JSONObject()
-    for (member in conversation.memberIds.filter { it != uid }) {
+    for (member in currentMemberIds.filter { it != uid }) {
       envelopes.put(member, encryptFor(context, member, plaintext))
     }
     // Sender copy: encrypt for our own device too, so own messages decrypt
     // after reinstall / account switch instead of showing as an encrypted
     // placeholder in the chat list. Best-effort: never fail the send.
     runCatching { envelopes.put(uid, encryptFor(context, uid, plaintext)) }
-    val clientMessageId = UUID.randomUUID().toString()
     val row = JSONObject()
       .put("conversation_id", conversation.id).put("sender_id", uid)
       .put("sender_device_id", DEVICE_ID).put("client_message_id", clientMessageId)
       .put("ciphertext", b64(envelopes.toString().toByteArray(Charsets.UTF_8)))
       .put("protocol_version", 2).put("kind", kind)
       .put("expires_in_seconds", expiresInSeconds.coerceAtLeast(0))
-    val inserted = JSONArray(rest(context, "POST", "/rest/v1/cipher_messages",
-      JSONArray().put(row).toString(), "return=representation"))
-    val insertedRow = inserted.getJSONObject(0)
+    // Idempotent insert on (sender, device, client_message_id): a send
+    // job retry after the server row landed must return that same row,
+    // not create a duplicate message the other side sees twice.
+    val inserted = JSONArray(rest(context, "POST",
+      "/rest/v1/cipher_messages?on_conflict=sender_id,sender_device_id,client_message_id",
+      JSONArray().put(row).toString(),
+      "resolution=ignore-duplicates,return=representation"))
+    val insertedRow = if (inserted.length() > 0) inserted.getJSONObject(0) else {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_messages?sender_id=eq.$uid&sender_device_id=eq.$DEVICE_ID" +
+          "&client_message_id=eq.$clientMessageId&select=id,conversation_id", null))
+        .optJSONObject(0)
+        ?: throw IllegalStateException("الرسالة ما اتأكدتش على السيرفر، حاول تاني")
+    }
     if (insertedRow.optString("conversation_id") != conversation.id) {
       throw IllegalStateException("الرسالة اتسجلت في محادثة غلط على السيرفر")
     }
@@ -4162,10 +4358,14 @@ object CipherBackend {
       if (messageId.isBlank() || requesterId.isBlank() || requesterId == uid) continue
       runCatching {
         val rows = JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_messages?id=eq.$messageId&select=id,sender_id,kind,sent_at", null))
+          "/rest/v1/cipher_messages?id=eq.$messageId&select=id,sender_id,kind,sent_at,ciphertext", null))
         val row = rows.optJSONObject(0) ?: return@runCatching
         if (row.optString("sender_id") != uid) return@runCatching
+        // Recover the exact payload for every kind (text/attachment/poll/
+        // reaction/edit/pin) from cache, local bubble, or our sender-copy
+        // envelope after reinstall; display-body fallback below is text-only.
         var plaintext = cachedPlaintext(context, messageId)
+          ?: decryptRowCached(context, messageId, uid, row.optString("ciphertext"), uid)
         if (plaintext == null && row.optString("kind") == "text") {
           val sentAt = parseInstantMillis(row.optString("sent_at"))
           val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
@@ -4207,7 +4407,18 @@ object CipherBackend {
     ciphertextB64: String, myId: String
   ): String? {
     cachedPlaintext(context, messageId)?.let { return it }
-    if (senderId == myId) return localBodyForServerMessage(context, messageId)
+    if (senderId == myId) {
+      localBodyForServerMessage(context, messageId)?.let { return it }
+      // Reinstall / account switch / cleared cache: decrypt the sender
+      // copy envelope instead of dropping our own history. Older rows
+      // without a self envelope simply return null here.
+      synchronized(decryptLock) {
+        cachedPlaintext(context, messageId)?.let { return it }
+        val plain = decryptRow(context, senderId, ciphertextB64, myId) ?: return null
+        cachePlaintext(context, messageId, plain)
+        return plain
+      }
+    }
     synchronized(decryptLock) {
       cachedPlaintext(context, messageId)?.let { return it }
       val plain = decryptRow(context, senderId, ciphertextB64, myId) ?: return null
