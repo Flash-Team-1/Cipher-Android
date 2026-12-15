@@ -77,7 +77,7 @@ class CallLogRepository(
     SignalExecutors.BOUNDED_IO.execute {
       val latestCall = SignalDatabase.calls.getLatestCall() ?: return@execute
       SignalDatabase.calls.markAllCallEventsRead()
-      AppDependencies.jobManager.add(CallLogEventSendJob.forMarkedAsRead(latestCall))
+      CallLogEventSendJob.forMarkedAsRead(latestCall)?.let { AppDependencies.jobManager.add(it) }
     }
   }
 
@@ -112,7 +112,7 @@ class CallLogRepository(
         val latestCall = SignalDatabase.calls.getLatestCall() ?: return@withinTransaction
         SignalDatabase.calls.deleteNonAdHocCallEventsOnOrBefore(latestCall.timestamp)
         SignalDatabase.callLinks.deleteNonAdminCallLinksOnOrBefore(latestCall.timestamp)
-        AppDependencies.jobManager.add(CallLogEventSendJob.forClearHistory(latestCall))
+        CallLogEventSendJob.forClearHistory(latestCall)?.let { AppDependencies.jobManager.add(it) }
       }
 
       SignalDatabase.callLinks.getAllAdminCallLinksExcept(emptySet())

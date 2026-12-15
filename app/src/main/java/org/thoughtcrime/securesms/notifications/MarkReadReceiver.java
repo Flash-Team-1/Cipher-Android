@@ -114,7 +114,10 @@ public class MarkReadReceiver extends BroadcastReceiver {
     for (RecipientId peer : peers) {
       CallTable.Call lastCallInThread = SignalDatabase.calls().markAllCallEventsWithPeerBeforeTimestampRead(peer, timestamp, System.currentTimeMillis());
       if (lastCallInThread != null) {
-        AppDependencies.getJobManager().add(CallLogEventSendJob.forMarkedAsReadInConversation(lastCallInThread));
+        CallLogEventSendJob job = CallLogEventSendJob.forMarkedAsReadInConversation(lastCallInThread);
+        if (job != null) {
+          AppDependencies.getJobManager().add(job);
+        }
       }
     }
   }
