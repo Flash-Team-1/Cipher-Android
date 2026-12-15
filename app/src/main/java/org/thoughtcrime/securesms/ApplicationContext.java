@@ -62,6 +62,7 @@ import org.signal.storage.database.DatabaseSecretProvider;
 import org.signal.storage.database.SqlCipherLibraryLoader;
 import org.signal.storage.keyvalue.PlainTextKeyValueStore;
 import org.thoughtcrime.securesms.apkupdate.ApkUpdateRefreshListener;
+import org.thoughtcrime.securesms.supabase.CipherMode;
 import org.thoughtcrime.securesms.avatar.AvatarPickerStorage;
 import org.thoughtcrime.securesms.backup.v2.BackupRepository;
 import org.thoughtcrime.securesms.clockskew.ClockSkewDetector;
@@ -217,9 +218,9 @@ public class ApplicationContext extends Application implements AppForegroundObse
                   ConscryptSignal.setUseEngineSocketByDefault(true);
                 }
               })
-              .addBlocking("blob-provider", this::initializeBlobProvider)
-              .addBlocking("remote-config", RemoteConfig::init)
-              .addBlocking("ring-rtc", this::initializeRingRtc)
+              .addBlocking("blob-provider", () -> { if (!CipherMode.isCipherAccount()) initializeBlobProvider(); else SignalExecutors.BOUNDED.execute(this::initializeBlobProvider); })
+              .addBlocking("remote-config", () -> { if (!CipherMode.isCipherAccount()) RemoteConfig.init(); else SignalExecutors.BOUNDED.execute(RemoteConfig::init); })
+              .addBlocking("ring-rtc", () -> { if (!CipherMode.isCipherAccount()) initializeRingRtc(); else SignalExecutors.BOUNDED.execute(this::initializeRingRtc); })
               .addBlocking("glide", () -> SignalGlideModule.setRegisterGlideComponents(new SignalGlideComponents()))
               .addBlocking("tracer", this::initializeTracer)
               .addNonBlocking(() -> RegistrationUtil.maybeMarkRegistrationComplete())
