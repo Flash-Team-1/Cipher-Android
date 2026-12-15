@@ -1001,7 +1001,8 @@ object CipherBackend {
     val inviteApproval: Boolean = false,
     val bannedIds: Set<String> = emptySet(),
     val requestingIds: Set<String> = emptySet(),
-    val myJoinedAt: String = ""
+    val myJoinedAt: String = "",
+    val createdAtMillis: Long = 0L
   )
 
   suspend fun listConversations(context: Context): List<Conversation> {
@@ -1013,7 +1014,7 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval&limit=10000", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval,created_at&limit=10000", null))
     // Membership is authoritative: a partial conversation response must
     // fail the whole sync instead of looking like groups were removed.
     val returnedConvIds = (0 until convRows.length())
@@ -1158,7 +1159,8 @@ object CipherBackend {
           inviteApproval = row.optBoolean("invite_approval"),
           bannedIds = bannedByConv[cid].orEmpty(),
           requestingIds = requestingByConv[cid].orEmpty(),
-          myJoinedAt = myJoinedByConv[cid].orEmpty()
+          myJoinedAt = myJoinedByConv[cid].orEmpty(),
+          createdAtMillis = parseInstantMillis(row.optString("created_at")),
         )
       )
     }
@@ -1335,34 +1337,55 @@ object CipherBackend {
           // (authoritative reconcile above) may hide it.
           runCatching {
             SignalDatabase.rawDatabase.execSQL(
-              "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
+              "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ? AND (meaningful_messages = 0 OR archived = 1)",
               arrayOf<Any>(threadId)
             )
           }
+          // Ordering stability: sync/realtime/poll must not touch the
+          // thread date/snippet (and thus list order) unless there is a
+          // genuinely newer server message. Previously every mirror
+          // rewrote the snippet, empty groups were stamped with
+          // System.currentTimeMillis() on every pass (jumping to the
+          // top), then threads.update recomputed an old/zero date
+          // (dropping back down) — rows visibly oscillated up/down.
+          val currentThread = runCatching {
+            SignalDatabase.rawDatabase.rawQuery(
+              "SELECT snippet, date FROM thread WHERE _id = ?",
+              arrayOf(threadId.toString())
+            ).use { cursor ->
+              if (cursor.moveToFirst()) {
+                (if (cursor.isNull(0)) null else cursor.getString(0)) to cursor.getLong(1)
+              } else null
+            }
+          }.getOrNull()
           val snippet = conv.lastSnippet
-          if (snippet != null) {
-            SignalDatabase.threads.updateSnippet(
-              threadId, snippet, null,
-              if (conv.lastAtMillis > 0) conv.lastAtMillis else System.currentTimeMillis(),
-              MessageTypes.BASE_INBOX_TYPE.toLong(), true
-            )
-          } else if (conv.kind == "group") {
-            // A group with no messages yet (just created / just added) has
-            // no meaningful message, so the original conversation list
-            // hides it. Stamp the thread visible immediately; the first
-            // real message replaces this snippet through the normal path.
-            SignalDatabase.threads.updateSnippet(
-              threadId, conv.title, null, System.currentTimeMillis(),
-              MessageTypes.BASE_INBOX_TYPE.toLong(), true
-            )
-            runCatching {
-              SignalDatabase.rawDatabase.execSQL(
-                "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
-                arrayOf<Any>(threadId)
+          if (snippet != null && conv.lastAtMillis > 0) {
+            val currentDate = currentThread?.second ?: 0L
+            val newer = conv.lastAtMillis > currentDate
+            val sameInstantChanged = conv.lastAtMillis == currentDate &&
+              snippet != currentThread?.first
+            if (newer || sameInstantChanged || currentDate == 0L) {
+              SignalDatabase.threads.updateSnippet(
+                threadId, snippet, null, conv.lastAtMillis,
+                MessageTypes.BASE_INBOX_TYPE.toLong(), true
               )
             }
+          } else if (currentThread?.first.isNullOrBlank()) {
+            // No messages yet: stamp once with a stable server-derived
+            // date (group creation / my join), never "now" on each sync.
+            val stableDate = maxOf(
+              conv.createdAtMillis, parseInstantMillis(conv.myJoinedAt)
+            ).takeIf { it > 0 } ?: 1L
+            SignalDatabase.threads.updateSnippet(
+              threadId, conv.title, null, stableDate,
+              MessageTypes.BASE_INBOX_TYPE.toLong(), true
+            )
           }
-          if (conv.isOfficial) {
+          if (conv.isOfficial &&
+            threadId !in runCatching { SignalDatabase.threads.getPinnedThreadIds() }
+              .getOrDefault(emptyList())) {
+            // Pin once only: re-pinning on every mirror refreshed the
+            // pin timestamp and shuffled pinned ordering each sync.
             runCatching { SignalDatabase.threads.pinConversations(listOf(threadId)) }
           }
           // Dedupe: drop stale thread mappings for this conversation
@@ -1391,20 +1414,33 @@ object CipherBackend {
       map.commit()
     }
     for ((conv, threadId) in syncPairs) {
+      fun localFingerprint(): String = runCatching {
+        SignalDatabase.rawDatabase.rawQuery(
+          "SELECT COUNT(*), COALESCE(MAX(_id),0), COALESCE(MAX(date_sent),0) " +
+            "FROM message WHERE thread_id = ?",
+          arrayOf(threadId.toString())
+        ).use { cursor ->
+          if (cursor.moveToFirst()) {
+            "${cursor.getLong(0)}:${cursor.getLong(1)}:${cursor.getLong(2)}"
+          } else "0:0:0"
+        }
+      }.getOrDefault("?")
+      val before = withContext(Dispatchers.IO) { localFingerprint() }
       runCatching { syncConversationMessages(context, conv, threadId) }
-      // Snippet/date/unread now derive from the actual local bubbles, so a
-      // recovered message replaces any stale placeholder preview and a
-      // still-undecryptable one never stamps "رسالة مشفرة" on the list.
-      runCatching {
-        withContext(Dispatchers.IO) {
-          SignalDatabase.threads.update(threadId, true, false)
-          // threads.update recomputes meaningful/archived from local
-          // bubbles; an undecryptable or not-yet-synced latest message
-          // must not hide a conversation the server says we belong to.
-          SignalDatabase.rawDatabase.execSQL(
-            "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
-            arrayOf<Any>(threadId)
-          )
+      val after = withContext(Dispatchers.IO) { localFingerprint() }
+      // Only a genuinely changed local message set may recompute the
+      // snippet/date/order. threads.update on every poll/realtime pass
+      // (and on empty groups, where it can delete the thread) is what
+      // made rows jump around and groups vanish/reappear.
+      if (before != after && !after.startsWith("0:")) {
+        runCatching {
+          withContext(Dispatchers.IO) {
+            SignalDatabase.threads.update(threadId, true, false)
+            SignalDatabase.rawDatabase.execSQL(
+              "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ? AND (meaningful_messages = 0 OR archived = 1)",
+              arrayOf<Any>(threadId)
+            )
+          }
         }
       }
     }
@@ -1941,7 +1977,7 @@ object CipherBackend {
                   from = author.id,
                   sentTimeMillis = pinSentAt,
                   serverTimeMillis = pinSentAt,
-                  receivedTimeMillis = System.currentTimeMillis(),
+                  receivedTimeMillis = pinSentAt,
                   serverGuid = msg.id,
                   messageExtras = MessageExtras(
                     pinnedMessage = PinnedMessage(
@@ -2014,6 +2050,15 @@ object CipherBackend {
             seen.edit().putBoolean("a_${msg.id}", true).apply()
           }
         }
+        // Own message already on the server but local row still pending
+        // (process died between insert and markAsSent): complete it
+        // instead of leaving the spinner forever.
+        if (msg.mine && seenRecord != null &&
+          seenRecord.isPending) {
+          withContext(Dispatchers.IO) {
+            runCatching { SignalDatabase.messages.markAsSent(seenLocalId) }
+          }
+        }
         // Receipt retry: if the bubble materialized but the receipt POST
         // failed, the seen branch used to skip forever and the sender
         // never saw delivery even though the message was visible here.
@@ -2046,6 +2091,43 @@ object CipherBackend {
         seen.getLong("s_${parsed?.optString("target")}", -1L)
       } else -1L
       if (isTerminate && terminateTargetLocalId <= 0) continue
+      // Own server row whose local pending bubble was never mapped
+      // (send landed, mapping/markAsSent did not): adopt that exact
+      // bubble by deterministic client_message_id instead of inserting
+      // a duplicate outbox copy and leaving the original pending.
+      if (msg.mine && msg.clientMessageId.isNotBlank()) {
+        val uid = client(context).session?.userId
+        val pendingLocalId = withContext(Dispatchers.IO) {
+          runCatching {
+            SignalDatabase.rawDatabase.rawQuery(
+              "SELECT _id, date_sent FROM message WHERE thread_id = ?",
+              arrayOf(threadId.toString())
+            ).use { cursor ->
+              var found = -1L
+              while (cursor.moveToNext()) {
+                val candidateId = cursor.getLong(0)
+                val candidateSent = cursor.getLong(1)
+                val expected = UUID.nameUUIDFromBytes(
+                  "cipher-local:$uid:$threadId:$candidateId:$candidateSent"
+                    .toByteArray(Charsets.UTF_8)
+                ).toString()
+                if (expected == msg.clientMessageId) { found = candidateId; break }
+              }
+              found
+            }
+          }.getOrDefault(-1L)
+        }
+        if (pendingLocalId > 0) {
+          seen.edit().putLong("s_${msg.id}", pendingLocalId)
+            .putString("c_${msg.id}", conv.id)
+            .putString("l_$pendingLocalId", msg.id)
+            .putLong("t_${msg.id}", sentAt).commit()
+          withContext(Dispatchers.IO) {
+            runCatching { SignalDatabase.messages.markAsSent(pendingLocalId) }
+          }
+          continue
+        }
+      }
       val localId = withContext(Dispatchers.IO) {
         if (msg.mine) {
           val result = SignalDatabase.messages.insertMessageOutbox(
@@ -2081,7 +2163,7 @@ object CipherBackend {
               from = author.id,
               sentTimeMillis = sentAt,
               serverTimeMillis = sentAt,
-              receivedTimeMillis = System.currentTimeMillis(),
+              receivedTimeMillis = sentAt,
               body = displayBody(msg.text),
               serverGuid = msg.id,
               attachments = attachments,
@@ -2388,7 +2470,7 @@ object CipherBackend {
         .putString("l_$messageId", serverId)
         .putLong("t_$serverId", outgoing.sentTimeMillis)
     }
-    seen.apply()
+    seen.commit()
     withContext(Dispatchers.IO) { SignalDatabase.messages.markAsSent(messageId) }
     runCatching { syncConversationMessages(context, conv, record.threadId) }
     return true
@@ -3584,7 +3666,7 @@ object CipherBackend {
       val recipient = ensureGroupRecipient(context, conv)
       val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
       SignalDatabase.rawDatabase.execSQL(
-        "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
+        "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ? AND (meaningful_messages = 0 OR archived = 1)",
         arrayOf<Any>(threadId)
       )
       CreatedGroup(recipient.id, threadId)
@@ -4237,14 +4319,15 @@ object CipherBackend {
   data class ChatMessage(
     val id: String, val senderId: String, val text: String, val mine: Boolean,
     val sentAt: String, val senderName: String = "", val conversationId: String = "",
-    val expiresInSeconds: Int = 0, val expiresAtMillis: Long = 0L
+    val expiresInSeconds: Int = 0, val expiresAtMillis: Long = 0L,
+    val clientMessageId: String = ""
   )
 
   suspend fun fetchMessages(context: Context, conversation: Conversation): List<ChatMessage> {
     val uid = client(context).session?.userId ?: return emptyList()
     // Latest 200 (desc + reverse), not the oldest 200.
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at&order=sent_at.desc&limit=200", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc&limit=200", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
     val out = mutableListOf<ChatMessage>()
     for (row in rows) {
@@ -4282,7 +4365,8 @@ object CipherBackend {
         expiresInSeconds = row.optInt("expires_in_seconds")
           .takeIf { it > 0 } ?: conversation.disappearingTimer,
         expiresAtMillis = if (row.isNull("expires_at")) 0L
-          else parseInstantMillis(row.optString("expires_at"))
+          else parseInstantMillis(row.optString("expires_at")),
+        clientMessageId = row.optString("client_message_id")
       ))
     }
     return out
