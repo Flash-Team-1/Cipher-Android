@@ -73,8 +73,8 @@ public final class GroupManager {
       throw new GroupChangeFailedException("Not gv2");
     }
 
-    if (!avatarChanged && org.thoughtcrime.securesms.supabase.CipherBackend.saveGroupDetailsBlocking(
-          context, groupId.requireV2(), name, description)) {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.saveGroupDetailsBlocking(
+          context, groupId.requireV2(), name, description, avatar, avatarChanged)) {
       return;
     }
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
