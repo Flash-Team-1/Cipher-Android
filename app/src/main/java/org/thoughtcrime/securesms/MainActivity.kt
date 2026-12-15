@@ -728,8 +728,8 @@ class MainActivity :
   override fun onResume() {
     super.onResume()
     if (CipherMode.isCipherAccount()) {
+      CipherBackend.onForeground(this)
       CipherBackend.syncProfileAsync(this)
-      CipherBackend.startNotificationSync(this)
     }
     if (coverHold == CoverHold.AWAITING_STOP) {
       coverHold = CoverHold.NONE

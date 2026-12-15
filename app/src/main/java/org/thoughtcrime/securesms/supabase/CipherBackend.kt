@@ -2,6 +2,9 @@ package org.thoughtcrime.securesms.supabase
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import java.io.ByteArrayOutputStream
@@ -239,6 +242,24 @@ object CipherBackend {
   // ------------------------------------------------------------------- REST
 
   suspend fun rest(context: Context, method: String, path: String, body: String?, prefer: String? = null): String {
+    return try {
+      restOnce(context, method, path, body, prefer)
+    } catch (e: CipherSupabaseException) {
+      // Token rejected (rotated/expired early): force one refresh and retry
+      // instead of failing the first send after foregrounding.
+      if (e.statusCode != 401) throw e
+      runCatching { client(context).refreshSession(force = true) }.getOrElse { throw e }
+      restOnce(context, method, path, body, prefer)
+    } catch (e: java.io.IOException) {
+      // Transient network blip on a read: one quick retry. Writes are
+      // retried by their (idempotent) send jobs, never blindly here.
+      if (method != "GET") throw e
+      kotlinx.coroutines.delay(300)
+      restOnce(context, method, path, body, prefer)
+    }
+  }
+
+  private suspend fun restOnce(context: Context, method: String, path: String, body: String?, prefer: String? = null): String {
     val client = client(context)
     val token = client.validAccessToken()
     return withContext(Dispatchers.IO) {
@@ -272,7 +293,7 @@ object CipherBackend {
       JSONObject().put("p_query", clean).toString()))
     for (i in 0 until arr.length()) {
       val row = arr.getJSONObject(i)
-      if (row.optString("username").equals(clean, ignoreCase = true) ||
+      if (row.optStringOrNull("username")?.equals(clean, ignoreCase = true) == true ||
           fullUsername(row).equals(clean, ignoreCase = true)) return row
     }
     // Exact only: returning a prefix match here could add/message the
@@ -537,8 +558,8 @@ object CipherBackend {
   private suspend fun syncProfileInternal(context: Context, displayName: String? = null, username: String? = null): JSONObject? {
     val profile = myProfile(context) ?: return null
     val display = displayName?.trim()?.ifBlank { null }
-      ?: profile.optString("display_name").ifBlank { null }
-      ?: profile.optString("username").ifBlank { null }
+      ?: profile.optStringOrNull("display_name")
+      ?: profile.optStringOrNull("username")
       ?: username?.trim()?.ifBlank { null }
     withContext(Dispatchers.IO) {
       val selfId = Recipient.self().id
@@ -548,7 +569,7 @@ object CipherBackend {
         // contact name must not turn it into "Name (Cipher)" style labels.
         runCatching { SignalDatabase.recipients.setSystemContactName(selfId, "") }
       }
-      profile.optString("about").ifBlank { null }?.let {
+      profile.optStringOrNull("about")?.let {
         runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
       }
       val fullUsername = fullUsername(profile)
@@ -579,7 +600,7 @@ object CipherBackend {
       .putBoolean("is_verified", profile.optBoolean("is_verified"))
       .putBoolean("is_banned", profile.optBoolean("is_banned"))
       .putString("cipher_username", fullUsername(profile))
-      .putString("avatar_path", profile.optString("avatar_path").ifBlank { null })
+      .putString("avatar_path", profile.optStringOrNull("avatar_path"))
       .apply()
     // Avatar down-sync into the original recipient profile avatar.
     runCatching {
@@ -633,6 +654,96 @@ object CipherBackend {
   @Volatile private var realtimeSocket: WebSocket? = null
   @Volatile private var realtimeUserId: String? = null
   @Volatile private var realtimeConnected = false
+  @Volatile private var realtimeJoinSentAt = 0L
+  @Volatile private var realtimeLastMessageAt = 0L
+  @Volatile private var realtimeBackoffMs = 1_000L
+  @Volatile private var connectivityCallbackRegistered = false
+  private val peerPresence = mutableMapOf<String, Pair<Boolean, Long>>()
+
+  /** Last known presence for a peer (online, lastSeenMillis), if seen. */
+  fun peerPresence(userId: String): Pair<Boolean, Long>? =
+    synchronized(peerPresence) { peerPresence[userId] }
+
+  /** Heartbeat to cipher_presence so peers/server know this device is
+   *  reachable; last_seen is stamped server-side. Best-effort. */
+  fun touchPresenceAsync(context: Context, online: Boolean) {
+    val appContext = context.applicationContext
+    if (client(appContext).session == null) return
+    Thread {
+      runCatching {
+        runBlocking {
+          rest(appContext, "POST", "/rest/v1/rpc/cipher_touch_presence",
+            JSONObject().put("p_online", online).toString())
+        }
+      }
+    }.apply { isDaemon = true; name = "cipher-presence" }.start()
+  }
+
+  /** Foreground warm-up: connectivity watcher + presence + catch-up sync +
+   *  conversation/token prefetch, so the first message after opening the
+   *  app does not pay cold-start costs or wait on a dead socket. */
+  @JvmStatic
+  fun onForeground(context: Context) {
+    val appContext = context.applicationContext
+    startNotificationSync(appContext)
+    registerConnectivityCallback(appContext)
+    touchPresenceAsync(appContext, online = true)
+    if (client(appContext).session == null) return
+    if (System.currentTimeMillis() - lastSyncAt > 10_000 || !realtimeConnected) {
+      scheduleRealtimeSync(appContext, stories = true)
+    }
+    Thread {
+      runCatching {
+        runBlocking {
+          runCatching { client(appContext).validAccessToken() }
+          if (conversationCache.isEmpty()) runCatching { listConversations(appContext) }
+        }
+      }
+    }.apply { isDaemon = true; name = "cipher-warmup" }.start()
+  }
+
+  private fun registerConnectivityCallback(context: Context) {
+    if (connectivityCallbackRegistered) return
+    connectivityCallbackRegistered = true
+    val appContext = context.applicationContext
+    runCatching {
+      val cm = appContext.getSystemService(ConnectivityManager::class.java) ?: return
+      cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = onConnectivityRestored(appContext)
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+          if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+            onConnectivityRestored(appContext)
+          }
+        }
+        override fun onLost(network: Network) {
+          // Network gone: the socket is dead even if OkHttp has not
+          // noticed yet. Close it so reconnect starts clean on return.
+          realtimeConnected = false
+          runCatching { realtimeSocket?.close(1011, "network lost") }
+          realtimeSocket = null
+        }
+      })
+    }
+  }
+
+  private fun onConnectivityRestored(context: Context) {
+    realtimeBackoffMs = 1_000L
+    touchPresenceAsync(context, online = true)
+    // Half-open socket (join never answered / silent for over a minute):
+    // kill it so the realtime loop reconnects immediately.
+    val now = System.currentTimeMillis()
+    val stale = realtimeSocket != null &&
+      ((!realtimeConnected && now - realtimeJoinSentAt > 10_000) ||
+        (realtimeConnected && now - realtimeLastMessageAt > 70_000))
+    if (stale) {
+      realtimeConnected = false
+      runCatching { realtimeSocket?.close(1011, "stale socket") }
+      realtimeSocket = null
+    }
+    if (client(context).session != null) {
+      scheduleRealtimeSync(context, stories = true)
+    }
+  }
   @Volatile private var realtimeSyncPending = false
   @Volatile private var realtimeStoriesPending = false
   @Volatile private var realtimeSyncRunning = false
@@ -751,7 +862,7 @@ object CipherBackend {
     "cipher_conversation_members", "cipher_stories", "cipher_story_views",
     "cipher_message_resend_requests", "cipher_profiles",
     "cipher_group_bans", "cipher_group_join_requests", "cipher_typing",
-    "cipher_deleted_items"
+    "cipher_deleted_items", "cipher_presence"
   )
 
   /** Coalesce bursts of websocket events into one serialized sync; events
@@ -857,7 +968,6 @@ object CipherBackend {
   private fun startRealtimeSync(context: Context) {
     val appContext = context.applicationContext
     Thread {
-      var backoffMs = 1_000L
       var lastHeartbeatAt = 0L
       var heartbeatRef = 0
       while (true) {
@@ -869,17 +979,35 @@ object CipherBackend {
         }
         val socket = realtimeSocket
         if (socket != null && realtimeUserId == session.userId) {
+          // Watchdog: a socket whose join was never answered, or that has
+          // been silent through several heartbeats, is half-open dead.
+          // Close it so the loop reconnects instead of waiting forever
+          // (the "online but nothing arrives / first message delayed" bug).
+          val nowMs = System.currentTimeMillis()
+          val stale = (!realtimeConnected && nowMs - realtimeJoinSentAt > 12_000) ||
+            (realtimeConnected && realtimeLastMessageAt > 0 &&
+              nowMs - realtimeLastMessageAt > 70_000)
+          if (stale) {
+            stopRealtime()
+            Thread.sleep(500)
+            continue
+          }
           // Heartbeat keeps the Phoenix channel alive; refresh the JWT
           // before expiry and hand the new token to the channel.
           val now = System.currentTimeMillis()
           if (now - lastHeartbeatAt >= 25_000) {
             lastHeartbeatAt = now
             heartbeatRef++
-            runCatching {
+            val sent = runCatching {
               socket.send(
                 JSONObject().put("topic", "phoenix").put("event", "heartbeat")
                   .put("payload", JSONObject()).put("ref", "hb-$heartbeatRef").toString()
               )
+            }.getOrDefault(false)
+            if (!sent) {
+              stopRealtime()
+              Thread.sleep(500)
+              continue
             }
           }
           if (session.expiresAtEpochSeconds in 1..(now / 1000 + 90)) {
@@ -899,7 +1027,7 @@ object CipherBackend {
               stopRealtime()
             }
           }
-          if (realtimeConnected) backoffMs = 1_000L
+          if (realtimeConnected) realtimeBackoffMs = 1_000L
           Thread.sleep(1_000)
           continue
         }
@@ -910,8 +1038,8 @@ object CipherBackend {
           runBlocking { client(appContext).validAccessToken() }
         }.getOrNull()
         if (token == null) {
-          Thread.sleep(backoffMs)
-          backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+          Thread.sleep(realtimeBackoffMs)
+          realtimeBackoffMs = (realtimeBackoffMs * 2).coerceAtMost(15_000L)
           continue
         }
         val wsUrl = CipherSupabaseConfig.url.replaceFirst("https://", "wss://") +
@@ -940,16 +1068,20 @@ object CipherBackend {
           .put("ref", "1")
           .put("join_ref", "1")
         realtimeUserId = session.userId
+        realtimeJoinSentAt = System.currentTimeMillis()
+        realtimeLastMessageAt = realtimeJoinSentAt
         lastHeartbeatAt = System.currentTimeMillis()
         val wsHttp = http.newBuilder().pingInterval(20, TimeUnit.SECONDS).build()
         realtimeSocket = wsHttp.newWebSocket(
           Request.Builder().url(wsUrl).build(),
           object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+              realtimeLastMessageAt = System.currentTimeMillis()
               webSocket.send(joinPayload.toString())
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+              realtimeLastMessageAt = System.currentTimeMillis()
               val json = runCatching { JSONObject(text) }.getOrNull() ?: return
               when (json.optString("event")) {
                 "phx_reply" -> {
@@ -968,6 +1100,37 @@ object CipherBackend {
                   val table = data?.optString("table").orEmpty()
                   if (table == "cipher_typing") {
                     handleTypingEvent(appContext, data?.optJSONObject("record"))
+                    return
+                  }
+                  if (table == "cipher_presence") {
+                    val rec = data?.optJSONObject("record")
+                    val peerId = rec?.optString("user_id").orEmpty()
+                    if (peerId.isNotBlank()) {
+                      synchronized(peerPresence) {
+                        peerPresence[peerId] = rec.optBoolean("online") to
+                          parseInstantMillis(rec.optString("last_seen_at"))
+                      }
+                    }
+                    return
+                  }
+                  if (table == "cipher_profiles") {
+                    // Name/avatar/badge change: materialize immediately so
+                    // an open chat header/profile updates in place and a
+                    // first-open unsaved person never stays "null".
+                    val rec = data?.optJSONObject("record")
+                    val peerId = rec?.optString("user_id").orEmpty()
+                    if (rec != null && peerId.isNotBlank() &&
+                      peerId != client(appContext).session?.userId) {
+                      nameCache.remove(peerId)
+                      Thread {
+                        runCatching {
+                          withContext(Dispatchers.IO) {
+                            materializeProfileRecipient(appContext, rec)
+                          }
+                        }
+                      }.apply { isDaemon = true; name = "cipher-profile-event" }.start()
+                    }
+                    scheduleRealtimeSync(appContext, stories = false)
                     return
                   }
                   val record = data?.optJSONObject("record")
@@ -1016,8 +1179,8 @@ object CipherBackend {
             }
           }
         )
-        Thread.sleep(backoffMs)
-        backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+        Thread.sleep(realtimeBackoffMs)
+        realtimeBackoffMs = (realtimeBackoffMs * 2).coerceAtMost(15_000L)
       }
     }.apply { isDaemon = true; name = "cipher-realtime" }.start()
   }
@@ -1034,11 +1197,13 @@ object CipherBackend {
     if (notificationLoopStarted) return
     notificationLoopStarted = true
     val appContext = context.applicationContext
+    registerConnectivityCallback(appContext)
     startRealtimeSync(appContext)
     Thread {
       while (true) {
         runCatching {
           if (client(appContext).session != null) {
+            touchPresenceAsync(appContext, online = true)
             runBlocking {
               runCatching { syncProfile(appContext) }
               runCatching { syncStories(appContext) }
@@ -1154,7 +1319,74 @@ object CipherBackend {
     }
   }
 
+  /**
+   * Delete this Cipher account on the server (original Delete account
+   * screen): remove own storage objects, then the idempotent RPC deletes
+   * profile/data/username and the Auth user. Local state is cleared;
+   * the caller wipes app data like the original flow.
+   */
+  suspend fun deleteMyAccount(context: Context) {
+    val uid = client(context).session?.userId
+      ?: throw IllegalStateException("Not signed in")
+    runCatching {
+      rest(context, "POST", "/rest/v1/rpc/cipher_touch_presence",
+        JSONObject().put("p_online", false).toString())
+    }
+    // Own storage objects first (best-effort; the RPC is authoritative
+    // for account/data deletion and username release).
+    runCatching {
+      val byBucket = mutableMapOf<String, MutableList<String>>()
+      fun add(bucket: String, path: String?) {
+        val clean = path?.trim()?.takeIf { it.isNotBlank() && it != "null" } ?: return
+        byBucket.getOrPut(bucket) { mutableListOf() }.add(clean)
+      }
+      val profile = runCatching { myProfile(context) }.getOrNull()
+      add("cipher-avatars", profile?.optStringOrNull("avatar_path"))
+      val stories = runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_stories?author_id=eq.$uid&select=media_path", null))
+      }.getOrNull()
+      if (stories != null) for (i in 0 until stories.length()) {
+        add("cipher-stories", stories.getJSONObject(i).optStringOrNull("media_path"))
+      }
+      val packs = runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_sticker_packs?created_by=eq.$uid&select=id,cover_path", null))
+      }.getOrNull()
+      if (packs != null) for (i in 0 until packs.length()) {
+        val pack = packs.getJSONObject(i)
+        add("cipher-stickers", pack.optStringOrNull("cover_path"))
+        val stickers = runCatching {
+          JSONArray(rest(context, "GET",
+            "/rest/v1/cipher_stickers?pack_id=eq.${pack.optString("id")}&select=object_path", null))
+        }.getOrNull()
+        if (stickers != null) for (j in 0 until stickers.length()) {
+          add("cipher-stickers", stickers.getJSONObject(j).optStringOrNull("object_path"))
+        }
+      }
+      for (bucket in listOf("cipher-avatars", "cipher-stories", "cipher-announcements", "cipher-stickers")) {
+        runCatching {
+          for (path in client(context).listStoragePaths(bucket, uid)) add(bucket, path)
+        }
+      }
+      for ((bucket, paths) in byBucket) {
+        runCatching { client(context).deleteStoragePaths(bucket, paths.distinct()) }
+      }
+    }
+    val result = rest(context, "POST", "/rest/v1/rpc/cipher_delete_my_account", "{}")
+    if (result.trim() == "false") {
+      throw IllegalStateException("الحساب مش موجود على السيرفر")
+    }
+    stopRealtime()
+    client(context).clearLocalSession()
+    clearLocalCipherState(context)
+  }
+
   suspend fun logout(context: Context) {
+    runCatching {
+      rest(context, "POST", "/rest/v1/rpc/cipher_touch_presence",
+        JSONObject().put("p_online", false).toString())
+    }
     runCatching { client(context).signOut() }
     clearLocalCipherState(context)
   }
@@ -1169,7 +1401,19 @@ object CipherBackend {
 
   /** PostgREST JSON null -> optString returns the literal "null"; never leak it to UI. */
   private fun JSONObject.optStringOrNull(key: String): String? =
-    if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() && it != "null" }
+    if (isNull(key)) null else optString(key).trim().takeIf { it.isNotBlank() && it != "null" }
+
+  /** Never let a JSON-null leak ("null") or a blank become a visible name. */
+  private fun cleanCipherText(value: String?): String? =
+    value?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+
+  /** Chosen display name first, then full username, then a safe fallback. */
+  private fun profileDisplayName(profile: JSONObject): String =
+    profile.optStringOrNull("display_name")
+      ?: fullUsername(profile)
+      ?: profile.optStringOrNull("username")
+      ?: if (profile.optBoolean("is_official")) "Cipher"
+         else profile.optStringOrNull("user_id")?.take(8) ?: "Cipher"
 
   data class Conversation(
     val id: String, val kind: String, val title: String, val memberIds: List<String>,
@@ -1332,13 +1576,11 @@ object CipherBackend {
       val isOfficialPeer = peer?.optBoolean("is_official") == true
       // One-way only for the direct official chat, never a group containing official.
       val readOnly = kind == "direct" && isOfficialPeer
-      var title = row.optString("title", "")
+      var title = row.optStringOrNull("title").orEmpty()
       if (title.isBlank()) {
         title = others.map { id ->
           val prof = profiles[id]
-          prof?.optString("display_name")?.ifBlank { null }
-            ?: prof?.optString("username")?.ifBlank { null }
-            ?: id.take(8)
+          prof?.let { profileDisplayName(it) } ?: id.take(8)
         }.joinToString(", ").ifBlank {
           if (isOfficialPeer) "Cipher" else peerId?.take(8) ?: "Group"
         }
@@ -1495,7 +1737,7 @@ object CipherBackend {
             Recipient.externalPush(ServiceId.ACI.parseOrThrow(conv.peerId ?: conv.id))
           }
           runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
-          SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(conv.title, ""))
+          SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(cleanCipherText(conv.title) ?: conv.peerUsername ?: conv.peerId?.take(8) ?: "Cipher", ""))
           if (conv.peerUsername != null) {
             runCatching { SignalDatabase.recipients.setUsername(recipient.id, conv.peerUsername) }
           }
@@ -2358,6 +2600,57 @@ object CipherBackend {
             }
           }
         }
+        // Repair replies synced before stable quote identity: point the
+        // quote at the exact local original (server id -> date_sent/author)
+        // and clear the missing flag; add the quoted attachment if absent.
+        runCatching {
+          val repairedQuote = parseQuote(context, msg.text)
+          val existingQuote = (seenRecord as? org.thoughtcrime.securesms.database.model.MmsMessageRecord)?.quote
+          if (repairedQuote != null && seenLocalId > 0 &&
+            (existingQuote == null || existingQuote.isOriginalMissing ||
+              existingQuote.id != repairedQuote.id ||
+              existingQuote.author != repairedQuote.author ||
+              existingQuote.displayText?.toString() != repairedQuote.text)
+          ) {
+            withContext(Dispatchers.IO) {
+              SignalDatabase.rawDatabase.execSQL(
+                "UPDATE message SET quote_id = ?, quote_author = ?, quote_body = ?, " +
+                  "quote_missing = 0, quote_type = ? WHERE _id = ?",
+                arrayOf<Any>(
+                  repairedQuote.id, repairedQuote.author.serialize(),
+                  repairedQuote.text, repairedQuote.type.code, seenLocalId
+                )
+              )
+              runCatching {
+                AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(seenLocalId))
+              }
+            }
+          }
+          val quotePayload = quoteAttachmentPayload(msg.text)
+          if (quotePayload != null && seenLocalId > 0 &&
+            !seen.getBoolean("qa_${msg.id}", false)
+          ) {
+            val payloadConv = quotePayload.optString("conversation_id")
+            if (payloadConv.isBlank() || payloadConv == conv.id) {
+              val att = runCatching {
+                materializeAttachments(context, conv, listOf(quotePayload)).firstOrNull()
+              }.getOrNull()
+              if (att != null) {
+                withContext(Dispatchers.IO) {
+                  val existing = SignalDatabase.attachments.getAttachmentsForMessage(seenLocalId)
+                  if (existing.none { it.quote }) {
+                    SignalDatabase.attachments.insertAttachmentsForMessage(
+                      seenLocalId, emptyList(), listOf(att))
+                  }
+                  runCatching {
+                    AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(seenLocalId))
+                  }
+                }
+                seen.edit().putBoolean("qa_${msg.id}", true).apply()
+              }
+            }
+          }
+        }
         continue
       }
       val sentAt = parseInstantMillis(msg.sentAt)
@@ -2373,6 +2666,13 @@ object CipherBackend {
       val storyReplyLocalId = if (isStoryReply) {
         storyMap(context).getLong("s_${parsed?.optString("story")}", -1L)
       } else -1L
+      val quoteAttachment = quoteAttachmentPayload(msg.text)?.let { payload ->
+        // Strict conversation binding for the quoted attachment too.
+        val payloadConv = payload.optString("conversation_id")
+        if (payloadConv.isNotBlank() && payloadConv != conv.id) null
+        else runCatching { materializeAttachments(context, conv, listOf(payload)).firstOrNull() }
+          .getOrNull()
+      }
       val mentions = parseMentions(context, conv, msg.text)
       val mentionsSelf = mentions.any { it.recipientId == Recipient.self().id }
       val isTerminate = parsed?.optBoolean("cipher_poll_terminate") == true
@@ -2432,7 +2732,7 @@ object CipherBackend {
                 else null,
               mentions = mentions,
               bodyRanges = parseRanges(msg.text),
-              outgoingQuote = parseQuote(context, msg.text),
+              outgoingQuote = parseQuote(context, msg.text, quoteAttachment),
               expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, Recipient.self().id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
@@ -2464,7 +2764,7 @@ object CipherBackend {
               isStoryReaction = isStoryReply && parsed?.optBoolean("reaction") == true,
               mentions = mentions,
               messageRanges = parseRanges(msg.text),
-              quote = parseQuote(context, msg.text),
+              quote = parseQuote(context, msg.text, quoteAttachment),
               expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, author.id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
@@ -2823,7 +3123,7 @@ object CipherBackend {
     if (outgoing.mentions.isEmpty()) return body
     for (mention in outgoing.mentions.sortedByDescending { it.start }) {
       val name = runCatching {
-        Recipient.resolved(mention.recipientId).getDisplayName(context)
+        cleanCipherText(Recipient.resolved(mention.recipientId).getDisplayName(context)) ?: "Cipher"
       }.getOrDefault("Cipher")
       val start = mention.start.coerceIn(0, body.length)
       val end = (mention.start + mention.length).coerceIn(start, body.length)
@@ -2840,7 +3140,7 @@ object CipherBackend {
       val recipient = runCatching { Recipient.resolved(mention.recipientId) }.getOrNull()
         ?: continue
       val userId = recipient.aci.orElse(null)?.toString() ?: continue
-      val name = runCatching { recipient.getDisplayName(context) }.getOrDefault("Cipher")
+      val name = cleanCipherText(runCatching { recipient.getDisplayName(context) }.getOrNull()) ?: "Cipher"
       val expandedLength = name.length + 1
       result.put(JSONObject()
         .put("user_id", userId)
@@ -2886,7 +3186,7 @@ object CipherBackend {
   private fun expandedMentionLengths(context: Context, outgoing: OutgoingMessage): Map<Int, Int> =
     outgoing.mentions.associate { mention ->
       val name = runCatching {
-        Recipient.resolved(mention.recipientId).getDisplayName(context)
+        cleanCipherText(Recipient.resolved(mention.recipientId).getDisplayName(context)) ?: "Cipher"
       }.getOrDefault("Cipher")
       mention.start to (name.length + 1)
     }
@@ -2937,9 +3237,24 @@ object CipherBackend {
     val authorId = runCatching {
       Recipient.resolved(quote.author).aci.orElse(null)?.toString()
     }.getOrNull()
-    return JSONObject()
-      .put("id", quote.id)
+    // Stable identity of the quoted message: the server id + server send
+    // time. The local quote id is this device's date_sent, which differs
+    // on the other side for own messages, so the recipient could not find
+    // the original and rendered it as missing.
+    val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val quotedRecord = runCatching {
+      SignalDatabase.messages.getMessageFor(quote.id, quote.author)
+    }.getOrNull()
+    val serverId = quotedRecord?.let { seen.getString("l_${it.id}", null) }
+    val serverTimestamp = serverId?.let { seen.getLong("t_$it", 0L) }?.takeIf { it > 0 }
+    val authorName = cleanCipherText(
+      runCatching { Recipient.resolved(quote.author).getDisplayName(context) }.getOrNull())
+    val result = JSONObject()
+      .put("id", serverTimestamp ?: quote.id)
+      .put("server_id", serverId ?: "")
+      .put("server_timestamp", serverTimestamp ?: 0L)
       .put("author_id", authorId ?: "")
+      .put("author_name", authorName ?: "")
       .put("text", quote.text)
       .put("type", quote.type.code)
       .put("ranges", rangesJson(quote.bodyRanges, emptyList(), emptyMap()))
@@ -2952,19 +3267,56 @@ object CipherBackend {
             .put("start", mention.start).put("length", mention.length))
         }
       })
+    // Quoted attachment: carry the original encrypted-attachment payload
+    // (from the cached plaintext of the quoted server message) so the
+    // other side materializes the same thumbnail/file in the quote.
+    val originalPlain = serverId?.let { cachedPlaintext(context, it) }
+    val quoteAttachment = originalPlain?.let { attachmentPayloads(it).firstOrNull() }
+    if (quoteAttachment != null) result.put("attachment", quoteAttachment)
+    return result
   }
 
-  private fun parseQuote(context: Context, text: String): QuoteModel? {
+  private fun quoteAttachmentPayload(text: String): JSONObject? {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null
+    return parsed.optJSONObject("quote")?.optJSONObject("attachment")
+  }
+
+  private fun parseQuote(
+    context: Context, text: String, materializedAttachment: Attachment? = null
+  ): QuoteModel? {
     val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null
     val quote = parsed.optJSONObject("quote") ?: return null
     val authorId = quote.optString("author_id")
     val uid = client(context).session?.userId
+    // Resolve the exact local original by server id when it is already
+    // synced here: its date_sent + author are what the original UI looks
+    // up for the quote jump, on both sides.
+    val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val serverId = quote.optString("server_id")
+    val localOriginal = if (serverId.isNotBlank()) {
+      val localId = seen.getLong("s_$serverId", -1L)
+      if (localId > 0) runCatching {
+        SignalDatabase.messages.getMessageRecordOrNull(localId)
+      }.getOrNull() else null
+    } else null
     val author = when {
+      localOriginal != null -> localOriginal.fromRecipient.id
       authorId.isBlank() -> Recipient.self().id
       authorId == uid -> Recipient.self().id
       else -> runCatching {
         Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId)).id
       }.getOrNull() ?: return null
+    }
+    // Materialize the author row with a real name so the quote header
+    // never renders "null" for a person not saved yet.
+    cleanCipherText(quote.optString("author_name"))?.let { authorName ->
+      runCatching {
+        val existing = Recipient.resolved(author)
+        if (cleanCipherText(existing.getDisplayName(context)) == null) {
+          SignalDatabase.recipients.setProfileName(author, ProfileName.fromParts(authorName, ""))
+          existing.live().refresh()
+        }
+      }
     }
     val quoteText = quote.optString("text")
     val rangesArray = quote.optJSONArray("ranges")
@@ -3001,12 +3353,18 @@ object CipherBackend {
         } ?: return@mapNotNull null
         Mention(recipientId, item.optInt("start"), item.optInt("length"))
       }
+    val serverTimestamp = quote.optLong("server_timestamp")
     return QuoteModel(
-      id = quote.optLong("id"),
+      id = localOriginal?.dateSent
+        ?: serverTimestamp.takeIf { it > 0 }
+        ?: quote.optLong("id"),
       author = author,
       text = quoteText,
+      // The transported quote (author + body + attachment) is complete;
+      // it is not "original missing" just because the original sits
+      // outside the currently synced window.
       isOriginalMissing = false,
-      attachment = null,
+      attachment = materializedAttachment,
       mentions = mentions,
       type = runCatching { QuoteModel.Type.fromCode(quote.optInt("type")) }.getOrDefault(QuoteModel.Type.NORMAL),
       bodyRanges = ranges
@@ -3548,7 +3906,7 @@ object CipherBackend {
     }.getOrNull() ?: return@runBlocking null
     GroupJoinInfo(
       conversationId = info.optString("conversation_id"),
-      title = info.optString("title").ifBlank { "Cipher" },
+      title = info.optStringOrNull("title") ?: "Cipher",
       description = info.optString("description"),
       memberCount = info.optInt("member_count"),
       approval = info.optBoolean("approval"),
@@ -3955,16 +4313,14 @@ object CipherBackend {
     // User-chosen display name is authoritative for every ordinary user.
     // "Cipher" is only the official account's name, never a fallback label
     // appended to or substituted for someone else's chosen name.
-    val name = profile.optString("display_name").trim()
-      .ifBlank { profile.optString("username").trim() }
-      .ifBlank { if (profile.optBoolean("is_official")) "Cipher" else peerId.take(8) }
+    val name = profileDisplayName(profile)
     SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(name, ""))
     runCatching { SignalDatabase.recipients.setSystemContactName(recipient.id, "") }
     nameCache[peerId] = name
     runCatching { recipient.live().refresh() }
     runCatching { SignalDatabase.recipients.setUsername(recipient.id, fullUsername(profile)) }
-    val about = profile.optString("about")
-    if (about.isNotBlank()) runCatching { SignalDatabase.recipients.setAbout(recipient.id, about, null) }
+    val about = profile.optStringOrNull("about")
+    if (!about.isNullOrBlank()) runCatching { SignalDatabase.recipients.setAbout(recipient.id, about, null) }
     runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
     if (profile.optBoolean("is_official")) {
       runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
@@ -4571,8 +4927,7 @@ object CipherBackend {
         } else {
           val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId))
           if (authorProfile != null) {
-            val name = authorProfile.optString("display_name")
-              .ifBlank { authorProfile.optString("username") }
+            val name = profileDisplayName(authorProfile)
             if (name.isNotBlank()) {
               SignalDatabase.recipients.setProfileName(author.id, ProfileName.fromParts(name, ""))
             }
@@ -4631,8 +4986,7 @@ object CipherBackend {
         if (!isMine && !alreadyKnown &&
           System.currentTimeMillis() - sentAt < 10 * 60_000
         ) {
-          val authorName = authorProfile?.optString("display_name")
-            ?.ifBlank { authorProfile.optString("username") }
+          val authorName = authorProfile?.let { profileDisplayName(it) }
             ?: runCatching { profileName(context, authorId) }.getOrDefault("Cipher")
           notifyCipherItem(
             context, ("story-$storyId").hashCode() and 0x3fffffff,
@@ -4694,12 +5048,9 @@ object CipherBackend {
     }.getOrNull()
     val name = if (arr != null && arr.length() > 0) {
       val o = arr.getJSONObject(0)
-      val base = o.optString("display_name").trim()
-        .ifBlank { o.optString("username").trim() }
-        .ifBlank { if (o.optBoolean("is_official")) "Cipher" else userId.take(8) }
-      base
+      profileDisplayName(o)
     } else userId.take(8)
-    nameCache[userId] = name
+    if (arr != null && arr.length() > 0) nameCache[userId] = name
     return name
   }
 
@@ -5107,9 +5458,9 @@ object CipherBackend {
     context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).getString(messageId, null)
 
   fun fullUsername(profile: JSONObject): String? {
-    val name = profile.optString("username").ifBlank { return null }
-    val disc = profile.optString("discriminator")
-    return if (disc.isBlank()) name else "$name.$disc"
+    val name = profile.optStringOrNull("username") ?: return null
+    val disc = profile.optStringOrNull("discriminator")
+    return if (disc.isNullOrBlank()) name else "$name.$disc"
   }
 
   suspend fun setMyUsername(context: Context, nickname: String): String {

@@ -157,7 +157,7 @@ class IndividualSendJobV2 private constructor(parameters: Parameters, private va
         SignalDatabase.messages.markAsSentFailed(messageId)
         return Result.failure()
       }
-      return Result.retry(defaultBackoff())
+      return Result.retry(if (runAttempt <= 1) 1_000L else if (runAttempt == 2) 2_000L else defaultBackoff())
     }
     if (cipherHandled) return Result.success()
 

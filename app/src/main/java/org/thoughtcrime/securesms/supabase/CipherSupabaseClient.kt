@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -72,15 +74,25 @@ class CipherSupabaseClient(context: Context) {
     return saveSession(json)
   }
 
-  suspend fun refreshSession(): CipherSession {
-    val current = session ?: throw CipherSupabaseException(401, "No Cipher Supabase session")
-    // Refresh only near expiry: polling must not storm the auth endpoint
-    // (refresh-token rotation makes parallel refreshes fail each other).
-    val nowSeconds = System.currentTimeMillis() / 1000
-    if (current.expiresAtEpochSeconds > nowSeconds + 120) return current
-    val body = JSONObject().put("refresh_token", current.refreshToken)
-    val json = authRequest("token?grant_type=refresh_token", body)
-    return saveSession(json)
+  suspend fun refreshSession(force: Boolean = false): CipherSession =
+    REFRESH_MUTEX.withLock {
+      // Another client instance may already have rotated the token.
+      loadSession()?.let { session = it }
+      val current = session ?: throw CipherSupabaseException(401, "No Cipher Supabase session")
+      // Refresh only near expiry (or when forced after a 401): polling
+      // must not storm the auth endpoint, and refresh-token rotation
+      // makes parallel refreshes fail each other, hence the shared mutex.
+      val nowSeconds = System.currentTimeMillis() / 1000
+      if (!force && current.expiresAtEpochSeconds > nowSeconds + 120) return@withLock current
+      val body = JSONObject().put("refresh_token", current.refreshToken)
+      val json = authRequest("token?grant_type=refresh_token", body)
+      saveSession(json)
+    }
+
+  /** Drop the local session without a server call (account deleted). */
+  fun clearLocalSession() {
+    session = null
+    prefs.edit().clear().apply()
   }
 
   /** Forgot password: Supabase sends a reset email. */
@@ -483,7 +495,34 @@ class CipherSupabaseClient(context: Context) {
     }
   }
 
+  /** List object paths under a prefix (own folder) in a bucket. */
+  suspend fun listStoragePaths(bucket: String, prefix: String): List<String> {
+    val text = requestRaw(
+      method = "POST",
+      path = "/storage/v1/object/list/$bucket",
+      body = JSONObject().put("prefix", prefix).put("limit", 1000).toString(),
+      accessToken = validAccessToken(),
+    )
+    val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+    return (0 until arr.length()).mapNotNull { i ->
+      val name = arr.getJSONObject(i).optString("name")
+      if (name.isBlank() || name == "null") null else "$prefix/$name"
+    }
+  }
+
+  /** Delete objects by path in a bucket (Storage API, RLS enforced). */
+  suspend fun deleteStoragePaths(bucket: String, paths: List<String>) {
+    if (paths.isEmpty()) return
+    requestRaw(
+      method = "DELETE",
+      path = "/storage/v1/object/$bucket",
+      body = JSONObject().put("prefixes", JSONArray(paths)).toString(),
+      accessToken = validAccessToken(),
+    )
+  }
+
   companion object {
+    private val REFRESH_MUTEX = Mutex()
     private const val PREFS_NAME = "cipher_supabase_session"
     private const val KEY_ACCESS_TOKEN = "access_token"
     private const val KEY_REFRESH_TOKEN = "refresh_token"
