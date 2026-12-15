@@ -112,12 +112,12 @@ class Api(private val ctx: Context) {
 
   fun myProfile(): JSONObject? {
     val arr = JSONArray(call("GET",
-      "/rest/v1/cipher_profiles?user_id=eq.$userId&select=user_id,username,discriminator,display_name,is_official,is_verified", null))
+      "/rest/v1/cipher_profiles?user_id=eq.$userId&select=user_id,username,discriminator,display_name,is_official,is_verified,is_official_label,is_admin,is_banned", null))
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
 
   fun users(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,is_official,is_verified,is_official_label,is_banned,can_contact_official&order=is_official.desc,username.asc&limit=500", null))
+    "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,is_official,is_verified,is_official_label,is_admin,is_banned,can_contact_official&order=is_official.desc,username.asc&limit=500", null))
 
   fun reports(): JSONArray = JSONArray(call("GET",
     "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,reason,status,created_at&order=created_at.desc&limit=200", null))
@@ -135,6 +135,8 @@ class Api(private val ctx: Context) {
     rpc("cipher_admin_set_verified", JSONObject().put("p_user_id", userId).put("p_verified", v))
   fun setOfficialLabel(userId: String, v: Boolean) =
     rpc("cipher_admin_set_official_label", JSONObject().put("p_user_id", userId).put("p_label", v))
+  fun setAdmin(userId: String, v: Boolean) =
+    rpc("cipher_admin_set_admin", JSONObject().put("p_user_id", userId).put("p_admin", v))
   fun setBanned(userId: String, v: Boolean) =
     rpc("cipher_admin_set_banned", JSONObject().put("p_user_id", userId).put("p_banned", v))
   fun setCanContact(userId: String, v: Boolean) =
@@ -245,18 +247,26 @@ private fun AdminApp() {
 
   fun fail(e: Throwable) { error = e.message ?: t("حصل خطأ", "Something went wrong") }
 
-  suspend fun loadAll() = withContext(Dispatchers.IO) {
-    users = api.users().objects()
+  suspend fun loadAll(): List<JSONObject> = withContext(Dispatchers.IO) {
+    val freshUsers = api.users().objects()
+    users = freshUsers
     reports = api.reports().objects()
     stickerReports = api.stickerReports().objects()
     packs = api.packs().objects()
+    freshUsers
   }
 
   suspend fun enterAdmin(): Boolean {
     val profile = withContext(Dispatchers.IO) { api.myProfile() }
-    if (profile == null || !profile.optBoolean("is_official")) {
+    // Admin access is its own server role: the written official label
+    // (is_official_label) and blue badge do NOT grant it. Only the
+    // official account or a user with Admin access turned on may enter.
+    val authorized = profile != null && !profile.optBoolean("is_banned") &&
+      (profile.optBoolean("is_official") || profile.optBoolean("is_admin"))
+    if (!authorized) {
       withContext(Dispatchers.IO) { api.signOut() }
-      error = t("الحساب ده مش الحساب الرسمي", "This is not the official Cipher account")
+      error = t("الحساب ده مش مصرح له بدخول Cipher Admin. التوثيق الرسمي المكتوب لوحده مش صلاحية إدارة؛ فعّل Admin access من حساب cipher.81",
+        "This account is not authorized for Cipher Admin. The official label alone is not admin access; turn on Admin access from cipher.81")
       screen = Screen.Login
       return false
     }
@@ -335,10 +345,12 @@ private fun AdminApp() {
         Screen.Users -> UsersScreen(users) { selectedUser = it; screen = Screen.UserDetail }
         Screen.UserDetail -> selectedUser?.let { user ->
           UserDetailScreen(user, isSelf = user.optString("user_id") == api.userId, busy = busy,
-            onVerified = { v -> act { withContext(Dispatchers.IO) { api.setVerified(user.optString("user_id"), v) }; loadAll(); selectedUser = users.firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
-            onOfficialLabel = { v -> act { withContext(Dispatchers.IO) { api.setOfficialLabel(user.optString("user_id"), v) }; loadAll(); selectedUser = users.firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
-            onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; loadAll(); selectedUser = users.firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
-            onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; loadAll(); selectedUser = users.firstOrNull { it.optString("user_id") == user.optString("user_id") } } })
+            canManageAdmin = me?.optBoolean("is_official") == true,
+            onVerified = { v -> act { withContext(Dispatchers.IO) { api.setVerified(user.optString("user_id"), v) }; loadAll(); selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
+            onOfficialLabel = { v -> act { withContext(Dispatchers.IO) { api.setOfficialLabel(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
+            onAdmin = { v -> act { withContext(Dispatchers.IO) { api.setAdmin(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
+            onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
+            onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } })
         }
         Screen.Reports -> ReportsScreen(reports, users) { selectedReport = it; screen = Screen.ReportDetail }
         Screen.ReportDetail -> selectedReport?.let { report ->
@@ -403,7 +415,7 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
     Spacer(Modifier.height(20.dp))
     Text("Cipher Admin", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(8.dp))
-    Text(t("سجل دخول بالحساب الرسمي", "Sign in with the official account"),
+    Text(t("سجل دخول بحساب مصرح له بالإدارة", "Sign in with an authorized admin account"),
       color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(32.dp))
     OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), singleLine = true,
@@ -550,6 +562,7 @@ private fun UsersScreen(users: List<JSONObject>, onOpen: (JSONObject) -> Unit) {
             }
             val sub = buildString {
               append("@").append(fullUsername(user))
+              if (user.optBoolean("is_admin")) append(" · Admin")
               if (user.optBoolean("is_banned")) append(" · ").append(t("محظور", "Banned"))
               if (user.optBoolean("can_contact_official")) append(" · ").append(t("يقدر يتواصل", "Can contact"))
             }
@@ -585,7 +598,9 @@ private fun SwitchRow(icon: Int, title: String, subtitle: String, checked: Boole
 
 @Composable
 private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
-                             onVerified: (Boolean) -> Unit, onOfficialLabel: (Boolean) -> Unit, onCanContact: (Boolean) -> Unit,
+                             canManageAdmin: Boolean,
+                             onVerified: (Boolean) -> Unit, onOfficialLabel: (Boolean) -> Unit,
+                             onAdmin: (Boolean) -> Unit, onCanContact: (Boolean) -> Unit,
                              onBanned: (Boolean) -> Unit) {
   LazyColumn(Modifier.fillMaxSize()) {
     item {
@@ -618,6 +633,12 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
         SettingsRow(R.drawable.ic_verified,
           t("دي المحادثة الرسمية والوحيدة من Cipher", "This is the official and only chat from Cipher"))
       }
+      SwitchRow(R.drawable.ic_verified, "Admin access",
+        t("يقدر يدخل Cipher Admin ويدير. منفصلة عن التوثيق الرسمي، ومالك الحساب الرسمي بس يقدر يغيّرها",
+          "Can sign in to Cipher Admin. Separate from the official label; only the official account owner can change it"),
+        user.optBoolean("is_admin"),
+        enabled = !busy && !isSelf && canManageAdmin && !user.optBoolean("is_official"),
+        onChange = onAdmin)
       SwitchRow(R.drawable.ic_chat, t("يقدر يتواصل مع Cipher", "Can contact Cipher"),
         t("يسمح له يبعت في الشات الرسمي", "Allow sending in the official chat"),
         user.optBoolean("can_contact_official"), enabled = !busy && !isSelf, onChange = onCanContact)
