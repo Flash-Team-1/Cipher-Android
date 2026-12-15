@@ -1574,8 +1574,11 @@ object CipherBackend {
       val peerId = if (kind == "direct") others.firstOrNull() else null
       val peer = peerId?.let { profiles[it] }
       val isOfficialPeer = peer?.optBoolean("is_official") == true
-      // One-way only for the direct official chat, never a group containing official.
-      val readOnly = kind == "direct" && isOfficialPeer
+      val isOfficialLabelPeer = peer?.optBoolean("is_official_label") == true
+      // One-way for direct official chats (configured Cipher account and
+      // official-label accounts like @v_4_y.09), never a group containing
+      // an official account. Server RLS enforces the same rule.
+      val readOnly = kind == "direct" && (isOfficialPeer || isOfficialLabelPeer)
       var title = row.optStringOrNull("title").orEmpty()
       if (title.isBlank()) {
         title = others.map { id ->
@@ -3001,7 +3004,7 @@ object CipherBackend {
     val parentStoryServerId = if (parentStoryLocalId > 0) {
       storyMap(context).getString("l_$parentStoryLocalId", null)
     } else null
-    if (parentStoryServerId != null && conv.isOfficial) {
+    if (parentStoryServerId != null && (conv.isOfficial || conv.isOfficialLabel)) {
       // No replies to the official account's stories (server enforces too).
       throw IllegalStateException("لا يمكن الرد على استوري الحساب الرسمي")
     }
