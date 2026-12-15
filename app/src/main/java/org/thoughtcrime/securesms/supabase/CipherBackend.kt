@@ -13,6 +13,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import org.signal.core.models.ServiceId
@@ -452,8 +455,14 @@ object CipherBackend {
 
   private var lastSyncAt = 0L
 
-  /** Lightweight resync on cold start / Main / settings resume (throttled). */
+  /** Lightweight resync on cold start / Main / settings resume (throttled).
+   *  Serialized with Realtime-triggered sync so a websocket event and the
+   *  fallback poll can never insert the same server message twice. */
   suspend fun syncProfile(context: Context, force: Boolean = false) {
+    realtimeSyncMutex.withLock { syncProfileLocked(context, force) }
+  }
+
+  private suspend fun syncProfileLocked(context: Context, force: Boolean = false) {
     if (!CipherMode.isCipherAccount() && client(context).session == null) return
     val now = System.currentTimeMillis()
     if (!force && now - lastSyncAt < 60_000) return
@@ -470,17 +479,238 @@ object CipherBackend {
 
   @Volatile private var notificationLoopStarted = false
 
+  // ---------------------------------------------------------- Realtime sync
+  // Supabase Realtime (postgres_changes over websocket, authorized by the
+  // same RLS SELECT policies as REST) triggers the existing idempotent
+  // mirror/sync immediately, so group/direct messages, edits, pins/unpins,
+  // poll votes, receipts and stories appear in the original UI near-
+  // instantly while the app process is alive and a conversation is open.
+  // The 30s poll below stays as fallback for dropped sockets / missed
+  // events; a catch-up sync also runs on every (re)join. True killed-app
+  // push still needs FCM, which is not configured.
+  private val realtimeSyncMutex = Mutex()
+  private val realtimeLock = Any()
+  @Volatile private var realtimeSocket: WebSocket? = null
+  @Volatile private var realtimeUserId: String? = null
+  @Volatile private var realtimeConnected = false
+  @Volatile private var realtimeSyncPending = false
+  @Volatile private var realtimeStoriesPending = false
+  @Volatile private var realtimeSyncRunning = false
+
+  private val realtimeTables = listOf(
+    "cipher_messages", "cipher_message_receipts", "cipher_conversations",
+    "cipher_conversation_members", "cipher_stories", "cipher_story_views",
+    "cipher_message_resend_requests", "cipher_profiles"
+  )
+
+  /** Coalesce bursts of websocket events into one serialized sync; events
+   *  arriving mid-sync mark a follow-up pass instead of racing it. */
+  private fun scheduleRealtimeSync(context: Context, stories: Boolean) {
+    val appContext = context.applicationContext
+    synchronized(realtimeLock) {
+      realtimeSyncPending = true
+      if (stories) realtimeStoriesPending = true
+      if (realtimeSyncRunning) return
+      realtimeSyncRunning = true
+    }
+    Thread {
+      // Small debounce: a group burst becomes one mirror pass.
+      Thread.sleep(200)
+      var done = false
+      while (!done) {
+        var doStories = false
+        synchronized(realtimeLock) {
+          if (!realtimeSyncPending) {
+            realtimeSyncRunning = false
+            done = true
+          } else {
+            realtimeSyncPending = false
+            doStories = realtimeStoriesPending
+            realtimeStoriesPending = false
+          }
+        }
+        if (done) break
+        runCatching {
+          runBlocking {
+            realtimeSyncMutex.withLock {
+              if (client(appContext).session != null) {
+                runCatching { processResendRequests(appContext) }
+                runCatching { mirrorConversations(appContext, listConversations(appContext)) }
+                if (doStories) runCatching { syncStories(appContext) }
+                lastSyncAt = System.currentTimeMillis()
+              }
+            }
+          }
+        }
+      }
+    }.apply { isDaemon = true; name = "cipher-realtime-sync" }.start()
+  }
+
+  private fun stopRealtime() {
+    realtimeConnected = false
+    realtimeUserId = null
+    runCatching { realtimeSocket?.close(1000, "account change") }
+    realtimeSocket = null
+  }
+
+  private fun startRealtimeSync(context: Context) {
+    val appContext = context.applicationContext
+    Thread {
+      var backoffMs = 1_000L
+      var lastHeartbeatAt = 0L
+      var heartbeatRef = 0
+      while (true) {
+        val session = client(appContext).session
+        if (session == null) {
+          if (realtimeSocket != null) stopRealtime()
+          Thread.sleep(2_000)
+          continue
+        }
+        val socket = realtimeSocket
+        if (socket != null && realtimeUserId == session.userId) {
+          // Heartbeat keeps the Phoenix channel alive; refresh the JWT
+          // before expiry and hand the new token to the channel.
+          val now = System.currentTimeMillis()
+          if (now - lastHeartbeatAt >= 25_000) {
+            lastHeartbeatAt = now
+            heartbeatRef++
+            runCatching {
+              socket.send(
+                JSONObject().put("topic", "phoenix").put("event", "heartbeat")
+                  .put("payload", JSONObject()).put("ref", "hb-$heartbeatRef").toString()
+              )
+            }
+          }
+          if (session.expiresAtEpochSeconds in 1..(now / 1000 + 90)) {
+            val refreshed = runCatching {
+              runBlocking { client(appContext).refreshSession() }
+            }.getOrNull()
+            if (refreshed != null) {
+              runCatching {
+                socket.send(
+                  JSONObject().put("topic", "realtime:cipher-live")
+                    .put("event", "access_token")
+                    .put("payload", JSONObject().put("access_token", refreshed.accessToken))
+                    .put("ref", "token-$heartbeatRef").toString()
+                )
+              }
+            } else {
+              stopRealtime()
+            }
+          }
+          if (realtimeConnected) backoffMs = 1_000L
+          Thread.sleep(1_000)
+          continue
+        }
+        if (socket != null) stopRealtime()
+        // (Re)connect with the signed-in user's JWT; RLS decides which
+        // rows this socket may see, exactly like REST.
+        val token = runCatching {
+          runBlocking { client(appContext).validAccessToken() }
+        }.getOrNull()
+        if (token == null) {
+          Thread.sleep(backoffMs)
+          backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+          continue
+        }
+        val wsUrl = CipherSupabaseConfig.url.replaceFirst("https://", "wss://") +
+          "/realtime/v1/websocket?apikey=" + CipherSupabaseConfig.publishableKey + "&vsn=1.0.0"
+        val changes = JSONArray()
+        for (table in realtimeTables) {
+          changes.put(
+            JSONObject().put("event", "*").put("schema", "public").put("table", table)
+          )
+        }
+        val joinPayload = JSONObject()
+          .put("topic", "realtime:cipher-live")
+          .put("event", "phx_join")
+          .put(
+            "payload",
+            JSONObject()
+              .put(
+                "config",
+                JSONObject()
+                  .put("broadcast", JSONObject().put("self", false))
+                  .put("presence", JSONObject().put("key", ""))
+                  .put("postgres_changes", changes)
+              )
+              .put("access_token", token)
+          )
+          .put("ref", "1")
+          .put("join_ref", "1")
+        realtimeUserId = session.userId
+        lastHeartbeatAt = System.currentTimeMillis()
+        val wsHttp = http.newBuilder().pingInterval(20, TimeUnit.SECONDS).build()
+        realtimeSocket = wsHttp.newWebSocket(
+          Request.Builder().url(wsUrl).build(),
+          object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+              webSocket.send(joinPayload.toString())
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+              val json = runCatching { JSONObject(text) }.getOrNull() ?: return
+              when (json.optString("event")) {
+                "phx_reply" -> {
+                  val status = json.optJSONObject("payload")?.optString("status")
+                  if (status == "ok" && json.optString("ref") == "1") {
+                    realtimeConnected = true
+                    // Catch up anything missed while disconnected.
+                    scheduleRealtimeSync(appContext, stories = true)
+                  } else if (status == "error") {
+                    realtimeConnected = false
+                    runCatching { webSocket.close(1011, "join error") }
+                  }
+                }
+                "postgres_changes" -> {
+                  val table = json.optJSONObject("payload")
+                    ?.optJSONObject("data")?.optString("table").orEmpty()
+                  scheduleRealtimeSync(
+                    appContext,
+                    stories = table == "cipher_stories" || table == "cipher_story_views"
+                  )
+                }
+                "phx_error", "phx_close" -> {
+                  realtimeConnected = false
+                  runCatching { webSocket.close(1011, "channel error") }
+                }
+              }
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+              if (realtimeSocket === webSocket) {
+                realtimeSocket = null
+                realtimeConnected = false
+              }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+              if (realtimeSocket === webSocket) {
+                realtimeSocket = null
+                realtimeConnected = false
+              }
+            }
+          }
+        )
+        Thread.sleep(backoffMs)
+        backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+      }
+    }.apply { isDaemon = true; name = "cipher-realtime" }.start()
+  }
+
   /**
-   * Keep Cipher in sync while the app process is alive so new messages and
-   * stories surface as original Android notifications. True killed-app push
-   * needs FCM (google-services.json + server key), which is not configured;
-   * this loop is the realtime/local path until those credentials exist.
+   * Keep Cipher in sync while the app process is alive: Realtime websocket
+   * for near-instant delivery plus a 30s fallback poll, so new messages
+   * and stories surface in the original UI and as original Android
+   * notifications. True killed-app push needs FCM (google-services.json +
+   * server key), which is not configured.
    */
   @JvmStatic
   fun startNotificationSync(context: Context) {
     if (notificationLoopStarted) return
     notificationLoopStarted = true
     val appContext = context.applicationContext
+    startRealtimeSync(appContext)
     Thread {
       while (true) {
         runCatching {
@@ -562,6 +792,7 @@ object CipherBackend {
 
   /** Clear every local trace of the Cipher account (logout / account switch). */
   fun clearLocalCipherState(context: Context, keepSession: Boolean = false) {
+    stopRealtime()
     runCatching { backendPrefs(context).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit().clear().apply() }
