@@ -33,10 +33,13 @@ class CallLogEventSendJob private constructor(
 
     private val TAG = Log.tag(CallLogEventSendJob::class.java)
 
+    private fun conversationId(call: CallTable.Call) =
+      Recipient.resolved(call.peer).callConversationIdOrNull()?.toByteString()
+
     @WorkerThread
     fun forClearHistory(
       call: CallTable.Call
-    ) = CallLogEventSendJob(
+    ): CallLogEventSendJob? = CallLogEventSendJob(
       Parameters.Builder()
         .setQueue("CallLogEventSendJob")
         .setLifespan(TimeUnit.DAYS.toMillis(1))
@@ -47,7 +50,7 @@ class CallLogEventSendJob private constructor(
       SyncMessage.CallLogEvent(
         timestamp = call.timestamp,
         callId = call.callId,
-        conversationId = Recipient.resolved(call.peer).requireCallConversationId().toByteString(),
+        conversationId = conversationId(call) ?: return null,
         type = SyncMessage.CallLogEvent.Type.CLEAR
       )
     )
@@ -55,7 +58,7 @@ class CallLogEventSendJob private constructor(
     @WorkerThread
     fun forMarkedAsRead(
       call: CallTable.Call
-    ) = CallLogEventSendJob(
+    ): CallLogEventSendJob? = CallLogEventSendJob(
       Parameters.Builder()
         .setQueue("CallLogEventSendJob")
         .setLifespan(TimeUnit.DAYS.toMillis(1))
@@ -66,7 +69,7 @@ class CallLogEventSendJob private constructor(
       SyncMessage.CallLogEvent(
         timestamp = call.timestamp,
         callId = call.callId,
-        conversationId = Recipient.resolved(call.peer).requireCallConversationId().toByteString(),
+        conversationId = conversationId(call) ?: return null,
         type = SyncMessage.CallLogEvent.Type.MARKED_AS_READ
       )
     )
@@ -75,7 +78,7 @@ class CallLogEventSendJob private constructor(
     @WorkerThread
     fun forMarkedAsReadInConversation(
       call: CallTable.Call
-    ) = CallLogEventSendJob(
+    ): CallLogEventSendJob? = CallLogEventSendJob(
       Parameters.Builder()
         .setQueue("CallLogEventSendJob")
         .setLifespan(TimeUnit.DAYS.toMillis(1))
@@ -86,7 +89,7 @@ class CallLogEventSendJob private constructor(
       SyncMessage.CallLogEvent(
         timestamp = call.timestamp,
         callId = call.callId,
-        conversationId = Recipient.resolved(call.peer).requireCallConversationId().toByteString(),
+        conversationId = conversationId(call) ?: return null,
         type = SyncMessage.CallLogEvent.Type.MARKED_AS_READ_IN_CONVERSATION
       )
     )

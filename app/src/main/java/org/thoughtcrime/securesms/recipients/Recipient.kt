@@ -493,6 +493,16 @@ class Recipient(
     return resolved.callLinkRoomId ?: throw MissingCallLinkRoomIdError(id)
   }
 
+  /** Call conversation ID, or null for recipients that have none
+   *  (official/release-notes, distribution lists, legacy groups). */
+  fun callConversationIdOrNull(): ByteArray? {
+    return if (isPushGroup || isCallLink || isIndividual) {
+      requireCallConversationId()
+    } else {
+      null
+    }
+  }
+
   /** Convenience method to get a non-null call conversation ID when you know it is there. */
   fun requireCallConversationId(): ByteArray {
     return if (isPushGroup) {
