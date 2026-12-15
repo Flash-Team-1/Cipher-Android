@@ -522,6 +522,10 @@ object CipherBackend {
     context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
 
   fun cachedUsername(context: Context): String? = backendPrefs(context).getString("cipher_username", null)?.ifBlank { null }
+  @JvmStatic
+  fun isSignedIn(context: Context): Boolean =
+    runCatching { client(context).session != null }.getOrDefault(false)
+
   fun cachedOfficial(context: Context): Boolean = backendPrefs(context).getBoolean("is_official", false)
   fun cachedVerified(context: Context): Boolean = backendPrefs(context).getBoolean("is_verified", false)
   fun cachedAvatarPath(context: Context): String? = backendPrefs(context).getString("avatar_path", null)
@@ -801,6 +805,9 @@ object CipherBackend {
               // own conversation (latest 40 rows), never every chat, never
               // resend-request processing, never profile/contact housekeeping.
               var targetedOk = targets.isNotEmpty()
+              if (targets.any { conversationCache[it] == null }) {
+                runCatching { listConversations(appContext) }
+              }
               for (convId in targets) {
                 val conv = conversationCache[convId]
                 val threadId = appContext
@@ -2061,7 +2068,7 @@ object CipherBackend {
       return
     }
     runCatching { refreshTombstones(context) }
-    for (msg in fetchMessages(context, conv, if (fast) 40 else 200)) {
+    for (msg in fetchMessages(context, conv, if (fast) 15 else 200)) {
       if (isTombstoned(context, "message", msg.id) ||
         parseInstantMillis(msg.sentAt) <= clearCutoff(context, conv.id)) {
         // Deleted for me (here or another device): remove any local copy,
@@ -4272,6 +4279,14 @@ object CipherBackend {
         .putString("l_$localMessageId", serverId)
         .commit()
       pendingPrefs.edit().remove("p_$localMessageId").commit()
+      withContext(Dispatchers.IO) {
+        runCatching { SignalDatabase.messages.markAsSent(localMessageId) }
+        runCatching {
+          AppDependencies.databaseObserver.notifyMessageUpdateObservers(
+            org.thoughtcrime.securesms.database.model.MessageId(localMessageId))
+          AppDependencies.databaseObserver.notifyStoryObservers(Recipient.self().id)
+        }
+      }
     }
     return true
   }
@@ -4870,9 +4885,14 @@ object CipherBackend {
       "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc&limit=$limit", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
     val out = mutableListOf<ChatMessage>()
+    val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     for (row in rows) {
       if (row.optString("conversation_id") != conversation.id) continue
       val id = row.getString("id")
+      // Fast path: already-materialized plain messages need no decrypt,
+      // profile lookup, or reprocessing on every realtime event.
+      if (limit <= 40 && seenPrefs.contains("s_$id") &&
+        row.optString("kind") in setOf("text", "attachment", "poll", "welcome", "story_reply")) continue
       val sender = row.getString("sender_id")
       val cached = if (row.optString("kind") == "welcome") {
         runCatching {

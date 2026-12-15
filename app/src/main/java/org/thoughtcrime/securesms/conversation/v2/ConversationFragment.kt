@@ -3035,7 +3035,7 @@ class ConversationFragment :
         val valid = body.isNotEmpty() && label.isNotEmpty() && label.length <= 64 &&
           (action.startsWith("https://") || action.startsWith("cipher://")) && !action.contains(' ')
         if (!valid) {
-          toast("اكتب الرسالة ونص الزرار ورابط صحيح https:// أو cipher://", Toast.LENGTH_LONG)
+          Toast.makeText(ctx, "اكتب الرسالة ونص الزرار ورابط صحيح", Toast.LENGTH_LONG).show()
           return@setPositiveButton
         }
         val ranges = BodyRangeList.Builder().apply {

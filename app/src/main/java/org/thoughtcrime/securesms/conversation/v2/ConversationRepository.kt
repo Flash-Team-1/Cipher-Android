@@ -249,6 +249,27 @@ class ConversationRepository(
 
       Log.i(TAG, "Sending poll terminate to " + message.threadRecipient.id + ", thread: " + messageRecord.threadId)
 
+      if (CipherBackend.isSignedIn(applicationContext)) {
+        val allocatedThreadId = SignalDatabase.threads.getOrCreateValidThreadId(threadRecipient, messageRecord.threadId, message.distributionType)
+        val outgoingMessage = applyUniversalExpireTimerIfNecessary(applicationContext, threadRecipient, message, allocatedThreadId)
+        val insertResult = SignalDatabase.messages.insertMessageOutbox(outgoingMessage, allocatedThreadId, false, null)
+        val ok = runCatching {
+          CipherBackend.handleOriginalSendBlocking(applicationContext, insertResult.messageId)
+        }.getOrDefault(false)
+        if (ok) {
+          SignalDatabase.messages.markAsSent(insertResult.messageId)
+          SignalDatabase.polls.endPoll(pollId, insertResult.messageId)
+          SignalDatabase.threads.update(threadId = allocatedThreadId, unarchive = true, syncThreadDelete = true)
+          databaseObserver.notifyMessageUpdateObservers(MessageId(poll.messageId))
+          databaseObserver.notifyMessageInsertObservers(messageRecord.threadId, MessageId(insertResult.messageId))
+          emitter.onComplete()
+        } else {
+          SignalDatabase.messages.markAsSentFailed(insertResult.messageId)
+          emitter.tryOnError(Exception("Poll terminate failed"))
+        }
+        return@create
+      }
+
       val possibleTargets: List<Recipient> = if (threadRecipient.isPushV2Group) {
         SignalDatabase.groups.getGroupMembers(threadRecipient.requireGroupId().requireV2(), GroupTable.MemberSet.FULL_MEMBERS_EXCLUDING_SELF)
           .map { it.resolve() }
