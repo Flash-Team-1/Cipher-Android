@@ -1,7 +1,10 @@
 package org.flash.cipher.admin
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -9,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +27,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -130,6 +143,44 @@ class Api(private val ctx: Context) {
     rpc("cipher_admin_set_report_status", JSONObject().put("p_report_id", id).put("p_status", status))
   fun announce(text: String): Int =
     rpc("cipher_official_announce", JSONObject().put("p_text", text)).trim().toIntOrNull() ?: 0
+
+  fun uploadAnnouncementPhoto(uri: Uri): JSONObject {
+    val resolver = ctx.contentResolver
+    val mime = resolver.getType(uri) ?: "image/jpeg"
+    require(mime in listOf("image/jpeg", "image/png", "image/webp", "image/gif")) { "الصورة لازم JPEG أو PNG أو WebP أو GIF" }
+    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+      ?: throw IllegalStateException("مش قادر أقرأ الصورة")
+    require(bytes.isNotEmpty() && bytes.size <= 15 * 1024 * 1024) { "الصورة أكبر من 15 ميجا" }
+    val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"; else -> "jpg" }
+    val name = "announcement.$ext"
+    val path = "$userId/${java.util.UUID.randomUUID()}-$name"
+    val conn = URL(BuildConfig.SUPABASE_URL + "/storage/v1/object/cipher-announcements/$path")
+      .openConnection() as HttpURLConnection
+    conn.requestMethod = "POST"
+    conn.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+    conn.setRequestProperty("Authorization", "Bearer $accessToken")
+    conn.setRequestProperty("Content-Type", mime)
+    conn.setRequestProperty("x-upsert", "false")
+    conn.doOutput = true
+    conn.outputStream.use { it.write(bytes) }
+    val code = conn.responseCode
+    if (code !in 200..299) {
+      val msg = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+      throw IllegalStateException(msg.ifBlank { "HTTP $code" })
+    }
+    return JSONObject().put("path", path).put("mime", mime).put("name", name).put("size", bytes.size)
+  }
+
+  fun announceV2(text: String, ranges: JSONArray, photo: JSONObject?, poll: JSONObject?,
+                 buttonLabel: String, buttonAction: String): Int {
+    val body = JSONObject().put("p_text", text).put("p_ranges", ranges)
+    if (buttonLabel.isNotBlank()) body.put("p_button_label", buttonLabel).put("p_button_action", buttonAction)
+    if (photo != null) body.put("p_photo_path", photo.getString("path"))
+      .put("p_photo_mime", photo.getString("mime")).put("p_photo_name", photo.getString("name"))
+      .put("p_photo_size", photo.getInt("size"))
+    if (poll != null) body.put("p_poll", poll)
+    return rpc("cipher_official_announce_v2", body).trim().toIntOrNull() ?: 0
+  }
   fun setPackPublished(id: String, v: Boolean) {
     call("PATCH", "/rest/v1/cipher_sticker_packs?id=eq.$id",
       JSONObject().put("is_published", v).toString())
@@ -144,6 +195,11 @@ private fun fullUsername(p: JSONObject): String {
   return if (d.isBlank()) name else "$name.$d"
 }
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
+data class AnnounceDraft(
+  val text: String, val ranges: JSONArray, val photoUri: Uri?,
+  val poll: JSONObject?, val buttonLabel: String, val buttonAction: String
+)
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -295,9 +351,12 @@ private fun AdminApp() {
         Screen.Packs -> PacksScreen(packs, busy,
           onPublished = { pack, v -> act { withContext(Dispatchers.IO) { api.setPackPublished(pack.optString("id"), v) }; loadAll() } },
           onDelete = { pack -> act { withContext(Dispatchers.IO) { api.deletePack(pack.optString("id")) }; loadAll() } })
-        Screen.Announce -> AnnounceScreen(busy) { text ->
+        Screen.Announce -> AnnounceScreen(busy) { draft ->
           act {
-            val count = withContext(Dispatchers.IO) { api.announce(text) }
+            val count = withContext(Dispatchers.IO) {
+              val photo = draft.photoUri?.let { api.uploadAnnouncementPhoto(it) }
+              api.announceV2(draft.text, draft.ranges, photo, draft.poll, draft.buttonLabel, draft.buttonAction)
+            }
             notice = t("الإعلان اتبعت لـ $count محادثة", "Announcement sent to $count chats")
             screen = Screen.Home
           }
@@ -731,9 +790,47 @@ private fun PacksScreen(packs: List<JSONObject>, busy: Boolean,
 }
 
 @Composable
-private fun AnnounceScreen(busy: Boolean, onSend: (String) -> Unit) {
-  var text by remember { mutableStateOf("") }
-  Column(Modifier.fillMaxSize().padding(20.dp)) {
+private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
+  var mode by remember { mutableStateOf(0) } // 0 text, 1 photo, 2 poll
+  var text by remember { mutableStateOf(TextFieldValue("")) }
+  val ranges = remember { mutableStateListOf<Triple<Int, Int, String>>() }
+  var photoUri by remember { mutableStateOf<Uri?>(null) }
+  val options = remember { mutableStateListOf("", "") }
+  var multiple by remember { mutableStateOf(false) }
+  var buttonLabel by remember { mutableStateOf("") }
+  var buttonAction by remember { mutableStateOf("") }
+  val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photoUri = it }
+
+  fun applyStyle(style: String) {
+    val sel = text.selection
+    if (sel.collapsed) return
+    ranges.add(Triple(sel.start, sel.length, style))
+  }
+  val preview: AnnotatedString = buildAnnotatedString {
+    append(text.text)
+    for ((start, length, style) in ranges) {
+      if (start < 0 || start + length > text.text.length) continue
+      val span = when (style) {
+        "BOLD" -> SpanStyle(fontWeight = FontWeight.Bold)
+        "ITALIC" -> SpanStyle(fontStyle = FontStyle.Italic)
+        "STRIKETHROUGH" -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+        "MONOSPACE" -> SpanStyle(fontFamily = FontFamily.Monospace)
+        else -> SpanStyle(background = Color.Gray, color = Color.Transparent)
+      }
+      addStyle(span, start, start + length)
+    }
+  }
+  val buttonValid = (buttonLabel.isBlank() && buttonAction.isBlank()) ||
+    (buttonLabel.isNotBlank() && buttonLabel.length <= 64 &&
+      (buttonAction.startsWith("https://") || buttonAction.startsWith("cipher://")) &&
+      !buttonAction.contains(' '))
+  val pollValid = mode != 2 || (options.map { it.trim() }.filter { it.isNotEmpty() }.let {
+    it.size in 2..10 && it.map { o -> o.lowercase() }.distinct().size == it.size
+  })
+  val canSend = !busy && text.text.isNotBlank() && buttonValid && pollValid &&
+    (mode != 1 || photoUri != null)
+
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       CipherLogo(48)
       Spacer(Modifier.width(14.dp))
@@ -747,12 +844,92 @@ private fun AnnounceScreen(busy: Boolean, onSend: (String) -> Unit) {
           color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
       }
     }
-    Spacer(Modifier.height(20.dp))
-    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp),
-      placeholder = { Text(t("اكتب الإعلان", "Write the announcement")) },
+    Spacer(Modifier.height(16.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      FilterChip(selected = mode == 0, onClick = { mode = 0 },
+        label = { Text(t("نص", "Text")) })
+      FilterChip(selected = mode == 1, onClick = { mode = 1 },
+        label = { Text(t("صورة", "Photo")) })
+      FilterChip(selected = mode == 2, onClick = { mode = 2 },
+        label = { Text(t("استطلاع", "Poll")) })
+    }
+    Spacer(Modifier.height(12.dp))
+    if (mode == 1) {
+      OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !busy,
+        modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(24.dp)) {
+        Text(if (photoUri == null) t("اختيار صورة", "Choose photo")
+             else t("تم اختيار صورة — تغييرها", "Photo selected — change"))
+      }
+      Spacer(Modifier.height(12.dp))
+    }
+    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp),
+      placeholder = { Text(when (mode) {
+        1 -> t("كابشن الصورة", "Photo caption")
+        2 -> t("سؤال الاستطلاع", "Poll question")
+        else -> t("اكتب الإعلان", "Write the announcement")
+      }) },
       shape = RoundedCornerShape(16.dp))
-    Spacer(Modifier.height(18.dp))
-    Button(onClick = { onSend(text.trim()) }, enabled = !busy && text.isNotBlank(),
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      listOf("B" to "BOLD", "I" to "ITALIC", "S" to "STRIKETHROUGH",
+             "M" to "MONOSPACE", "▦" to "SPOILER").forEach { (label, style) ->
+        OutlinedButton(onClick = { applyStyle(style) },
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+          Text(label, fontWeight = if (style == "BOLD") FontWeight.Bold else FontWeight.Normal,
+            fontStyle = if (style == "ITALIC") FontStyle.Italic else FontStyle.Normal,
+            textDecoration = if (style == "STRIKETHROUGH") TextDecoration.LineThrough else null)
+        }
+      }
+      TextButton(onClick = { ranges.clear() }) { Text(t("مسح التنسيق", "Clear")) }
+    }
+    if (text.text.isNotBlank()) {
+      Text(preview, Modifier.padding(vertical = 6.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    }
+    if (mode == 2) {
+      options.forEachIndexed { index, option ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          OutlinedTextField(option, { options[index] = it },
+            Modifier.weight(1f).padding(vertical = 4.dp),
+            placeholder = { Text(t("اختيار ${index + 1}", "Option ${index + 1}")) },
+            shape = RoundedCornerShape(16.dp), singleLine = true)
+          if (options.size > 2) TextButton(onClick = { options.removeAt(index) }) {
+            Text(t("حذف", "Remove"))
+          }
+        }
+      }
+      if (options.size < 10) TextButton(onClick = { options.add("") }) {
+        Text(t("إضافة اختيار", "Add option"))
+      }
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(t("اختيار أكتر من إجابة", "Allow multiple answers"), Modifier.weight(1f))
+        Switch(checked = multiple, onCheckedChange = { multiple = it })
+      }
+    }
+    Spacer(Modifier.height(10.dp))
+    OutlinedTextField(buttonLabel, { buttonLabel = it }, Modifier.fillMaxWidth(),
+      placeholder = { Text(t("نص الزرار (اختياري)", "Button label (optional)")) },
+      shape = RoundedCornerShape(16.dp), singleLine = true)
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(buttonAction, { buttonAction = it.trim() }, Modifier.fillMaxWidth(),
+      placeholder = { Text(t("رابط الزرار https:// أو cipher:// (اختياري)", "Button link https:// or cipher:// (optional)")) },
+      shape = RoundedCornerShape(16.dp), singleLine = true,
+      isError = !buttonValid,
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+    Spacer(Modifier.height(16.dp))
+    Button(onClick = {
+      val rangesJson = JSONArray()
+      for ((start, length, style) in ranges) {
+        if (start + length <= text.text.trim().length || start < text.text.length) {
+          rangesJson.put(JSONObject().put("start", start).put("length", length).put("style", style))
+        }
+      }
+      val poll = if (mode == 2) JSONObject()
+        .put("options", JSONArray(options.map { it.trim() }.filter { it.isNotEmpty() }))
+        .put("allow_multiple", multiple) else null
+      onSend(AnnounceDraft(text.text.trim(), rangesJson,
+        if (mode == 1) photoUri else null, poll, buttonLabel.trim(), buttonAction.trim()))
+    }, enabled = canSend,
       modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
       Text(t("نشر الإعلان", "Post announcement"), fontSize = 16.sp)
     }
