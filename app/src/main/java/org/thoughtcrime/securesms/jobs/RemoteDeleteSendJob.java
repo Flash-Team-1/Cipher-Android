@@ -132,6 +132,15 @@ public class RemoteDeleteSendJob extends BaseJob {
 
   @Override
   protected void onRun() throws Exception {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.sendRemoteDeleteBlocking(
+            context, messageId)) {
+        SignalDatabase.messages().markAsSent(messageId);
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new RetryLaterException(e);
+    }
     if (!Recipient.self().isRegistered()) {
       throw new NotPushRegisteredException();
     }

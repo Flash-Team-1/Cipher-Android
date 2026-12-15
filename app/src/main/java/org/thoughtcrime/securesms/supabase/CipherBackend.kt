@@ -501,7 +501,8 @@ object CipherBackend {
   private val realtimeTables = listOf(
     "cipher_messages", "cipher_message_receipts", "cipher_conversations",
     "cipher_conversation_members", "cipher_stories", "cipher_story_views",
-    "cipher_message_resend_requests", "cipher_profiles"
+    "cipher_message_resend_requests", "cipher_profiles",
+    "cipher_group_bans", "cipher_group_join_requests", "cipher_typing"
   )
 
   /** Coalesce bursts of websocket events into one serialized sync; events
@@ -664,8 +665,12 @@ object CipherBackend {
                   }
                 }
                 "postgres_changes" -> {
-                  val table = json.optJSONObject("payload")
-                    ?.optJSONObject("data")?.optString("table").orEmpty()
+                  val data = json.optJSONObject("payload")?.optJSONObject("data")
+                  val table = data?.optString("table").orEmpty()
+                  if (table == "cipher_typing") {
+                    handleTypingEvent(appContext, data?.optJSONObject("record"))
+                    return
+                  }
                   scheduleRealtimeSync(
                     appContext,
                     stories = table == "cipher_stories" || table == "cipher_story_views"
@@ -853,7 +858,13 @@ object CipherBackend {
     val attributesAccess: String = "member",
     val announcementOnly: Boolean = false,
     val description: String? = null,
-    val groupAvatarPath: String? = null
+    val groupAvatarPath: String? = null,
+    val terminated: Boolean = false,
+    val disappearingTimer: Int = 0,
+    val inviteEnabled: Boolean = false,
+    val inviteApproval: Boolean = false,
+    val bannedIds: Set<String> = emptySet(),
+    val requestingIds: Set<String> = emptySet()
   )
 
   suspend fun listConversations(context: Context): List<Conversation> {
@@ -865,7 +876,7 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval", null))
     val memberRows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji", null))
     val membersByConv = mutableMapOf<String, MutableList<String>>()
@@ -885,6 +896,28 @@ object CipherBackend {
           .add(row.getString("user_id"))
       }
       allUserIds.add(row.getString("user_id"))
+    }
+    val bannedByConv = mutableMapOf<String, MutableSet<String>>()
+    runCatching {
+      val rows = JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_group_bans?conversation_id=in.($inList)&select=conversation_id,user_id", null))
+      for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        bannedByConv.getOrPut(row.getString("conversation_id")) { mutableSetOf() }
+          .add(row.getString("user_id"))
+        allUserIds.add(row.getString("user_id"))
+      }
+    }
+    val requestingByConv = mutableMapOf<String, MutableSet<String>>()
+    runCatching {
+      val rows = JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_group_join_requests?conversation_id=in.($inList)&select=conversation_id,user_id", null))
+      for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        requestingByConv.getOrPut(row.getString("conversation_id")) { mutableSetOf() }
+          .add(row.getString("user_id"))
+        allUserIds.add(row.getString("user_id"))
+      }
     }
     val profiles = mutableMapOf<String, JSONObject>()
     if (allUserIds.isNotEmpty()) {
@@ -962,7 +995,13 @@ object CipherBackend {
           attributesAccess = row.optStringOrNull("attributes_access") ?: "member",
           announcementOnly = row.optBoolean("announcement_only"),
           description = row.optStringOrNull("description"),
-          groupAvatarPath = row.optStringOrNull("avatar_path")
+          groupAvatarPath = row.optStringOrNull("avatar_path"),
+          terminated = row.optBoolean("terminated"),
+          disappearingTimer = row.optInt("disappearing_timer"),
+          inviteEnabled = row.optBoolean("invite_enabled"),
+          inviteApproval = row.optBoolean("invite_approval"),
+          bannedIds = bannedByConv[cid].orEmpty(),
+          requestingIds = requestingByConv[cid].orEmpty()
         )
       )
     }
@@ -997,6 +1036,7 @@ object CipherBackend {
       parsed?.optBoolean("cipher_edit") == true -> displayBody(parsed.optString("text"))
       parsed?.optBoolean("cipher_poll") == true -> "📊 ${parsed.optString("question")}"
       parsed?.optBoolean("cipher_poll_vote") == true -> "📊 تصويت"
+      parsed?.optBoolean("cipher_delete") == true -> "رسالة محذوفة"
       parsed?.optBoolean("cipher_reaction") == true -> parsed.optString("emoji").ifBlank { "❤️" }
       parsed?.optBoolean("cipher_pin") == true -> "📌 رسالة مثبتة"
       parsed?.optBoolean("cipher_unpin") == true -> "📌 إلغاء تثبيت رسالة"
@@ -1271,20 +1311,42 @@ object CipherBackend {
       "unsatisfiable" -> AccessControl.AccessRequired.UNSATISFIABLE
       else -> AccessControl.AccessRequired.MEMBER
     }
+    val invitePassword = context.getSharedPreferences("cipher_invite_link", Context.MODE_PRIVATE)
+      .getString("pw_${conv.id}", null)
+      ?.let { runCatching { unb64(it) }.getOrNull() }
     val state = DecryptedGroup(
       title = conv.title,
       description = conv.description ?: "",
       isAnnouncementGroup = if (conv.announcementOnly) EnabledState.ENABLED
         else EnabledState.DISABLED,
-      disappearingMessagesTimer = DecryptedTimer(duration = 0),
+      disappearingMessagesTimer = DecryptedTimer(duration = conv.disappearingTimer),
       accessControl = AccessControl(
         attributes = accessRequired(conv.attributesAccess),
         members = accessRequired(conv.membershipAccess),
-        addFromInviteLink = AccessControl.AccessRequired.UNSATISFIABLE,
+        addFromInviteLink = when {
+          !conv.inviteEnabled -> AccessControl.AccessRequired.UNSATISFIABLE
+          conv.inviteApproval -> AccessControl.AccessRequired.ADMINISTRATOR
+          else -> AccessControl.AccessRequired.ANY
+        },
         memberLabel = accessRequired(conv.memberLabelAccess)
       ),
       revision = 0,
-      members = members
+      members = members,
+      requestingMembers = conv.requestingIds.map { requesterId ->
+        org.signal.storageservice.storage.protos.groups.local.DecryptedRequestingMember(
+          aciBytes = ServiceId.ACI.parseOrThrow(requesterId).toByteString(),
+          timestamp = System.currentTimeMillis()
+        )
+      },
+      bannedMembers = conv.bannedIds.map { bannedId ->
+        org.signal.storageservice.storage.protos.groups.local.DecryptedBannedMember(
+          serviceIdBytes = ServiceId.ACI.parseOrThrow(bannedId).toByteString(),
+          timestamp = System.currentTimeMillis()
+        )
+      },
+      inviteLinkPassword = invitePassword?.let { okio.ByteString.of(*it) }
+        ?: okio.ByteString.EMPTY,
+      terminated = conv.terminated
     )
     if (!SignalDatabase.groups.groupExists(groupId)) {
       SignalDatabase.groups.create(
@@ -1308,6 +1370,7 @@ object CipherBackend {
       parsed.optBoolean("cipher_poll") -> parsed.optString("question")
       parsed.optBoolean("cipher_story_reply") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_edit") -> displayBody(parsed.optString("text"))
+      parsed.optBoolean("cipher_delete") -> "رسالة محذوفة"
       parsed.optBoolean("cipher_reaction") -> parsed.optString("emoji").ifBlank { "❤️" }
       parsed.optBoolean("cipher_pin") -> "📌 رسالة مثبتة"
       parsed.optBoolean("cipher_unpin") -> "📌 إلغاء تثبيت رسالة"
@@ -1408,6 +1471,26 @@ object CipherBackend {
     for (msg in fetchMessages(context, conv)) {
       if (msg.conversationId != conv.id) continue
       val parsed = runCatching { JSONObject(msg.text) }.getOrNull()
+      if (parsed?.optBoolean("cipher_delete") == true) {
+        val targetConv = seen.getString("c_${parsed.optString("target")}", null)
+        if (targetConv != null && targetConv != conv.id) continue
+        if (!seen.contains("s_${msg.id}")) {
+          val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
+          if (targetLocalId <= 0) continue
+          val author = if (msg.mine) Recipient.self()
+            else Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId))
+          withContext(Dispatchers.IO) {
+            val target = SignalDatabase.messages.getMessageRecordOrNull(targetLocalId)
+            if (target != null && target.threadId == threadId) {
+              SignalDatabase.messages.markAsRemoteDelete(target, author.id)
+            }
+          }
+          seen.edit().putLong("s_${msg.id}", targetLocalId)
+            .putString("c_${msg.id}", conv.id)
+            .putLong("t_${msg.id}", parseInstantMillis(msg.sentAt)).commit()
+        }
+        continue
+      }
       if (parsed?.optBoolean("cipher_reaction") == true) {
         val targetConv = seen.getString("c_${parsed.optString("target")}", null)
         if (targetConv != null && targetConv != conv.id) continue
@@ -2211,6 +2294,366 @@ object CipherBackend {
     }
     return null
   }
+
+  // ---- Original group/member actions (server-wired, strict identity) ----
+
+  private fun sha256Hex(bytes: ByteArray): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+      .joinToString("") { "%02x".format(it) }
+
+  private suspend fun groupConversationOrNull(
+    context: Context, groupId: GroupId.V2
+  ): Conversation? {
+    val convId = cipherConversationIdForGroup(context, groupId) ?: return null
+    return listConversations(context).firstOrNull { it.id == convId && it.kind == "group" }
+  }
+
+  private suspend fun remirrorGroup(context: Context, convId: String) {
+    val conv = listConversations(context).firstOrNull { it.id == convId }
+    if (conv != null) mirrorConversations(context, listOf(conv))
+  }
+
+  private suspend fun resolveCipherUserId(
+    context: Context, recipientId: RecipientId
+  ): String? {
+    val recipient = withContext(Dispatchers.IO) { Recipient.resolved(recipientId) }
+    val aci = recipient.aci.orElse(null)?.toString()
+    if (aci != null) {
+      val profile = runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,is_banned", null))
+          .optJSONObject(0)
+      }.getOrNull()
+      if (profile != null && !profile.optBoolean("is_banned")) return aci
+    }
+    val username = recipient.username.orElse(null)?.removePrefix("@")
+    if (!username.isNullOrBlank()) {
+      val profile = runCatching { findProfileByUsername(context, username) }.getOrNull()
+      val found = profile?.optString("user_id")?.ifBlank { null }
+      if (found != null && profile.optBoolean("is_banned") != true) return found
+    }
+    return null
+  }
+
+  @JvmStatic
+  fun isCipherGroupBlocking(context: Context, groupId: GroupId.V2): Boolean =
+    runCatching { runBlocking { groupConversationOrNull(context, groupId) != null } }
+      .getOrDefault(false)
+
+  @JvmStatic
+  fun cycleGroupInvitePasswordBlocking(context: Context, groupId: GroupId.V2): ByteArray? =
+    runBlocking {
+      val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking null
+      setGroupInviteBlocking(context, groupId, conv.inviteEnabled, conv.inviteApproval, true)
+    }
+
+  /** Make admin / remove admin from the original member sheet. */
+  @JvmStatic
+  fun setMemberAdminBlocking(
+    context: Context, groupId: GroupId.V2, recipientId: RecipientId, admin: Boolean
+  ): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    val userId = resolveCipherUserId(context, recipientId)
+      ?: throw IllegalStateException("العضو ده مش حساب Cipher")
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_set_member_role",
+      JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
+        .put("p_admin", admin).toString())
+    remirrorGroup(context, conv.id)
+    true
+  }
+
+  /** Add members from the original add-members flow. Returns added count, -1 if not Cipher group. */
+  @JvmStatic
+  fun addGroupMembersBlocking(
+    context: Context, groupId: GroupId.V2, recipientIds: Collection<RecipientId>
+  ): Int = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking -1
+    var added = 0
+    for (recipientId in recipientIds) {
+      val userId = resolveCipherUserId(context, recipientId) ?: continue
+      if (userId in conv.memberIds) continue
+      rest(context, "POST", "/rest/v1/rpc/cipher_add_conversation_member",
+        JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
+          .put("p_role", "member").toString())
+      added++
+    }
+    remirrorGroup(context, conv.id)
+    added
+  }
+
+  /** Remove member (optionally ban) from the original member sheet. */
+  @JvmStatic
+  fun removeGroupMemberBlocking(
+    context: Context, groupId: GroupId.V2, recipientId: RecipientId, ban: Boolean
+  ): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    val userId = resolveCipherUserId(context, recipientId)
+      ?: throw IllegalStateException("العضو ده مش حساب Cipher")
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_remove_member",
+      JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
+        .put("p_ban", ban).toString())
+    remirrorGroup(context, conv.id)
+    true
+  }
+
+  @JvmStatic
+  fun banGroupMemberBlocking(
+    context: Context, groupId: GroupId.V2, recipientId: RecipientId, ban: Boolean
+  ): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    val userId = resolveCipherUserId(context, recipientId)
+      ?: throw IllegalStateException("العضو ده مش حساب Cipher")
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_ban",
+      JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
+        .put("p_ban", ban).toString())
+    remirrorGroup(context, conv.id)
+    true
+  }
+
+  @JvmStatic
+  fun leaveGroupBlocking(context: Context, groupId: GroupId.V2): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_leave",
+      JSONObject().put("p_conversation_id", conv.id).toString())
+    withContext(Dispatchers.IO) {
+      val recipient = Recipient.externalGroupExact(groupId)
+      SignalDatabase.threads.getThreadIdFor(recipient.id)?.let { threadId ->
+        runCatching { SignalDatabase.threads.archiveConversation(threadId) }
+      }
+      context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+        .edit().remove("recipient_${conv.id}").apply()
+    }
+    true
+  }
+
+  @JvmStatic
+  fun addAdminsAndLeaveGroupBlocking(
+    context: Context, groupId: GroupId.V2, newAdmins: Collection<RecipientId>
+  ): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    for (recipientId in newAdmins) {
+      val userId = resolveCipherUserId(context, recipientId) ?: continue
+      rest(context, "POST", "/rest/v1/rpc/cipher_group_set_member_role",
+        JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
+          .put("p_admin", true).toString())
+    }
+    leaveGroupBlocking(context, groupId)
+  }
+
+  @JvmStatic
+  fun terminateGroupBlocking(context: Context, groupId: GroupId.V2): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_terminate",
+      JSONObject().put("p_conversation_id", conv.id).toString())
+    remirrorGroup(context, conv.id)
+    true
+  }
+
+  @JvmStatic
+  fun setGroupTimerBlocking(
+    context: Context, groupId: GroupId.V2, seconds: Int
+  ): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_set_timer",
+      JSONObject().put("p_conversation_id", conv.id).put("p_seconds", seconds).toString())
+    remirrorGroup(context, conv.id)
+    true
+  }
+
+  /** Invite link enable/disable/approval/reset. Returns link password bytes, null if not Cipher group. */
+  @JvmStatic
+  fun setGroupInviteBlocking(
+    context: Context, groupId: GroupId.V2, enabled: Boolean, approval: Boolean,
+    resetPassword: Boolean
+  ): ByteArray? = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking null
+    val prefs = context.getSharedPreferences("cipher_invite_link", Context.MODE_PRIVATE)
+    var password = prefs.getString("pw_${conv.id}", null)
+      ?.let { runCatching { unb64(it) }.getOrNull() }
+    if (password == null || resetPassword) {
+      password = ByteArray(16).also { SecureRandom().nextBytes(it) }
+      prefs.edit().putString("pw_${conv.id}", b64(password)).apply()
+    }
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_set_invite",
+      JSONObject().put("p_conversation_id", conv.id)
+        .put("p_enabled", enabled).put("p_approval", approval)
+        .put("p_master_hash", sha256Hex(cipherGroupMasterKey(conv.id).serialize()))
+        .put("p_password_hash", sha256Hex(password)).toString())
+    remirrorGroup(context, conv.id)
+    password
+  }
+
+  data class GroupJoinInfo(
+    val conversationId: String, val title: String, val description: String,
+    val memberCount: Int, val approval: Boolean, val announcementOnly: Boolean
+  )
+
+  @JvmStatic
+  fun groupJoinInfoBlocking(
+    context: Context, masterKey: ByteArray, password: ByteArray
+  ): GroupJoinInfo? = runBlocking {
+    if (client(context).session == null) return@runBlocking null
+    val info = runCatching {
+      JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_group_join_info",
+        JSONObject().put("p_master_hash", sha256Hex(masterKey))
+          .put("p_password_hash", sha256Hex(password)).toString()))
+    }.getOrNull() ?: return@runBlocking null
+    GroupJoinInfo(
+      conversationId = info.optString("conversation_id"),
+      title = info.optString("title").ifBlank { "Cipher" },
+      description = info.optString("description"),
+      memberCount = info.optInt("member_count"),
+      approval = info.optBoolean("approval"),
+      announcementOnly = info.optBoolean("announcement_only")
+    )
+  }
+
+  /** Join via invite link. Returns conversation id, or null if not Cipher link. */
+  @JvmStatic
+  fun joinGroupByLinkBlocking(
+    context: Context, masterKey: ByteArray, password: ByteArray
+  ): String? = runBlocking {
+    if (client(context).session == null) return@runBlocking null
+    val result = JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_group_join",
+      JSONObject().put("p_master_hash", sha256Hex(masterKey))
+        .put("p_password_hash", sha256Hex(password)).toString()))
+    val convId = result.optString("conversation_id").ifBlank { null }
+      ?: return@runBlocking null
+    if (result.optBoolean("joined")) remirrorGroup(context, convId)
+    convId
+  }
+
+  @JvmStatic
+  fun approveJoinRequestsBlocking(
+    context: Context, groupId: GroupId.V2,
+    recipientIds: Collection<RecipientId>, approve: Boolean
+  ): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    for (recipientId in recipientIds) {
+      val userId = resolveCipherUserId(context, recipientId) ?: continue
+      rest(context, "POST", "/rest/v1/rpc/cipher_group_approve_join",
+        JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
+          .put("p_approve", approve).toString())
+    }
+    remirrorGroup(context, conv.id)
+    true
+  }
+
+  @JvmStatic
+  fun cancelJoinRequestBlocking(context: Context, groupId: GroupId.V2): Boolean = runBlocking {
+    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+    rest(context, "POST", "/rest/v1/rpc/cipher_group_cancel_join",
+      JSONObject().put("p_conversation_id", conv.id).toString())
+    true
+  }
+
+  // ---- Typing indicators (ephemeral server rows + Realtime) ----
+
+  private val lastTypingSentAt = mutableMapOf<String, Long>()
+
+  @JvmStatic
+  fun sendTypingBlocking(context: Context, threadId: Long, typing: Boolean): Boolean {
+    return runCatching {
+      runBlocking {
+        if (client(context).session == null) return@runBlocking false
+        val recipient = withContext(Dispatchers.IO) {
+          SignalDatabase.threads.getRecipientForThreadId(threadId)
+        } ?: return@runBlocking false
+        if (recipient.isSelf) return@runBlocking true
+        val conv = resolveConversationStrict(
+          context, threadId, recipient, listConversations(context)
+        ) ?: return@runBlocking false
+        val now = System.currentTimeMillis()
+        synchronized(lastTypingSentAt) {
+          val last = lastTypingSentAt[conv.id] ?: 0L
+          if (typing && now - last < 8_000) return@runBlocking true
+          lastTypingSentAt[conv.id] = now
+        }
+        val uid = client(context).session?.userId ?: return@runBlocking false
+        rest(context, "POST",
+          "/rest/v1/cipher_typing?on_conflict=conversation_id,user_id",
+          JSONArray().put(
+            JSONObject().put("conversation_id", conv.id).put("user_id", uid)
+              .put("typing", typing)
+              .put("updated_at", java.time.Instant.now().toString())
+          ).toString(),
+          "resolution=merge-duplicates,return=minimal")
+        true
+      }
+    }.getOrDefault(false)
+  }
+
+  private fun handleTypingEvent(context: Context, record: JSONObject?) {
+    if (record == null) return
+    runCatching {
+      val uid = client(context).session?.userId ?: return
+      val senderId = record.optString("user_id")
+      if (senderId.isBlank() || senderId == uid) return
+      val convId = record.optString("conversation_id")
+      val updatedAt = parseInstantMillis(record.optString("updated_at"))
+      if (System.currentTimeMillis() - updatedAt > 15_000) return
+      val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      val threadId = prefs.all.entries
+        .firstOrNull { it.key.startsWith("thread_") && it.value == convId }
+        ?.key?.removePrefix("thread_")?.toLongOrNull() ?: return
+      val threadRecipient = SignalDatabase.threads.getRecipientForThreadId(threadId) ?: return
+      val kind = prefs.getString("kind_$convId", null)
+      val peerId = prefs.getString("peer_$convId", null)
+      val matches = when {
+        kind == "group" -> threadRecipient.groupId.orElse(null) == cipherGroupId(convId)
+        kind == "direct" -> threadRecipient.aci.orElse(null)?.toString() == peerId
+        else -> false
+      }
+      if (!matches) return
+      val sender = Recipient.externalPush(ServiceId.ACI.parseOrThrow(senderId))
+      if (record.optBoolean("typing")) {
+        AppDependencies.typingStatusRepository.onTypingStarted(context, threadId, sender, 1)
+      } else {
+        AppDependencies.typingStatusRepository.onTypingStopped(threadId, sender, 1, false)
+      }
+    }
+  }
+
+  // ---- Delete for everyone ----
+
+  @JvmStatic
+  fun sendRemoteDeleteBlocking(context: Context, messageId: Long): Boolean = runBlocking {
+    if (client(context).session == null) return@runBlocking false
+    val record = withContext(Dispatchers.IO) {
+      SignalDatabase.messages.getMessageRecordOrNull(messageId)
+    } ?: return@runBlocking false
+    // Story delete: remove the server story row (author-only RLS).
+    val storyServerId = storyMap(context).getString("l_$messageId", null)
+    val isStory = (record as? org.thoughtcrime.securesms.database.model.MmsMessageRecord)
+      ?.storyType?.isStory == true
+    if (isStory && storyServerId != null) {
+      rest(context, "DELETE", "/rest/v1/cipher_stories?id=eq.$storyServerId", null)
+      storyMap(context).edit().remove("l_$messageId").remove("s_$storyServerId").apply()
+      return@runBlocking true
+    }
+    val recipient = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getRecipientForThreadId(record.threadId)
+    } ?: return@runBlocking false
+    if (recipient.isSelf) return@runBlocking true
+    val conv = resolveConversationStrict(
+      context, record.threadId, recipient, listConversations(context)
+    ) ?: return@runBlocking false
+    val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val targetServerId = seenPrefs.getString("l_$messageId", null)
+      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+    val targetConv = seenPrefs.getString("c_$targetServerId", null)
+    if (targetConv != null && targetConv != conv.id) {
+      throw IllegalStateException("الرسالة دي من محادثة تانية")
+    }
+    val payload = JSONObject()
+      .put("cipher_delete", true).put("target", targetServerId)
+    val serverId = sendMessage(context, conv, payload.toString(), kind = "delete")
+    seenPrefs.edit().putLong("s_$serverId", messageId)
+      .putString("c_$serverId", conv.id)
+      .putLong("t_$serverId", System.currentTimeMillis()).apply()
+    true
+  }
+
 
   /** Original member-label editor save, wired to the Cipher server.
    *  Returns false when the group is not a Cipher group. */

@@ -89,6 +89,15 @@ public final class GroupManager {
   public static void terminateGroup(@NonNull Context context, @NonNull GroupId.V2 groupId)
       throws GroupChangeBusyException, GroupChangeFailedException, IOException
   {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.terminateGroupBlocking(context, groupId.requireV2())) {
+        SignalDatabase.groups().setTerminatedBy(groupId, Recipient.self().getId());
+        ConversationShortcutUpdateJob.enqueue();
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.terminateGroup();
       SignalDatabase.groups().setTerminatedBy(groupId, Recipient.self().getId());
@@ -112,6 +121,15 @@ public final class GroupManager {
       return;
     }
 
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.leaveGroupBlocking(context, groupId.requireV2())) {
+        SignalDatabase.recipients().getByGroupId(groupId).ifPresent(id -> SignalDatabase.messages().deleteScheduledMessages(id));
+        SignalDatabase.groups().clearGroupIfLeftAndDeleted(groupId);
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.leaveGroup(sendToMembers);
       Log.i(TAG, "Left group " + groupId);
@@ -144,6 +162,14 @@ public final class GroupManager {
   public static void addMemberAdminsAndLeaveGroup(@NonNull Context context, @NonNull GroupId.V2 groupId, @NonNull Collection<RecipientId> newAdmins)
       throws GroupChangeBusyException, GroupChangeFailedException, IOException, GroupInsufficientRightsException, GroupNotAMemberException
   {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.addAdminsAndLeaveGroupBlocking(context, groupId.requireV2(), newAdmins)) {
+        SignalDatabase.groups().clearGroupIfLeftAndDeleted(groupId);
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.addMemberAdminsAndLeaveGroup(newAdmins);
       Log.i(TAG, "Left group " + groupId);
@@ -155,6 +181,13 @@ public final class GroupManager {
   public static void ejectAndBanFromGroup(@NonNull Context context, @NonNull GroupId.V2 groupId, @NonNull Recipient recipient)
       throws GroupChangeBusyException, GroupChangeFailedException, GroupInsufficientRightsException, GroupNotAMemberException, IOException
   {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.removeGroupMemberBlocking(context, groupId.requireV2(), recipient.getId(), true)) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.ejectMember(recipient.requireAci(), false, true, true);
       Log.i(TAG, "Member removed from group " + groupId);
@@ -223,6 +256,13 @@ public final class GroupManager {
                                     boolean admin)
       throws GroupChangeBusyException, GroupChangeFailedException, GroupInsufficientRightsException, GroupNotAMemberException, IOException
   {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.setMemberAdminBlocking(context, groupId.requireV2(), recipientId, admin)) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.setMemberAdmin(recipientId, admin);
     }
@@ -237,6 +277,10 @@ public final class GroupManager {
       return;
     }
 
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.isCipherGroupBlocking(context, groupId.requireV2())) {
+      return;
+    }
+
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateSelfProfileKeyInGroup();
     }
@@ -246,6 +290,10 @@ public final class GroupManager {
   public static void acceptInvite(@NonNull Context context, @NonNull GroupId.V2 groupId)
       throws GroupChangeBusyException, GroupChangeFailedException, GroupNotAMemberException, GroupInsufficientRightsException, IOException
   {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.isCipherGroupBlocking(context, groupId.requireV2())) {
+      SignalDatabase.groups().setMember(groupId, true);
+      return;
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.acceptInvite();
       SignalDatabase.groups().setMember(groupId, true);
@@ -260,6 +308,13 @@ public final class GroupManager {
       throw new GroupChangeFailedException("Not gv2");
     }
 
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.setGroupTimerBlocking(context, groupId.requireV2(), expirationTime)) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateGroupTimer(expirationTime);
     }
@@ -289,6 +344,9 @@ public final class GroupManager {
                                    @NonNull Collection<UuidCiphertext> uuidCipherTexts)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.isCipherGroupBlocking(context, groupId.requireV2())) {
+      return;
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.revokeInvites(authServiceId, uuidCipherTexts, true);
     }
@@ -302,6 +360,13 @@ public final class GroupManager {
   {
     Recipient recipient = Recipient.resolved(recipientId);
 
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.banGroupMemberBlocking(context, groupId.requireV2(), recipientId, true)) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.ban(recipient.requireServiceId());
     }
@@ -372,6 +437,14 @@ public final class GroupManager {
                                             @NonNull GroupId.V2 groupId)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    try {
+      byte[] password = org.thoughtcrime.securesms.supabase.CipherBackend.cycleGroupInvitePasswordBlocking(context, groupId.requireV2());
+      if (password != null) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.cycleGroupLinkPassword();
     }
@@ -383,6 +456,19 @@ public final class GroupManager {
                                                             @NonNull GroupLinkState state)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    try {
+      boolean enabled = state != GroupLinkState.DISABLED;
+      boolean approval = state == GroupLinkState.ENABLED_WITH_APPROVAL;
+      byte[] password = org.thoughtcrime.securesms.supabase.CipherBackend.setGroupInviteBlocking(context, groupId.requireV2(), enabled, approval, false);
+      if (password != null) {
+        GroupRecord record = SignalDatabase.groups().requireGroup(groupId);
+        GroupMasterKey masterKey = record.requireV2GroupProperties().getGroupMasterKey();
+        return GroupInviteLinkUrl.forGroup(masterKey,
+          record.requireV2GroupProperties().getDecryptedGroup());
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       return editor.setJoinByGroupLinkState(state);
     }
@@ -394,6 +480,13 @@ public final class GroupManager {
                                      @NonNull Collection<RecipientId> recipientIds)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.approveJoinRequestsBlocking(context, groupId.requireV2(), recipientIds, true)) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.approveRequests(recipientIds);
     }
@@ -405,6 +498,13 @@ public final class GroupManager {
                                   @NonNull Collection<RecipientId> recipientIds)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.approveJoinRequestsBlocking(context, groupId.requireV2(), recipientIds, false)) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.denyRequests(recipientIds);
     }
@@ -420,6 +520,16 @@ public final class GroupManager {
       throw new GroupChangeFailedException("Not gv2");
     }
 
+    try {
+      int added = org.thoughtcrime.securesms.supabase.CipherBackend.addGroupMembersBlocking(context, groupId.requireV2(), newMembers);
+      if (added >= 0) {
+        Recipient groupRecipient = Recipient.externalGroupExact(groupId).resolve();
+        long threadId = SignalDatabase.threads().getOrCreateThreadIdFor(groupRecipient);
+        return new GroupActionResult(groupRecipient, threadId, added, java.util.Collections.emptyList());
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       return editor.addMembers(newMembers);
     }
@@ -436,6 +546,22 @@ public final class GroupManager {
                                                                            @Nullable GroupLinkPassword groupLinkPassword)
       throws IOException, VerificationFailedException, GroupLinkNotActiveException
   {
+    if (groupLinkPassword != null) {
+      org.thoughtcrime.securesms.supabase.CipherBackend.GroupJoinInfo info = org.thoughtcrime.securesms.supabase.CipherBackend.groupJoinInfoBlocking(
+        context, groupMasterKey.serialize(), groupLinkPassword.serialize());
+      if (info != null) {
+        return new DecryptedGroupJoinInfo.Builder()
+          .title(info.getTitle())
+          .description(info.getDescription())
+          .memberCount(info.getMemberCount())
+          .addFromInviteLink(info.getApproval()
+            ? org.signal.storageservice.storage.protos.groups.AccessControl.AccessRequired.ADMINISTRATOR
+            : org.signal.storageservice.storage.protos.groups.AccessControl.AccessRequired.ANY)
+          .pendingAdminApproval(info.getApproval())
+          .isAnnouncementGroup(info.getAnnouncementOnly())
+          .build();
+      }
+    }
     return new GroupManagerV2(context).getGroupJoinInfoFromServer(groupMasterKey, groupLinkPassword);
   }
 
@@ -447,6 +573,18 @@ public final class GroupManager {
                                             @Nullable byte[] avatar)
       throws IOException, GroupChangeBusyException, GroupChangeFailedException, MembershipNotSuitableForV2Exception, GroupLinkNotActiveException
   {
+    try {
+      String convId = org.thoughtcrime.securesms.supabase.CipherBackend.joinGroupByLinkBlocking(
+        context, groupMasterKey.serialize(), groupLinkPassword.serialize());
+      if (convId != null) {
+        GroupId.V2 groupId = GroupId.v2(groupMasterKey);
+        Recipient groupRecipient = Recipient.externalGroupExact(groupId).resolve();
+        long threadId = SignalDatabase.threads().getOrCreateThreadIdFor(groupRecipient);
+        return new GroupActionResult(groupRecipient, threadId, 0, java.util.Collections.emptyList());
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupJoiner join = new GroupManagerV2(context).join(groupMasterKey, groupLinkPassword)) {
       return join.joinGroup(decryptedGroupJoinInfo, avatar);
     }
@@ -457,6 +595,13 @@ public final class GroupManager {
                                        @NonNull GroupId.V2 groupId)
       throws GroupChangeFailedException, IOException, GroupChangeBusyException
   {
+    try {
+      if (org.thoughtcrime.securesms.supabase.CipherBackend.cancelJoinRequestBlocking(context, groupId.requireV2())) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      throw new GroupChangeFailedException(e);
+    }
     try (GroupManagerV2.GroupJoiner editor = new GroupManagerV2(context).cancelRequest(groupId.requireV2())) {
       editor.cancelJoinRequest();
     }
