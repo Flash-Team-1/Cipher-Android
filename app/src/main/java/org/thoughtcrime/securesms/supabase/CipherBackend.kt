@@ -1015,6 +1015,7 @@ object CipherBackend {
     runCatching { cleanupDecryptPlaceholders(context) }
     if (conversations.isEmpty()) return
     val syncPairs = mutableListOf<Pair<Conversation, Long>>()
+    val claimedThreadIds = mutableSetOf<Long>()
     withContext(Dispatchers.IO) {
       val map = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit()
       for (conv in conversations) {
@@ -1044,7 +1045,17 @@ object CipherBackend {
                   ?: JSONObject.NULL)
               .put("is_official", conv.isOfficial)
           )
+          // Strict binding: never mirror/sync a conversation into a thread
+          // whose recipient identity does not provably match it, and never
+          // let two server conversations claim the same local thread in one
+          // pass (that overwrite is how groups cross-contaminate).
+          if (!recipientMatchesConversation(recipient, conv)) return@runCatching
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
+          val threadRecipient = SignalDatabase.threads.getRecipientForThreadId(threadId)
+          if (threadRecipient == null || !recipientMatchesConversation(threadRecipient, conv)) {
+            return@runCatching
+          }
+          if (!claimedThreadIds.add(threadId)) return@runCatching
           if (conv.kind == "group") {
             // Archive old pseudo-recipient and legacy V1 group threads;
             // history re-syncs into the V2 thread (thread-mismatch check).
@@ -1182,6 +1193,54 @@ object CipherBackend {
   }
 
   fun cipherGroupId(convId: String): GroupId.V2 = GroupId.v2(cipherGroupMasterKey(convId))
+
+  private fun legacyCipherGroupId(convId: String): GroupId.V1 {
+    val uuid = UUID.fromString(convId)
+    val bytes = ByteBuffer.allocate(16)
+      .putLong(uuid.mostSignificantBits).putLong(uuid.leastSignificantBits).array()
+    return GroupId.v1(bytes)
+  }
+
+  /**
+   * Strict conversation identity: a local recipient belongs to a server
+   * conversation only when its deterministic identity matches exactly
+   * (group: V2 group id derived from the server conversation UUID, or the
+   * legacy V1 id derived from the same UUID; direct: peer ACI). Titles,
+   * member sets and the thread-map cache are never identity evidence:
+   * several groups can share the title "Cipher" and the same members,
+   * and trusting a stale cache sent messages to the wrong group.
+   */
+  private fun recipientMatchesConversation(recipient: Recipient, conv: Conversation): Boolean =
+    if (conv.kind == "group") {
+      recipient.groupId.orElse(null)?.let {
+        it == cipherGroupId(conv.id) || it == legacyCipherGroupId(conv.id)
+      } == true
+    } else {
+      conv.peerId != null && recipient.aci.orElse(null)?.toString() == conv.peerId
+    }
+
+  /**
+   * Resolve the server conversation for a local thread by deterministic
+   * recipient identity only. A conflicting thread-map cache entry is
+   * repaired to the deterministic conversation; when no conversation
+   * matches deterministically this returns null (fail closed) instead of
+   * trusting the cache, so a message can never be routed to a group the
+   * opened thread does not provably belong to.
+   */
+  private fun resolveConversationStrict(
+    context: Context, threadId: Long, recipient: Recipient,
+    conversations: List<Conversation>
+  ): Conversation? {
+    val deterministic = conversations.filter { recipientMatchesConversation(recipient, it) }
+    if (deterministic.size != 1) return null
+    val conv = deterministic.single()
+    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+    if (prefs.getString("thread_$threadId", null) != conv.id) {
+      prefs.edit().putString("thread_$threadId", conv.id)
+        .putString("kind_${conv.id}", conv.kind).apply()
+    }
+    return conv
+  }
 
   /**
    * Original Groups V2 recipient for a Cipher server group: real V2 type
@@ -1334,9 +1393,21 @@ object CipherBackend {
     val recipient = withContext(Dispatchers.IO) {
       SignalDatabase.threads.getRecipientForThreadId(threadId)
     } ?: return
+    // Quarantine a mismapped thread instead of inserting this
+    // conversation's messages into another group's thread.
+    if (!recipientMatchesConversation(recipient, conv)) {
+      val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      if (prefs.getString("thread_$threadId", null) == conv.id) {
+        prefs.edit().remove("thread_$threadId").apply()
+      }
+      return
+    }
     for (msg in fetchMessages(context, conv)) {
+      if (msg.conversationId != conv.id) continue
       val parsed = runCatching { JSONObject(msg.text) }.getOrNull()
       if (parsed?.optBoolean("cipher_poll_vote") == true) {
+        val targetConv = seen.getString("c_${parsed.optString("target")}", null)
+        if (targetConv != null && targetConv != conv.id) continue
         if (!seen.contains("s_${msg.id}")) {
           val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
           if (targetLocalId > 0) {
@@ -1360,7 +1431,8 @@ object CipherBackend {
                 }
               }
             }
-            seen.edit().putLong("s_${msg.id}", targetLocalId).apply()
+            seen.edit().putLong("s_${msg.id}", targetLocalId)
+              .putString("c_${msg.id}", conv.id).apply()
           }
         }
         continue
@@ -1369,6 +1441,8 @@ object CipherBackend {
       // edit-revision path, never as a new bubble. If the target has not
       // synced yet, leave this row unseen so a later sync retries it.
       if (parsed?.optBoolean("cipher_edit") == true) {
+        val targetConv = seen.getString("c_${parsed.optString("target")}", null)
+        if (targetConv != null && targetConv != conv.id) continue
         if (!seen.contains("s_${msg.id}")) {
           val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
           if (targetLocalId <= 0) continue
@@ -1398,6 +1472,7 @@ object CipherBackend {
           }
           if (appliedId <= 0) continue
           seen.edit().putLong("s_${msg.id}", appliedId)
+            .putString("c_${msg.id}", conv.id)
             .putString("l_$appliedId", msg.id).putLong("t_${msg.id}", editSentAt).commit()
           withContext(Dispatchers.IO) { SignalDatabase.threads.update(threadId, true) }
         }
@@ -1407,6 +1482,8 @@ object CipherBackend {
       // original banner/sheet render it. Target must already be synced;
       // otherwise leave unseen and retry on a later sync.
       if (parsed?.optBoolean("cipher_pin") == true || parsed?.optBoolean("cipher_unpin") == true) {
+        val targetConv = seen.getString("c_${parsed.optString("target")}", null)
+        if (targetConv != null && targetConv != conv.id) continue
         if (!seen.contains("s_${msg.id}")) {
           val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
           if (targetLocalId <= 0) continue
@@ -1445,6 +1522,7 @@ object CipherBackend {
           }
           if (!applied) continue
           seen.edit().putLong("s_${msg.id}", targetLocalId)
+            .putString("c_${msg.id}", conv.id)
             .putLong("t_${msg.id}", pinSentAt).commit()
           withContext(Dispatchers.IO) { SignalDatabase.threads.update(threadId, true) }
         }
@@ -1456,19 +1534,19 @@ object CipherBackend {
         SignalDatabase.messages.getMessageRecordOrNull(seenLocalId)
       } else null
       val seenInThisThread = seenRecord?.threadId == threadId
-      // Dedupe: already synced into another live thread -> never insert a
-      // second copy. Re-sync only when that thread was archived (legacy
-      // V1/pseudo migration into the V2 thread).
+      // Dedupe/repair: a server message already synced into another live
+      // thread is cross-group contamination (or a legacy archived thread).
+      // Quarantine the mismapped local row only (server data untouched),
+      // clear its seen mapping, and re-insert into this correct thread.
       if (seenRecord != null && !seenInThisThread) {
-        val oldThreadArchived = withContext(Dispatchers.IO) {
-          runCatching {
-            SignalDatabase.rawDatabase.rawQuery(
-              "SELECT archived FROM thread WHERE _id = ?",
-              arrayOf(seenRecord.threadId.toString())
-            ).use { it.moveToFirst() && it.getInt(0) == 1 }
-          }.getOrDefault(false)
+        val mappedConv = seen.getString("c_${msg.id}", null)
+        if (mappedConv != null && mappedConv != conv.id) continue
+        withContext(Dispatchers.IO) {
+          runCatching { SignalDatabase.messages.deleteMessage(seenRecord.id) }
+          runCatching { SignalDatabase.threads.update(seenRecord.threadId, true) }
         }
-        if (!oldThreadArchived) continue
+        seen.edit().remove("s_${msg.id}").remove("l_${seenRecord.id}")
+          .remove("a_${msg.id}").commit()
       }
       if (seen.contains("s_${msg.id}") && seenInThisThread) {
         // Upgrade legacy filename-text bubbles to real original attachments.
@@ -1566,6 +1644,7 @@ object CipherBackend {
       }
       if (localId <= 0) continue
       seen.edit().putLong("s_${msg.id}", localId)
+        .putString("c_${msg.id}", conv.id)
         .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt)
         .putBoolean("a_${msg.id}", payloads.isNotEmpty()).commit()
       if (!msg.mine && System.currentTimeMillis() - sentAt < 10 * 60_000 &&
@@ -1594,7 +1673,9 @@ object CipherBackend {
   /** Apply server delivery/read receipts to original outgoing messages. */
   private suspend fun syncReceipts(context: Context, conv: Conversation) {
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
-    val myServerIds = seen.all.keys.filter { it.startsWith("s_") }.map { it.removePrefix("s_") }
+    val myServerIds = seen.all.keys.filter { it.startsWith("s_") }
+      .map { it.removePrefix("s_") }
+      .filter { seen.getString("c_$it", null).let { c -> c == null || c == conv.id } }
     if (myServerIds.isEmpty()) return
     val rows = runCatching {
       JSONArray(rest(context, "GET",
@@ -1653,26 +1734,25 @@ object CipherBackend {
       return true
     }
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-    val convId = prefs.getString("thread_${record.threadId}", null)
     val conversations = listConversations(context)
-    val conv = conversations.firstOrNull { it.id == convId }
-      ?: conversations.firstOrNull { candidate ->
-        // Fallback when the thread map is missing (e.g. group created locally
-        // before first mirror): match deterministic group id or direct peer.
-        val recipient = outgoing.threadRecipient
-        if (candidate.kind == "group") {
-          val uuid = UUID.fromString(candidate.id)
-          val bytes = ByteBuffer.allocate(16)
-            .putLong(uuid.mostSignificantBits).putLong(uuid.leastSignificantBits).array()
-recipient.groupId.orElse(null)?.let {
-            it == GroupId.v1(bytes) || it == cipherGroupId(candidate.id)
-          } == true
-        } else {
-          candidate.peerId != null &&
-            recipient.serviceId.orElse(null)?.toString() == candidate.peerId
-        }
-      }
-      ?: return false
+    // Strict binding: the opened thread's recipient identity decides the
+    // server conversation. A stale thread-map cache pointing at another
+    // group (e.g. Official) is repaired, never obeyed; with no exact
+    // deterministic match the send fails closed instead of landing in
+    // the wrong group or falling through to Signal transport.
+    val threadRecipient = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getRecipientForThreadId(record.threadId)
+    }
+    val conv = threadRecipient?.let {
+      resolveConversationStrict(context, record.threadId, it, conversations)
+    } ?: resolveConversationStrict(
+      context, record.threadId, outgoing.threadRecipient, conversations
+    ) ?: throw IllegalStateException(
+      "مش قادر أحدد المحادثة الصح للإرسال، اقفل الشات وافتحه تاني"
+    )
+    if (threadRecipient != null && !recipientMatchesConversation(threadRecipient, conv)) {
+      throw IllegalStateException("مش قادر أحدد المحادثة الصح للإرسال، اقفل الشات وافتحه تاني")
+    }
     if (conv.kind == "group" && conv.announcementOnly) {
       val uid = client(context).session?.userId
       if (uid == null || (uid !in conv.adminIds && uid != conv.createdBy)) {
@@ -1708,6 +1788,10 @@ recipient.groupId.orElse(null)?.let {
       val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
       val targetServerId = seenPrefs.getString("l_${outgoing.messageToEdit}", null)
         ?: throw IllegalStateException("الرسالة الأصلية مش متزامنة مع السيرفر لسه")
+      val targetConv = seenPrefs.getString("c_$targetServerId", null)
+      if (targetConv != null && targetConv != conv.id) {
+        throw IllegalStateException("الرسالة دي من محادثة تانية")
+      }
       val payload = JSONObject()
         .put("cipher_edit", true)
         .put("target", targetServerId)
@@ -1725,6 +1809,10 @@ recipient.groupId.orElse(null)?.let {
       val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
       val targetServerId = seenPrefs.getString("l_${terminate.messageId}", null)
         ?: throw IllegalStateException("الاستطلاع مش متزامن مع السيرفر لسه")
+      val targetConv = seenPrefs.getString("c_$targetServerId", null)
+      if (targetConv != null && targetConv != conv.id) {
+        throw IllegalStateException("الاستطلاع ده من محادثة تانية")
+      }
       val payload = JSONObject()
         .put("cipher_poll_terminate", true)
         .put("target", targetServerId)
@@ -1767,6 +1855,7 @@ recipient.groupId.orElse(null)?.let {
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
     for (serverId in serverIds) {
       seen.putLong("s_$serverId", messageId)
+        .putString("c_$serverId", conv.id)
         .putString("l_$messageId", serverId)
         .putLong("t_$serverId", outgoing.sentTimeMillis)
     }
@@ -1905,13 +1994,16 @@ recipient.groupId.orElse(null)?.let {
       }
       return true
     }
-    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-    val convId = prefs.getString("thread_${record.threadId}", null) ?: return false
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val targetServerId = seenPrefs.getString("l_$messageId", null)
       ?: throw IllegalStateException("الاستطلاع مش متزامن مع السيرفر لسه")
-    val conv = listConversations(context).firstOrNull { it.id == convId }
-      ?: throw IllegalStateException("Cipher conversation not found")
+    val conv = recipient?.let {
+      resolveConversationStrict(context, record.threadId, it, listConversations(context))
+    } ?: throw IllegalStateException("مش قادر أحدد المحادثة الصح للتصويت")
+    val targetConv = seenPrefs.getString("c_$targetServerId", null)
+    if (targetConv != null && targetConv != conv.id) {
+      throw IllegalStateException("الاستطلاع ده من محادثة تانية")
+    }
     val indexes = withContext(Dispatchers.IO) {
       SignalDatabase.polls.getVotes(poll.id, poll.allowMultipleVotes, voteCount)
     }
@@ -1921,7 +2013,8 @@ recipient.groupId.orElse(null)?.let {
       .put("options", JSONArray(indexes))
       .put("vote_count", voteCount)
     val serverId = sendMessage(context, conv, payload.toString(), kind = "poll_vote")
-    seenPrefs.edit().putLong("s_$serverId", messageId).apply()
+    seenPrefs.edit().putLong("s_$serverId", messageId)
+      .putString("c_$serverId", conv.id).apply()
     withContext(Dispatchers.IO) {
       if (isRemoval) {
         SignalDatabase.polls.markPendingAsRemoved(poll.id, Recipient.self().id.toLong(), voteCount, poll.messageId, optionId)
@@ -1953,18 +2046,23 @@ recipient.groupId.orElse(null)?.let {
       SignalDatabase.threads.getRecipientForThreadId(threadId)
     }
     if (recipient?.isSelf == true) return true
-    val convId = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-      .getString("thread_$threadId", null) ?: return false
-    val conv = listConversations(context).firstOrNull { it.id == convId } ?: return false
+    val conv = recipient?.let {
+      resolveConversationStrict(context, threadId, it, listConversations(context))
+    } ?: return false
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val targetServerId = seenPrefs.getString("l_$targetLocalId", null)
       ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+    val targetConv = seenPrefs.getString("c_$targetServerId", null)
+    if (targetConv != null && targetConv != conv.id) {
+      throw IllegalStateException("الرسالة دي من محادثة تانية")
+    }
     val payload = JSONObject()
       .put(if (pin) "cipher_pin" else "cipher_unpin", true)
       .put("target", targetServerId)
     if (pin) payload.put("duration", durationSeconds)
     val serverId = sendMessage(context, conv, payload.toString(), kind = if (pin) "pin" else "unpin")
     seenPrefs.edit().putLong("s_$serverId", targetLocalId)
+      .putString("c_$serverId", conv.id)
       .putLong("t_$serverId", System.currentTimeMillis()).apply()
     return true
   }
@@ -2001,13 +2099,20 @@ recipient.groupId.orElse(null)?.let {
    */
   /** Server conversation id for a local Cipher group, or null. */
   private fun cipherConversationIdForGroup(context: Context, groupId: GroupId.V2): String? {
+    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+    // Cache is only a hint: accept it solely when its conversation UUID
+    // deterministically derives this exact group id.
     val recipientId = runCatching {
       Recipient.externalGroupExact(groupId).id.serialize()
-    }.getOrNull() ?: return null
-    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-    for ((key, value) in prefs.all) {
-      if (key.startsWith("recipient_") && value == recipientId) {
-        return key.removePrefix("recipient_")
+    }.getOrNull()
+    if (recipientId != null) {
+      for ((key, value) in prefs.all) {
+        if (key.startsWith("recipient_") && value == recipientId) {
+          val cachedConvId = key.removePrefix("recipient_")
+          if (runCatching { cipherGroupId(cachedConvId) == groupId }.getOrDefault(false)) {
+            return cachedConvId
+          }
+        }
       }
     }
     // Fallback: deterministic master key per server conversation id.
@@ -2132,17 +2237,34 @@ recipient.groupId.orElse(null)?.let {
     // block the tap on network mirror/sync (a slow or failed fetch used to
     // swallow the click and the group chat simply would not enter).
     val opened = runCatching {
-      val storedRecipientId = prefs.getString("recipient_$convId", null)
-        ?.let { runCatching { RecipientId.from(it) }.getOrNull() }
       val threadRecipient = SignalDatabase.threads.getRecipientForThreadId(threadId)
+      // Deterministic identity is authoritative, never the recipient cache:
+      // group -> V2 group id derived from the server conversation UUID;
+      // direct -> peer ACI. A cache pointing at another group (Official)
+      // must not open/send into that group from this chat row.
+      val kind = prefs.getString("kind_$convId", null)
+      val peerId = prefs.getString("peer_$convId", null)
+      val expectedRecipient = when {
+        kind == "group" -> Recipient.externalGroupExact(cipherGroupId(convId))
+        kind == "direct" && !peerId.isNullOrBlank() ->
+          Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
+        else -> null
+      }
       val (recipientId, correctThreadId) = when {
-        // Stored recipient is authoritative; resolve its real thread so the
-        // recipient/thread pair always matches (no mismatch crash).
-        storedRecipientId != null -> storedRecipientId to
-          SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.resolved(storedRecipientId))
+        expectedRecipient != null -> expectedRecipient.id to
+          SignalDatabase.threads.getOrCreateThreadIdFor(expectedRecipient)
         threadRecipient != null -> threadRecipient.id to threadId
         else -> return@runCatching false
       }
+      // Repair/quarantine the binding: correct thread maps to this
+      // conversation; a mismatched original thread loses this mapping so
+      // its true conversation can re-claim it on the next mirror.
+      val editor = prefs.edit().putString("thread_$correctThreadId", convId)
+      if (expectedRecipient != null) {
+        editor.putString("recipient_$convId", expectedRecipient.id.serialize())
+      }
+      if (correctThreadId != threadId) editor.remove("thread_$threadId")
+      editor.apply()
       val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
         .createBuilderSync(context, recipientId, correctThreadId).build()
       context.startActivity(intent)
@@ -2156,12 +2278,13 @@ recipient.groupId.orElse(null)?.let {
           val conv = listConversations(appContext)
             .firstOrNull { it.id == convId } ?: return@runBlocking
           mirrorConversations(appContext, listOf(conv))
-          val rid = appContext.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-            .getString("recipient_$convId", null)
-            ?.let { runCatching { RecipientId.from(it) }.getOrNull() }
-            ?: return@runBlocking
+          val expectedRecipient = if (conv.kind == "group") {
+            Recipient.externalGroupExact(cipherGroupId(conv.id))
+          } else {
+            conv.peerId?.let { Recipient.externalPush(ServiceId.ACI.parseOrThrow(it)) }
+          } ?: return@runBlocking
           val correctThreadId = withContext(Dispatchers.IO) {
-            SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.resolved(rid))
+            SignalDatabase.threads.getOrCreateThreadIdFor(expectedRecipient)
           }
           syncConversationMessages(appContext, conv, correctThreadId)
         }
@@ -2894,6 +3017,11 @@ recipient.groupId.orElse(null)?.let {
   /** Encrypts per-recipient (pairwise Signal sessions) and stores ciphertext only. */
   suspend fun sendMessage(context: Context, conversation: Conversation, plaintext: String, kind: String = "text"): String {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    runCatching { UUID.fromString(conversation.id) }
+      .getOrElse { throw IllegalStateException("محادثة غير صالحة") }
+    if (uid !in conversation.memberIds) {
+      throw IllegalStateException("انت مش عضو في المحادثة دي")
+    }
     val envelopes = JSONObject()
     for (member in conversation.memberIds.filter { it != uid }) {
       envelopes.put(member, encryptFor(context, member, plaintext))
@@ -2906,22 +3034,27 @@ recipient.groupId.orElse(null)?.let {
       .put("protocol_version", 2).put("kind", kind)
     val inserted = JSONArray(rest(context, "POST", "/rest/v1/cipher_messages",
       JSONArray().put(row).toString(), "return=representation"))
-    val messageId = inserted.getJSONObject(0).getString("id")
+    val insertedRow = inserted.getJSONObject(0)
+    if (insertedRow.optString("conversation_id") != conversation.id) {
+      throw IllegalStateException("الرسالة اتسجلت في محادثة غلط على السيرفر")
+    }
+    val messageId = insertedRow.getString("id")
     cachePlaintext(context, messageId, plaintext)
     return messageId
   }
 
-  data class ChatMessage(val id: String, val senderId: String, val text: String, val mine: Boolean, val sentAt: String, val senderName: String = "")
+  data class ChatMessage(val id: String, val senderId: String, val text: String, val mine: Boolean, val sentAt: String, val senderName: String = "", val conversationId: String = "")
 
   suspend fun fetchMessages(context: Context, conversation: Conversation): List<ChatMessage> {
     val uid = client(context).session?.userId ?: return emptyList()
     // Latest 200 (desc + reverse), not the oldest 200.
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,sender_id,ciphertext,sent_at,kind&order=sent_at.desc&limit=200", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind&order=sent_at.desc&limit=200", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
     val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
     val out = mutableListOf<ChatMessage>()
     for (row in rows) {
+      if (row.optString("conversation_id") != conversation.id) continue
       val id = row.getString("id")
       val sender = row.getString("sender_id")
       val cached = if (row.optString("kind") == "welcome") {
@@ -2945,7 +3078,7 @@ recipient.groupId.orElse(null)?.let {
         continue
       }
       val senderName = if (sender == uid) "" else runCatching { profileName(context, sender) }.getOrDefault("")
-      out.add(ChatMessage(id, sender, text, sender == uid, row.optString("sent_at"), senderName))
+      out.add(ChatMessage(id, sender, text, sender == uid, row.optString("sent_at"), senderName, conversation.id))
       if (sender != uid && !receipted.getBoolean(id, false)) {
         runCatching { client(context).markReceipt(id, delivered = true, read = true) }
           .onSuccess { receipted.edit().putBoolean(id, true).apply() }
@@ -3111,7 +3244,8 @@ recipient.groupId.orElse(null)?.let {
     val objectName = UUID.randomUUID().toString()
     client(context).uploadEncryptedAttachment(conversationId, objectName, encrypted)
     return JSONObject()
-      .put("cipher_attachment", true).put("name", sanitizeFileName(name)).put("mime", mime)
+      .put("cipher_attachment", true).put("conversation_id", conversationId)
+      .put("name", sanitizeFileName(name)).put("mime", mime)
       .put("object", objectName).put("key", b64(key)).put("iv", b64(iv))
       .put("size", bytes.size)
       .put("voice_note", voiceNote).put("borderless", borderless)
@@ -3190,7 +3324,15 @@ recipient.groupId.orElse(null)?.let {
   }
 
   suspend fun downloadAttachment(context: Context, conversationId: String, payload: JSONObject): ByteArray {
-    val encrypted = client(context).downloadEncryptedAttachment(conversationId, payload.getString("object"))
+    val payloadConv = payload.optString("conversation_id")
+    if (payloadConv.isNotBlank() && payloadConv != conversationId) {
+      throw IllegalStateException("المرفق ده من محادثة تانية")
+    }
+    val objectName = payload.getString("object")
+    if (objectName.contains('/') || objectName.contains("..")) {
+      throw IllegalStateException("مرفق غير صالح")
+    }
+    val encrypted = client(context).downloadEncryptedAttachment(conversationId, objectName)
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(unb64(payload.getString("key")), "AES"),
       GCMParameterSpec(128, unb64(payload.getString("iv"))))
