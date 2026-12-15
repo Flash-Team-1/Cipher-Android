@@ -31,8 +31,8 @@ plugins {
 val staticIps = Properties().apply { file("static-ips.properties").reader().use { load(it) } }
 staticIps.stringPropertyNames().forEach { rootProject.extra[it] = staticIps.getProperty(it) }
 
-val canonicalVersionCode = 1807
-val canonicalVersionName = "8.37.24"
+val canonicalVersionCode = 1808
+val canonicalVersionName = "8.37.25"
 val currentHotfixVersion = 0
 val maxHotfixVersions = 100
 
