@@ -124,7 +124,7 @@ object CipherBackend {
    * mark the app registered locally so the full Cipher/Signal UI opens, and
    * publish device + signed/kyber/one-time prekeys to Supabase.
    */
-  suspend fun provision(context: Context, username: String?, displayName: String?) {
+  suspend fun provision(context: Context, username: String?, displayName: String?, forceRepublish: Boolean = false) {
     val client = client(context)
     val session = client.session ?: throw IllegalStateException("Not signed in")
     val account = SignalStore.account
@@ -173,7 +173,15 @@ object CipherBackend {
     val signedId = prefs.getInt("signed_prekey_id", 0)
     val kyberId = prefs.getInt("kyber_prekey_id", 0)
     val alreadyPublishedFor = prefs.getString("published_for", null)
-    if (alreadyPublishedFor == session.userId && signedId != 0 && kyberId != 0) {
+    // The published device is only usable while the matching private keys
+    // still exist locally. Identity matching alone is not enough: after a
+    // reinstall/account repair the server row can point at signed/kyber
+    // prekeys whose private halves are gone, and every incoming prekey
+    // message then fails to decrypt forever while provision early-returns.
+    val localKeysPresent = signedId != 0 && kyberId != 0 &&
+      runCatching { store.containsSignedPreKey(signedId) }.getOrDefault(false) &&
+      runCatching { store.containsKyberPreKey(kyberId) }.getOrDefault(false)
+    if (!forceRepublish && alreadyPublishedFor == session.userId && localKeysPresent) {
       // Agree with the server: if the published device row is missing or
       // carries a different identity (reinstall/account repair), republish.
       val serverDevice = runCatching {
@@ -1139,30 +1147,23 @@ object CipherBackend {
     }.getOrNull()
   }
 
-  private fun snippetFor(context: Context, row: JSONObject, uid: String): String {
+  private fun snippetFor(context: Context, row: JSONObject, uid: String): String? {
     val kind = row.optString("kind")
+    // The chat-list snippet must come from the decrypted local bubble (or
+    // the plaintext cache written when that bubble was synced), never from
+    // decrypting here: decrypting in the list pass consumed the ratchet /
+    // one-time prekey before the message sync ran, and on failure this
+    // stamped a "رسالة مشفرة" snippet on the thread while no bubble was
+    // ever inserted inside the chat. Unknown yet -> null, so the mirror
+    // keeps the previous snippet and the post-sync thread update renders
+    // the real latest bubble.
     val text = when {
       kind == "welcome" -> runCatching {
         JSONObject(String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)).optString("text")
       }.getOrNull()
       else -> cachedPlaintext(context, row.optString("id"))
-        ?: decryptRow(context, row.optString("sender_id"), row.optString("ciphertext"), uid)
-          ?.also { cachePlaintext(context, row.optString("id"), it) }
         ?: localBodyForServerMessage(context, row.optString("id"))
-    }
-    if (text == null) {
-      // Never leave a decryptable/own message as an encrypted placeholder:
-      // ask the sender to re-encrypt for this device (also covers history
-      // sent before we were added, which has no envelope for us at all).
-      val senderId = row.optString("sender_id")
-      if (senderId.isNotBlank() && senderId != uid) {
-        Thread {
-          runCatching { runBlocking { requestResend(context, row.optString("id"), uid) } }
-          runCatching { runBlocking { repairSessionAfterDecryptFailure(context, senderId) } }
-        }.apply { isDaemon = true }.start()
-      }
-      return "🔒 رسالة مشفرة"
-    }
+    } ?: return null
     val parsed = runCatching { JSONObject(text) }.getOrNull()
     return when {
       parsed?.optBoolean("cipher_attachment") == true -> "📎 ${parsed.optString("name").ifBlank { "ملف" }}"
@@ -1324,6 +1325,14 @@ object CipherBackend {
     }
     for ((conv, threadId) in syncPairs) {
       runCatching { syncConversationMessages(context, conv, threadId) }
+      // Snippet/date/unread now derive from the actual local bubbles, so a
+      // recovered message replaces any stale placeholder preview and a
+      // still-undecryptable one never stamps "رسالة مشفرة" on the list.
+      runCatching {
+        withContext(Dispatchers.IO) {
+          SignalDatabase.threads.update(threadId, true, false)
+        }
+      }
     }
     // Notify once when a group first appears for this account (added by
     // someone else, invite approved, or link join on another device).
@@ -2002,11 +2011,55 @@ object CipherBackend {
           ).orElse(null)?.messageId ?: -1L
         }
       }
-      if (localId <= 0) continue
+      if (localId <= 0) {
+        // insertMessageInbox returns empty when a row with this server
+        // guid already exists (e.g. synced into a legacy thread). Adopt
+        // that row into this thread instead of retrying forever with a
+        // placeholder preview and no bubble in the opened chat.
+        val existingId = withContext(Dispatchers.IO) {
+          runCatching {
+            SignalDatabase.rawDatabase.rawQuery(
+              "SELECT _id, thread_id FROM message WHERE server_guid = ? LIMIT 1",
+              arrayOf(msg.id)
+            ).use { cursor ->
+              if (cursor.moveToFirst()) cursor.getLong(0) to cursor.getLong(1) else null
+            }
+          }.getOrNull()
+        }
+        if (existingId != null) {
+          withContext(Dispatchers.IO) {
+            if (existingId.second != threadId) {
+              runCatching {
+                SignalDatabase.rawDatabase.execSQL(
+                  "UPDATE message SET thread_id = ? WHERE _id = ?",
+                  arrayOf<Any>(threadId, existingId.first)
+                )
+              }
+              runCatching { SignalDatabase.threads.update(existingId.second, true, false) }
+            }
+            runCatching { SignalDatabase.threads.update(threadId, true, false) }
+          }
+          seen.edit().putLong("s_${msg.id}", existingId.first)
+            .putString("c_${msg.id}", conv.id)
+            .putString("l_${existingId.first}", msg.id)
+            .putLong("t_${msg.id}", sentAt).commit()
+        }
+        continue
+      }
       seen.edit().putLong("s_${msg.id}", localId)
         .putString("c_${msg.id}", conv.id)
         .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt)
         .putBoolean("a_${msg.id}", payloads.isNotEmpty()).commit()
+      // Receipt only after the bubble is materialized locally; receipting
+      // at fetch time told the sender "delivered" for messages that never
+      // appeared inside the chat.
+      if (!msg.mine) {
+        val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
+        if (!receipted.getBoolean(msg.id, false)) {
+          runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
+            .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+        }
+      }
       if (!msg.mine && System.currentTimeMillis() - sentAt < 10 * 60_000 &&
         (!recipient.isMuted || mentionsSelf)
       ) {
@@ -3434,6 +3487,12 @@ object CipherBackend {
   }
 
   @JvmStatic
+  fun postStoryBlocking(context: Context, localMessageId: Long): Boolean =
+    runCatching {
+      runBlocking { postStory(context.applicationContext, localMessageId) }
+    }.getOrDefault(false)
+
+  @JvmStatic
   fun postStoryAsync(context: Context, localMessageId: Long, onDone: (Boolean) -> Unit) {
     Thread {
       val ok = runCatching {
@@ -3526,6 +3585,37 @@ object CipherBackend {
 
   private suspend fun syncStoriesLocked(context: Context) {
     val uid = client(context).session?.userId ?: return
+    // Retry own stories stuck in Sending/Outbox with no server mapping
+    // (the old fire-and-forget thread died with the process and nothing
+    // ever retried, leaving "Sending" forever with nothing on the server).
+    runCatching {
+      val stuckIds = withContext(Dispatchers.IO) {
+        val ids = mutableListOf<Long>()
+        SignalDatabase.rawDatabase.rawQuery(
+          "SELECT _id FROM message WHERE story_type > 0 AND parent_story_id <= 0 " +
+            "AND from_recipient_id = ? AND (type & 31) IN (21, 22) " +
+            "AND date_sent > ? ORDER BY _id ASC LIMIT 20",
+          arrayOf(Recipient.self().id.toLong().toString(),
+            (System.currentTimeMillis() - 24 * 60 * 60_000L).toString())
+        ).use { cursor -> while (cursor.moveToNext()) ids.add(cursor.getLong(0)) }
+        ids
+      }
+      for (localId in stuckIds) {
+        if (!storyMap(context).getString("l_$localId", null).isNullOrBlank()) {
+          withContext(Dispatchers.IO) {
+            runCatching { SignalDatabase.messages.markAsSent(localId) }
+          }
+          continue
+        }
+        val ok = runCatching { postStory(context, localId) }.getOrDefault(false)
+        withContext(Dispatchers.IO) {
+          runCatching {
+            if (ok) SignalDatabase.messages.markAsSent(localId)
+            else SignalDatabase.messages.markAsSentFailed(localId)
+          }
+        }
+      }
+    }
     withContext(Dispatchers.IO) {
       cleanupDuplicateStories(context)
       // Already-synced official stories become no-reply in the original UI.
@@ -3822,12 +3912,13 @@ object CipherBackend {
         !knownIdentity.publicKey.serialize().contentEquals(unb64(serverIdentity))
       val deviceChanged = fingerprint != null && knownFingerprint != null &&
         fingerprint != knownFingerprint
-      if (!identityChanged && !deviceChanged) {
-        if (fingerprint != null && knownFingerprint == null) {
-          peerPrefs.edit().putString(peerId, fingerprint).apply()
-        }
+      if (!identityChanged && !deviceChanged && knownFingerprint != null) {
         return
       }
+      // A session with no recorded device fingerprint predates fingerprint
+      // tracking (or an account switch): it may encrypt to prekeys the
+      // peer no longer holds. Re-establish once from a fresh bundle
+      // instead of trusting it and stamping the current fingerprint on it.
       // Peer device changed (reinstall/republish): archive and re-establish.
       runCatching { store.archiveSession(remote) }
       if (serverIdentity != null) {
@@ -3922,7 +4013,6 @@ object CipherBackend {
     val arr = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at&order=sent_at.desc&limit=200", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
-    val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
     val out = mutableListOf<ChatMessage>()
     for (row in rows) {
       if (row.optString("conversation_id") != conversation.id) continue
@@ -3934,9 +4024,7 @@ object CipherBackend {
             .optString("text")
         }.getOrNull()
       } else cachedPlaintext(context, id)
-      val text = cached ?: decryptRow(context, sender, row.getString("ciphertext"), uid)
-        ?.also { cachePlaintext(context, id, it) }
-        ?: if (sender == uid) localBodyForServerMessage(context, id) else null
+      val text = cached ?: decryptRowCached(context, id, sender, row.getString("ciphertext"), uid)
       if (text == null) {
         // Undecryptable right now (stale session / orphaned one-time
         // prekey): do not insert a placeholder row and do not mark
@@ -3947,7 +4035,7 @@ object CipherBackend {
           // Also when there is no envelope for us at all (history from
           // before we were added to the group): the sender re-encrypts
           // and the RPC adds our envelope.
-          runCatching { requestResend(context, id, uid) }
+          runCatching { requestResend(context, id, uid, row.optString("ciphertext")) }
           if (hasEnvelopeFor(row.optString("ciphertext"), uid)) {
             runCatching { repairSessionAfterDecryptFailure(context, sender) }
           }
@@ -3963,10 +4051,6 @@ object CipherBackend {
         expiresAtMillis = if (row.isNull("expires_at")) 0L
           else parseInstantMillis(row.optString("expires_at"))
       ))
-      if (sender != uid && !receipted.getBoolean(id, false)) {
-        runCatching { client(context).markReceipt(id, delivered = true, read = true) }
-          .onSuccess { receipted.edit().putBoolean(id, true).apply() }
-      }
     }
     return out
   }
@@ -3980,12 +4064,15 @@ object CipherBackend {
     val last = prefs.getLong(senderId, 0L)
     if (System.currentTimeMillis() - last < 10 * 60_000) return
     prefs.edit().putLong(senderId, System.currentTimeMillis()).apply()
-    runCatching { provision(context, null, null) }
+    // Force a fresh signed/kyber/one-time prekey publication: the usual
+    // cause is the server device pointing at keys whose private halves
+    // this install no longer has, and a normal provision early-returns.
+    // Do NOT archive our session with the sender: that breaks the
+    // sender's ratchet, so their next messages fail too. The sender's
+    // resend arrives as a fresh prekey message, which establishes a new
+    // session on decrypt without destroying the current one first.
+    runCatching { provision(context, null, null, forceRepublish = true) }
     runCatching { replenishPrekeysIfLow(context) }
-    runCatching {
-      AppDependencies.protocolStore.aci()
-        .archiveSession(SignalProtocolAddress(senderId, DEVICE_ID))
-    }
   }
 
 
@@ -3996,16 +4083,27 @@ object CipherBackend {
 
   /** Ask the sender to re-encrypt an undecryptable message for our current
    *  device. Throttled per message; the row stays unseen until it decrypts. */
-  private suspend fun requestResend(context: Context, messageId: String, uid: String) {
+  private suspend fun requestResend(
+    context: Context, messageId: String, uid: String, ciphertext: String = ""
+  ) {
     val prefs = context.getSharedPreferences("cipher_resend_requested", Context.MODE_PRIVATE)
-    if (System.currentTimeMillis() - prefs.getLong(messageId, 0L) < 10 * 60_000) return
-    prefs.edit().putLong(messageId, System.currentTimeMillis()).apply()
+    // Throttle per envelope version: when the sender replaces our envelope
+    // the ciphertext changes, and a still-undecryptable replacement must
+    // be re-requested immediately, not after a 10-minute blind throttle.
+    // The timestamp is written only after the request actually lands.
+    val envelopeHash = ciphertext.hashCode().toString()
+    val lastHash = prefs.getString("h_$messageId", null)
+    if (lastHash == envelopeHash &&
+      System.currentTimeMillis() - prefs.getLong(messageId, 0L) < 60_000
+    ) return
     rest(context, "POST",
       "/rest/v1/cipher_message_resend_requests?on_conflict=message_id,requester_id",
       JSONArray().put(
         JSONObject().put("message_id", messageId).put("requester_id", uid)
       ).toString(),
       "resolution=ignore-duplicates,return=minimal")
+    prefs.edit().putLong(messageId, System.currentTimeMillis())
+      .putString("h_$messageId", envelopeHash).commit()
   }
 
   /**
@@ -4059,6 +4157,28 @@ object CipherBackend {
     }
   }
 
+  private val decryptLock = Any()
+
+  /** Decrypt exactly once per server message: the ratchet/one-time prekey
+   *  is consumed by the first decrypt, so concurrent list/fetch/realtime
+   *  passes must serialize through the plaintext cache instead of racing
+   *  the same envelope (the loser failed and left a placeholder preview
+   *  with no bubble). Own messages are never decrypted from the self
+   *  envelope; cache/local bubble is authoritative for them. */
+  private fun decryptRowCached(
+    context: Context, messageId: String, senderId: String,
+    ciphertextB64: String, myId: String
+  ): String? {
+    cachedPlaintext(context, messageId)?.let { return it }
+    if (senderId == myId) return localBodyForServerMessage(context, messageId)
+    synchronized(decryptLock) {
+      cachedPlaintext(context, messageId)?.let { return it }
+      val plain = decryptRow(context, senderId, ciphertextB64, myId) ?: return null
+      cachePlaintext(context, messageId, plain)
+      return plain
+    }
+  }
+
   private fun decryptRow(context: Context, senderId: String, ciphertextB64: String, myId: String): String? {
     return runCatching {
       val envelopes = JSONObject(String(unb64(ciphertextB64), Charsets.UTF_8))
@@ -4076,8 +4196,10 @@ object CipherBackend {
   }
 
   private fun cachePlaintext(context: Context, messageId: String, text: String) {
+    // commit(), not apply(): losing this cache after a decrypt consumed
+    // the one-time prekey makes the message undecryptable on next sync.
     context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE)
-      .edit().putString(messageId, text).apply()
+      .edit().putString(messageId, text).commit()
   }
 
   private fun cachedPlaintext(context: Context, messageId: String): String? =
