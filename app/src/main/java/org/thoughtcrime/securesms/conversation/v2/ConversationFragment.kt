@@ -4936,7 +4936,11 @@ class ConversationFragment :
         distributionType = args.distributionType,
         threadId = args.threadId,
         messageRequestState = viewModel.messageRequestState,
-        isInBubble = args.conversationScreenType.isInBubble
+        isInBubble = args.conversationScreenType.isInBubble,
+        isOfficialChat = recipient != null && !recipient.isGroup &&
+          (recipient.isReleaseNotes ||
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .isOfficialRecipient(requireContext(), recipient.id))
       )
     }
 

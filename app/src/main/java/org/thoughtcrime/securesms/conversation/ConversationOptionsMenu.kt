@@ -56,7 +56,8 @@ internal object ConversationOptionsMenu {
         distributionType,
         threadId,
         messageRequestState,
-        isInBubble
+        isInBubble,
+        isOfficialChat
       ) = callback.getSnapshot()
 
       if (recipient == null) {
@@ -89,7 +90,10 @@ internal object ConversationOptionsMenu {
 
         menuInflater.inflate(R.menu.conversation_first_render, menu)
 
-        if (recipient.isGroup) {
+        if (isOfficialChat) {
+          hideMenuItem(menu, R.id.menu_call_secure)
+          hideMenuItem(menu, R.id.menu_video_secure)
+        } else if (recipient.isGroup) {
           hideMenuItem(menu, R.id.menu_call_secure)
           if (!isActiveV2Group) {
             hideMenuItem(menu, R.id.menu_video_secure)
@@ -165,7 +169,9 @@ internal object ConversationOptionsMenu {
         hideMenuItem(menu, R.id.menu_mute_notifications)
       }
 
-      if (recipient.isReleaseNotes) {
+      if (recipient.isReleaseNotes || isOfficialChat) {
+        hideMenuItem(menu, R.id.menu_call_secure)
+        hideMenuItem(menu, R.id.menu_video_secure)
         hideMenuItem(menu, R.id.menu_add_shortcut)
         menu.findItem(R.id.menu_mute_notifications)?.apply {
           setIcon(R.drawable.symbol_bell_24)
@@ -273,7 +279,8 @@ internal object ConversationOptionsMenu {
     val distributionType: Int,
     val threadId: Long,
     val messageRequestState: MessageRequestState,
-    val isInBubble: Boolean
+    val isInBubble: Boolean,
+    val isOfficialChat: Boolean = false
   )
 
   /**
