@@ -2278,12 +2278,23 @@ object CipherBackend {
     }
     val result = mutableListOf<Attachment>()
     for (payload in payloads) {
-      val bytes = downloadAttachment(context, conv.id, payload)
       val name = sanitizeFileName(payload.optString("name").ifBlank { "file" })
       val mime = payload.optString("mime").ifBlank { "application/octet-stream" }
+      val cacheKey = UUID.nameUUIDFromBytes(
+        "${conv.id}:${payload.optString("object")}".toByteArray(Charsets.UTF_8)
+      ).toString()
+      val cachedFile = File(File(context.cacheDir, "cipher_attachments"), "$cacheKey-$name")
+      val bytes = if (cachedFile.exists() && cachedFile.length() > 0) {
+        withContext(Dispatchers.IO) { cachedFile.readBytes() }
+      } else {
+        downloadAttachment(context, conv.id, payload)
+      }
       val file = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "cipher_attachments").apply { mkdirs() }
-        File(dir, "${UUID.randomUUID()}-$name").apply { writeBytes(bytes) }
+        cachedFile.parentFile?.mkdirs()
+        if (!cachedFile.exists() || cachedFile.length() != bytes.size.toLong()) {
+          cachedFile.writeBytes(bytes)
+        }
+        cachedFile
       }
       var width = payload.optInt("width")
       var height = payload.optInt("height")
@@ -2321,7 +2332,14 @@ object CipherBackend {
   }
 
   /** Pull Cipher server messages into the original local thread (direct/group/official). */
+  private val lastConversationSyncAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
   suspend fun syncConversationMessages(context: Context, conv: Conversation, threadId: Long, fast: Boolean = false) {
+    if (!fast) {
+      val last = lastConversationSyncAt[conv.id] ?: 0L
+      if (System.currentTimeMillis() - last < 12_000) return
+    }
+    lastConversationSyncAt[conv.id] = System.currentTimeMillis()
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val recipient = withContext(Dispatchers.IO) {
       SignalDatabase.threads.getRecipientForThreadId(threadId)
@@ -4300,8 +4318,11 @@ object CipherBackend {
       context.startActivity(intent)
       true
     }.getOrDefault(false)
-    // Background refresh: mirror + sync messages into the opened thread.
+    // Background refresh after the cached thread has rendered: light
+    // fast sync only, never a 200-message mirror competing with the
+    // conversation's first frame (official chat with a photo stalled).
     Thread {
+      Thread.sleep(700)
       runCatching {
         runBlocking {
           val appContext = context.applicationContext
@@ -4316,7 +4337,7 @@ object CipherBackend {
           val correctThreadId = withContext(Dispatchers.IO) {
             SignalDatabase.threads.getOrCreateThreadIdFor(expectedRecipient)
           }
-          syncConversationMessages(appContext, conv, correctThreadId)
+          syncConversationMessages(appContext, conv, correctThreadId, fast = true)
         }
       }
     }.start()
@@ -5352,8 +5373,10 @@ object CipherBackend {
       val id = row.getString("id")
       // Fast path: already-materialized plain messages need no decrypt,
       // profile lookup, or reprocessing on every realtime event.
-      if (limit <= 40 && seenPrefs.contains("s_$id") &&
-        row.optString("kind") in setOf("text", "attachment", "poll", "welcome", "story_reply")) continue
+      if (seenPrefs.contains("s_$id") &&
+        seenPrefs.getString("c_$id", null) == conversation.id &&
+        row.optString("kind") in setOf("text", "attachment", "poll", "welcome", "story_reply") &&
+        (row.optString("kind") != "attachment" || seenPrefs.getBoolean("a_$id", false))) continue
       val sender = row.getString("sender_id")
       val cached = if (row.optString("kind") == "welcome") {
         runCatching {
