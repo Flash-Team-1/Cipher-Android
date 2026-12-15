@@ -70,6 +70,10 @@ class TypingSendJob private constructor(
   override fun onFailure() = Unit
 
   override suspend fun doRun(): Result {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.sendTypingBlocking(
+          org.thoughtcrime.securesms.dependencies.AppDependencies.application, threadId, typing)) {
+      return Result.success()
+    }
     if (!Recipient.self().isRegistered) {
       Log.w(TAG, "Not registered.")
       return Result.failure()
