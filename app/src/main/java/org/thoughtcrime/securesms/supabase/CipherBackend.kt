@@ -7,7 +7,11 @@ import android.graphics.Canvas
 import java.io.ByteArrayOutputStream
 import org.thoughtcrime.securesms.R
 import android.util.Base64
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -47,6 +51,8 @@ import org.thoughtcrime.securesms.database.MessageType
 import org.thoughtcrime.securesms.database.model.StoryType
 import org.thoughtcrime.securesms.database.model.Mention
 import org.thoughtcrime.securesms.database.model.databaseprotos.StoryTextPost
+import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList
+import org.thoughtcrime.securesms.mms.QuoteModel
 import org.thoughtcrime.securesms.attachments.Attachment
 import org.thoughtcrime.securesms.attachments.UriAttachment
 import org.thoughtcrime.securesms.database.AttachmentTable
@@ -598,10 +604,12 @@ object CipherBackend {
     if (profile?.optBoolean("is_banned") == true) {
       throw IllegalStateException("الحساب ده محظور من إدارة Cipher")
     }
-    runCatching { replenishPrekeysIfLow(context) }
-    runCatching { processResendRequests(context) }
-    runCatching { syncCipherContacts(context) }
+    // Messages first: prekey/contact/resend housekeeping must never sit
+    // in front of the mirror that makes new bubbles visible.
     mirrorConversations(context, listConversations(context), authoritative = true)
+    runCatching { processResendRequests(context) }
+    runCatching { replenishPrekeysIfLow(context) }
+    runCatching { syncCipherContacts(context) }
     lastSyncAt = System.currentTimeMillis()
   }
 
@@ -624,6 +632,10 @@ object CipherBackend {
   @Volatile private var realtimeSyncPending = false
   @Volatile private var realtimeStoriesPending = false
   @Volatile private var realtimeSyncRunning = false
+  @Volatile private var conversationCache: Map<String, Conversation> = emptyMap()
+  private val realtimeTargetConvIds = mutableSetOf<String>()
+  @Volatile private var realtimeFullPending = false
+  @Volatile private var realtimeResendPending = false
 
   private val realtimeTables = listOf(
     "cipher_messages", "cipher_message_receipts", "cipher_conversations",
@@ -634,20 +646,30 @@ object CipherBackend {
 
   /** Coalesce bursts of websocket events into one serialized sync; events
    *  arriving mid-sync mark a follow-up pass instead of racing it. */
-  private fun scheduleRealtimeSync(context: Context, stories: Boolean) {
+  private fun scheduleRealtimeSync(
+    context: Context, stories: Boolean,
+    conversationId: String? = null, resendOnly: Boolean = false
+  ) {
     val appContext = context.applicationContext
     synchronized(realtimeLock) {
       realtimeSyncPending = true
       if (stories) realtimeStoriesPending = true
+      if (resendOnly) realtimeResendPending = true
+      if (!conversationId.isNullOrBlank()) realtimeTargetConvIds.add(conversationId)
+      else if (!stories && !resendOnly) realtimeFullPending = true
       if (realtimeSyncRunning) return
       realtimeSyncRunning = true
     }
     Thread {
-      // Small debounce: a group burst becomes one mirror pass.
-      Thread.sleep(200)
+      // Tiny coalesce only: a burst in one chat becomes one targeted pass,
+      // the message itself is never held behind a full mirror.
+      Thread.sleep(30)
       var done = false
       while (!done) {
         var doStories = false
+        var doFull = false
+        var doResend = false
+        var targets: List<String> = emptyList()
         synchronized(realtimeLock) {
           if (!realtimeSyncPending) {
             realtimeSyncRunning = false
@@ -656,22 +678,51 @@ object CipherBackend {
             realtimeSyncPending = false
             doStories = realtimeStoriesPending
             realtimeStoriesPending = false
+            doFull = realtimeFullPending
+            realtimeFullPending = false
+            doResend = realtimeResendPending
+            realtimeResendPending = false
+            targets = realtimeTargetConvIds.toList()
+            realtimeTargetConvIds.clear()
           }
         }
         if (done) break
         runBlocking {
           realtimeSyncMutex.withLock {
             if (client(appContext).session != null) {
-              runCatching { processResendRequests(appContext) }
-              // One immediate retry: a transient REST failure must not
-              // leave a new group/message invisible until the next poll.
-              val mirrored = runCatching {
-                mirrorConversations(appContext, listConversations(appContext), authoritative = true)
+              if (doResend) runCatching { processResendRequests(appContext) }
+              // Targeted fast path: a message/receipt event syncs only its
+              // own conversation (latest 40 rows), never every chat, never
+              // resend-request processing, never profile/contact housekeeping.
+              var targetedOk = targets.isNotEmpty()
+              for (convId in targets) {
+                val conv = conversationCache[convId]
+                val threadId = appContext
+                  .getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+                  .all.entries.firstOrNull { it.key.startsWith("thread_") && it.value == convId }
+                  ?.key?.removePrefix("thread_")?.toLongOrNull()
+                if (conv == null || threadId == null) { targetedOk = false; break }
+                val ok = runCatching {
+                  syncConversationMessages(appContext, conv, threadId, fast = true)
+                  withContext(Dispatchers.IO) {
+                    SignalDatabase.threads.update(threadId, true, false)
+                    SignalDatabase.rawDatabase.execSQL(
+                      "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ? AND (meaningful_messages = 0 OR archived = 1)",
+                      arrayOf<Any>(threadId)
+                    )
+                  }
+                }.isSuccess
+                if (!ok) { targetedOk = false; break }
               }
-              if (mirrored.isFailure) {
-                Thread.sleep(2_000)
-                runCatching {
+              if (doFull || (targets.isNotEmpty() && !targetedOk)) {
+                val mirrored = runCatching {
                   mirrorConversations(appContext, listConversations(appContext), authoritative = true)
+                }
+                if (mirrored.isFailure) {
+                  Thread.sleep(1_000)
+                  runCatching {
+                    mirrorConversations(appContext, listConversations(appContext), authoritative = true)
+                  }
                 }
               }
               if (doStories) runCatching { syncStories(appContext) }
@@ -806,10 +857,21 @@ object CipherBackend {
                     handleTypingEvent(appContext, data?.optJSONObject("record"))
                     return
                   }
-                  scheduleRealtimeSync(
-                    appContext,
-                    stories = table == "cipher_stories" || table == "cipher_story_views"
-                  )
+                  val record = data?.optJSONObject("record")
+                    ?: data?.optJSONObject("old_record")
+                  when (table) {
+                    "cipher_messages", "cipher_message_receipts" ->
+                      scheduleRealtimeSync(
+                        appContext, stories = false,
+                        conversationId = record?.optString("conversation_id")
+                          ?.takeIf { it.isNotBlank() }
+                      )
+                    "cipher_message_resend_requests" ->
+                      scheduleRealtimeSync(appContext, stories = false, resendOnly = true)
+                    "cipher_stories", "cipher_story_views" ->
+                      scheduleRealtimeSync(appContext, stories = true)
+                    else -> scheduleRealtimeSync(appContext, stories = false)
+                  }
                 }
                 "phx_error", "phx_close" -> {
                   realtimeConnected = false
@@ -1005,6 +1067,15 @@ object CipherBackend {
     val createdAtMillis: Long = 0L
   )
 
+  /** Hot-path conversation list: send/typing/reaction/pin/poll-vote must
+   *  not pay the full 8-query listConversations before acting. Membership
+   *  is re-fetched inside sendMessage, so a cached Conversation is safe
+   *  for routing; full sync refreshes the cache constantly. */
+  private suspend fun cachedConversations(context: Context): List<Conversation> {
+    val cached = conversationCache.values.toList()
+    return if (cached.isNotEmpty()) cached else listConversations(context)
+  }
+
   suspend fun listConversations(context: Context): List<Conversation> {
     val uid = client(context).session?.userId ?: return emptyList()
     val mine = JSONArray(rest(context, "GET",
@@ -1071,6 +1142,20 @@ object CipherBackend {
         allUserIds.add(row.getString("user_id"))
       }
     }
+    // Independent of profiles: fetch latest-message + receipt rows in
+    // parallel with the profile query below instead of serially after it.
+    val recentDeferred = CoroutineScope(Dispatchers.IO).async {
+      runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_messages?conversation_id=in.($inList)&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_at&order=sent_at.desc&limit=500", null))
+      }.getOrNull()
+    }
+    val receiptsDeferred = CoroutineScope(Dispatchers.IO).async {
+      runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_message_receipts?user_id=eq.$uid&select=message_id&limit=1000", null))
+      }.getOrNull()
+    }
     val profiles = mutableMapOf<String, JSONObject>()
     if (allUserIds.isNotEmpty()) {
       val rows = JSONArray(rest(context, "GET",
@@ -1084,8 +1169,7 @@ object CipherBackend {
     val lastByConv = mutableMapOf<String, JSONObject>()
     val recentByConv = mutableMapOf<String, MutableList<JSONObject>>()
     runCatching {
-      val rows = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_messages?conversation_id=in.($inList)&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_at&order=sent_at.desc&limit=500", null))
+      val rows = recentDeferred.await() ?: JSONArray()
       for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
         val cid = row.getString("conversation_id")
@@ -1098,8 +1182,7 @@ object CipherBackend {
     }
     val readIds = mutableSetOf<String>()
     runCatching {
-      val rows = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_message_receipts?user_id=eq.$uid&select=message_id&limit=1000", null))
+      val rows = receiptsDeferred.await() ?: JSONArray()
       for (i in 0 until rows.length()) readIds.add(rows.getJSONObject(i).getString("message_id"))
     }
 
@@ -1164,7 +1247,9 @@ object CipherBackend {
         )
       )
     }
-    return result.sortedWith(compareByDescending<Conversation> { it.isOfficial }.thenByDescending { it.lastAtMillis })
+    val sorted = result.sortedWith(compareByDescending<Conversation> { it.isOfficial }.thenByDescending { it.lastAtMillis })
+    conversationCache = sorted.associateBy { it.id }
+    return sorted
   }
 
   /** Local bubble body for a server message we already synced (own messages
@@ -1209,6 +1294,7 @@ object CipherBackend {
           else -> "📎 ${first?.optString("name")?.ifBlank { "ملف" } ?: "ملف"}"
         }
       }
+      parsed?.optBoolean("cipher_quote") == true -> displayBody(parsed.optString("text"))
       parsed?.optBoolean("cipher_mentions") == true -> parsed.optString("text")
       parsed?.optBoolean("cipher_story_reply") == true -> displayBody(parsed.optString("text"))
       parsed?.optBoolean("cipher_edit") == true -> displayBody(parsed.optString("text"))
@@ -1722,6 +1808,7 @@ object CipherBackend {
     return when {
       parsed.optBoolean("cipher_attachment") || parsed.optBoolean("cipher_attachments") ->
         parsed.optString("caption")
+      parsed.optBoolean("cipher_quote") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_mentions") -> parsed.optString("text")
       parsed.optBoolean("cipher_poll") -> parsed.optString("question")
       parsed.optBoolean("cipher_story_reply") -> displayBody(parsed.optString("text"))
@@ -1765,6 +1852,13 @@ object CipherBackend {
   private suspend fun materializeAttachments(
     context: Context, conv: Conversation, payloads: List<JSONObject>
   ): List<Attachment> {
+    if (payloads.size > 1) {
+      return coroutineScope {
+        payloads.map { payload ->
+          async(Dispatchers.IO) { materializeAttachments(context, conv, listOf(payload)) }
+        }.flatMap { it.await() }
+      }
+    }
     val result = mutableListOf<Attachment>()
     for (payload in payloads) {
       val bytes = downloadAttachment(context, conv.id, payload)
@@ -1810,7 +1904,7 @@ object CipherBackend {
   }
 
   /** Pull Cipher server messages into the original local thread (direct/group/official). */
-  suspend fun syncConversationMessages(context: Context, conv: Conversation, threadId: Long) {
+  suspend fun syncConversationMessages(context: Context, conv: Conversation, threadId: Long, fast: Boolean = false) {
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val recipient = withContext(Dispatchers.IO) {
       SignalDatabase.threads.getRecipientForThreadId(threadId)
@@ -1824,7 +1918,7 @@ object CipherBackend {
       }
       return
     }
-    for (msg in fetchMessages(context, conv)) {
+    for (msg in fetchMessages(context, conv, if (fast) 40 else 200)) {
       if (msg.conversationId != conv.id) continue
       val parsed = runCatching { JSONObject(msg.text) }.getOrNull()
       if (parsed?.optBoolean("cipher_delete") == true) {
@@ -1936,6 +2030,7 @@ object CipherBackend {
                   receivedTimeMillis = target.dateReceived,
                   body = displayBody(msg.text),
                   serverGuid = msg.id,
+                  messageRanges = parseRanges(msg.text),
                   mentions = parseMentions(context, conv, msg.text)
                 ),
                 target
@@ -2065,8 +2160,10 @@ object CipherBackend {
         if (!msg.mine) {
           val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
           if (!receipted.getBoolean(msg.id, false)) {
-            runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
-              .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+            CoroutineScope(Dispatchers.IO).launch {
+              runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
+                .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+            }
           }
         }
         continue
@@ -2142,6 +2239,8 @@ object CipherBackend {
                 org.thoughtcrime.securesms.database.model.ParentStoryId.DirectReply(storyReplyLocalId)
                 else null,
               mentions = mentions,
+              bodyRanges = parseRanges(msg.text),
+              outgoingQuote = parseQuote(context, msg.text),
               expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, Recipient.self().id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
@@ -2172,6 +2271,8 @@ object CipherBackend {
                 else null,
               isStoryReaction = isStoryReply && parsed?.optBoolean("reaction") == true,
               mentions = mentions,
+              messageRanges = parseRanges(msg.text),
+              quote = parseQuote(context, msg.text),
               expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, author.id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
@@ -2225,14 +2326,24 @@ object CipherBackend {
         .putString("c_${msg.id}", conv.id)
         .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt)
         .putBoolean("a_${msg.id}", payloads.isNotEmpty()).commit()
+      if (!msg.mine) {
+        runCatching {
+          AppDependencies.typingStatusRepository.onTypingStopped(
+            threadId,
+            Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId)), 1, false
+          )
+        }
+      }
       // Receipt only after the bubble is materialized locally; receipting
       // at fetch time told the sender "delivered" for messages that never
       // appeared inside the chat.
       if (!msg.mine) {
         val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
         if (!receipted.getBoolean(msg.id, false)) {
-          runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
-            .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+          CoroutineScope(Dispatchers.IO).launch {
+            runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
+              .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+          }
         }
       }
       if (!msg.mine && System.currentTimeMillis() - sentAt < 10 * 60_000 &&
@@ -2255,15 +2366,20 @@ object CipherBackend {
         )
       }
     }
-    syncReceipts(context, conv)
+    syncReceipts(context, conv, fast)
   }
 
   /** Apply server delivery/read receipts to original outgoing messages. */
-  private suspend fun syncReceipts(context: Context, conv: Conversation) {
+  private suspend fun syncReceipts(context: Context, conv: Conversation, fast: Boolean = false) {
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
-    val myServerIds = seen.all.keys.filter { it.startsWith("s_") }
+    var myServerIds = seen.all.keys.filter { it.startsWith("s_") }
       .map { it.removePrefix("s_") }
       .filter { seen.getString("c_$it", null).let { c -> c == null || c == conv.id } }
+    if (fast) {
+      // Receipt ticks only matter for recent sends; the full pass (poll)
+      // still reconciles everything.
+      myServerIds = myServerIds.sortedByDescending { seen.getLong("t_$it", 0L) }.take(60)
+    }
     if (myServerIds.isEmpty()) return
     val rows = runCatching {
       JSONArray(rest(context, "GET",
@@ -2302,6 +2418,30 @@ object CipherBackend {
    * original job completes (sent state + receipts). Returns false when the
    * message is not a Cipher/self message.
    */
+  private suspend fun uploadOneAttachment(
+    context: Context, conv: Conversation,
+    attachment: org.thoughtcrime.securesms.attachments.Attachment
+  ): JSONObject? {
+    val uri = attachment.uri ?: return null
+    val bytes = withContext(Dispatchers.IO) {
+      runCatching { PartAuthority.getAttachmentStream(context, uri).use { it.readBytes() } }
+        .getOrNull()
+        ?: context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    } ?: throw IllegalStateException("مش قادر أقرأ الملف")
+    if (bytes.size > 95 * 1024 * 1024) throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+    return JSONObject(uploadAttachment(
+      context, conv.id,
+      sanitizeFileName(attachment.fileName ?: "file"),
+      attachment.contentType ?: "application/octet-stream", bytes,
+      voiceNote = attachment.voiceNote,
+      borderless = attachment.borderless,
+      videoGif = attachment.videoGif,
+      width = attachment.width,
+      height = attachment.height,
+      caption = attachment.caption
+    ))
+  }
+
   suspend fun handleOriginalSend(context: Context, messageId: Long): Boolean {
     val record = withContext(Dispatchers.IO) {
       SignalDatabase.messages.getMessageRecordOrNull(messageId)
@@ -2331,7 +2471,7 @@ object CipherBackend {
       return true
     }
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-    val conversations = listConversations(context)
+    val conversations = cachedConversations(context)
     // Strict binding: the opened thread's recipient identity decides the
     // server conversation. A stale thread-map cache pointing at another
     // group (e.g. Official) is repaired, never obeyed; with no exact
@@ -2406,6 +2546,7 @@ object CipherBackend {
         .put("question", poll.question)
         .put("allow_multiple", poll.allowMultipleVotes)
         .put("options", JSONArray(poll.pollOptions))
+        .put("ranges", rangesJsonFor(context, outgoing))
       serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll",
         expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
           .takeIf { it > 0 } ?: conv.disappearingTimer,
@@ -2425,7 +2566,13 @@ object CipherBackend {
       serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll_terminate", clientMessageId = clientMessageId))
     } else if (outgoing.attachments.isNotEmpty()) {
       val items = JSONArray()
-      for (attachment in outgoing.attachments) {
+      val uploadedItems = coroutineScope {
+        outgoing.attachments.map { attachment ->
+          async(Dispatchers.IO) { uploadOneAttachment(context, conv, attachment) }
+        }.map { it.await() }
+      }
+      for (item in uploadedItems) { if (item != null) items.put(item) }
+      if (false) for (attachment in outgoing.attachments) {
         val uri = attachment.uri ?: continue
         val bytes = withContext(Dispatchers.IO) {
           runCatching { PartAuthority.getAttachmentStream(context, uri).use { it.readBytes() } }
@@ -2451,6 +2598,8 @@ object CipherBackend {
         .put("items", items)
         .put("caption", expandMentions(context, outgoing))
         .put("mentions", mentionsJson(context, outgoing))
+        .put("ranges", rangesJsonFor(context, outgoing))
+      quoteJson(context, outgoing)?.let { bundle.put("quote", it) }
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment",
         expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
           .takeIf { it > 0 } ?: conv.disappearingTimer,
@@ -2472,7 +2621,7 @@ object CipherBackend {
     }
     seen.commit()
     withContext(Dispatchers.IO) { SignalDatabase.messages.markAsSent(messageId) }
-    runCatching { syncConversationMessages(context, conv, record.threadId) }
+    runCatching { syncConversationMessages(context, conv, record.threadId, fast = true) }
     return true
   }
 
@@ -2510,14 +2659,180 @@ object CipherBackend {
     return result
   }
 
+  /** Original text formatting (bold/italic/strike/mono/spoiler/link/button)
+   *  as transport JSON, ranges shifted for mention expansion so they line
+   *  up with the expanded text the other side renders. */
+  private fun rangesJson(
+    ranges: BodyRangeList?, mentions: List<Mention>, expandedNames: Map<Int, Int>
+  ): JSONArray {
+    val result = JSONArray()
+    if (ranges == null) return result
+    for (range in ranges.ranges) {
+      var shift = 0
+      var lengthDelta = 0
+      for (mention in mentions) {
+        val delta = (expandedNames[mention.start] ?: mention.length) - mention.length
+        if (mention.start + mention.length <= range.start) shift += delta
+        else if (mention.start >= range.start &&
+          mention.start + mention.length <= range.start + range.length) lengthDelta += delta
+      }
+      val item = JSONObject()
+        .put("start", range.start + shift)
+        .put("length", range.length + lengthDelta)
+      range.style?.let { item.put("style", it.name) }
+      range.link?.let { item.put("link", it) }
+      range.button?.let {
+        item.put("button_label", it.label).put("button_action", it.action)
+      }
+      if (item.has("style") || item.has("link") || item.has("button_label")) {
+        result.put(item)
+      }
+    }
+    return result
+  }
+
+  private fun expandedMentionLengths(context: Context, outgoing: OutgoingMessage): Map<Int, Int> =
+    outgoing.mentions.associate { mention ->
+      val name = runCatching {
+        Recipient.resolved(mention.recipientId).getDisplayName(context)
+      }.getOrDefault("Cipher")
+      mention.start to (name.length + 1)
+    }
+
+  private fun rangesJsonFor(context: Context, outgoing: OutgoingMessage): JSONArray =
+    rangesJson(outgoing.bodyRanges, outgoing.mentions, expandedMentionLengths(context, outgoing))
+
+  /** Parse transport formatting back into the original BodyRangeList,
+   *  wherever it rides: text/mentions wrapper, quote wrapper, attachment
+   *  caption bundle, poll, edit, story reply, story caption/text. */
+  private fun parseRanges(text: String): BodyRangeList? {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null
+    val array = parsed.optJSONArray("ranges")
+      ?: runCatching { JSONObject(parsed.optString("text")) }.getOrNull()
+        ?.optJSONArray("ranges")
+      ?: return null
+    if (array.length() == 0) return null
+    val bodyLength = displayBody(text).length
+    val builder = BodyRangeList.Builder()
+    var any = false
+    for (i in 0 until array.length()) {
+      val item = array.optJSONObject(i) ?: continue
+      val start = item.optInt("start", -1)
+      val length = item.optInt("length", 0)
+      if (start < 0 || length <= 0 || start + length > bodyLength) continue
+      val style = runCatching {
+        BodyRangeList.BodyRange.Style.valueOf(item.optString("style"))
+      }.getOrNull()
+      val link = item.optString("link").ifBlank { null }
+      val buttonLabel = item.optString("button_label").ifBlank { null }
+      builder.ranges += BodyRangeList.BodyRange(
+        style = style,
+        link = link,
+        button = buttonLabel?.let {
+          BodyRangeList.BodyRange.Button(
+            label = it, action = item.optString("button_action")
+          )
+        },
+        start = start, length = length
+      )
+      any = true
+    }
+    return if (any) builder.build() else null
+  }
+
+  private fun quoteJson(context: Context, outgoing: OutgoingMessage): JSONObject? {
+    val quote = outgoing.outgoingQuote ?: return null
+    val authorId = runCatching {
+      Recipient.resolved(quote.author).aci.orElse(null)?.toString()
+    }.getOrNull()
+    return JSONObject()
+      .put("id", quote.id)
+      .put("author_id", authorId ?: "")
+      .put("text", quote.text)
+      .put("type", quote.type.code)
+      .put("ranges", rangesJson(quote.bodyRanges, emptyList(), emptyMap()))
+      .put("mentions", JSONArray().apply {
+        for (mention in quote.mentions) {
+          val userId = runCatching {
+            Recipient.resolved(mention.recipientId).aci.orElse(null)?.toString()
+          }.getOrNull() ?: continue
+          put(JSONObject().put("user_id", userId)
+            .put("start", mention.start).put("length", mention.length))
+        }
+      })
+  }
+
+  private fun parseQuote(context: Context, text: String): QuoteModel? {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null
+    val quote = parsed.optJSONObject("quote") ?: return null
+    val authorId = quote.optString("author_id")
+    val uid = client(context).session?.userId
+    val author = when {
+      authorId.isBlank() -> Recipient.self().id
+      authorId == uid -> Recipient.self().id
+      else -> runCatching {
+        Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId)).id
+      }.getOrNull() ?: return null
+    }
+    val quoteText = quote.optString("text")
+    val rangesArray = quote.optJSONArray("ranges")
+    val ranges = if (rangesArray != null && rangesArray.length() > 0) {
+      val builder = BodyRangeList.Builder()
+      var any = false
+      for (i in 0 until rangesArray.length()) {
+        val item = rangesArray.optJSONObject(i) ?: continue
+        val start = item.optInt("start", -1)
+        val length = item.optInt("length", 0)
+        if (start < 0 || length <= 0 || start + length > quoteText.length) continue
+        builder.ranges += BodyRangeList.BodyRange(
+          style = runCatching {
+            BodyRangeList.BodyRange.Style.valueOf(item.optString("style"))
+          }.getOrNull(),
+          link = item.optString("link").ifBlank { null },
+          start = start, length = length
+        )
+        any = true
+      }
+      if (any) builder.build() else null
+    } else null
+    val mentionsArray = quote.optJSONArray("mentions")
+    val mentions = if (mentionsArray == null) emptyList() else
+      (0 until mentionsArray.length()).mapNotNull { i ->
+        val item = mentionsArray.optJSONObject(i) ?: return@mapNotNull null
+        val userId = item.optString("user_id")
+        val recipientId = when {
+          userId.isBlank() -> null
+          userId == uid -> Recipient.self().id
+          else -> runCatching {
+            Recipient.externalPush(ServiceId.ACI.parseOrThrow(userId)).id
+          }.getOrNull()
+        } ?: return@mapNotNull null
+        Mention(recipientId, item.optInt("start"), item.optInt("length"))
+      }
+    return QuoteModel(
+      id = quote.optLong("id"),
+      author = author,
+      text = quoteText,
+      isOriginalMissing = false,
+      attachment = null,
+      mentions = mentions,
+      type = runCatching { QuoteModel.Type.fromCode(quote.optInt("type")) }.getOrDefault(QuoteModel.Type.NORMAL),
+      bodyRanges = ranges
+    )
+  }
+
   private fun mentionPayload(context: Context, outgoing: OutgoingMessage): String {
     val text = expandMentions(context, outgoing)
-    if (outgoing.mentions.isEmpty()) return text
-    return JSONObject()
+    val ranges = rangesJsonFor(context, outgoing)
+    val quote = quoteJson(context, outgoing)
+    if (outgoing.mentions.isEmpty() && ranges.length() == 0 && quote == null) return text
+    val payload = JSONObject()
       .put("cipher_mentions", true)
       .put("text", text)
       .put("mentions", mentionsJson(context, outgoing))
-      .toString()
+    if (ranges.length() > 0) payload.put("ranges", ranges)
+    if (quote != null) payload.put("quote", quote)
+    return payload.toString()
   }
 
   /** Mentions for an incoming Cipher message: structured payload when the
@@ -2609,7 +2924,7 @@ object CipherBackend {
     val targetServerId = seenPrefs.getString("l_$messageId", null)
       ?: throw IllegalStateException("الاستطلاع مش متزامن مع السيرفر لسه")
     val conv = recipient?.let {
-      resolveConversationStrict(context, record.threadId, it, listConversations(context))
+      resolveConversationStrict(context, record.threadId, it, cachedConversations(context))
     } ?: throw IllegalStateException("مش قادر أحدد المحادثة الصح للتصويت")
     val targetConv = seenPrefs.getString("c_$targetServerId", null)
     if (targetConv != null && targetConv != conv.id) {
@@ -3102,7 +3417,7 @@ object CipherBackend {
         } ?: return@runBlocking false
         if (recipient.isSelf) return@runBlocking true
         val conv = resolveConversationStrict(
-          context, threadId, recipient, listConversations(context)
+          context, threadId, recipient, cachedConversations(context)
         ) ?: return@runBlocking false
         val now = System.currentTimeMillis()
         synchronized(lastTypingSentAt) {
@@ -3710,7 +4025,12 @@ object CipherBackend {
       row.put("conversation_id", conv.id)
     }
     if (outgoing.storyType.isTextStory || outgoing.attachments.isEmpty()) {
-      row.put("kind", "text").put("body", outgoing.body)
+      val storyRanges = rangesJsonFor(context, outgoing)
+      val storyBody = if (storyRanges.length() > 0) {
+        JSONObject().put("cipher_story_text", true)
+          .put("body", outgoing.body).put("ranges", storyRanges).toString()
+      } else outgoing.body
+      row.put("kind", "text").put("body", storyBody)
     } else {
       val attachment = outgoing.attachments.first()
       val uri = attachment.uri ?: return false
@@ -3755,7 +4075,9 @@ object CipherBackend {
         .put("mime", mime).put("object", objectName)
         .put("key", b64(key)).put("iv", b64(iv))
         .put("width", attachment.width).put("height", attachment.height)
-        .put("caption", outgoing.body)
+        .put("caption", expandMentions(context, outgoing))
+        .put("mentions", mentionsJson(context, outgoing))
+        .put("ranges", rangesJsonFor(context, outgoing))
       row.put("kind", if (mime.startsWith("video/")) "video" else "image")
         .put("body", payload.toString())
         .put("media_path", "$uid/$objectName")
@@ -3981,8 +4303,13 @@ object CipherBackend {
           }.getOrNull() ?: continue
         }
       } else {
-        runCatching { StoryTextPost.ADAPTER.decode(Base64.decode(body, Base64.NO_WRAP)) }
+        val wrapped = runCatching { JSONObject(body) }.getOrNull()
+        val protoBody = if (wrapped?.optBoolean("cipher_story_text") == true) {
+          wrapped.optString("body")
+        } else body
+        runCatching { StoryTextPost.ADAPTER.decode(Base64.decode(protoBody, Base64.NO_WRAP)) }
           .getOrNull() ?: continue
+        displayBody = protoBody
       }
       val authorProfile = if (isMine) null else runCatching {
         JSONArray(rest(context, "GET",
@@ -4009,6 +4336,7 @@ object CipherBackend {
                 body = displayBody,
                 isSecure = true,
                 attachments = attachments,
+                bodyRanges = parseRanges(body),
                 storyType = if (kind == "text") StoryType.TEXT_STORY_WITH_REPLIES
                   else StoryType.STORY_WITH_REPLIES
               ), threadId, false, null
@@ -4056,6 +4384,7 @@ object CipherBackend {
               serverTimeMillis = sentAt,
               receivedTimeMillis = System.currentTimeMillis(),
               body = displayBody,
+              messageRanges = parseRanges(body),
               // Official account stories take no replies: original
               // WITHOUT_REPLIES type hides the reply UI in the viewer.
               storyType = if (authorProfile?.optBoolean("is_official") == true) {
@@ -4177,10 +4506,20 @@ object CipherBackend {
     return SignalProtocolAddress(uid, DEVICE_ID)
   }
 
+  private val sessionCheckedAt = mutableMapOf<String, Long>()
+
   private suspend fun ensureSession(context: Context, peerId: String) {
     val store = AppDependencies.protocolStore.aci()
     val remote = SignalProtocolAddress(peerId, DEVICE_ID)
     if (store.containsSession(remote)) {
+      // Hot path: verifying the peer device fingerprint was a REST round
+      // trip for every recipient of every message. Re-verify at most
+      // every 5 minutes per peer; a reinstall inside that window is
+      // still recovered by the resend/session-repair path.
+      synchronized(sessionCheckedAt) {
+        val last = sessionCheckedAt[peerId] ?: 0L
+        if (System.currentTimeMillis() - last < 5 * 60_000) return
+      }
       // Existing session: verify the peer device fingerprint (identity +
       // signed/kyber prekey ids + registration) from the device row without
       // claiming (consuming) a one-time prekey on every send. A republished
@@ -4208,6 +4547,7 @@ object CipherBackend {
       val deviceChanged = fingerprint != null && knownFingerprint != null &&
         fingerprint != knownFingerprint
       if (!identityChanged && !deviceChanged && knownFingerprint != null) {
+        synchronized(sessionCheckedAt) { sessionCheckedAt[peerId] = System.currentTimeMillis() }
         return
       }
       // A session with no recorded device fingerprint predates fingerprint
@@ -4239,6 +4579,7 @@ object CipherBackend {
       unb64(device.getString("kyber_prekey_signature"))
     )
     SessionBuilder(store, remote, localAddress(context)).process(bundle)
+    synchronized(sessionCheckedAt) { sessionCheckedAt[peerId] = System.currentTimeMillis() }
     runCatching {
       val fingerprint = listOf(
         device.optString("identity_key_public"), device.optInt("signed_prekey_id"),
@@ -4323,11 +4664,11 @@ object CipherBackend {
     val clientMessageId: String = ""
   )
 
-  suspend fun fetchMessages(context: Context, conversation: Conversation): List<ChatMessage> {
+  suspend fun fetchMessages(context: Context, conversation: Conversation, limit: Int = 200): List<ChatMessage> {
     val uid = client(context).session?.userId ?: return emptyList()
     // Latest 200 (desc + reverse), not the oldest 200.
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc&limit=200", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc&limit=$limit", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
     val out = mutableListOf<ChatMessage>()
     for (row in rows) {
