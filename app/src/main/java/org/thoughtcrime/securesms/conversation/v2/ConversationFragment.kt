@@ -4480,6 +4480,13 @@ class ConversationFragment :
     }
 
     override fun onCallToAction(action: String) {
+      // Official announcement button: only validated https/cipher actions.
+      if (action.startsWith("https://") || action.startsWith("cipher://")) {
+        runCatching {
+          startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(action)))
+        }
+        return
+      }
       when (action) {
         "gift_badge" -> startActivity(CheckoutFlowActivity.createIntent(requireContext(), InAppPaymentType.ONE_TIME_GIFT))
         "donate" -> startActivity(CheckoutFlowActivity.createIntent(requireContext(), InAppPaymentType.ONE_TIME_DONATION))
