@@ -17,8 +17,9 @@ import okio.ByteString;
 
 public final class GroupInviteLinkUrl {
 
-  private static final String GROUP_URL_HOST   = "signal.group";
-  private static final String GROUP_URL_PREFIX = "https://" + GROUP_URL_HOST + "/#";
+  private static final String GROUP_URL_HOST   = "group";
+  private static final String LEGACY_GROUP_URL_HOST = "signal.group";
+  private static final String GROUP_URL_PREFIX = "cipher://" + GROUP_URL_HOST + "/#";
 
   private final GroupMasterKey    groupMasterKey;
   private final GroupLinkPassword password;
@@ -90,12 +91,13 @@ public final class GroupInviteLinkUrl {
       URI url = new URI(urlString);
 
       if (!"https".equalsIgnoreCase(url.getScheme()) &&
+          !"cipher".equalsIgnoreCase(url.getScheme()) &&
           !"sgnl".equalsIgnoreCase(url.getScheme()))
       {
         return null;
       }
 
-      return GROUP_URL_HOST.equalsIgnoreCase(url.getHost())
+      return (GROUP_URL_HOST.equalsIgnoreCase(url.getHost()) || LEGACY_GROUP_URL_HOST.equalsIgnoreCase(url.getHost()))
              ? url
              : null;
 

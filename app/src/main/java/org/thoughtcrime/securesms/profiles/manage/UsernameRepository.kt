@@ -79,7 +79,7 @@ import java.util.UUID
  * and then decrypt it with the entropy. Simple enough.
  *
  * How are those pieces shared? Well, the link looks like this:
- * https://signal.me/#eu/<32 bytes of entropy><16 bytes of serverId uuid>
+ * cipher://me/#eu/<32 bytes of entropy><16 bytes of serverId uuid>
  *
  * So, when we get a link, we parse out the entropy and serverId. We then use the serverId to get the encrypted username, and then decrypt it with the entropy.
  *
@@ -91,9 +91,9 @@ import java.util.UUID
 object UsernameRepository {
   private val TAG = Log.tag(UsernameRepository::class.java)
 
-  private val URL_REGEX = """(https://)?signal.me/?#eu/([a-zA-Z0-9+\-_/]+)""".toRegex()
+  private val URL_REGEX = """(?:https://(?:cipher|signal)\.me|cipher://me)/?#eu/([a-zA-Z0-9+\-_/]+)""".toRegex()
 
-  private const val BASE_URL = "https://signal.me/#eu/"
+  private const val BASE_URL = "cipher://me/#eu/"
   private const val USERNAME_SYNC_ERROR_THRESHOLD = 3
 
   private val accountManager: SignalServiceAccountManager get() = AppDependencies.signalServiceAccountManager
@@ -307,7 +307,7 @@ object UsernameRepository {
   @JvmStatic
   fun parseLink(url: String): UsernameLinkComponents? {
     val match: MatchResult = URL_REGEX.find(url) ?: return null
-    val path: String = match.groups[2]?.value ?: return null
+    val path: String = match.groups[1]?.value ?: return null
     val allBytes: ByteArray = try {
       Base64.decode(path)
     } catch (e: IllegalArgumentException) {

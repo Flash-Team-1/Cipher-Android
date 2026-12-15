@@ -20,7 +20,7 @@ import kotlin.Pair;
  */
 public class StickerUrl {
 
-  private static final Pattern STICKER_URL_PATTERN = Pattern.compile("^https://signal\\.art/addstickers/#pack_id=(.*)&pack_key=(.*)$");
+  private static final Pattern STICKER_URL_PATTERN = Pattern.compile("^(?:https://(?:cipher|signal)\.art/addstickers|cipher://addstickers)/#pack_id=(.*)&pack_key=(.*)$");
 
   public static Optional<Pair<String, String>> parseExternalUri(@Nullable Uri uri) {
     if (uri == null) return Optional.empty();
@@ -42,7 +42,7 @@ public class StickerUrl {
   }
 
   public static @NonNull Uri createActionUri(@NonNull String packId, @NonNull String packKey) {
-    return Uri.parse(String.format("sgnl://addstickers?pack_id=%s&pack_key=%s", packId, packKey));
+    return Uri.parse(String.format("cipher://addstickers?pack_id=%s&pack_key=%s", packId, packKey));
   }
 
   public static boolean isValidShareLink(@Nullable String url) {
@@ -67,7 +67,7 @@ public class StickerUrl {
   }
 
   public static String createShareLink(@NonNull String packId, @NonNull String packKey) {
-    return "https://signal.art/addstickers/#pack_id=" + packId + "&pack_key=" + packKey;
+    return "cipher://addstickers/#pack_id=" + packId + "&pack_key=" + packKey;
   }
 
   private static boolean isValidHex(String value) {
