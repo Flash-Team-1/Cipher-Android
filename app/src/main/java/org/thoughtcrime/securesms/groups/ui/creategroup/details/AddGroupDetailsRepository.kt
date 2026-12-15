@@ -76,7 +76,7 @@ class AddGroupDetailsRepository(
   ): GroupCreateResult = withContext(SignalDispatchers.IO) {
     try {
       if (CipherSupabaseClient(context).isSignedIn) {
-        val created = CipherBackend.createCipherGroup(context, name, members)
+        val created = CipherBackend.createCipherGroup(context, name, members, avatar, disappearingMessagesTimer)
         return@withContext GroupCreateResult.Success(
           groupId = created.recipientId,
           threadId = created.threadId,
