@@ -35,7 +35,11 @@ data class GroupSettingsState(
   val callBar: CallBarState = CallBarState(),
   val title: String = "",
   val description: String? = null,
+  val descriptionFormatting: String? = null,
   val descriptionShouldLinkify: Boolean = false,
+  /** Group creator (server created_by) display name + creation time, for the Created by line. */
+  val creatorName: String? = null,
+  val createdAtMillis: Long = 0L,
   val membershipCountDescription: String = "",
   val allMembers: List<GroupMember> = emptyList(),
   val membersExpanded: Boolean = false,
@@ -90,5 +94,6 @@ data class GroupSettingsState(
     data object CannotStartGroupCall : Dialog
     data object DeletingChat : Dialog
     data object AddingMembers : Dialog
+    data object DescriptionSheet : Dialog
   }
 }

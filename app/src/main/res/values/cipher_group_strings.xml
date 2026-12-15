@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="CipherGroup__owner">Owner</string>
+    <string name="CipherGroup__created_by_at">Created by %1$s at %2$s</string>
+    <string name="CipherGroup__description_counter">%1$d / %2$d</string>
+    <string name="CipherGroup__add_link">Add link</string>
+    <string name="CipherGroup__link_url_hint">https://example.com</string>
+    <string name="CipherGroup__format_bold">Bold</string>
+    <string name="CipherGroup__format_italic">Italic</string>
+    <string name="CipherGroup__format_strikethrough">Strikethrough</string>
+    <string name="CipherGroup__format_monospace">Monospace</string>
+    <string name="CipherGroup__format_bulleted_list">Bulleted list</string>
+    <string name="CipherGroup__format_numbered_list">Numbered list</string>
+</resources>

@@ -4,8 +4,17 @@ import android.animation.Animator;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
+import android.text.Spanned;
+import android.text.style.StrikethroughSpan;
+import android.text.style.StyleSpan;
+import android.text.style.TypefaceSpan;
+import android.widget.EditText;
+import android.widget.TextView;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewAnimationUtils;
@@ -36,7 +45,11 @@ import org.thoughtcrime.securesms.avatar.Avatars;
 import org.thoughtcrime.securesms.avatar.picker.AvatarPickerFragment;
 import org.thoughtcrime.securesms.databinding.CreateProfileFragmentBinding;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import org.thoughtcrime.securesms.groups.GroupId;
+import org.thoughtcrime.securesms.groups.v2.CipherGroupDescriptionFormatting;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 import org.signal.storage.keyvalue.PhoneNumberPrivacyValues;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
 import org.thoughtcrime.securesms.profiles.edit.pnp.WhoCanFindMeByPhoneNumberFragment;
@@ -63,8 +76,10 @@ import static org.thoughtcrime.securesms.profiles.edit.CreateProfileActivity.SHO
 public class CreateProfileFragment extends LoggingFragment {
 
   private static final String TAG                    = Log.tag(CreateProfileFragment.class);
-  private static final int    MAX_DESCRIPTION_GLYPHS = 480;
-  private static final int    MAX_DESCRIPTION_BYTES  = 8192;
+  // WhatsApp-style limits, counted in Unicode code points (letters,
+  // spaces and emoji all count), enforced again on the Cipher server.
+  private static final int    MAX_DESCRIPTION_CHARACTERS = CipherGroupDescriptionFormatting.MAX_DESCRIPTION_CHARACTERS;
+  private static final int    MAX_GROUP_NAME_CHARACTERS  = CipherGroupDescriptionFormatting.MAX_GROUP_NAME_CHARACTERS;
   private static final int    NAME_MAX_GLYPHS        = 26;
 
   private Intent nextIntent;
@@ -73,6 +88,8 @@ public class CreateProfileFragment extends LoggingFragment {
   private CreateProfileFragmentBinding binding;
 
   private Controller controller;
+  private GroupId    editingGroupId;
+  private boolean    descriptionFormattingApplied;
 
   @Override
   public void onAttach(@NonNull Context context) {
@@ -96,6 +113,7 @@ public class CreateProfileFragment extends LoggingFragment {
     SystemWindowInsetsSetter.attach(binding.container, getViewLifecycleOwner(), SystemWindowInsetsSetter.SAFE_AREA_WITH_KEYBOARD);
 
     GroupId groupId = GroupId.parseNullableOrThrow(requireArguments().getString(GROUP_ID, null));
+    this.editingGroupId = groupId;
 
     initializeViewModel(requireArguments().getBoolean(EXCLUDE_SYSTEM, false), groupId, savedInstanceState != null);
     initializeResources(groupId);
@@ -172,7 +190,9 @@ public class CreateProfileFragment extends LoggingFragment {
     binding.mmsGroupHint.setVisibility(isEditingGroup && groupId.isMms() ? View.VISIBLE : View.GONE);
 
     if (isEditingGroup) {
-      EditTextUtil.addGraphemeClusterLimitFilter(binding.givenName, RemoteConfig.getMaxGroupNameGraphemeLength());
+      binding.givenName.setFilters(new InputFilter[] {
+        CipherGroupDescriptionFormatting.codePointLimitFilter(MAX_GROUP_NAME_CHARACTERS)
+      });
       binding.profileDescriptionText.setVisibility(View.GONE);
       binding.whoCanFindMeContainer.setVisibility(View.GONE);
       binding.givenName.addTextChangedListener(new AfterTextChanged(s -> viewModel.setGivenName(s.toString())));
@@ -184,11 +204,14 @@ public class CreateProfileFragment extends LoggingFragment {
       binding.namePreview.setVisibility(View.GONE);
 
       if (groupId.isV2()) {
-        EditTextUtil.addGraphemeClusterLimitFilter(binding.familyName, MAX_DESCRIPTION_GLYPHS);
+        binding.familyName.setFilters(new InputFilter[] {
+          CipherGroupDescriptionFormatting.codePointLimitFilter(MAX_DESCRIPTION_CHARACTERS)
+        });
         binding.familyName.addTextChangedListener(new AfterTextChanged(s -> {
-          trimFieldToMaxByteLength(s, MAX_DESCRIPTION_BYTES);
           viewModel.setFamilyName(s.toString());
+          updateDescriptionCounter(s);
         }));
+        initializeDescriptionFormattingToolbar();
         binding.familyNameWrapper.setHint(R.string.EditProfileFragment__group_description);
         if (isDescriptionFocused) {
           binding.familyName.requestFocus();
@@ -257,7 +280,12 @@ public class CreateProfileFragment extends LoggingFragment {
 
     viewModel.givenName().observe(getViewLifecycleOwner(), givenName -> updateFieldIfNeeded(binding.givenName, givenName));
 
-    viewModel.familyName().observe(getViewLifecycleOwner(), familyName -> updateFieldIfNeeded(binding.familyName, familyName));
+    viewModel.familyName().observe(getViewLifecycleOwner(), familyName -> {
+      updateFieldIfNeeded(binding.familyName, familyName);
+      if (viewModel.isGroup()) {
+        applyStoredDescriptionFormatting();
+      }
+    });
 
     viewModel.profileName().observe(getViewLifecycleOwner(), profileName -> binding.namePreview.setText(profileName.toString()));
   }
@@ -320,7 +348,128 @@ public class CreateProfileFragment extends LoggingFragment {
     }
   }
 
+  private void updateDescriptionCounter(@NonNull CharSequence text) {
+    binding.groupDescriptionCounter.setText(getString(
+      R.string.CipherGroup__description_counter,
+      CipherGroupDescriptionFormatting.codePointCount(text),
+      MAX_DESCRIPTION_CHARACTERS));
+  }
+
+  /** WhatsApp-style formatting toolbar over the existing description
+   *  editor: bold, italic, strikethrough, monospace, link, bulleted and
+   *  numbered lists, stored as server-synced ranges. */
+  private void initializeDescriptionFormattingToolbar() {
+    binding.groupDescriptionToolbar.setVisibility(View.VISIBLE);
+    ((TextView) binding.formatStrike).setPaintFlags(
+      ((TextView) binding.formatStrike).getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+    updateDescriptionCounter(binding.familyName.getText());
+
+    binding.formatBold.setOnClickListener(v -> toggleStyleSpan(new StyleSpan(Typeface.BOLD), StyleSpan.class));
+    binding.formatItalic.setOnClickListener(v -> toggleStyleSpan(new StyleSpan(Typeface.ITALIC), StyleSpan.class));
+    binding.formatStrike.setOnClickListener(v -> toggleStyleSpan(new StrikethroughSpan(), StrikethroughSpan.class));
+    binding.formatMono.setOnClickListener(v -> toggleStyleSpan(new TypefaceSpan("monospace"), TypefaceSpan.class));
+    binding.formatLink.setOnClickListener(v -> showAddLinkDialog());
+    binding.formatBullet.setOnClickListener(v -> toggleListSpan(true));
+    binding.formatNumbered.setOnClickListener(v -> toggleListSpan(false));
+  }
+
+  private void toggleStyleSpan(@NonNull Object span, @NonNull Class<?> spanClass) {
+    Editable text  = binding.familyName.getText();
+    int      start = binding.familyName.getSelectionStart();
+    int      end   = binding.familyName.getSelectionEnd();
+    if (start < 0) start = text.length();
+    if (end < start) end = start;
+
+    for (Object existing : text.getSpans(start, Math.max(end, start + 1), spanClass)) {
+      if (text.getSpanStart(existing) <= start && text.getSpanEnd(existing) >= end && end > start) {
+        text.removeSpan(existing);
+        return;
+      }
+    }
+    int flags = end > start ? Spanned.SPAN_EXCLUSIVE_EXCLUSIVE : Spanned.SPAN_INCLUSIVE_INCLUSIVE;
+    text.setSpan(span, start, end, flags);
+  }
+
+  private void toggleListSpan(boolean bullet) {
+    Editable text  = binding.familyName.getText();
+    int      start = Math.max(binding.familyName.getSelectionStart(), 0);
+    int      end   = Math.max(binding.familyName.getSelectionEnd(), start);
+    int      lineStart = text.toString().lastIndexOf('\n', Math.max(start - 1, 0)) + 1;
+    int      lineEnd   = text.toString().indexOf('\n', end);
+    if (lineEnd < 0) lineEnd = text.length();
+    if (lineEnd <= lineStart) return;
+
+    Class<?> spanClass = bullet
+      ? CipherGroupDescriptionFormatting.CipherBulletSpan.class
+      : CipherGroupDescriptionFormatting.CipherNumberedSpan.class;
+    for (Object existing : text.getSpans(lineStart, lineEnd, spanClass)) {
+      text.removeSpan(existing);
+      return;
+    }
+    Object span = bullet
+      ? new CipherGroupDescriptionFormatting.CipherBulletSpan()
+      : new CipherGroupDescriptionFormatting.CipherNumberedSpan(
+          text.getSpans(0, lineStart, CipherGroupDescriptionFormatting.CipherNumberedSpan.class).length + 1);
+    text.setSpan(span, lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
+
+  private void showAddLinkDialog() {
+    Editable text  = binding.familyName.getText();
+    int      start = Math.max(binding.familyName.getSelectionStart(), 0);
+    int      end   = Math.max(binding.familyName.getSelectionEnd(), start);
+    String   selected = text.subSequence(start, end).toString().trim();
+
+    EditText urlInput = new EditText(requireContext());
+    urlInput.setHint(R.string.CipherGroup__link_url_hint);
+    urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+    if (selected.startsWith("http://") || selected.startsWith("https://")) {
+      urlInput.setText(selected);
+    }
+
+    new MaterialAlertDialogBuilder(requireContext(), R.style.ThemeOverlay_Signal_MaterialAlertDialog)
+      .setTitle(R.string.CipherGroup__add_link)
+      .setView(urlInput)
+      .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+        String url = urlInput.getText().toString().trim();
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+          url = "https://" + url;
+        }
+        int spanStart = start;
+        int spanEnd   = end;
+        if (spanEnd <= spanStart) {
+          text.insert(spanStart, url);
+          spanEnd = spanStart + url.length();
+        }
+        text.setSpan(new CipherGroupDescriptionFormatting.CipherLinkSpan(url),
+                     spanStart, spanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+      })
+      .setNegativeButton(android.R.string.cancel, null)
+      .show();
+  }
+
+  /** Apply the server-synced formatting ranges once the current
+   *  description text has loaded into the editor. */
+  private void applyStoredDescriptionFormatting() {
+    if (descriptionFormattingApplied || editingGroupId == null || !editingGroupId.isV2()) {
+      return;
+    }
+    descriptionFormattingApplied = true;
+    String formatting = CipherBackend.groupOwnerInfo(requireContext(), editingGroupId.requireV2())
+                                     .getDescriptionFormatting();
+    if (formatting != null && binding.familyName.getText().length() > 0) {
+      CipherGroupDescriptionFormatting.applyRanges(
+        binding.familyName.getText(),
+        formatting,
+        ContextCompat.getColor(requireContext(), org.signal.core.ui.R.color.signal_colorPrimary));
+    }
+    updateDescriptionCounter(binding.familyName.getText());
+  }
+
   private void handleUpload() {
+    if (viewModel.isGroup()) {
+      viewModel.setDescriptionFormatting(
+        CipherGroupDescriptionFormatting.extractRanges(binding.familyName.getText()));
+    }
     viewModel.getUploadResult().observe(getViewLifecycleOwner(), uploadResult -> {
       if (uploadResult == EditProfileRepository.UploadResult.SUCCESS) {
         if (!viewModel.isGroup()) {

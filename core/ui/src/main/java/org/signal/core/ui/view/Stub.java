@@ -45,8 +45,13 @@ public class Stub<T extends View> {
     return view != null;
   }
 
+  /** False when the inflated layout variant does not contain this stub. */
+  public boolean present() {
+    return view != null || viewStub != null;
+  }
+
   public void setVisibility(int visibility) {
-    if (resolved() || visibility == View.VISIBLE) {
+    if (present() && (resolved() || visibility == View.VISIBLE)) {
       get().setVisibility(visibility);
     }
   }

@@ -58,6 +58,7 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.messagerequests.MessageRequestRepository
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.RecipientUtil
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.stories.Stories
 import java.io.IOException
 import kotlin.coroutines.resume
@@ -370,10 +371,19 @@ class ConversationSettingsRepository(
   private fun buildGroupDetails(groupId: GroupId, recipient: Recipient, record: GroupRecord): GroupDetails {
     val self = Recipient.self()
     val selfMemberLevel = record.memberLevel(self)
+    // Creator (Owner) identity synced from the Cipher server created_by.
+    val ownerInfo = groupId.v2OrNull()?.let { CipherBackend.groupOwnerInfo(context, it) }
     val members = record.members
       .map { Recipient.resolved(it) }
-      .map { GroupMember(recipient = it, isAdmin = record.isAdmin(it)) }
+      .map {
+        GroupMember(
+          recipient = it,
+          isAdmin = record.isAdmin(it),
+          isOwner = ownerInfo?.creatorId != null && it.aci.orElse(null)?.toString() == ownerInfo.creatorId
+        )
+      }
       .sortedWith(MEMBER_ORDER)
+      .sortedBy { member -> if (member.recipient.isSelf) 0 else if (member.isOwner) 1 else 2 }
 
     val pendingMemberCount = if (record.hasV2GroupProperties) {
       record.requireV2GroupProperties().decryptedGroup.pendingMembers.size
@@ -385,7 +395,10 @@ class ConversationSettingsRepository(
       recipient = recipient,
       title = record.title?.takeIf { it.isNotEmpty() } ?: recipient.getDisplayName(context),
       description = record.description,
+      descriptionFormatting = ownerInfo?.descriptionFormatting,
       descriptionShouldLinkify = RecipientUtil.isMessageRequestAccepted(recipient),
+      creatorName = ownerInfo?.creatorName,
+      createdAtMillis = ownerInfo?.createdAtMillis ?: 0L,
       members = members,
       isSelfAdmin = record.isAdmin(self),
       canEditGroupAttributes = record.isActive && record.attributesAccessControl.allows(selfMemberLevel),
@@ -414,7 +427,10 @@ class ConversationSettingsRepository(
     val recipient: Recipient,
     val title: String,
     val description: String?,
+    val descriptionFormatting: String?,
     val descriptionShouldLinkify: Boolean,
+    val creatorName: String?,
+    val createdAtMillis: Long,
     val members: List<GroupMember>,
     val isSelfAdmin: Boolean,
     val canEditGroupAttributes: Boolean,

@@ -5,21 +5,32 @@
 
 package org.thoughtcrime.securesms.components.settings.conversation.group
 
+import android.text.SpannableString
+import android.text.method.LinkMovementMethod
+import android.view.Gravity
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +39,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import org.signal.core.ui.compose.AllDevicePreviews
 import org.signal.core.ui.compose.DayNightPreviews
@@ -64,7 +81,13 @@ import org.thoughtcrime.securesms.components.settings.conversation.shared.Unmute
 import org.thoughtcrime.securesms.components.settings.conversation.shared.callLogSection
 import org.thoughtcrime.securesms.components.settings.conversation.shared.previewRecipient
 import org.thoughtcrime.securesms.components.settings.conversation.shared.sharedMediaSection
+import org.thoughtcrime.securesms.components.emoji.EmojiTextView
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelPill
+import org.thoughtcrime.securesms.groups.v2.CipherGroupDescriptionFormatting
+import org.thoughtcrime.securesms.util.LongClickMovementMethod
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import org.thoughtcrime.securesms.groups.memberlabel.StyledMemberLabel
 import org.thoughtcrime.securesms.profiles.ProfileName
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -127,6 +150,9 @@ fun GroupSettingsScreen(
       item {
         GroupDescription(
           description = state.description,
+          descriptionFormatting = state.descriptionFormatting,
+          creatorName = state.creatorName,
+          createdAtMillis = state.createdAtMillis,
           canEdit = state.canEditGroupAttributes,
           onEditClick = { onEvent(GroupSettingsEvent.EditGroupDescriptionClicked) },
           onViewClick = { onEvent(GroupSettingsEvent.ViewGroupDescriptionClicked) }
@@ -253,6 +279,7 @@ private fun LazyListScope.membershipSection(
     MemberRow(
       recipient = member.recipient,
       isAdmin = member.isAdmin,
+      isOwner = member.isOwner,
       memberLabel = memberLabel,
       showAddMemberLabel = canSetMemberLabel && memberLabel == null,
       onClick = { onEvent(GroupSettingsEvent.MemberClicked(member.recipient.id)) },
@@ -432,36 +459,205 @@ private fun membershipSubhead(state: GroupSettingsState): String {
 @Composable
 private fun GroupDescription(
   description: String?,
+  descriptionFormatting: String?,
+  creatorName: String?,
+  createdAtMillis: Long,
   canEdit: Boolean,
   onEditClick: () -> Unit,
   onViewClick: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  if (description.isNullOrEmpty()) {
-    if (canEdit) {
-      Text(
-        text = stringResource(R.string.ManageGroupActivity_add_group_description),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = modifier
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    modifier = modifier.fillMaxWidth()
+  ) {
+    if (description.isNullOrEmpty()) {
+      if (canEdit) {
+        Text(
+          text = stringResource(R.string.ManageGroupActivity_add_group_description),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEditClick)
+            .padding(horizontal = 32.dp, vertical = 8.dp)
+        )
+      }
+    } else {
+      val isLong = description.length > 140 || description.count { it == '\n' } >= 2
+      FormattedDescriptionText(
+        description = description,
+        descriptionFormatting = descriptionFormatting,
+        centered = true,
+        maxLines = 2,
+        modifier = Modifier
           .fillMaxWidth()
-          .clickable(onClick = onEditClick)
+          .clickable(onClick = onViewClick)
           .padding(horizontal = 32.dp, vertical = 8.dp)
       )
+      if (isLong) {
+        Text(
+          text = stringResource(R.string.ManageGroupActivity_more),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier
+            .clickable(onClick = onViewClick)
+            .padding(bottom = 4.dp)
+        )
+      }
     }
-  } else {
-    EmojiText(
-      text = description,
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-      maxLines = 2,
-      modifier = modifier
+
+    if (!creatorName.isNullOrBlank() && createdAtMillis > 0) {
+      Text(
+        text = createdByText(creatorName, createdAtMillis),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun createdByText(creatorName: String, createdAtMillis: Long): AnnotatedString {
+  val date = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date(createdAtMillis))
+  val template = stringResource(R.string.CipherGroup__created_by_at, creatorName, date)
+  val nameStart = template.indexOf(creatorName)
+  return buildAnnotatedString {
+    append(template)
+    if (nameStart >= 0) {
+      addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), nameStart, nameStart + creatorName.length)
+    }
+  }
+}
+
+/** Description text with the stored formatting ranges, in the original
+ *  EmojiTextView so emoji, links and line breaks render as elsewhere. */
+@Composable
+private fun FormattedDescriptionText(
+  description: String,
+  descriptionFormatting: String?,
+  centered: Boolean,
+  maxLines: Int,
+  modifier: Modifier = Modifier
+) {
+  val context = LocalContext.current
+  val linkColor = MaterialTheme.colorScheme.primary
+  val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+  AndroidView(
+    factory = { ctx ->
+      EmojiTextView(ctx).apply {
+        movementMethod = LongClickMovementMethod.getInstance(ctx)
+        if (centered) gravity = Gravity.CENTER
+      }
+    },
+    update = { view ->
+      val spannable = SpannableString(description)
+      CipherGroupDescriptionFormatting.applyRanges(
+        spannable,
+        descriptionFormatting,
+        android.graphics.Color.rgb(
+          (linkColor.red * 255).toInt(),
+          (linkColor.green * 255).toInt(),
+          (linkColor.blue * 255).toInt()
+        )
+      )
+      view.setTextColor(
+        android.graphics.Color.rgb(
+          (textColor.red * 255).toInt(),
+          (textColor.green * 255).toInt(),
+          (textColor.blue * 255).toInt()
+        )
+      )
+      view.maxLines = maxLines
+      view.ellipsize = if (maxLines == Int.MAX_VALUE) null else android.text.TextUtils.TruncateAt.END
+      view.text = spannable
+    },
+    modifier = modifier
+  )
+}
+
+/** Full group description in the original bottom-sheet design: drag
+ *  handle, title, close/edit affordances, scrollable formatted text and
+ *  the Created by line. Replaces the old description dialog. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GroupDescriptionBottomSheet(
+  state: GroupSettingsState,
+  onEditClick: () -> Unit,
+  onDismiss: () -> Unit
+) {
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  ) {
+    Column(
+      modifier = Modifier
         .fillMaxWidth()
-        .clickable(onClick = onViewClick)
-        .padding(horizontal = 32.dp, vertical = 8.dp)
-    )
+        .fillMaxHeight(0.92f)
+        .padding(bottom = 24.dp)
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 8.dp)
+      ) {
+        IconButton(onClick = onDismiss) {
+          Icon(
+            painter = SignalIcons.X.painter,
+            contentDescription = stringResource(android.R.string.cancel)
+          )
+        }
+        Text(
+          text = stringResource(R.string.GroupDescriptionDialog__group_description),
+          style = MaterialTheme.typography.titleLarge,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.weight(1f)
+        )
+        if (state.canEditGroupAttributes) {
+          IconButton(onClick = {
+            onDismiss()
+            onEditClick()
+          }) {
+            Icon(
+              painter = painterResource(CoreUiR.drawable.symbol_edit_24),
+              contentDescription = stringResource(R.string.ManageGroupActivity_edit_name_and_picture)
+            )
+          }
+        } else {
+          Spacer(modifier = Modifier.size(48.dp))
+        }
+      }
+
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f)
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+      ) {
+        if (!state.description.isNullOrEmpty()) {
+          FormattedDescriptionText(
+            description = state.description,
+            descriptionFormatting = state.descriptionFormatting,
+            centered = false,
+            maxLines = Int.MAX_VALUE,
+            modifier = Modifier.fillMaxWidth()
+          )
+        }
+        if (!state.creatorName.isNullOrBlank() && state.createdAtMillis > 0) {
+          Text(
+            text = createdByText(state.creatorName, state.createdAtMillis),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+      }
+    }
   }
 }
 
@@ -548,6 +744,7 @@ private fun MemberSectionHeader(
 private fun MemberRow(
   recipient: Recipient,
   isAdmin: Boolean,
+  isOwner: Boolean = false,
   memberLabel: StyledMemberLabel?,
   showAddMemberLabel: Boolean,
   onClick: () -> Unit,
@@ -589,7 +786,17 @@ private fun MemberRow(
         }
       }
 
-      if (isAdmin) {
+      if (isOwner) {
+        Text(
+          text = stringResource(R.string.CipherGroup__owner),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier
+            .padding(start = 16.dp)
+            .background(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(percent = 50))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+      } else if (isAdmin) {
         Text(
           text = stringResource(R.string.GroupRecipientListItem_admin),
           style = MaterialTheme.typography.bodyMedium,
@@ -640,6 +847,12 @@ private fun GroupSettingsDialogs(
     Dialog.DeletingChat -> Dialogs.IndeterminateProgressDialog(message = stringResource(R.string.ConversationFragment_deleting_messages))
 
     Dialog.AddingMembers -> Dialogs.IndeterminateProgressDialog()
+
+    Dialog.DescriptionSheet -> GroupDescriptionBottomSheet(
+      state = state,
+      onEditClick = { onEvent(GroupSettingsEvent.EditGroupDescriptionClicked) },
+      onDismiss = { onEvent(GroupSettingsEvent.DialogDismissed) }
+    )
 
     // The mute menu is a dropdown anchored to the call bar, so CallBar renders it rather than us.
     Dialog.MuteMenu, Dialog.None -> Unit
