@@ -146,6 +146,8 @@ object RecipientCreator {
     avatarColor: AvatarColor?,
     groupRecord: Optional<GroupRecord>
   ): Recipient {
+    val isCipherOfficial = !isSelf && record.groupId == null &&
+      CipherBackend.isOfficialRecipient(AppDependencies.application, record.id)
     return Recipient(
       id = record.id,
       isResolving = !resolved,
@@ -199,9 +201,14 @@ object RecipientCreator {
       extras = Optional.ofNullable(record.extras),
       hasGroupsInCommon = record.hasGroupsInCommon,
       badges = record.badges,
-      isReleaseNotes = isReleaseChannel,
+      // Any server official-label/no-reply account uses the original
+      // official-chat presentation (subtitle, bell, no composer/footer),
+      // not only the singleton Cipher release-channel account. The
+      // account owner still sees their own composer because isSelf is
+      // excluded above.
+      isReleaseNotes = isReleaseChannel || isCipherOfficial,
       isCipherVerified = !isSelf && CipherBackend.isVerifiedRecipient(AppDependencies.application, record.id),
-      isCipherOfficial = !isSelf && CipherBackend.isOfficialRecipient(AppDependencies.application, record.id),
+      isCipherOfficial = isCipherOfficial,
       needsPniSignature = record.needsPniSignature,
       callLinkRoomId = record.callLinkRoomId,
       groupRecord = groupRecord,

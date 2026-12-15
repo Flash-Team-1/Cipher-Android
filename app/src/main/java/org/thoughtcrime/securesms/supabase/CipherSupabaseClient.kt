@@ -374,15 +374,23 @@ class CipherSupabaseClient(context: Context) {
     encryptedBytes: ByteArray,
   ): JSONObject {
     val path = "$conversationId/$objectName"
-    val text = withContext(Dispatchers.IO) {
+    suspend fun uploadOnce(): String = withContext(Dispatchers.IO) {
       val request = Request.Builder()
         .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-encrypted-media/$path")
         .header("apikey", CipherSupabaseConfig.publishableKey)
         .header("Authorization", "Bearer ${validAccessToken()}")
-        .header("x-upsert", "false")
+        // Deterministic object names make retries idempotent.
+        .header("x-upsert", "true")
         .post(encryptedBytes.toRequestBody(OCTET_STREAM))
         .build()
-      executeForText(request)
+      executeForText(request, MEDIA_HTTP)
+    }
+    val text = try {
+      uploadOnce()
+    } catch (e: CipherSupabaseException) {
+      if (e.statusCode != 401) throw e
+      refreshSession(force = true)
+      uploadOnce()
     }
     return JSONObject(text.ifBlank { "{}" })
   }
@@ -396,7 +404,7 @@ class CipherSupabaseClient(context: Context) {
         .header("Authorization", "Bearer ${validAccessToken()}")
         .get()
         .build()
-      http.newCall(request).execute().use { response ->
+      MEDIA_HTTP.newCall(request).execute().use { response ->
         if (!response.isSuccessful) {
           throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
         }
@@ -485,8 +493,8 @@ class CipherSupabaseClient(context: Context) {
     executeForText(builder.build())
   }
 
-  private fun executeForText(request: Request): String {
-    http.newCall(request).execute().use { response ->
+  private fun executeForText(request: Request, client: OkHttpClient = http): String {
+    client.newCall(request).execute().use { response ->
       val text = response.body?.string().orEmpty()
       if (!response.isSuccessful) {
         throw CipherSupabaseException(response.code, text.ifBlank { response.message })
@@ -532,6 +540,14 @@ class CipherSupabaseClient(context: Context) {
       .connectTimeout(20, TimeUnit.SECONDS)
       .readTimeout(60, TimeUnit.SECONDS)
       .writeTimeout(60, TimeUnit.SECONDS)
+      .build()
+    // Photos/videos on mobile data legitimately need longer than the
+    // 60s API timeout; a timeout here looked like Processing forever
+    // because the send job kept retrying the whole upload.
+    private val MEDIA_HTTP: OkHttpClient = SHARED_HTTP.newBuilder()
+      .readTimeout(5, TimeUnit.MINUTES)
+      .writeTimeout(5, TimeUnit.MINUTES)
+      .callTimeout(10, TimeUnit.MINUTES)
       .build()
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private val OCTET_STREAM = "application/octet-stream".toMediaType()

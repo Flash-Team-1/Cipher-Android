@@ -73,11 +73,11 @@ abstract class PushSendJob protected constructor(parameters: Parameters) : BaseJ
 
     @JvmStatic
     fun enqueueCompressingAndUploadAttachmentsChains(jobManager: JobManager, message: OutgoingMessage): Set<String> {
-      // Cipher: attachments upload encrypted to the Cipher server inside the
-      // send job; the Signal CDN upload chain would hang the message forever.
-      if (org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()) {
-        return emptySet()
-      }
+      // Cipher: keep the original local compression/transcode (and audio
+      // waveform) step, but never Signal's CDN upload. The encrypted upload
+      // to Cipher storage happens inside the send job, which depends on
+      // these local jobs completing first.
+      val cipherAccount = org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()
       val attachments: MutableList<Attachment> = mutableListOf()
 
       attachments += message.attachments
@@ -89,23 +89,27 @@ abstract class PushSendJob protected constructor(parameters: Parameters) : BaseJ
           val attachmentId = (it as DatabaseAttachment).attachmentId
           Log.d(TAG, "Enqueueing job chain to upload $attachmentId")
 
-          val attachmentUploadJob = AttachmentUploadJob(attachmentId)
-
-          val chain = AppDependencies.jobManager.startChain(AttachmentCompressionJob.fromAttachment(it, false, -1))
+          val compressionJob = AttachmentCompressionJob.fromAttachment(it, false, -1)
+          val chain = AppDependencies.jobManager.startChain(compressionJob)
 
           if (MediaUtil.isAudio(it)) {
             chain.then(GenerateAudioWaveFormJob.forUploadChain(attachmentId))
           }
 
-          chain
-            .then(attachmentUploadJob)
-            .enqueue()
-
-          attachmentUploadJob.id
+          if (cipherAccount) {
+            chain.enqueue()
+            compressionJob.id
+          } else {
+            val attachmentUploadJob = AttachmentUploadJob(attachmentId)
+            chain
+              .then(attachmentUploadJob)
+              .enqueue()
+            attachmentUploadJob.id
+          }
         }
         .toMutableSet()
 
-      if (message.outgoingQuote?.attachment != null) {
+      if (!cipherAccount && message.outgoingQuote?.attachment != null) {
         val attachmentId = (message.outgoingQuote.attachment as DatabaseAttachment).attachmentId
 
         if (SignalDatabase.attachments.hasData(attachmentId)) {

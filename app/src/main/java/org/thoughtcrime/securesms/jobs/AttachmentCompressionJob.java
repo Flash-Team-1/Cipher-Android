@@ -38,6 +38,7 @@ import org.thoughtcrime.securesms.mms.MediaStream;
 import org.thoughtcrime.securesms.mms.MmsException;
 import org.thoughtcrime.securesms.mms.PushMediaConstraints;
 import org.thoughtcrime.securesms.service.AttachmentProgressService;
+import org.thoughtcrime.securesms.supabase.CipherMode;
 import org.thoughtcrime.securesms.transport.UndeliverableMessageException;
 import org.thoughtcrime.securesms.util.ImageCompressionUtil;
 import org.thoughtcrime.securesms.util.MediaUtil;
@@ -87,15 +88,22 @@ public final class AttachmentCompressionJob extends BaseJob {
                                    boolean mms,
                                    int mmsSubscriptionId)
   {
-    this(new Parameters.Builder()
-             .addConstraint(NetworkConstraint.KEY)
-             .setLifespan(TimeUnit.DAYS.toMillis(1))
-             .setMaxAttempts(Parameters.UNLIMITED)
-             .setQueue(isVideoTranscode ? "VIDEO_TRANSCODE" : "GENERIC_TRANSCODE")
-             .build(),
+    this(parameters(isVideoTranscode),
          attachmentId,
          mms,
          mmsSubscriptionId);
+  }
+
+
+  private static Parameters parameters(boolean isVideoTranscode) {
+    Parameters.Builder builder = new Parameters.Builder()
+        .setLifespan(TimeUnit.DAYS.toMillis(1))
+        .setMaxAttempts(Parameters.UNLIMITED)
+        .setQueue(isVideoTranscode ? "VIDEO_TRANSCODE" : "GENERIC_TRANSCODE");
+    if (!CipherMode.isCipherAccount()) {
+      builder.addConstraint(NetworkConstraint.KEY);
+    }
+    return builder.build();
   }
 
   private AttachmentCompressionJob(@NonNull Parameters parameters,

@@ -65,6 +65,7 @@ import org.thoughtcrime.securesms.mms.MmsException;
 import org.thoughtcrime.securesms.mms.OutgoingMessage;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.recipients.RecipientUtil;
+import org.thoughtcrime.securesms.supabase.CipherMode;
 import org.signal.core.util.ParcelUtil;
 import org.thoughtcrime.securesms.util.SignalLocalMetrics;
 import org.whispersystems.signalservice.api.push.DistributionId;
@@ -466,7 +467,17 @@ public class MessageSender {
       DatabaseAttachment databaseAttachment = attachmentDatabase.insertAttachmentForPreUpload(attachment);
 
       Job compressionJob = AttachmentCompressionJob.fromAttachment(databaseAttachment, false, -1);
-      Job uploadJob      = new AttachmentUploadJob(databaseAttachment.attachmentId);
+
+      if (CipherMode.isCipherAccount()) {
+        // Cipher media is encrypted and uploaded to the Cipher server inside
+        // the original send job. Depending on Signal's CDN upload here made
+        // photos sit in Processing forever and the Cipher send never ran.
+        // Keep only the original local compression/transcode step.
+        AppDependencies.getJobManager().add(compressionJob);
+        return new PreUploadResult(media, databaseAttachment.attachmentId, Arrays.asList(compressionJob.getId()));
+      }
+
+      Job uploadJob = new AttachmentUploadJob(databaseAttachment.attachmentId);
 
       AppDependencies.getJobManager()
                      .startChain(compressionJob)

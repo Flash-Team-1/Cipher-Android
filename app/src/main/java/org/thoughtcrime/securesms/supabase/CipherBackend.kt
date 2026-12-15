@@ -2911,15 +2911,33 @@ object CipherBackend {
    */
   private suspend fun uploadOneAttachment(
     context: Context, conv: Conversation,
-    attachment: org.thoughtcrime.securesms.attachments.Attachment
-  ): JSONObject? {
-    val uri = attachment.uri ?: return null
+    attachment: org.thoughtcrime.securesms.attachments.Attachment,
+    objectName: String
+  ): JSONObject {
+    val uri = attachment.uri ?: throw IllegalStateException("مش قادر أقرأ الملف")
+    if (attachment.size > 95L * 1024 * 1024) {
+      throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+    }
     val bytes = withContext(Dispatchers.IO) {
-      runCatching { PartAuthority.getAttachmentStream(context, uri).use { it.readBytes() } }
-        .getOrNull()
-        ?: context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+      val stream = runCatching { PartAuthority.getAttachmentStream(context, uri) }
+        .getOrNull() ?: context.contentResolver.openInputStream(uri)
+      stream?.use { input ->
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+          val read = input.read(buffer)
+          if (read < 0) break
+          total += read
+          if (total > 95L * 1024 * 1024) {
+            throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+          }
+          output.write(buffer, 0, read)
+        }
+        output.toByteArray()
+      }
     } ?: throw IllegalStateException("مش قادر أقرأ الملف")
-    if (bytes.size > 95 * 1024 * 1024) throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+    if (bytes.isEmpty()) throw IllegalStateException("مش قادر أقرأ الملف")
     return JSONObject(uploadAttachment(
       context, conv.id,
       sanitizeFileName(attachment.fileName ?: "file"),
@@ -2929,7 +2947,8 @@ object CipherBackend {
       videoGif = attachment.videoGif,
       width = attachment.width,
       height = attachment.height,
-      caption = attachment.caption
+      caption = attachment.caption,
+      objectName = objectName
     ))
   }
 
@@ -3058,11 +3077,19 @@ object CipherBackend {
     } else if (outgoing.attachments.isNotEmpty()) {
       val items = JSONArray()
       val uploadedItems = coroutineScope {
-        outgoing.attachments.map { attachment ->
-          async(Dispatchers.IO) { uploadOneAttachment(context, conv, attachment) }
+        outgoing.attachments.mapIndexed { index, attachment ->
+          async(Dispatchers.IO) {
+            // Deterministic per local message + attachment: a send-job
+            // retry reuses/upserts the same encrypted object instead of
+            // orphaning a new upload on every attempt.
+            val objectName = UUID.nameUUIDFromBytes(
+              "cipher-attachment:$clientMessageId:$index".toByteArray(Charsets.UTF_8)
+            ).toString()
+            uploadOneAttachment(context, conv, attachment, objectName)
+          }
         }.map { it.await() }
       }
-      for (item in uploadedItems) { if (item != null) items.put(item) }
+      for (item in uploadedItems) { items.put(item) }
       if (false) for (attachment in outgoing.attachments) {
         val uri = attachment.uri ?: continue
         val bytes = withContext(Dispatchers.IO) {
@@ -3111,7 +3138,14 @@ object CipherBackend {
         .putLong("t_$serverId", outgoing.sentTimeMillis)
     }
     seen.commit()
-    withContext(Dispatchers.IO) { SignalDatabase.messages.markAsSent(messageId) }
+    withContext(Dispatchers.IO) {
+      // Clear the original Processing overlay only after the encrypted
+      // object and the E2E message both reached the Cipher server.
+      runCatching {
+        org.thoughtcrime.securesms.jobs.PushSendJob.markAttachmentsUploaded(messageId, outgoing)
+      }
+      SignalDatabase.messages.markAsSent(messageId)
+    }
     runCatching { syncConversationMessages(context, conv, record.threadId, fast = true) }
     return true
   }
@@ -4604,18 +4638,31 @@ object CipherBackend {
       val cipher = Cipher.getInstance("AES/GCM/NoPadding")
       cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
       val encrypted = cipher.doFinal(bytes)
-      val objectName = UUID.randomUUID().toString()
+      val objectName = UUID.nameUUIDFromBytes(
+        "cipher-story:$clientStoryId".toByteArray(Charsets.UTF_8)
+      ).toString()
       val token = runCatching { client(context).validAccessToken() }.getOrNull() ?: return false
       withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/$uid/$objectName")
-          .header("apikey", CipherSupabaseConfig.publishableKey)
-          .header("Authorization", "Bearer $token")
-          .header("Content-Type", "application/octet-stream")
-          .post(encrypted.toRequestBody("application/octet-stream".toMediaType()))
-          .build()
-        http.newCall(request).execute().use { response ->
-          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        fun upload(authToken: String): Int {
+          val request = Request.Builder()
+            .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/$uid/$objectName")
+            .header("apikey", CipherSupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer $authToken")
+            .header("Content-Type", "application/octet-stream")
+            .header("x-upsert", "true")
+            .post(encrypted.toRequestBody("application/octet-stream".toMediaType()))
+            .build()
+          return http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful && response.code != 401) {
+              throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+            }
+            response.code
+          }
+        }
+        if (upload(token) == 401) {
+          val refreshed = runBlocking { client(context).refreshSession(force = true).accessToken }
+          val code = upload(refreshed)
+          if (code == 401) throw CipherSupabaseException(401, "Session expired")
         }
       }
       val payload = JSONObject()
@@ -4645,6 +4692,11 @@ object CipherBackend {
         .commit()
       pendingPrefs.edit().remove("p_$localMessageId").commit()
       withContext(Dispatchers.IO) {
+        runCatching {
+          outgoing.attachments.forEach { attachment ->
+            SignalDatabase.attachments.markAttachmentUploaded(localMessageId, attachment)
+          }
+        }
         runCatching { SignalDatabase.messages.markAsSent(localMessageId) }
         runCatching {
           AppDependencies.databaseObserver.notifyMessageUpdateObservers(
@@ -5491,14 +5543,14 @@ object CipherBackend {
   suspend fun uploadAttachment(
     context: Context, conversationId: String, name: String, mime: String, bytes: ByteArray,
     voiceNote: Boolean = false, borderless: Boolean = false, videoGif: Boolean = false,
-    width: Int = 0, height: Int = 0, caption: String? = null
+    width: Int = 0, height: Int = 0, caption: String? = null,
+    objectName: String = UUID.randomUUID().toString()
   ): String {
     val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
     val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
     val encrypted = cipher.doFinal(bytes)
-    val objectName = UUID.randomUUID().toString()
     client(context).uploadEncryptedAttachment(conversationId, objectName, encrypted)
     return JSONObject()
       .put("cipher_attachment", true).put("conversation_id", conversationId)

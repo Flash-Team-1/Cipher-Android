@@ -41,6 +41,7 @@ import org.thoughtcrime.securesms.net.NotPushRegisteredException
 import org.thoughtcrime.securesms.net.SignalNetwork
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.service.AttachmentProgressService
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.transport.UndeliverableMessageException
 import org.thoughtcrime.securesms.util.MediaUtil
 import org.thoughtcrime.securesms.util.MessageUtil
@@ -138,6 +139,20 @@ class AttachmentUploadJob private constructor(
 
   @Throws(Exception::class)
   public override fun onRun() {
+    if (CipherMode.isCipherAccount()) {
+      // Already-queued Signal CDN uploads from older Cipher builds must
+      // complete so their dependent Cipher send job can run; the actual
+      // encrypted upload happens to Cipher storage in that send job.
+      SignalDatabase.attachments.getAttachment(attachmentId)?.let { attachment ->
+        SignalDatabase.attachments.setTransferState(
+          attachment.mmsId,
+          attachmentId,
+          AttachmentTable.TRANSFER_PROGRESS_DONE
+        )
+      }
+      return
+    }
+
     if (!Recipient.self().isRegistered) {
       throw NotPushRegisteredException()
     }
