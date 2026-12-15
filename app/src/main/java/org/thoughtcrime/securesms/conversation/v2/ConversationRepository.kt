@@ -5,6 +5,7 @@
 
 package org.thoughtcrime.securesms.conversation.v2
 
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
@@ -367,11 +368,21 @@ class ConversationRepository(
 
       val includeSelf = threadRecipient.isSelf
       val eligibleTargets = RecipientUtil.getEligibleForSending(possibleTargets)
-      val results = PinSendUtil.sendPinMessage(applicationContext, threadRecipient, message, eligibleTargets, includeSelf, messageRecord.id)
+      // Cipher chats pin through the Cipher server (E2E pin message) so the
+      // other member sees it; Signal servers have no Cipher account.
+      val cipherPinned = CipherBackend.sendPinBlocking(
+        applicationContext, messageRecord.threadId, messageRecord.id,
+        message.messageExtras!!.pinnedMessage!!.pinDurationInSeconds
+      )
+      val results = if (cipherPinned) {
+        emptyList()
+      } else {
+        PinSendUtil.sendPinMessage(applicationContext, threadRecipient, message, eligibleTargets, includeSelf, messageRecord.id)
+      }
 
       val sendResults = GroupSendJobHelper.getCompletedSends(eligibleTargets, results)
 
-      if (sendResults.completed.isNotEmpty() || possibleTargets.isEmpty()) {
+      if (cipherPinned || sendResults.completed.isNotEmpty() || possibleTargets.isEmpty()) {
         val allocatedThreadId = SignalDatabase.threads.getOrCreateValidThreadId(threadRecipient, messageRecord.threadId, message.distributionType)
         val outgoingMessage = applyUniversalExpireTimerIfNecessary(applicationContext, threadRecipient, message, allocatedThreadId)
         val insertResult = SignalDatabase.messages.insertMessageOutbox(outgoingMessage, allocatedThreadId, false, null)
@@ -425,10 +436,15 @@ class ConversationRepository(
 
       val includeSelf = threadRecipient.isSelf
       val eligibleTargets: List<Recipient> = RecipientUtil.getEligibleForSending(possibleTargets)
-      val results = PinSendUtil.sendUnpinMessage(applicationContext, threadRecipient, message.fromRecipient.requireServiceId(), message.dateSent, eligibleTargets, includeSelf, messageId)
+      val cipherUnpinned = CipherBackend.sendUnpinBlocking(applicationContext, message.threadId, messageId)
+      val results = if (cipherUnpinned) {
+        emptyList()
+      } else {
+        PinSendUtil.sendUnpinMessage(applicationContext, threadRecipient, message.fromRecipient.requireServiceId(), message.dateSent, eligibleTargets, includeSelf, messageId)
+      }
       val sendResults = GroupSendJobHelper.getCompletedSends(eligibleTargets, results)
 
-      if (sendResults.completed.isNotEmpty() || possibleTargets.isEmpty()) {
+      if (cipherUnpinned || sendResults.completed.isNotEmpty() || possibleTargets.isEmpty()) {
         SignalDatabase.messages.unpinMessage(messageId = messageId, threadId = message.threadId)
         databaseObserver.notifyConversationListeners(message.threadId)
 

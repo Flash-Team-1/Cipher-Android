@@ -51,6 +51,7 @@ import org.thoughtcrime.securesms.mms.IncomingMessage
 import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.database.model.databaseprotos.MessageExtras
 import org.thoughtcrime.securesms.database.model.databaseprotos.PollTerminate
+import org.thoughtcrime.securesms.database.model.databaseprotos.PinnedMessage
 import org.thoughtcrime.securesms.mms.PartAuthority
 import org.thoughtcrime.securesms.polls.Poll
 import org.signal.libsignal.zkgroup.groups.GroupMasterKey
@@ -462,6 +463,7 @@ object CipherBackend {
       throw IllegalStateException("الحساب ده محظور من إدارة Cipher")
     }
     runCatching { replenishPrekeysIfLow(context) }
+    runCatching { processResendRequests(context) }
     runCatching { syncCipherContacts(context) }
     runCatching { mirrorConversations(context, listConversations(context)) }
   }
@@ -565,8 +567,18 @@ object CipherBackend {
     runCatching { context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE).edit().clear().apply() }
-    runCatching { context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit().clear().apply()
-    runCatching { context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE).edit().clear().apply() } }
+    runCatching { context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit().clear().apply() }
+    runCatching { context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE).edit().clear().apply() }
+    // Seen/resend/story mappings are per-account: keeping them across an
+    // account switch made the next account skip messages it never received
+    // (the sender's seen row matched the same local thread).
+    for (name in listOf(
+      "cipher_thread_seen", "cipher_decrypt_repair", "cipher_avatar_sync",
+      "cipher_stories_seen", "cipher_story_map", "cipher_story_pending",
+      "cipher_resend_requested", "cipher_peer_device"
+    )) {
+      runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply() }
+    }
     nameCache.clear()
     lastSyncAt = 0L
     runCatching {
@@ -750,8 +762,11 @@ object CipherBackend {
       }
       parsed?.optBoolean("cipher_mentions") == true -> parsed.optString("text")
       parsed?.optBoolean("cipher_story_reply") == true -> displayBody(parsed.optString("text"))
+      parsed?.optBoolean("cipher_edit") == true -> displayBody(parsed.optString("text"))
       parsed?.optBoolean("cipher_poll") == true -> "📊 ${parsed.optString("question")}"
       parsed?.optBoolean("cipher_poll_vote") == true -> "📊 تصويت"
+      parsed?.optBoolean("cipher_pin") == true -> "📌 رسالة مثبتة"
+      parsed?.optBoolean("cipher_unpin") == true -> "📌 إلغاء تثبيت رسالة"
       parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
       else -> displayBody(text).take(120)
     }
@@ -1000,6 +1015,9 @@ object CipherBackend {
       parsed.optBoolean("cipher_mentions") -> parsed.optString("text")
       parsed.optBoolean("cipher_poll") -> parsed.optString("question")
       parsed.optBoolean("cipher_story_reply") -> displayBody(parsed.optString("text"))
+      parsed.optBoolean("cipher_edit") -> displayBody(parsed.optString("text"))
+      parsed.optBoolean("cipher_pin") -> "📌 رسالة مثبتة"
+      parsed.optBoolean("cipher_unpin") -> "📌 إلغاء تثبيت رسالة"
       parsed.optBoolean("cipher_sticker") -> "ملصق"
       else -> text
     }
@@ -1113,6 +1131,91 @@ object CipherBackend {
             }
             seen.edit().putLong("s_${msg.id}", targetLocalId).apply()
           }
+        }
+        continue
+      }
+      // Message edit: apply to the original local row through the original
+      // edit-revision path, never as a new bubble. If the target has not
+      // synced yet, leave this row unseen so a later sync retries it.
+      if (parsed?.optBoolean("cipher_edit") == true) {
+        if (!seen.contains("s_${msg.id}")) {
+          val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
+          if (targetLocalId <= 0) continue
+          val editSentAt = parseInstantMillis(msg.sentAt)
+          val appliedId = withContext(Dispatchers.IO) {
+            val target = SignalDatabase.messages.getMessageRecordOrNull(targetLocalId)
+              as? org.thoughtcrime.securesms.database.model.MmsMessageRecord
+              ?: return@withContext -1L
+            if (msg.mine) {
+              targetLocalId
+            } else {
+              val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId))
+              SignalDatabase.messages.insertEditMessageInbox(
+                IncomingMessage(
+                  type = MessageType.NORMAL,
+                  from = author.id,
+                  sentTimeMillis = editSentAt,
+                  serverTimeMillis = editSentAt,
+                  receivedTimeMillis = target.dateReceived,
+                  body = displayBody(msg.text),
+                  serverGuid = msg.id,
+                  mentions = parseMentions(context, conv, msg.text)
+                ),
+                target
+              ).orElse(null)?.messageId ?: -1L
+            }
+          }
+          if (appliedId <= 0) continue
+          seen.edit().putLong("s_${msg.id}", appliedId)
+            .putString("l_$appliedId", msg.id).putLong("t_${msg.id}", editSentAt).commit()
+          withContext(Dispatchers.IO) { SignalDatabase.threads.update(threadId, true) }
+        }
+        continue
+      }
+      // Pin/unpin: apply through the original pinned-message tables so the
+      // original banner/sheet render it. Target must already be synced;
+      // otherwise leave unseen and retry on a later sync.
+      if (parsed?.optBoolean("cipher_pin") == true || parsed?.optBoolean("cipher_unpin") == true) {
+        if (!seen.contains("s_${msg.id}")) {
+          val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
+          if (targetLocalId <= 0) continue
+          val pinSentAt = parseInstantMillis(msg.sentAt)
+          val applied = withContext(Dispatchers.IO) {
+            val target = SignalDatabase.messages.getMessageRecordOrNull(targetLocalId)
+              ?: return@withContext false
+            if (msg.mine) {
+              true
+            } else if (parsed.optBoolean("cipher_unpin")) {
+              SignalDatabase.messages.unpinMessage(targetLocalId, target.threadId)
+              true
+            } else {
+              val author = Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId))
+              val duration = parsed.optLong("duration", Long.MAX_VALUE)
+              SignalDatabase.messages.insertMessageInbox(
+                IncomingMessage(
+                  type = MessageType.PINNED_MESSAGE,
+                  from = author.id,
+                  sentTimeMillis = pinSentAt,
+                  serverTimeMillis = pinSentAt,
+                  receivedTimeMillis = System.currentTimeMillis(),
+                  serverGuid = msg.id,
+                  messageExtras = MessageExtras(
+                    pinnedMessage = PinnedMessage(
+                      pinnedMessageId = targetLocalId,
+                      targetAuthorAci = author.requireAci().toByteString(),
+                      targetTimestamp = target.dateSent,
+                      pinDurationInSeconds = duration
+                    )
+                  )
+                ),
+                candidateThreadId = threadId
+              ).orElse(null) != null
+            }
+          }
+          if (!applied) continue
+          seen.edit().putLong("s_${msg.id}", targetLocalId)
+            .putLong("t_${msg.id}", pinSentAt).commit()
+          withContext(Dispatchers.IO) { SignalDatabase.threads.update(threadId, true) }
         }
         continue
       }
@@ -1367,7 +1470,19 @@ recipient.groupId.orElse(null)?.let {
         .toString()
     }
     val terminate = outgoing.messageExtras?.pollTerminate
-    if (outgoing.poll != null) {
+    if (outgoing.isMessageEdit) {
+      // Original edit flow: send an edit payload targeting the original
+      // server message so the other side revises the same bubble instead
+      // of receiving a second, separate message.
+      val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+      val targetServerId = seenPrefs.getString("l_${outgoing.messageToEdit}", null)
+        ?: throw IllegalStateException("الرسالة الأصلية مش متزامنة مع السيرفر لسه")
+      val payload = JSONObject()
+        .put("cipher_edit", true)
+        .put("target", targetServerId)
+        .put("text", mentionPayload(context, outgoing))
+      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "edit"))
+    } else if (outgoing.poll != null) {
       val poll = outgoing.poll
       val payload = JSONObject()
         .put("cipher_poll", true)
@@ -1484,7 +1599,8 @@ recipient.groupId.orElse(null)?.let {
     val structured = when {
       parsed?.optBoolean("cipher_mentions") == true -> parsed.optJSONArray("mentions")
       parsed?.optBoolean("cipher_attachments") == true -> parsed.optJSONArray("mentions")
-      parsed?.optBoolean("cipher_story_reply") == true ->
+      parsed?.optBoolean("cipher_story_reply") == true ||
+        parsed?.optBoolean("cipher_edit") == true ->
         runCatching { JSONObject(parsed.optString("text")) }.getOrNull()
           ?.takeIf { it.optBoolean("cipher_mentions") }?.optJSONArray("mentions")
       else -> null
@@ -1584,6 +1700,51 @@ recipient.groupId.orElse(null)?.let {
     }
     return true
   }
+
+
+  /**
+   * Original pin/unpin intercept: pin state is sent as an E2E Cipher server
+   * message (kind pin/unpin) so the other member sees it in the original
+   * pinned banner/sheet. Returns false when the thread is not a Cipher
+   * thread (original Signal path then applies). Note to Self pins locally.
+   */
+  suspend fun sendPin(context: Context, threadId: Long, targetLocalId: Long, durationSeconds: Long): Boolean =
+    sendPinState(context, threadId, targetLocalId, pin = true, durationSeconds = durationSeconds)
+
+  suspend fun sendUnpin(context: Context, threadId: Long, targetLocalId: Long): Boolean =
+    sendPinState(context, threadId, targetLocalId, pin = false, durationSeconds = 0L)
+
+  private suspend fun sendPinState(
+    context: Context, threadId: Long, targetLocalId: Long, pin: Boolean, durationSeconds: Long
+  ): Boolean {
+    if (client(context).session == null) return false
+    val recipient = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getRecipientForThreadId(threadId)
+    }
+    if (recipient?.isSelf == true) return true
+    val convId = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      .getString("thread_$threadId", null) ?: return false
+    val conv = listConversations(context).firstOrNull { it.id == convId } ?: return false
+    val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val targetServerId = seenPrefs.getString("l_$targetLocalId", null)
+      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+    val payload = JSONObject()
+      .put(if (pin) "cipher_pin" else "cipher_unpin", true)
+      .put("target", targetServerId)
+    if (pin) payload.put("duration", durationSeconds)
+    val serverId = sendMessage(context, conv, payload.toString(), kind = if (pin) "pin" else "unpin")
+    seenPrefs.edit().putLong("s_$serverId", targetLocalId)
+      .putLong("t_$serverId", System.currentTimeMillis()).apply()
+    return true
+  }
+
+  @JvmStatic
+  fun sendPinBlocking(context: Context, threadId: Long, targetLocalId: Long, durationSeconds: Long): Boolean =
+    runBlocking { sendPin(context.applicationContext, threadId, targetLocalId, durationSeconds) }
+
+  @JvmStatic
+  fun sendUnpinBlocking(context: Context, threadId: Long, targetLocalId: Long): Boolean =
+    runBlocking { sendUnpin(context.applicationContext, threadId, targetLocalId) }
 
   @JvmStatic
   fun handlePollVoteBlocking(
@@ -2422,23 +2583,42 @@ recipient.groupId.orElse(null)?.let {
     val store = AppDependencies.protocolStore.aci()
     val remote = SignalProtocolAddress(peerId, DEVICE_ID)
     if (store.containsSession(remote)) {
-      // Existing session: verify peer identity from the device row without
-      // claiming (consuming) a one-time prekey on every send.
+      // Existing session: verify the peer device fingerprint (identity +
+      // signed/kyber prekey ids + registration) from the device row without
+      // claiming (consuming) a one-time prekey on every send. A republished
+      // device (reinstall) changes the fingerprint even when the identity
+      // key survives, and the old session then encrypts to prekeys whose
+      // private halves the peer no longer has: messages never decrypt.
       val deviceRow = runCatching {
         JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_devices?user_id=eq.$peerId&device_id=eq.$DEVICE_ID&select=identity_key_public", null))
+          "/rest/v1/cipher_devices?user_id=eq.$peerId&device_id=eq.$DEVICE_ID" +
+            "&select=identity_key_public,signed_prekey_id,kyber_prekey_id,registration_id", null))
           .optJSONObject(0)
       }.getOrNull()
       val serverIdentity = deviceRow?.optStringOrNull("identity_key_public")
+      val fingerprint = deviceRow?.let {
+        listOf(
+          it.optString("identity_key_public"), it.optInt("signed_prekey_id"),
+          it.optInt("kyber_prekey_id"), it.optInt("registration_id")
+        ).joinToString("|")
+      }
+      val peerPrefs = context.getSharedPreferences("cipher_peer_device", Context.MODE_PRIVATE)
+      val knownFingerprint = peerPrefs.getString(peerId, null)
       val knownIdentity = runCatching { store.getIdentity(remote) }.getOrNull()
-      if (serverIdentity == null || knownIdentity == null ||
-        knownIdentity.publicKey.serialize().contentEquals(unb64(serverIdentity))) {
+      val identityChanged = serverIdentity != null && knownIdentity != null &&
+        !knownIdentity.publicKey.serialize().contentEquals(unb64(serverIdentity))
+      val deviceChanged = fingerprint != null && knownFingerprint != null &&
+        fingerprint != knownFingerprint
+      if (!identityChanged && !deviceChanged) {
+        if (fingerprint != null && knownFingerprint == null) {
+          peerPrefs.edit().putString(peerId, fingerprint).apply()
+        }
         return
       }
-      // Peer identity changed (reinstall): archive and re-establish below.
+      // Peer device changed (reinstall/republish): archive and re-establish.
       runCatching { store.archiveSession(remote) }
-      runCatching {
-        store.saveIdentity(remote, IdentityKey(unb64(serverIdentity)))
+      if (serverIdentity != null) {
+        runCatching { store.saveIdentity(remote, IdentityKey(unb64(serverIdentity))) }
       }
     }
     val bundleJson = client(context).claimPreKeyBundle(peerId, DEVICE_ID)
@@ -2460,6 +2640,14 @@ recipient.groupId.orElse(null)?.let {
       unb64(device.getString("kyber_prekey_signature"))
     )
     SessionBuilder(store, remote, localAddress(context)).process(bundle)
+    runCatching {
+      val fingerprint = listOf(
+        device.optString("identity_key_public"), device.optInt("signed_prekey_id"),
+        device.optInt("kyber_prekey_id"), device.optInt("registration_id")
+      ).joinToString("|")
+      context.getSharedPreferences("cipher_peer_device", Context.MODE_PRIVATE)
+        .edit().putString(peerId, fingerprint).apply()
+    }
   }
 
   private suspend fun encryptFor(context: Context, peerId: String, plaintext: String): JSONObject {
@@ -2514,10 +2702,15 @@ recipient.groupId.orElse(null)?.let {
       val text = cached ?: decryptRow(context, sender, row.getString("ciphertext"), uid)
         ?.also { cachePlaintext(context, id, it) }
       if (text == null) {
-        // Undecryptable right now (stale session / missing prekey): do not
-        // insert a placeholder row and do not mark seen/receipted, so a
-        // later sync can decrypt it after session/prekey repair.
-        runCatching { repairSessionAfterDecryptFailure(context, sender) }
+        // Undecryptable right now (stale session / orphaned one-time
+        // prekey): do not insert a placeholder row and do not mark
+        // seen/receipted. Ask the sender to re-encrypt this message for
+        // our current device (server resend request), and repair our own
+        // session/prekeys so the fresh envelope can decrypt.
+        if (sender != uid && hasEnvelopeFor(row.optString("ciphertext"), uid)) {
+          runCatching { requestResend(context, id, uid) }
+          runCatching { repairSessionAfterDecryptFailure(context, sender) }
+        }
         continue
       }
       val senderName = if (sender == uid) "" else runCatching { profileName(context, sender) }.getOrDefault("")
@@ -2544,6 +2737,77 @@ recipient.groupId.orElse(null)?.let {
     runCatching {
       AppDependencies.protocolStore.aci()
         .archiveSession(SignalProtocolAddress(senderId, DEVICE_ID))
+    }
+  }
+
+
+  private fun hasEnvelopeFor(ciphertextB64: String, userId: String): Boolean =
+    runCatching {
+      JSONObject(String(unb64(ciphertextB64), Charsets.UTF_8)).has(userId)
+    }.getOrDefault(false)
+
+  /** Ask the sender to re-encrypt an undecryptable message for our current
+   *  device. Throttled per message; the row stays unseen until it decrypts. */
+  private suspend fun requestResend(context: Context, messageId: String, uid: String) {
+    val prefs = context.getSharedPreferences("cipher_resend_requested", Context.MODE_PRIVATE)
+    if (System.currentTimeMillis() - prefs.getLong(messageId, 0L) < 10 * 60_000) return
+    prefs.edit().putLong(messageId, System.currentTimeMillis()).apply()
+    rest(context, "POST",
+      "/rest/v1/cipher_message_resend_requests?on_conflict=message_id,requester_id",
+      JSONArray().put(
+        JSONObject().put("message_id", messageId).put("requester_id", uid)
+      ).toString(),
+      "resolution=ignore-duplicates,return=minimal")
+  }
+
+  /**
+   * Sender side of resend: for each request naming one of my messages,
+   * re-encrypt the cached plaintext for the requester's current device and
+   * replace only their envelope on the server (RPC also clears the
+   * request). Plain-text fallback: local row body near the server sent_at.
+   */
+  private suspend fun processResendRequests(context: Context) {
+    val uid = client(context).session?.userId ?: return
+    val requests = runCatching {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_message_resend_requests?select=message_id,requester_id&limit=50", null))
+    }.getOrNull() ?: return
+    for (i in 0 until requests.length()) {
+      val request = requests.getJSONObject(i)
+      val messageId = request.optString("message_id")
+      val requesterId = request.optString("requester_id")
+      if (messageId.isBlank() || requesterId.isBlank() || requesterId == uid) continue
+      runCatching {
+        val rows = JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_messages?id=eq.$messageId&select=id,sender_id,kind,sent_at", null))
+        val row = rows.optJSONObject(0) ?: return@runCatching
+        if (row.optString("sender_id") != uid) return@runCatching
+        var plaintext = cachedPlaintext(context, messageId)
+        if (plaintext == null && row.optString("kind") == "text") {
+          val sentAt = parseInstantMillis(row.optString("sent_at"))
+          val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+          val localId = seen.getLong("s_$messageId", -1L)
+          plaintext = withContext(Dispatchers.IO) {
+            val record = if (localId > 0) {
+              SignalDatabase.messages.getMessageRecordOrNull(localId)
+            } else null
+            record?.body?.takeIf { it.isNotBlank() }
+              ?: SignalDatabase.messages.getMessageFor(sentAt, Recipient.self().id)?.body
+                ?.takeIf { it.isNotBlank() }
+          }
+        }
+        if (plaintext.isNullOrBlank()) return@runCatching
+        // Fresh session against the requester's current published device.
+        runCatching {
+          AppDependencies.protocolStore.aci()
+            .archiveSession(SignalProtocolAddress(requesterId, DEVICE_ID))
+        }
+        val envelope = encryptFor(context, requesterId, plaintext)
+        rest(context, "POST", "/rest/v1/rpc/cipher_update_message_envelope",
+          JSONObject().put("p_message_id", messageId)
+            .put("p_recipient_id", requesterId)
+            .put("p_envelope", envelope).toString())
+      }
     }
   }
 
