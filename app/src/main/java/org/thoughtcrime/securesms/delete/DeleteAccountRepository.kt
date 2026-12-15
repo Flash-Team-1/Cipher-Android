@@ -24,6 +24,8 @@ import org.thoughtcrime.securesms.groups.GroupManager
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.net.SignalNetwork
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import kotlinx.coroutines.runBlocking
 import org.whispersystems.signalservice.api.NetworkResultUtil
 import org.whispersystems.signalservice.api.payments.FormatterOptions
 import java.io.IOException
@@ -77,6 +79,23 @@ class DeleteAccountRepository {
    * this device. [onProgress] is called from a background thread as each part of that gets underway.
    */
   suspend fun deleteAccount(onProgress: (Progress) -> Unit): DeletionResult = withContext(SignalDispatchers.IO) {
+    // Cipher account: delete on the Cipher server (profile/data/username/
+    // Auth user), then wipe this device like the original flow. The
+    // Signal-service deletion below can never succeed for Cipher.
+    if (CipherBackend.isSignedIn(AppDependencies.application)) {
+      onProgress(Progress.DeletingAccount)
+      try {
+        runBlocking { CipherBackend.deleteMyAccount(AppDependencies.application) }
+      } catch (e: Exception) {
+        Log.w(TAG, "deleteAccount: Cipher server deletion failed", e)
+        return@withContext DeletionResult.ServerDeletionFailed
+      }
+      if (!ServiceUtil.getActivityManager(AppDependencies.application).clearApplicationUserData()) {
+        Log.w(TAG, "deleteAccount: failed to delete user data")
+        return@withContext DeletionResult.LocalDataDeletionFailed
+      }
+      return@withContext DeletionResult.Success
+    }
     cancelSubscription(onProgress)?.let { return@withContext it }
     leaveGroups(onProgress)?.let { return@withContext it }
     deleteAccountFromServer()?.let { return@withContext it }

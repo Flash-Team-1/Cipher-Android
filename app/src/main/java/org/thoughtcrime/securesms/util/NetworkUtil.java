@@ -58,6 +58,25 @@ public final class NetworkUtil {
   }
 
   public static boolean isConnected(@NonNull Context context) {
+    // Modern capabilities check: deprecated getActiveNetworkInfo() returns
+    // null / not-connected on current Android (VPN, validated networks),
+    // which left send jobs stuck behind NetworkConstraint while the user
+    // was online. Any network with INTERNET capability counts; the send
+    // itself retries if the route is actually dead.
+    ConnectivityManager connectivityManager = ServiceUtil.getConnectivityManager(context);
+    Network network = connectivityManager.getActiveNetwork();
+    if (network != null) {
+      NetworkCapabilities capabilities = connectivityManager.getNetworkCapabilities(network);
+      if (capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+        return true;
+      }
+    }
+    for (Network candidate : connectivityManager.getAllNetworks()) {
+      NetworkCapabilities capabilities = connectivityManager.getNetworkCapabilities(candidate);
+      if (capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+        return true;
+      }
+    }
     final NetworkInfo info = getNetworkInfo(context);
     return info != null && info.isConnected();
   }

@@ -188,6 +188,17 @@ public final class PushGroupSendJob extends PushSendJob {
   }
 
   @Override
+  public long getNextRunAttemptBackoff(int pastAttemptCount, @NonNull Exception exception) {
+    // Cipher sends are idempotent on the server; retry quickly at first
+    // instead of the long default exponential backoff that made the
+    // first message after foregrounding look stuck.
+    if (pastAttemptCount <= 1) return 1_000L;
+    if (pastAttemptCount == 2) return 2_000L;
+    if (pastAttemptCount == 3) return 5_000L;
+    return super.getNextRunAttemptBackoff(pastAttemptCount, exception);
+  }
+
+  @Override
   public void onAdded() {
     SignalDatabase.messages().markAsSending(messageId);
   }
