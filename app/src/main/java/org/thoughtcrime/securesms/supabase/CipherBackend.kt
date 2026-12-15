@@ -1043,9 +1043,16 @@ object CipherBackend {
               runCatching { syncProfile(appContext) }
               runCatching { syncStories(appContext) }
             }
+            // Message fallback: if the websocket died silently or no sync
+            // landed recently, catch up now instead of waiting minutes
+            // for the next chat open.
+            if (!realtimeConnected ||
+              System.currentTimeMillis() - lastSyncAt > 45_000) {
+              scheduleRealtimeSync(appContext, stories = false)
+            }
           }
         }
-        Thread.sleep(30_000)
+        Thread.sleep(15_000)
       }
     }.apply { isDaemon = true; name = "cipher-notification-sync" }.start()
   }
@@ -4264,7 +4271,10 @@ object CipherBackend {
         .put("width", attachment.width).put("height", attachment.height)
         .put("caption", expandMentions(context, outgoing))
         .put("mentions", mentionsJson(context, outgoing))
-        .put("ranges", rangesJsonFor(context, outgoing))
+        .put("ranges", rangesJson(
+          outgoing.bodyRanges ?: withContext(Dispatchers.IO) {
+            SignalDatabase.messages.getMessageRecordOrNull(localMessageId)?.messageRanges
+          }, outgoing.mentions, expandedMentionLengths(context, outgoing)))
       row.put("kind", if (mime.startsWith("video/")) "video" else "image")
         .put("body", payload.toString())
         .put("media_path", "$uid/$objectName")
