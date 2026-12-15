@@ -44,7 +44,7 @@ class GroupManagementRepository @JvmOverloads constructor(private val context: C
       // discovery must not gate adding members (it failed as a network
       // error before the Cipher add RPC ever ran, and a Cipher contact
       // whose local registered flag was stale was filtered out entirely).
-      val isCipher = org.thoughtcrime.securesms.supabase.CipherSupabaseClient(context).isSignedIn()
+      val isCipher = org.thoughtcrime.securesms.supabase.CipherSupabaseClient(context).isSignedIn
       if (!isCipher) {
         val recipients = selected.map(Recipient::resolved)
           .filterNot { it.hasServiceId && it.isRegistered }
