@@ -1265,6 +1265,21 @@ class StoryViewerPageFragment :
       },
       onInfo = {
         showInfo(it)
+      },
+      onRepost = { storyPost ->
+        org.thoughtcrime.securesms.supabase.CipherBackend.repostStoryAsync(
+          requireContext(), storyPost.id
+        ) { ok ->
+          activity?.runOnUiThread {
+            if (isAdded) {
+              Snackbar.make(
+                requireView(),
+                if (ok) R.string.CipherStory__reposted else R.string.CipherStory__repost_failed,
+                Snackbar.LENGTH_SHORT
+              ).show()
+            }
+          }
+        }
       }
     )
   }

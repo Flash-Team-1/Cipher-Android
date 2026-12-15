@@ -166,6 +166,7 @@ object StoryContextMenu {
         override fun onDelete() = model.onDeleteStory(model)
         override fun onSave() = model.onSave(model)
         override fun onInfo() = model.onInfo(model, previewView)
+        override fun onRepost() = Unit
       }
     )
   }
@@ -182,6 +183,7 @@ object StoryContextMenu {
     onSave: (StoryPost) -> Unit,
     onDelete: (StoryPost) -> Unit,
     onInfo: (StoryPost) -> Unit,
+    onRepost: (StoryPost) -> Unit = {},
     onDismiss: () -> Unit
   ) {
     val selectedStory: StoryPost = storyViewerPageState.posts.getOrNull(storyViewerPageState.selectedPostIndex) ?: return
@@ -203,6 +205,7 @@ object StoryContextMenu {
         override fun onSave() = onSave(selectedStory)
         override fun onDelete() = onDelete(selectedStory)
         override fun onInfo() = onInfo(selectedStory)
+        override fun onRepost() = onRepost(selectedStory)
       }
     )
   }
@@ -265,6 +268,14 @@ object StoryContextMenu {
         )
       }
 
+      if (!isToGroup) {
+        add(
+          ActionItem(CoreUiR.drawable.symbol_forward_24, context.getString(R.string.CipherStory__repost)) {
+            callbacks.onRepost()
+          }
+        )
+      }
+
       add(
         ActionItem(CoreUiR.drawable.symbol_info_24, context.getString(R.string.StoriesLandingItem__info)) {
           callbacks.onInfo()
@@ -292,5 +303,6 @@ object StoryContextMenu {
     fun onSave()
     fun onDelete()
     fun onInfo()
+    fun onRepost()
   }
 }
