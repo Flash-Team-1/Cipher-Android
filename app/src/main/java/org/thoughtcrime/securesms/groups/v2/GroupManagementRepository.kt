@@ -40,21 +40,28 @@ class GroupManagementRepository @JvmOverloads constructor(private val context: C
     SignalExecutors.UNBOUNDED.execute {
       val groupId: GroupId.Push = potentialGroupId?.requirePush() ?: potentialGroupRecipient!!.requireGroupId().requirePush()
 
-      val recipients = selected.map(Recipient::resolved)
-        .filterNot { it.hasServiceId && it.isRegistered }
-        .toList()
-
-      try {
-        ContactDiscovery.refresh(context, recipients, false)
-        recipients.forEach { Recipient.live(it.id).refresh() }
-      } catch (e: IOException) {
-        consumer.accept(GroupAddMembersResult.Failure(GroupChangeFailureReason.NETWORK))
-        return@execute
+      // Cipher accounts live on the owner's server: Signal contact
+      // discovery must not gate adding members (it failed as a network
+      // error before the Cipher add RPC ever ran, and a Cipher contact
+      // whose local registered flag was stale was filtered out entirely).
+      val isCipher = org.thoughtcrime.securesms.supabase.CipherSupabaseClient(context).isSignedIn()
+      if (!isCipher) {
+        val recipients = selected.map(Recipient::resolved)
+          .filterNot { it.hasServiceId && it.isRegistered }
+          .toList()
+        try {
+          ContactDiscovery.refresh(context, recipients, false)
+          recipients.forEach { Recipient.live(it.id).refresh() }
+        } catch (e: IOException) {
+          consumer.accept(GroupAddMembersResult.Failure(GroupChangeFailureReason.NETWORK))
+          return@execute
+        }
       }
 
       consumer.accept(
         try {
-          val toAdd = selected.filter { Recipient.resolved(it).isRegistered }
+          val toAdd = if (isCipher) selected
+            else selected.filter { Recipient.resolved(it).isRegistered }
           if (toAdd.isNotEmpty()) {
             val groupActionResult = GroupManager.addMembers(context, groupId, toAdd)
             GroupAddMembersResult.Success(groupActionResult.addedMemberCount, Recipient.resolvedList(groupActionResult.invitedMembers))

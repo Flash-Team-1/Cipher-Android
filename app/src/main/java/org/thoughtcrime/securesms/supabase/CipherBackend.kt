@@ -934,7 +934,7 @@ object CipherBackend {
     for (name in listOf(
       "cipher_thread_seen", "cipher_decrypt_repair", "cipher_avatar_sync",
       "cipher_stories_seen", "cipher_story_map", "cipher_story_pending",
-      "cipher_resend_requested", "cipher_peer_device"
+      "cipher_resend_requested", "cipher_peer_device", "cipher_group_added_notified"
     )) {
       runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply() }
     }
@@ -986,7 +986,8 @@ object CipherBackend {
     val inviteEnabled: Boolean = false,
     val inviteApproval: Boolean = false,
     val bannedIds: Set<String> = emptySet(),
-    val requestingIds: Set<String> = emptySet()
+    val requestingIds: Set<String> = emptySet(),
+    val myJoinedAt: String = ""
   )
 
   suspend fun listConversations(context: Context): List<Conversation> {
@@ -1000,14 +1001,18 @@ object CipherBackend {
     val convRows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval", null))
     val memberRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji", null))
+      "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji,joined_at", null))
     val membersByConv = mutableMapOf<String, MutableList<String>>()
+    val myJoinedByConv = mutableMapOf<String, String>()
     val adminsByConv = mutableMapOf<String, MutableSet<String>>()
     val labelsByConv = mutableMapOf<String, MutableMap<String, Pair<String, String>>>()
     val allUserIds = mutableSetOf<String>()
     for (i in 0 until memberRows.length()) {
       val row = memberRows.getJSONObject(i)
       membersByConv.getOrPut(row.getString("conversation_id")) { mutableListOf() }.add(row.getString("user_id"))
+      if (row.getString("user_id") == uid) {
+        myJoinedByConv[row.getString("conversation_id")] = row.optString("joined_at")
+      }
       val labelText = row.optStringOrNull("label_text")
       if (labelText != null) {
         labelsByConv.getOrPut(row.getString("conversation_id")) { mutableMapOf() }[
@@ -1128,7 +1133,8 @@ object CipherBackend {
           inviteEnabled = row.optBoolean("invite_enabled"),
           inviteApproval = row.optBoolean("invite_approval"),
           bannedIds = bannedByConv[cid].orEmpty(),
-          requestingIds = requestingByConv[cid].orEmpty()
+          requestingIds = requestingByConv[cid].orEmpty(),
+          myJoinedAt = myJoinedByConv[cid].orEmpty()
         )
       )
     }
@@ -1246,6 +1252,7 @@ object CipherBackend {
           // let two server conversations claim the same local thread in one
           // pass (that overwrite is how groups cross-contaminate).
           if (!recipientMatchesConversation(recipient, conv)) return@runCatching
+          val existingThreadId = SignalDatabase.threads.getThreadIdFor(recipient.id)
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
           val threadRecipient = SignalDatabase.threads.getRecipientForThreadId(threadId)
           if (threadRecipient == null || !recipientMatchesConversation(threadRecipient, conv)) {
@@ -1270,7 +1277,11 @@ object CipherBackend {
             }
           }
           syncPairs.add(conv to threadId)
-          val isNewGroup = conv.kind == "group" && conv.id !in knownGroupIds
+          // Only a group with no local thread at all is "newly added";
+          // a known group re-mirroring (realtime/poll/reconnect, cleared
+          // prefs) must never re-notify.
+          val isNewGroup = conv.kind == "group" && conv.id !in knownGroupIds &&
+            existingThreadId == null
           if (isNewGroup) newlyAddedGroups.add(conv)
           val snippet = conv.lastSnippet
           if (snippet != null) {
@@ -1321,7 +1332,7 @@ object CipherBackend {
             .putString("recipient_${conv.id}", recipient.id.serialize())
         }
       }
-      map.apply()
+      map.commit()
     }
     for ((conv, threadId) in syncPairs) {
       runCatching { syncConversationMessages(context, conv, threadId) }
@@ -1337,8 +1348,17 @@ object CipherBackend {
     // Notify once when a group first appears for this account (added by
     // someone else, invite approved, or link join on another device).
     val myUid = client(context).session?.userId
+    val notifiedPrefs = context.getSharedPreferences("cipher_group_added_notified", Context.MODE_PRIVATE)
     for (conv in newlyAddedGroups) {
       if (conv.createdBy != null && conv.createdBy == myUid) continue
+      // Persisted once-only dedupe per membership event
+      // (user + conversation + joined_at), committed before notifying so
+      // realtime/poll/reconnect/process death can never spam it again.
+      // Re-adding after leaving carries a new joined_at, so that genuine
+      // new membership still notifies exactly once.
+      val eventKey = "${myUid}:${conv.id}:${conv.myJoinedAt}"
+      if (notifiedPrefs.getBoolean(eventKey, false)) continue
+      notifiedPrefs.edit().putBoolean(eventKey, true).commit()
       val threadId = syncPairs.firstOrNull { it.first.id == conv.id }?.second ?: continue
       val recipient = runCatching {
         Recipient.externalGroupExact(cipherGroupId(conv.id))
@@ -2682,16 +2702,29 @@ object CipherBackend {
     context: Context, groupId: GroupId.V2, recipientIds: Collection<RecipientId>
   ): Int = runBlocking {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking -1
-    var added = 0
+    val toAdd = mutableListOf<String>()
     for (recipientId in recipientIds) {
-      val userId = resolveCipherUserId(context, recipientId) ?: continue
-      if (userId in conv.memberIds) continue
+      val userId = resolveCipherUserId(context, recipientId)
+        ?: throw IllegalStateException("العضو المختار مش حساب Cipher معروف")
+      if (userId !in conv.memberIds && userId !in toAdd) toAdd.add(userId)
+    }
+    for (userId in toAdd) {
       rest(context, "POST", "/rest/v1/rpc/cipher_add_conversation_member",
         JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
           .put("p_role", "member").toString())
-      added++
     }
-    remirrorGroup(context, conv.id)
+    // Verify against the server; a mirror/sync hiccup after a successful
+    // add must not report the whole add as a network failure.
+    val verified = runCatching {
+      listConversations(context).firstOrNull { it.id == conv.id }
+    }.getOrNull()
+    val added = if (verified != null) {
+      toAdd.count { it in verified.memberIds }
+    } else toAdd.size
+    if (toAdd.isNotEmpty() && added == 0) {
+      throw IllegalStateException("الإضافة ما اتأكدتش على السيرفر، حاول تاني")
+    }
+    runCatching { remirrorGroup(context, conv.id) }
     added
   }
 
@@ -3098,6 +3131,10 @@ object CipherBackend {
 
   @JvmStatic
   fun openMirroredChat(context: Context, threadId: Long): Boolean {
+    runCatching {
+      NotificationManagerCompat.from(context)
+        .cancel((threadId and 0x3fffffff).toInt())
+    }
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
     val convId = prefs.getString("thread_$threadId", null) ?: return false
     // Open the original conversation immediately from the local DB. Never
