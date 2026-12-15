@@ -1047,10 +1047,13 @@ object CipherBackend {
     val recentByConv = mutableMapOf<String, MutableList<JSONObject>>()
     runCatching {
       val rows = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_messages?conversation_id=in.($inList)&select=id,conversation_id,sender_id,ciphertext,sent_at,kind&order=sent_at.desc&limit=500", null))
+        "/rest/v1/cipher_messages?conversation_id=in.($inList)&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_at&order=sent_at.desc&limit=500", null))
       for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
         val cid = row.getString("conversation_id")
+        val expired = !row.isNull("expires_at") &&
+          parseInstantMillis(row.optString("expires_at")) <= System.currentTimeMillis()
+        if (expired) continue
         if (cid !in lastByConv) lastByConv[cid] = row
         recentByConv.getOrPut(cid) { mutableListOf() }.add(row)
       }
@@ -1124,6 +1127,18 @@ object CipherBackend {
     return result.sortedWith(compareByDescending<Conversation> { it.isOfficial }.thenByDescending { it.lastAtMillis })
   }
 
+  /** Local bubble body for a server message we already synced (own messages
+   *  sent from this device have no self envelope in older builds). */
+  private fun localBodyForServerMessage(context: Context, serverId: String): String? {
+    if (serverId.isBlank()) return null
+    val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val localId = seen.getLong("s_$serverId", -1L)
+    if (localId <= 0) return null
+    return runCatching {
+      SignalDatabase.messages.getMessageRecordOrNull(localId)?.body?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+  }
+
   private fun snippetFor(context: Context, row: JSONObject, uid: String): String {
     val kind = row.optString("kind")
     val text = when {
@@ -1133,7 +1148,21 @@ object CipherBackend {
       else -> cachedPlaintext(context, row.optString("id"))
         ?: decryptRow(context, row.optString("sender_id"), row.optString("ciphertext"), uid)
           ?.also { cachePlaintext(context, row.optString("id"), it) }
-    } ?: return "🔒 رسالة مشفرة"
+        ?: localBodyForServerMessage(context, row.optString("id"))
+    }
+    if (text == null) {
+      // Never leave a decryptable/own message as an encrypted placeholder:
+      // ask the sender to re-encrypt for this device (also covers history
+      // sent before we were added, which has no envelope for us at all).
+      val senderId = row.optString("sender_id")
+      if (senderId.isNotBlank() && senderId != uid) {
+        Thread {
+          runCatching { runBlocking { requestResend(context, row.optString("id"), uid) } }
+          runCatching { runBlocking { repairSessionAfterDecryptFailure(context, senderId) } }
+        }.apply { isDaemon = true }.start()
+      }
+      return "🔒 رسالة مشفرة"
+    }
     val parsed = runCatching { JSONObject(text) }.getOrNull()
     return when {
       parsed?.optBoolean("cipher_attachment") == true -> "📎 ${parsed.optString("name").ifBlank { "ملف" }}"
@@ -1171,9 +1200,17 @@ object CipherBackend {
     runCatching { cleanSelfIdentityAndStuckMessages(context) }
     runCatching { repairMentionsSelf(context) }
     runCatching { cleanupDecryptPlaceholders(context) }
+    // Reconcile groups we are no longer a member of (left / removed /
+    // banned): archive the thread and clear local membership so the group
+    // disappears from the list instead of a stale mirror unarchiving it.
+    runCatching { reconcileRemovedGroups(context, conversations) }
     if (conversations.isEmpty()) return
     val syncPairs = mutableListOf<Pair<Conversation, Long>>()
     val claimedThreadIds = mutableSetOf<Long>()
+    val knownGroupIds = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      .all.keys.filter { it.startsWith("kind_") }
+      .map { it.removePrefix("kind_") }.toSet()
+    val newlyAddedGroups = mutableListOf<Conversation>()
     withContext(Dispatchers.IO) {
       val map = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit()
       for (conv in conversations) {
@@ -1232,6 +1269,8 @@ object CipherBackend {
             }
           }
           syncPairs.add(conv to threadId)
+          val isNewGroup = conv.kind == "group" && conv.id !in knownGroupIds
+          if (isNewGroup) newlyAddedGroups.add(conv)
           val snippet = conv.lastSnippet
           if (snippet != null) {
             SignalDatabase.threads.updateSnippet(
@@ -1239,6 +1278,21 @@ object CipherBackend {
               if (conv.lastAtMillis > 0) conv.lastAtMillis else System.currentTimeMillis(),
               MessageTypes.BASE_INBOX_TYPE.toLong(), true
             )
+          } else if (conv.kind == "group") {
+            // A group with no messages yet (just created / just added) has
+            // no meaningful message, so the original conversation list
+            // hides it. Stamp the thread visible immediately; the first
+            // real message replaces this snippet through the normal path.
+            SignalDatabase.threads.updateSnippet(
+              threadId, conv.title, null, System.currentTimeMillis(),
+              MessageTypes.BASE_INBOX_TYPE.toLong(), true
+            )
+            runCatching {
+              SignalDatabase.rawDatabase.execSQL(
+                "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ?",
+                arrayOf<Any>(threadId)
+              )
+            }
           }
           if (conv.isOfficial) {
             runCatching { SignalDatabase.threads.pinConversations(listOf(threadId)) }
@@ -1270,6 +1324,57 @@ object CipherBackend {
     }
     for ((conv, threadId) in syncPairs) {
       runCatching { syncConversationMessages(context, conv, threadId) }
+    }
+    // Notify once when a group first appears for this account (added by
+    // someone else, invite approved, or link join on another device).
+    val myUid = client(context).session?.userId
+    for (conv in newlyAddedGroups) {
+      if (conv.createdBy != null && conv.createdBy == myUid) continue
+      val threadId = syncPairs.firstOrNull { it.first.id == conv.id }?.second ?: continue
+      val recipient = runCatching {
+        Recipient.externalGroupExact(cipherGroupId(conv.id))
+      }.getOrNull() ?: continue
+      notifyCipherItem(
+        context, (threadId and 0x3fffffff).toInt(), conv.title,
+        "تمت إضافتك إلى المجموعة", threadId, recipient.id
+      )
+    }
+  }
+
+  /** Archive + clear local membership for groups the server no longer
+   *  lists us in (left, removed, or banned), whatever form the removal
+   *  took. Server data is untouched; re-adding re-mirrors the group. */
+  private suspend fun reconcileRemovedGroups(
+    context: Context, conversations: List<Conversation>
+  ) {
+    val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+    val currentIds = conversations.map { it.id }.toSet()
+    val knownGroupIds = prefs.all.entries
+      .filter { it.key.startsWith("kind_") && it.value == "group" }
+      .map { it.key.removePrefix("kind_") }
+    val removed = knownGroupIds.filter { it !in currentIds }
+    if (removed.isEmpty()) return
+    withContext(Dispatchers.IO) {
+      val editor = prefs.edit()
+      for (convId in removed) {
+        runCatching {
+          val groupId = cipherGroupId(convId)
+          val recipient = Recipient.externalGroupExact(groupId)
+          SignalDatabase.threads.getThreadIdFor(recipient.id)?.let { threadId ->
+            runCatching { SignalDatabase.threads.archiveConversation(threadId) }
+            editor.remove("thread_$threadId")
+          }
+          runCatching { SignalDatabase.groups.setMember(groupId, false) }
+        }
+        for (prefix in listOf(
+          "kind_", "title_", "members_", "readonly_", "official_",
+          "official_label_", "verified_", "peer_", "peer_username_",
+          "avatar_", "recipient_"
+        )) {
+          editor.remove("$prefix$convId")
+        }
+      }
+      editor.apply()
     }
   }
 
@@ -1474,6 +1579,13 @@ object CipherBackend {
     }
     val recipient = Recipient.externalGroupExact(groupId)
     runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
+    // The composer reads the disappearing timer from the recipient row,
+    // not the DecryptedGroup: without this every group message was sent
+    // with expiresIn = 0 and the countdown never appeared or decreased.
+    runCatching {
+      SignalDatabase.recipients.setExpireMessagesForGroup(recipient.id, conv.disappearingTimer)
+    }
+    runCatching { SignalDatabase.groups.setMember(groupId, true) }
     return recipient
   }
 
@@ -1781,6 +1893,16 @@ object CipherBackend {
           .remove("a_${msg.id}").commit()
       }
       if (seen.contains("s_${msg.id}") && seenInThisThread) {
+        // Disappearing message whose server expiry passed: delete the
+        // local bubble on this side too (original manager handles rows
+        // that carry expiresIn; this covers rows synced before the fix).
+        if (msg.expiresAtMillis > 0 && msg.expiresAtMillis <= System.currentTimeMillis()) {
+          withContext(Dispatchers.IO) {
+            runCatching { SignalDatabase.messages.deleteMessage(seenLocalId) }
+            runCatching { SignalDatabase.threads.update(threadId, true) }
+          }
+          continue
+        }
         // Upgrade legacy filename-text bubbles to real original attachments.
         val localId = seen.getLong("s_${msg.id}", -1L)
         if (payloads.isNotEmpty() && localId > 0 && !seen.getBoolean("a_${msg.id}", false)) {
@@ -1803,6 +1925,10 @@ object CipherBackend {
         continue
       }
       val sentAt = parseInstantMillis(msg.sentAt)
+      // Already-expired disappearing message we never saw: never insert it.
+      if (msg.expiresAtMillis > 0 && msg.expiresAtMillis <= System.currentTimeMillis()) {
+        continue
+      }
       // Download/decrypt first; on failure leave unseen so a later sync retries.
       val attachments = if (payloads.isEmpty()) emptyList() else runCatching {
         materializeAttachments(context, conv, payloads)
@@ -1832,6 +1958,7 @@ object CipherBackend {
                 org.thoughtcrime.securesms.database.model.ParentStoryId.DirectReply(storyReplyLocalId)
                 else null,
               mentions = mentions,
+              expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, Recipient.self().id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
                 pollTerminate = PollTerminate(
@@ -1861,6 +1988,7 @@ object CipherBackend {
                 else null,
               isStoryReaction = isStoryReply && parsed?.optBoolean("reaction") == true,
               mentions = mentions,
+              expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, author.id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
                 pollTerminate = PollTerminate(
@@ -2045,7 +2173,9 @@ object CipherBackend {
         .put("question", poll.question)
         .put("allow_multiple", poll.allowMultipleVotes)
         .put("options", JSONArray(poll.pollOptions))
-      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll"))
+      serverIds.add(sendMessage(context, conv, payload.toString(), kind = "poll",
+        expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
+          .takeIf { it > 0 } ?: conv.disappearingTimer))
     } else if (terminate != null) {
       val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
       val targetServerId = seenPrefs.getString("l_${terminate.messageId}", null)
@@ -2087,11 +2217,15 @@ object CipherBackend {
         .put("items", items)
         .put("caption", expandMentions(context, outgoing))
         .put("mentions", mentionsJson(context, outgoing))
-      serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment"))
+      serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment",
+        expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
+          .takeIf { it > 0 } ?: conv.disappearingTimer))
     } else {
       serverIds.add(sendMessage(
         context, conv, wrapStoryReply(mentionPayload(context, outgoing)),
-        kind = if (parentStoryServerId != null) "story_reply" else "text"))
+        kind = if (parentStoryServerId != null) "story_reply" else "text",
+        expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
+          .takeIf { it > 0 } ?: conv.disappearingTimer))
     }
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
     for (serverId in serverIds) {
@@ -2420,8 +2554,19 @@ object CipherBackend {
   private suspend fun groupConversationOrNull(
     context: Context, groupId: GroupId.V2
   ): Conversation? {
-    val convId = cipherConversationIdForGroup(context, groupId) ?: return null
-    return listConversations(context).firstOrNull { it.id == convId && it.kind == "group" }
+    val conversations = listConversations(context)
+    val convId = cipherConversationIdForGroup(context, groupId)
+    if (convId != null) {
+      conversations.firstOrNull { it.id == convId && it.kind == "group" }
+        ?.let { return it }
+    }
+    // Cache missing/stale (fresh install, cleared prefs): resolve by the
+    // deterministic group identity alone so leave/timer/admin actions
+    // still reach the server instead of silently falling through.
+    return conversations.firstOrNull {
+      it.kind == "group" && runCatching { cipherGroupId(it.id) == groupId }
+        .getOrDefault(false)
+    }
   }
 
   private suspend fun remirrorGroup(context: Context, convId: String) {
@@ -2526,20 +2671,39 @@ object CipherBackend {
     true
   }
 
-  @JvmStatic
-  fun leaveGroupBlocking(context: Context, groupId: GroupId.V2): Boolean = runBlocking {
-    val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+  private suspend fun leaveGroupInternal(context: Context, groupId: GroupId.V2): Boolean {
+    val conv = groupConversationOrNull(context, groupId) ?: return false
     rest(context, "POST", "/rest/v1/rpc/cipher_group_leave",
       JSONObject().put("p_conversation_id", conv.id).toString())
     withContext(Dispatchers.IO) {
       val recipient = Recipient.externalGroupExact(groupId)
       SignalDatabase.threads.getThreadIdFor(recipient.id)?.let { threadId ->
+        runCatching { SignalDatabase.messages.deleteScheduledMessages(recipient.id) }
         runCatching { SignalDatabase.threads.archiveConversation(threadId) }
       }
-      context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
-        .edit().remove("recipient_${conv.id}").apply()
+      runCatching { SignalDatabase.groups.setMember(groupId, false) }
+      // Drop every cached binding for this conversation so a later stale
+      // mirror pass cannot unarchive/resurrect the group we just left.
+      val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      val editor = prefs.edit()
+      for ((key, value) in prefs.all) {
+        if (value == conv.id && key.startsWith("thread_")) editor.remove(key)
+      }
+      for (prefix in listOf(
+        "kind_", "title_", "members_", "readonly_", "official_",
+        "official_label_", "verified_", "peer_", "peer_username_",
+        "avatar_", "recipient_"
+      )) {
+        editor.remove("$prefix${conv.id}")
+      }
+      editor.apply()
     }
-    true
+    return true
+  }
+
+  @JvmStatic
+  fun leaveGroupBlocking(context: Context, groupId: GroupId.V2): Boolean = runBlocking {
+    leaveGroupInternal(context, groupId)
   }
 
   @JvmStatic
@@ -2553,7 +2717,7 @@ object CipherBackend {
         JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
           .put("p_admin", true).toString())
     }
-    leaveGroupBlocking(context, groupId)
+    leaveGroupInternal(context, groupId)
   }
 
   @JvmStatic
@@ -2572,6 +2736,12 @@ object CipherBackend {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     rest(context, "POST", "/rest/v1/rpc/cipher_group_set_timer",
       JSONObject().put("p_conversation_id", conv.id).put("p_seconds", seconds).toString())
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val recipient = Recipient.externalGroupExact(groupId)
+        SignalDatabase.recipients.setExpireMessagesForGroup(recipient.id, seconds)
+      }
+    }
     remirrorGroup(context, conv.id)
     true
   }
@@ -3704,7 +3874,10 @@ object CipherBackend {
   }
 
   /** Encrypts per-recipient (pairwise Signal sessions) and stores ciphertext only. */
-  suspend fun sendMessage(context: Context, conversation: Conversation, plaintext: String, kind: String = "text"): String {
+  suspend fun sendMessage(
+    context: Context, conversation: Conversation, plaintext: String,
+    kind: String = "text", expiresInSeconds: Int = 0
+  ): String {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
     runCatching { UUID.fromString(conversation.id) }
       .getOrElse { throw IllegalStateException("محادثة غير صالحة") }
@@ -3715,12 +3888,17 @@ object CipherBackend {
     for (member in conversation.memberIds.filter { it != uid }) {
       envelopes.put(member, encryptFor(context, member, plaintext))
     }
+    // Sender copy: encrypt for our own device too, so own messages decrypt
+    // after reinstall / account switch instead of showing as an encrypted
+    // placeholder in the chat list. Best-effort: never fail the send.
+    runCatching { envelopes.put(uid, encryptFor(context, uid, plaintext)) }
     val clientMessageId = UUID.randomUUID().toString()
     val row = JSONObject()
       .put("conversation_id", conversation.id).put("sender_id", uid)
       .put("sender_device_id", DEVICE_ID).put("client_message_id", clientMessageId)
       .put("ciphertext", b64(envelopes.toString().toByteArray(Charsets.UTF_8)))
       .put("protocol_version", 2).put("kind", kind)
+      .put("expires_in_seconds", expiresInSeconds.coerceAtLeast(0))
     val inserted = JSONArray(rest(context, "POST", "/rest/v1/cipher_messages",
       JSONArray().put(row).toString(), "return=representation"))
     val insertedRow = inserted.getJSONObject(0)
@@ -3732,13 +3910,17 @@ object CipherBackend {
     return messageId
   }
 
-  data class ChatMessage(val id: String, val senderId: String, val text: String, val mine: Boolean, val sentAt: String, val senderName: String = "", val conversationId: String = "")
+  data class ChatMessage(
+    val id: String, val senderId: String, val text: String, val mine: Boolean,
+    val sentAt: String, val senderName: String = "", val conversationId: String = "",
+    val expiresInSeconds: Int = 0, val expiresAtMillis: Long = 0L
+  )
 
   suspend fun fetchMessages(context: Context, conversation: Conversation): List<ChatMessage> {
     val uid = client(context).session?.userId ?: return emptyList()
     // Latest 200 (desc + reverse), not the oldest 200.
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind&order=sent_at.desc&limit=200", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at&order=sent_at.desc&limit=200", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
     val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
     val out = mutableListOf<ChatMessage>()
@@ -3754,20 +3936,33 @@ object CipherBackend {
       } else cachedPlaintext(context, id)
       val text = cached ?: decryptRow(context, sender, row.getString("ciphertext"), uid)
         ?.also { cachePlaintext(context, id, it) }
+        ?: if (sender == uid) localBodyForServerMessage(context, id) else null
       if (text == null) {
         // Undecryptable right now (stale session / orphaned one-time
         // prekey): do not insert a placeholder row and do not mark
         // seen/receipted. Ask the sender to re-encrypt this message for
         // our current device (server resend request), and repair our own
         // session/prekeys so the fresh envelope can decrypt.
-        if (sender != uid && hasEnvelopeFor(row.optString("ciphertext"), uid)) {
+        if (sender != uid) {
+          // Also when there is no envelope for us at all (history from
+          // before we were added to the group): the sender re-encrypts
+          // and the RPC adds our envelope.
           runCatching { requestResend(context, id, uid) }
-          runCatching { repairSessionAfterDecryptFailure(context, sender) }
+          if (hasEnvelopeFor(row.optString("ciphertext"), uid)) {
+            runCatching { repairSessionAfterDecryptFailure(context, sender) }
+          }
         }
         continue
       }
       val senderName = if (sender == uid) "" else runCatching { profileName(context, sender) }.getOrDefault("")
-      out.add(ChatMessage(id, sender, text, sender == uid, row.optString("sent_at"), senderName, conversation.id))
+      out.add(ChatMessage(
+        id, sender, text, sender == uid, row.optString("sent_at"), senderName,
+        conversation.id,
+        expiresInSeconds = row.optInt("expires_in_seconds")
+          .takeIf { it > 0 } ?: conversation.disappearingTimer,
+        expiresAtMillis = if (row.isNull("expires_at")) 0L
+          else parseInstantMillis(row.optString("expires_at"))
+      ))
       if (sender != uid && !receipted.getBoolean(id, false)) {
         runCatching { client(context).markReceipt(id, delivered = true, read = true) }
           .onSuccess { receipted.edit().putBoolean(id, true).apply() }
