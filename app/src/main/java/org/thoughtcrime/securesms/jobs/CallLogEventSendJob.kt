@@ -39,7 +39,9 @@ class CallLogEventSendJob private constructor(
     @WorkerThread
     fun forClearHistory(
       call: CallTable.Call
-    ): CallLogEventSendJob? = CallLogEventSendJob(
+    ): CallLogEventSendJob? {
+      val conversationId = conversationId(call) ?: return null
+      return CallLogEventSendJob(
       Parameters.Builder()
         .setQueue("CallLogEventSendJob")
         .setLifespan(TimeUnit.DAYS.toMillis(1))
@@ -50,15 +52,18 @@ class CallLogEventSendJob private constructor(
       SyncMessage.CallLogEvent(
         timestamp = call.timestamp,
         callId = call.callId,
-        conversationId = conversationId(call) ?: return null,
+        conversationId = conversationId,
         type = SyncMessage.CallLogEvent.Type.CLEAR
       )
-    )
+      )
+    }
 
     @WorkerThread
     fun forMarkedAsRead(
       call: CallTable.Call
-    ): CallLogEventSendJob? = CallLogEventSendJob(
+    ): CallLogEventSendJob? {
+      val conversationId = conversationId(call) ?: return null
+      return CallLogEventSendJob(
       Parameters.Builder()
         .setQueue("CallLogEventSendJob")
         .setLifespan(TimeUnit.DAYS.toMillis(1))
@@ -69,16 +74,19 @@ class CallLogEventSendJob private constructor(
       SyncMessage.CallLogEvent(
         timestamp = call.timestamp,
         callId = call.callId,
-        conversationId = conversationId(call) ?: return null,
+        conversationId = conversationId,
         type = SyncMessage.CallLogEvent.Type.MARKED_AS_READ
       )
-    )
+      )
+    }
 
     @JvmStatic
     @WorkerThread
     fun forMarkedAsReadInConversation(
       call: CallTable.Call
-    ): CallLogEventSendJob? = CallLogEventSendJob(
+    ): CallLogEventSendJob? {
+      val conversationId = conversationId(call) ?: return null
+      return CallLogEventSendJob(
       Parameters.Builder()
         .setQueue("CallLogEventSendJob")
         .setLifespan(TimeUnit.DAYS.toMillis(1))
@@ -89,10 +97,11 @@ class CallLogEventSendJob private constructor(
       SyncMessage.CallLogEvent(
         timestamp = call.timestamp,
         callId = call.callId,
-        conversationId = conversationId(call) ?: return null,
+        conversationId = conversationId,
         type = SyncMessage.CallLogEvent.Type.MARKED_AS_READ_IN_CONVERSATION
       )
-    )
+      )
+    }
   }
 
   override fun serialize(): ByteArray = CallLogEventSendJobData.Builder()
