@@ -961,7 +961,7 @@ object CipherBackend {
                   }
                 }
               }
-              if (doStories) runCatching { syncStories(appContext) }
+              if (doStories) runCatching { syncStories(appContext, force = true) }
               lastSyncAt = System.currentTimeMillis()
             }
           }
@@ -4888,10 +4888,10 @@ object CipherBackend {
    */
   @Volatile private var lastStorySyncAt = 0L
 
-  suspend fun syncStories(context: Context) {
-    if (System.currentTimeMillis() - lastStorySyncAt < 25_000) return
+  suspend fun syncStories(context: Context, force: Boolean = false) {
+    if (!force && System.currentTimeMillis() - lastStorySyncAt < 25_000) return
     storySyncMutex.withLock {
-      if (System.currentTimeMillis() - lastStorySyncAt < 25_000) return@withLock
+      if (!force && System.currentTimeMillis() - lastStorySyncAt < 25_000) return@withLock
       syncStoriesLocked(context)
       lastStorySyncAt = System.currentTimeMillis()
     }
@@ -5204,6 +5204,19 @@ object CipherBackend {
         "/rest/v1/cipher_story_views?story_id=in.(${myStoryIds.joinToString(",")})" +
           "&select=story_id,viewer_id,viewed_at&limit=1000", null))
     }.getOrNull() ?: return
+    val viewerProfiles = runCatching {
+      val viewerIds = (0 until views.length())
+        .map { views.getJSONObject(it).optString("viewer_id") }
+        .filter { it.isNotBlank() && it != uid }.distinct()
+      if (viewerIds.isEmpty()) emptyMap() else {
+        val arr = JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_profiles?user_id=in.(${viewerIds.joinToString(",")})" +
+            "&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
+        (0 until arr.length()).associate {
+          val p = arr.getJSONObject(it); p.optString("user_id") to p
+        }
+      }
+    }.getOrDefault(emptyMap())
     withContext(Dispatchers.IO) {
       for (i in 0 until views.length()) {
         val view = views.getJSONObject(i)
@@ -5212,6 +5225,33 @@ object CipherBackend {
         val localId = map.getLong("s_${view.optString("story_id")}", -1L)
         if (localId <= 0) continue
         val viewer = Recipient.externalPush(ServiceId.ACI.parseOrThrow(viewerId))
+        viewerProfiles[viewerId]?.let { profile ->
+          val name = profileDisplayName(profile)
+          if (name.isNotBlank()) {
+            SignalDatabase.recipients.setProfileName(viewer.id, ProfileName.fromParts(name, ""))
+          }
+          runCatching { SignalDatabase.recipients.setUsername(viewer.id, fullUsername(profile)) }
+          markVerified(context, viewer.id, profile.optBoolean("is_verified"))
+          markOfficial(context, viewer.id, profile.optBoolean("is_official_label"))
+        }
+        // Keep count and viewers list consistent for every audience type:
+        // distribution-list stories filter the list by story_sends rows.
+        runCatching {
+          val record = SignalDatabase.messages.getMessageRecordOrNull(localId)
+          val to = record?.toRecipient
+          if (record != null && to != null && to.isDistributionList) {
+            val distributionId = SignalDatabase.distributionLists
+              .getDistributionId(to.requireDistributionListId())
+            if (distributionId != null &&
+              viewer.id !in SignalDatabase.storySends
+                .getRecipientsForDistributionId(localId, distributionId)
+            ) {
+              SignalDatabase.storySends.insert(
+                localId, listOf(viewer.id), record.dateSent, true, distributionId
+              )
+            }
+          }
+        }
         val viewedAt = parseInstantMillis(view.optString("viewed_at"))
         val existing = SignalDatabase.groupReceipts.getGroupReceiptInfo(localId)
         if (existing.none { it.recipientId == viewer.id }) {
