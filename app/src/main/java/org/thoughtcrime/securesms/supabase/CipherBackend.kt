@@ -277,6 +277,14 @@ object CipherBackend {
     val body = JSONObject().put("display_name", displayName.trim()).put("about", about.trim())
     rest(context, "PATCH", "/rest/v1/cipher_profiles?user_id=eq.$uid", body.toString(), "return=minimal")
     nameCache.remove(uid)
+    withContext(Dispatchers.IO) {
+      val selfId = Recipient.self().id
+      if (displayName.isNotBlank()) {
+        SignalDatabase.recipients.setProfileName(selfId, ProfileName.fromParts(displayName.trim(), ""))
+        runCatching { SignalDatabase.recipients.setSystemContactName(selfId, "") }
+      }
+      Recipient.self().live().refresh()
+    }
   }
 
   /** Partial profile update from the real EditProfile screens (name/about/avatar). */
@@ -413,6 +421,9 @@ object CipherBackend {
       val selfId = Recipient.self().id
       if (!display.isNullOrBlank()) {
         SignalDatabase.recipients.setProfileName(selfId, ProfileName.fromParts(display, ""))
+        // The name the user chose on Cipher must show as-is; a stale system
+        // contact name must not turn it into "Name (Cipher)" style labels.
+        runCatching { SignalDatabase.recipients.setSystemContactName(selfId, "") }
       }
       profile.optString("about").ifBlank { null }?.let {
         runCatching { SignalDatabase.recipients.setAbout(selfId, it, null) }
@@ -967,7 +978,9 @@ object CipherBackend {
           prof?.optString("display_name")?.ifBlank { null }
             ?: prof?.optString("username")?.ifBlank { null }
             ?: id.take(8)
-        }.joinToString(", ").ifBlank { "Cipher" }
+        }.joinToString(", ").ifBlank {
+          if (isOfficialPeer) "Cipher" else peerId?.take(8) ?: "Group"
+        }
       }
       val last = lastByConv[cid]
       var snippet: String? = null
@@ -2861,10 +2874,16 @@ object CipherBackend {
   private fun materializeProfileRecipient(context: Context, profile: JSONObject): Recipient {
     val peerId = profile.getString("user_id")
     val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
-    val name = profile.optString("display_name").ifBlank { profile.optString("username") }
-    if (name.isNotBlank()) {
-      SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(name, ""))
-    }
+    // User-chosen display name is authoritative for every ordinary user.
+    // "Cipher" is only the official account's name, never a fallback label
+    // appended to or substituted for someone else's chosen name.
+    val name = profile.optString("display_name").trim()
+      .ifBlank { profile.optString("username").trim() }
+      .ifBlank { if (profile.optBoolean("is_official")) "Cipher" else peerId.take(8) }
+    SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(name, ""))
+    runCatching { SignalDatabase.recipients.setSystemContactName(recipient.id, "") }
+    nameCache[peerId] = name
+    runCatching { recipient.live().refresh() }
     runCatching { SignalDatabase.recipients.setUsername(recipient.id, fullUsername(profile)) }
     val about = profile.optString("about")
     if (about.isNotBlank()) runCatching { SignalDatabase.recipients.setAbout(recipient.id, about, null) }
@@ -2886,6 +2905,7 @@ object CipherBackend {
    *  selection through to group details). */
   suspend fun syncCipherContacts(context: Context) {
     val uid = client(context).session?.userId ?: return
+    nameCache.clear()
     val rows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned" +
         "&is_banned=eq.false&order=is_official.desc,username.asc&limit=500", null))
@@ -3470,7 +3490,9 @@ object CipherBackend {
     }.getOrNull()
     val name = if (arr != null && arr.length() > 0) {
       val o = arr.getJSONObject(0)
-      val base = o.optString("display_name").ifBlank { o.optString("username").ifBlank { userId.take(8) } }
+      val base = o.optString("display_name").trim()
+        .ifBlank { o.optString("username").trim() }
+        .ifBlank { if (o.optBoolean("is_official")) "Cipher" else userId.take(8) }
       base
     } else userId.take(8)
     nameCache[userId] = name
