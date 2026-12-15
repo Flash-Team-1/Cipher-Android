@@ -39,7 +39,7 @@ class TotpRepository(
   companion object {
     private val TAG = Log.tag(TotpRepository::class)
 
-    private const val ISSUER = "Signal"
+    private const val ISSUER = "Cipher"
 
     /** The algorithm names the Key Uri Format defines, keyed by what [TotpParameters.algorithm] calls them. */
     private val URI_ALGORITHMS = mapOf(
@@ -65,6 +65,23 @@ class TotpRepository(
    * service holds the pending key from here until [confirmPendingApp], so nothing is kept on this side.
    */
   suspend fun beginSetup(accountName: String): BeginSetupResult {
+    // Cipher account: Supabase Auth TOTP enrollment on the Cipher server.
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.client(org.thoughtcrime.securesms.dependencies.AppDependencies.application).isSignedIn) {
+      return try {
+        val enrollment = org.thoughtcrime.securesms.supabase.CipherBackend.beginTotpEnrollment(org.thoughtcrime.securesms.dependencies.AppDependencies.application)
+        val uri = enrollment.uri
+          .replace("issuer=Supabase", "issuer=Cipher")
+          .replace("Supabase:", "Cipher:")
+        BeginSetupResult.Success(
+          setupUri = uri,
+          displayKey = enrollment.secret.chunked(DISPLAY_GROUP_SIZE).joinToString(" "),
+          clipboardKey = enrollment.secret
+        )
+      } catch (e: Exception) {
+        Log.w(TAG, "Couldn't enroll Cipher authenticator.", e)
+        BeginSetupResult.NetworkFailure
+      }
+    }
     return when (val result = api.generateTotpKey()) {
       is RequestResult.Success -> {
         val generated = result.result
@@ -105,6 +122,21 @@ class TotpRepository(
    * rather than a nameless entry.
    */
   suspend fun confirmPendingApp(code: String): ConfirmResult {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.client(org.thoughtcrime.securesms.dependencies.AppDependencies.application).isSignedIn) {
+      if (code.trim().length != 6 || code.trim().any { !it.isDigit() }) {
+        return ConfirmResult.IncorrectCode
+      }
+      return try {
+        val appId = org.thoughtcrime.securesms.supabase.CipherBackend.confirmTotpEnrollment(org.thoughtcrime.securesms.dependencies.AppDependencies.application, code.trim())
+        ConfirmResult.Success(appId = appId, createdAt = clock())
+      } catch (e: org.thoughtcrime.securesms.supabase.CipherSupabaseException) {
+        if (e.statusCode in 400..499) ConfirmResult.IncorrectCode
+        else ConfirmResult.NetworkFailure
+      } catch (e: Exception) {
+        Log.w(TAG, "Couldn't confirm Cipher authenticator.", e)
+        ConfirmResult.NetworkFailure
+      }
+    }
     val oneTimePassword = code.toIntOrNull() ?: return ConfirmResult.IncorrectCode
 
     val createdAt = clock()

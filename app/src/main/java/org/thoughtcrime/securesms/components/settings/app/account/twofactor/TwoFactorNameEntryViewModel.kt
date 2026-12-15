@@ -110,6 +110,11 @@ class TwoFactorNameEntryViewModel(
 
     val stamp = if (renamedMethod != null) renamedMethod.createdAt ?: clock() else createdAt
 
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.client(org.thoughtcrime.securesms.dependencies.AppDependencies.application).isSignedIn) {
+      org.thoughtcrime.securesms.supabase.CipherBackend.renameTwoFactorEntry(org.thoughtcrime.securesms.dependencies.AppDependencies.application, id, name)
+      actionEmitter(TwoFactorNameEntryAction.MethodNamed(TwoFactorMethodNamed(kind = kind, renamed = renamedMethod != null)))
+      return
+    }
     when (service.setName(id = id, name = name, createdAt = Instant.ofEpochMilli(stamp), masterKey = masterKeyProvider())) {
       is RequestResult.Success -> {
         actionEmitter(TwoFactorNameEntryAction.MethodNamed(TwoFactorMethodNamed(kind = kind, renamed = renamedMethod != null)))

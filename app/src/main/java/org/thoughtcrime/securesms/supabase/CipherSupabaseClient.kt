@@ -109,6 +109,58 @@ class CipherSupabaseClient(context: Context) {
     prefs.edit().clear().apply()
   }
 
+  // ------------------------------------------------- MFA (TOTP) + account
+  // Supabase Auth native TOTP MFA: enroll -> challenge -> verify raises the
+  // session to AAL2. Passkey/WebAuthn factors are not offered by Supabase
+  // Auth, so there is deliberately no fake passkey path here.
+
+  private suspend fun authed(method: String, path: String, body: JSONObject? = null): JSONObject =
+    request(method, path, body, validAccessToken())
+
+  suspend fun enrollTotp(friendlyName: String): JSONObject =
+    authed("POST", "/auth/v1/factors",
+      JSONObject().put("factor_type", "totp").put("friendly_name", friendlyName))
+
+  suspend fun challengeFactor(factorId: String): JSONObject =
+    authed("POST", "/auth/v1/factors/$factorId/challenge", JSONObject())
+
+  suspend fun verifyFactor(factorId: String, challengeId: String, code: String): CipherSession {
+    val json = authed("POST", "/auth/v1/factors/$factorId/verify",
+      JSONObject().put("challenge_id", challengeId).put("code", code.trim()))
+    return saveSession(json)
+  }
+
+  suspend fun listFactors(): JSONArray =
+    authed("GET", "/auth/v1/user").optJSONArray("factors") ?: JSONArray()
+
+  suspend fun unenrollFactor(factorId: String) {
+    authed("DELETE", "/auth/v1/factors/$factorId")
+  }
+
+  /** Authenticator assurance level from the access-token JWT claim. */
+  fun currentAal(): String {
+    val token = session?.accessToken ?: return "aal1"
+    return runCatching {
+      val payload = token.split(".")[1]
+      val decoded = android.util.Base64.decode(
+        payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING)
+      JSONObject(String(decoded, Charsets.UTF_8)).optString("aal", "aal1")
+    }.getOrDefault("aal1")
+  }
+
+  suspend fun updatePassword(newPassword: String) {
+    authed("PUT", "/auth/v1/user", JSONObject().put("password", newPassword))
+  }
+
+  /** Supabase emails a confirmation link to the new address. */
+  suspend fun updateEmail(newEmail: String) {
+    authed("PUT", "/auth/v1/user", JSONObject().put("email", newEmail.trim()))
+  }
+
+  suspend fun signOutOtherSessions() {
+    authed("POST", "/auth/v1/logout?scope=others", JSONObject())
+  }
+
   private suspend fun authRequest(path: String, body: JSONObject): JSONObject =
     request(method = "POST", path = "/auth/v1/$path", body = body, accessToken = null)
 
@@ -414,6 +466,7 @@ class CipherSupabaseClient(context: Context) {
       "GET" -> builder.get()
       "POST" -> builder.post(requestBody ?: "{}".toRequestBody(JSON_MEDIA_TYPE))
       "PATCH" -> builder.patch(requestBody ?: "{}".toRequestBody(JSON_MEDIA_TYPE))
+      "PUT" -> builder.put(requestBody ?: "{}".toRequestBody(JSON_MEDIA_TYPE))
       "DELETE" -> builder.delete(requestBody)
       else -> builder.method(method, requestBody)
     }

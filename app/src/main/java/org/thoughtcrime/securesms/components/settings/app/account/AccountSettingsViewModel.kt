@@ -244,6 +244,17 @@ class AccountSettingsViewModel(
   private suspend fun applyRemoveMethodConfirmed(method: TwoFactorMethod) {
     _state.update { it.copy(dialog = Dialog.None) }
 
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.client(org.thoughtcrime.securesms.dependencies.AppDependencies.application).isSignedIn) {
+      try {
+        org.thoughtcrime.securesms.supabase.CipherBackend.removeTwoFactorEntry(org.thoughtcrime.securesms.dependencies.AppDependencies.application, method.id)
+        _state.update { it.copy(snackbar = AccountSettingsState.Snackbar.MethodRemoved(method.kind)) }
+        refreshTwoFactorMethods()
+      } catch (e: Exception) {
+        Log.w(TAG, "Couldn't remove Cipher second factor.", e)
+        _state.update { it.copy(snackbar = AccountSettingsState.Snackbar.MethodRemovalFailed(method.kind)) }
+      }
+      return
+    }
     when (val result = twoFactorMethodService.removeMethod(method.id)) {
       is RequestResult.Success -> {
         _state.update { it.copy(snackbar = AccountSettingsState.Snackbar.MethodRemoved(method.kind)) }
@@ -280,6 +291,28 @@ class AccountSettingsViewModel(
   }
 
   private suspend fun refreshTwoFactorMethods() {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.client(org.thoughtcrime.securesms.dependencies.AppDependencies.application).isSignedIn) {
+      val (methods, loadState) = try {
+        val entries = org.thoughtcrime.securesms.supabase.CipherBackend.listTwoFactorEntries(org.thoughtcrime.securesms.dependencies.AppDependencies.application)
+        accountRepository.setHasTwoFactorMethods(entries.isNotEmpty())
+        entries.map {
+          TwoFactorMethod(
+            id = it.id,
+            kind = TwoFactorMethod.Kind.AUTHENTICATOR_APP,
+            name = it.name,
+            createdAt = it.createdAtMillis.takeIf { ms -> ms > 0 }
+          )
+        } to LoadState.LOADED
+      } catch (e: Exception) {
+        Log.w(TAG, "Couldn't list Cipher second factors.", e)
+        emptyList<TwoFactorMethod>() to LoadState.NETWORK_FAILURE
+      }
+      _state.update { state ->
+        val signalLogin = state.signalLogin ?: return@update state
+        state.copy(signalLogin = signalLogin.copy(twoFactorMethods = methods, loadState = loadState))
+      }
+      return
+    }
     val (methods, loadState) = when (val result = twoFactorMethodService.getMethods(accountRepository.masterKey())) {
       is RequestResult.Success -> {
         accountRepository.setHasTwoFactorMethods(result.result.isNotEmpty())

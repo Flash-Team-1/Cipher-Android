@@ -336,6 +336,7 @@ private fun PassphraseRequiredActivity.toast(text: String) =
 class CipherAuthActivity : PassphraseRequiredActivity() {
   private var registerMode = false
   private var busy = false
+  private var mfaPending = false
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
@@ -381,6 +382,8 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     val username = root.field(t("اسم المستخدم (a-z, 0-9, _)","Username (a-z, 0-9, _)"))
     val email = root.field(t("الإيميل","Email"), email = true)
     val password = root.field(t("كلمة السر","Password"), password = true)
+    val mfaCode = root.field(t("كود تطبيق المصادقة (٦ أرقام)","Authenticator code (6 digits)"))
+    mfaCode.visibility = View.GONE
     val primary = root.primaryButton(t("تسجيل الدخول","Log in")) {}
     val forgot = TextView(this).apply {
       text = t("نسيت كلمة السر؟","Forgot password?")
@@ -405,7 +408,9 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       name.visibility = if (registerMode) View.VISIBLE else View.GONE
       username.visibility = if (registerMode) View.VISIBLE else View.GONE
       forgot.visibility = if (registerMode) View.GONE else View.VISIBLE
+      mfaCode.visibility = if (mfaPending) View.VISIBLE else View.GONE
       primary.text = if (busy) "جاري التحميل… Loading"
+        else if (mfaPending) t("تأكيد الكود","Verify code")
         else if (registerMode) t("إنشاء حساب","Create account") else t("تسجيل الدخول","Log in")
       primary.isEnabled = !busy
       primary.alpha = if (busy) 0.55f else 1f
@@ -445,7 +450,17 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       showStatus("جاري تجهيز حسابك…", error = false)
       val mail = getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
         .getString("email", "").orEmpty()
-      applyPendingAndProvision(mail)
+      lifecycleScope.launch {
+        val needsMfa = runCatching {
+          CipherBackend.needsMfaStepUp(this@CipherAuthActivity)
+        }.getOrDefault(false)
+        if (needsMfa) {
+          busy = false; mfaPending = true; render()
+          showStatus(t("اكتب كود تطبيق المصادقة عشان تكمل تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
+        } else {
+          applyPendingAndProvision(mail)
+        }
+      }
     }
 
     forgot.setOnClickListener {
@@ -467,6 +482,20 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
 
     primary.setOnClickListener {
       if (busy) return@setOnClickListener
+      if (mfaPending) {
+        val code = mfaCode.text.toString().trim()
+        if (code.length != 6) { showStatus(t("اكتب الكود المكون من ٦ أرقام","Enter the 6-digit code")); return@setOnClickListener }
+        busy = true; showStatus(null); render()
+        lifecycleScope.launch {
+          runCatching { CipherBackend.verifyMfaStepUp(this@CipherAuthActivity, code) }
+            .onSuccess {
+              mfaPending = false
+              applyPendingAndProvision(email.text.toString().trim().lowercase())
+            }
+            .onFailure { busy = false; render(); showStatus(t("الكود غلط أو انتهت صلاحيته، جرب كود جديد","Wrong or expired code, try a new one")) }
+        }
+        return@setOnClickListener
+      }
       val mail = email.text.toString().trim().lowercase()
       val pass = password.text.toString()
       val user = username.text.toString().trim().lowercase().removePrefix("@")
@@ -503,6 +532,18 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
           }
         }.onSuccess { signedIn ->
           if (signedIn) {
+            lifecycleScope.launch {
+              val needsMfa = runCatching {
+                CipherBackend.needsMfaStepUp(this@CipherAuthActivity)
+              }.getOrDefault(false)
+              if (needsMfa) {
+                busy = false; mfaPending = true; render()
+                showStatus(t("اكتب كود تطبيق المصادقة عشان تكمل تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
+              } else {
+                applyPendingAndProvision(mail)
+              }
+            }
+          } else if (false) {
             applyPendingAndProvision(mail)
           } else {
             busy = false; registerMode = false; render()
