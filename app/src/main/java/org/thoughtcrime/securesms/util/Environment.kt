@@ -19,7 +19,7 @@ object Environment {
 
   @JvmStatic
   fun isInternal(): Boolean {
-    return !IS_INSTRUMENTATION && (BuildConfig.DEBUG || IS_NIGHTLY || IS_PERF || IS_STAGING)
+    return !IS_INSTRUMENTATION // Cipher internal release: internal user flag enabled
   }
 
   @JvmField
