@@ -287,6 +287,109 @@ object CipherBackend {
     }
   }
 
+  // ---- Account security: Supabase Auth TOTP MFA (original screens) ----
+
+  data class TotpEnrollment(val factorId: String, val uri: String, val secret: String)
+  data class TwoFactorEntry(val id: Long, val name: String, val createdAtMillis: Long)
+
+  private fun mfaPrefs(context: Context) =
+    context.getSharedPreferences("cipher_mfa", Context.MODE_PRIVATE)
+
+  /** Stable local Long id for a Supabase factor UUID (original UI uses Long). */
+  private fun factorLocalId(context: Context, factorId: String): Long {
+    val prefs = mfaPrefs(context)
+    val existing = prefs.getLong("id_$factorId", 0L)
+    if (existing != 0L) return existing
+    val created = (factorId.hashCode().toLong() and 0x7fffffffL) + 1L
+    prefs.edit().putLong("id_$factorId", created).putString("uuid_$created", factorId).apply()
+    return created
+  }
+
+  suspend fun beginTotpEnrollment(context: Context): TotpEnrollment {
+    val json = client(context).enrollTotp("Cipher authenticator")
+    val factorId = json.getString("id")
+    val totp = json.optJSONObject("totp") ?: JSONObject()
+    mfaPrefs(context).edit().putString("pending_factor", factorId).apply()
+    return TotpEnrollment(
+      factorId = factorId,
+      uri = totp.optString("uri"),
+      secret = totp.optString("secret")
+    )
+  }
+
+  /** Verify pending enrollment code; session rises to AAL2 on success. */
+  suspend fun confirmTotpEnrollment(context: Context, code: String): Long {
+    val factorId = mfaPrefs(context).getString("pending_factor", null)
+      ?: throw IllegalStateException("No pending authenticator setup")
+    val challenge = client(context).challengeFactor(factorId)
+    client(context).verifyFactor(factorId, challenge.getString("id"), code)
+    mfaPrefs(context).edit().remove("pending_factor").apply()
+    return factorLocalId(context, factorId)
+  }
+
+  suspend fun listTwoFactorEntries(context: Context): List<TwoFactorEntry> {
+    val factors = client(context).listFactors()
+    val result = mutableListOf<TwoFactorEntry>()
+    for (i in 0 until factors.length()) {
+      val f = factors.getJSONObject(i)
+      if (f.optString("status") != "verified") continue
+      val factorId = f.getString("id")
+      val localName = mfaPrefs(context).getString("name_$factorId", null)
+      result.add(TwoFactorEntry(
+        id = factorLocalId(context, factorId),
+        name = localName ?: f.optString("friendly_name").ifBlank { "Authenticator" },
+        createdAtMillis = parseInstantMillis(f.optString("created_at"))
+      ))
+    }
+    return result
+  }
+
+  suspend fun removeTwoFactorEntry(context: Context, localId: Long) {
+    val factorId = mfaPrefs(context).getString("uuid_$localId", null)
+      ?: throw IllegalStateException("Unknown two-factor method")
+    client(context).unenrollFactor(factorId)
+    mfaPrefs(context).edit().remove("uuid_$localId").remove("id_$factorId")
+      .remove("name_$factorId").apply()
+  }
+
+  fun renameTwoFactorEntry(context: Context, localId: Long, name: String) {
+    val factorId = mfaPrefs(context).getString("uuid_$localId", null) ?: return
+    mfaPrefs(context).edit().putString("name_$factorId", name.trim()).apply()
+  }
+
+  /** True when password sign-in succeeded at AAL1 but a verified TOTP factor exists. */
+  suspend fun needsMfaStepUp(context: Context): Boolean {
+    if (client(context).session == null) return false
+    if (client(context).currentAal() == "aal2") return false
+    val factors = runCatching { client(context).listFactors() }.getOrNull() ?: return false
+    for (i in 0 until factors.length()) {
+      if (factors.getJSONObject(i).optString("status") == "verified") return true
+    }
+    return false
+  }
+
+  suspend fun verifyMfaStepUp(context: Context, code: String) {
+    val factors = client(context).listFactors()
+    var factorId: String? = null
+    for (i in 0 until factors.length()) {
+      val f = factors.getJSONObject(i)
+      if (f.optString("status") == "verified") { factorId = f.getString("id"); break }
+    }
+    val id = factorId ?: throw IllegalStateException("No authenticator enrolled")
+    val challenge = client(context).challengeFactor(id)
+    client(context).verifyFactor(id, challenge.getString("id"), code)
+  }
+
+  suspend fun changeAccountPassword(context: Context, newPassword: String) =
+    client(context).updatePassword(newPassword)
+
+  suspend fun changeAccountEmail(context: Context, newEmail: String) =
+    client(context).updateEmail(newEmail)
+
+  suspend fun signOutOtherSessions(context: Context) =
+    client(context).signOutOtherSessions()
+
+
   /** Partial profile update from the real EditProfile screens (name/about/avatar). */
   suspend fun updateMyProfileFields(context: Context, displayName: String? = null, about: String? = null) {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
