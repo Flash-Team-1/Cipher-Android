@@ -552,10 +552,8 @@ public class ConversationListFragment extends MainFragment implements Conversati
   public void onResume() {
     super.onResume();
 
-    if (CipherMode.isCipherAccount()) {
-      // Resync profile + mirror Supabase conversations into this real list.
-      CipherBackend.syncProfileAsync(requireContext());
-    }
+    // Cipher sync is deferred/coalesced from MainActivity.onResume so
+    // this local list renders immediately on cold/warm start.
     initializeSearchListener();
     initializeFilterListener();
     SpoilerAnnotation.resetRevealedSpoilers();

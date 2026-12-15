@@ -728,8 +728,8 @@ class MainActivity :
   override fun onResume() {
     super.onResume()
     if (CipherMode.isCipherAccount()) {
+      // Single deferred foreground pass; no duplicate profile sync here.
       CipherBackend.onForeground(this)
-      CipherBackend.syncProfileAsync(this)
     }
     if (coverHold == CoverHold.AWAITING_STOP) {
       coverHold = CoverHold.NONE

@@ -682,24 +682,36 @@ object CipherBackend {
   /** Foreground warm-up: connectivity watcher + presence + catch-up sync +
    *  conversation/token prefetch, so the first message after opening the
    *  app does not pay cold-start costs or wait on a dead socket. */
+  @Volatile private var foregroundSyncScheduledAt = 0L
+
   @JvmStatic
   fun onForeground(context: Context) {
     val appContext = context.applicationContext
-    startNotificationSync(appContext)
     registerConnectivityCallback(appContext)
-    touchPresenceAsync(appContext, online = true)
-    if (client(appContext).session == null) return
-    if (System.currentTimeMillis() - lastSyncAt > 10_000 || !realtimeConnected) {
-      scheduleRealtimeSync(appContext, stories = true)
+    // Startup: the original local chat list must render before any Cipher
+    // network/sync/profile/story/presence work competes for the database
+    // and main thread. Defer and coalesce repeated resumes into one pass.
+    val now = System.currentTimeMillis()
+    synchronized(realtimeLock) {
+      if (now - foregroundSyncScheduledAt < 10_000) return
+      foregroundSyncScheduledAt = now
     }
-    Thread {
-      runCatching {
-        runBlocking {
-          runCatching { client(appContext).validAccessToken() }
-          if (conversationCache.isEmpty()) runCatching { listConversations(appContext) }
-        }
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+      startNotificationSync(appContext)
+      touchPresenceAsync(appContext, online = true)
+      if (client(appContext).session == null) return@postDelayed
+      if (System.currentTimeMillis() - lastSyncAt > 10_000 || !realtimeConnected) {
+        scheduleRealtimeSync(appContext, stories = true)
       }
-    }.apply { isDaemon = true; name = "cipher-warmup" }.start()
+      Thread {
+        runCatching {
+          runBlocking {
+            runCatching { client(appContext).validAccessToken() }
+            if (conversationCache.isEmpty()) runCatching { listConversations(appContext) }
+          }
+        }
+      }.apply { isDaemon = true; name = "cipher-warmup" }.start()
+    }, 900)
   }
 
   private fun registerConnectivityCallback(context: Context) {
@@ -968,6 +980,7 @@ object CipherBackend {
   private fun startRealtimeSync(context: Context) {
     val appContext = context.applicationContext
     Thread {
+      Thread.sleep(700)
       var lastHeartbeatAt = 0L
       var heartbeatRef = 0
       while (true) {
@@ -1196,6 +1209,8 @@ object CipherBackend {
     registerConnectivityCallback(appContext)
     startRealtimeSync(appContext)
     Thread {
+      // Let the first local frame/list win on cold start.
+      Thread.sleep(2_500)
       while (true) {
         runCatching {
           if (client(appContext).session != null) {
@@ -1304,7 +1319,12 @@ object CipherBackend {
       runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply() }
     }
     nameCache.clear()
+    verifiedCache.clear()
+    officialCache.clear()
+    flagCachesLoaded = false
     lastSyncAt = 0L
+    lastStorySyncAt = 0L
+    foregroundSyncScheduledAt = 0L
     runCatching {
       val account = SignalStore.account
       if (account.e164 == null) account.clearCipherLocalAccount()
@@ -4308,12 +4328,32 @@ object CipherBackend {
 
   /** RecipientIds Cipher verified/official (drives original ic_official rendering). */
   @JvmStatic
-  fun isVerifiedRecipient(context: Context, id: RecipientId): Boolean =
-    id != Recipient.self().id &&
-      context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE)
-        .getBoolean(id.serialize(), false)
+  private val verifiedCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+  private val officialCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+  @Volatile private var flagCachesLoaded = false
+
+  private fun loadFlagCaches(context: Context) {
+    if (flagCachesLoaded) return
+    synchronized(verifiedCache) {
+      if (flagCachesLoaded) return
+      for ((key, value) in context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).all) {
+        if (value is Boolean) verifiedCache[key] = value
+      }
+      for ((key, value) in context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE).all) {
+        if (value is Boolean) officialCache[key] = value
+      }
+      flagCachesLoaded = true
+    }
+  }
+
+  fun isVerifiedRecipient(context: Context, id: RecipientId): Boolean {
+    loadFlagCaches(context)
+    return verifiedCache[id.serialize()] == true
+  }
 
   fun markVerified(context: Context, id: RecipientId, verified: Boolean) {
+    loadFlagCaches(context)
+    verifiedCache[id.serialize()] = verified
     context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit()
       .putBoolean(id.serialize(), verified).apply()
     runCatching { Recipient.resolved(id).live().refresh() }
@@ -4323,12 +4363,14 @@ object CipherBackend {
    *  is_official_label (server) drives the written official label only,
    *  is_verified (server) drives the blue badge only. */
   @JvmStatic
-  fun isOfficialRecipient(context: Context, id: RecipientId): Boolean =
-    id != Recipient.self().id &&
-      context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE)
-        .getBoolean(id.serialize(), false)
+  fun isOfficialRecipient(context: Context, id: RecipientId): Boolean {
+    loadFlagCaches(context)
+    return officialCache[id.serialize()] == true
+  }
 
   fun markOfficial(context: Context, id: RecipientId, official: Boolean) {
+    loadFlagCaches(context)
+    officialCache[id.serialize()] = official
     context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE).edit()
       .putBoolean(id.serialize(), official).apply()
     runCatching { Recipient.resolved(id).live().refresh() }
@@ -4751,8 +4793,15 @@ object CipherBackend {
    * the local DB for the original Stories UI, and sync my story viewers
    * into original group-receipt viewed rows (count + viewers list).
    */
+  @Volatile private var lastStorySyncAt = 0L
+
   suspend fun syncStories(context: Context) {
-    storySyncMutex.withLock { syncStoriesLocked(context) }
+    if (System.currentTimeMillis() - lastStorySyncAt < 25_000) return
+    storySyncMutex.withLock {
+      if (System.currentTimeMillis() - lastStorySyncAt < 25_000) return@withLock
+      syncStoriesLocked(context)
+      lastStorySyncAt = System.currentTimeMillis()
+    }
   }
 
   /** Remove local story duplicates created by earlier racy syncs. Rows that
