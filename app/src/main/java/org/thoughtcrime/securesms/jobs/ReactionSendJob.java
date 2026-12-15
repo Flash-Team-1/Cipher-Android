@@ -27,6 +27,7 @@ import org.thoughtcrime.securesms.messages.GroupSendUtil;
 import org.thoughtcrime.securesms.net.NotPushRegisteredException;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.recipients.RecipientUtil;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 import org.thoughtcrime.securesms.transport.RetryLaterException;
 import org.thoughtcrime.securesms.transport.UndeliverableMessageException;
 import org.thoughtcrime.securesms.util.GroupUtil;
@@ -146,6 +147,15 @@ public class ReactionSendJob extends BaseJob {
 
     Recipient targetAuthor        = message.getFromRecipient();
     long      targetSentTimestamp = message.getDateSent();
+
+    // Cipher chats: reactions travel on the Cipher server (E2E), not Signal.
+    try {
+      if (CipherBackend.sendReactionBlocking(context, messageId.getId(), reaction.getEmoji(), remove)) {
+        return;
+      }
+    } catch (Exception e) {
+      throw new RetryLaterException(e);
+    }
 
     if (targetAuthor.getId().equals(SignalStore.releaseChannel().getReleaseChannelRecipientId())) {
       return;

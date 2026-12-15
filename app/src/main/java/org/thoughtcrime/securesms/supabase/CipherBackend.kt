@@ -55,6 +55,7 @@ import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.database.model.databaseprotos.MessageExtras
 import org.thoughtcrime.securesms.database.model.databaseprotos.PollTerminate
 import org.thoughtcrime.securesms.database.model.databaseprotos.PinnedMessage
+import org.thoughtcrime.securesms.database.model.ReactionRecord
 import org.thoughtcrime.securesms.mms.PartAuthority
 import org.thoughtcrime.securesms.polls.Poll
 import org.signal.libsignal.zkgroup.groups.GroupMasterKey
@@ -996,6 +997,7 @@ object CipherBackend {
       parsed?.optBoolean("cipher_edit") == true -> displayBody(parsed.optString("text"))
       parsed?.optBoolean("cipher_poll") == true -> "📊 ${parsed.optString("question")}"
       parsed?.optBoolean("cipher_poll_vote") == true -> "📊 تصويت"
+      parsed?.optBoolean("cipher_reaction") == true -> parsed.optString("emoji").ifBlank { "❤️" }
       parsed?.optBoolean("cipher_pin") == true -> "📌 رسالة مثبتة"
       parsed?.optBoolean("cipher_unpin") == true -> "📌 إلغاء تثبيت رسالة"
       parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
@@ -1306,6 +1308,7 @@ object CipherBackend {
       parsed.optBoolean("cipher_poll") -> parsed.optString("question")
       parsed.optBoolean("cipher_story_reply") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_edit") -> displayBody(parsed.optString("text"))
+      parsed.optBoolean("cipher_reaction") -> parsed.optString("emoji").ifBlank { "❤️" }
       parsed.optBoolean("cipher_pin") -> "📌 رسالة مثبتة"
       parsed.optBoolean("cipher_unpin") -> "📌 إلغاء تثبيت رسالة"
       parsed.optBoolean("cipher_sticker") -> "ملصق"
@@ -1405,6 +1408,36 @@ object CipherBackend {
     for (msg in fetchMessages(context, conv)) {
       if (msg.conversationId != conv.id) continue
       val parsed = runCatching { JSONObject(msg.text) }.getOrNull()
+      if (parsed?.optBoolean("cipher_reaction") == true) {
+        val targetConv = seen.getString("c_${parsed.optString("target")}", null)
+        if (targetConv != null && targetConv != conv.id) continue
+        if (!seen.contains("s_${msg.id}")) {
+          val targetLocalId = seen.getLong("s_${parsed.optString("target")}", -1L)
+          if (targetLocalId <= 0) continue
+          val author = if (msg.mine) Recipient.self()
+            else Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId))
+          val sentAt = parseInstantMillis(msg.sentAt)
+          withContext(Dispatchers.IO) {
+            if (parsed.optBoolean("remove")) {
+              SignalDatabase.reactions.deleteReaction(MessageId(targetLocalId), author.id)
+            } else {
+              SignalDatabase.reactions.addReaction(
+                MessageId(targetLocalId),
+                ReactionRecord(
+                  emoji = parsed.optString("emoji").ifBlank { "❤️" },
+                  author = author.id,
+                  dateSent = sentAt,
+                  dateReceived = System.currentTimeMillis()
+                )
+              )
+            }
+          }
+          seen.edit().putLong("s_${msg.id}", targetLocalId)
+            .putString("c_${msg.id}", conv.id)
+            .putLong("t_${msg.id}", sentAt).commit()
+        }
+        continue
+      }
       if (parsed?.optBoolean("cipher_poll_vote") == true) {
         val targetConv = seen.getString("c_${parsed.optString("target")}", null)
         if (targetConv != null && targetConv != conv.id) continue
@@ -1721,6 +1754,15 @@ object CipherBackend {
     val outgoing = withContext(Dispatchers.IO) {
       SignalDatabase.messages.getOutgoingMessageOrNull(messageId)
     } ?: return false
+    // Group stories arrive here via PushGroupSendJob: publish as a story
+    // on the Cipher server, never as a group attachment message.
+    if (outgoing.storyType.isStory) {
+      if (!postStory(context, messageId)) {
+        throw IllegalStateException("مش قادر أنشر الاستوري، حاول تاني")
+      }
+      withContext(Dispatchers.IO) { SignalDatabase.messages.markAsSent(messageId) }
+      return true
+    }
     if (outgoing.threadRecipient.isSelf) {
       withContext(Dispatchers.IO) {
         SignalDatabase.messages.markAsSent(messageId)
@@ -2074,6 +2116,49 @@ object CipherBackend {
   @JvmStatic
   fun sendUnpinBlocking(context: Context, threadId: Long, targetLocalId: Long): Boolean =
     runBlocking { sendUnpin(context.applicationContext, threadId, targetLocalId) }
+
+  /** Original ReactionSendJob intercept: message reactions in Cipher
+   *  direct/group chats travel as E2E Cipher server messages and apply to
+   *  the original reaction table on the other side. */
+  suspend fun sendReaction(
+    context: Context, messageId: Long, emoji: String, remove: Boolean
+  ): Boolean {
+    if (client(context).session == null) return false
+    val record = withContext(Dispatchers.IO) {
+      SignalDatabase.messages.getMessageRecordOrNull(messageId)
+    } ?: return false
+    val recipient = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getRecipientForThreadId(record.threadId)
+    } ?: return false
+    if (recipient.isSelf) return true
+    val conv = resolveConversationStrict(
+      context, record.threadId, recipient, listConversations(context)
+    ) ?: return false
+    val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val targetServerId = seenPrefs.getString("l_$messageId", null)
+      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+    val targetConv = seenPrefs.getString("c_$targetServerId", null)
+    if (targetConv != null && targetConv != conv.id) {
+      throw IllegalStateException("الرسالة دي من محادثة تانية")
+    }
+    val payload = JSONObject()
+      .put("cipher_reaction", true)
+      .put("target", targetServerId)
+      .put("emoji", emoji)
+      .put("remove", remove)
+    val serverId = sendMessage(context, conv, payload.toString(), kind = "reaction")
+    seenPrefs.edit().putLong("s_$serverId", messageId)
+      .putString("c_$serverId", conv.id)
+      .putLong("t_$serverId", System.currentTimeMillis()).apply()
+    return true
+  }
+
+  @JvmStatic
+  fun sendReactionBlocking(
+    context: Context, messageId: Long, emoji: String, remove: Boolean
+  ): Boolean = runBlocking {
+    sendReaction(context.applicationContext, messageId, emoji, remove)
+  }
 
   @JvmStatic
   fun handlePollVoteBlocking(
@@ -2534,6 +2619,19 @@ object CipherBackend {
         pendingPrefs.edit().putString("p_$localMessageId", it).commit()
       }
     val row = JSONObject().put("author_id", uid).put("client_story_id", clientStoryId)
+    // Audience: a group story is bound to that exact server group (strict
+    // deterministic identity); My Story / distribution list has no
+    // conversation and is visible to signed-in Cipher users.
+    val storyRecipient = outgoing.threadRecipient
+    if (storyRecipient.isPushGroup) {
+      val record = withContext(Dispatchers.IO) {
+        SignalDatabase.messages.getMessageRecordOrNull(localMessageId)
+      }
+      val conv = record?.let {
+        resolveConversationStrict(context, it.threadId, storyRecipient, listConversations(context))
+      } ?: return false
+      row.put("conversation_id", conv.id)
+    }
     if (outgoing.storyType.isTextStory || outgoing.attachments.isEmpty()) {
       row.put("kind", "text").put("body", outgoing.body)
     } else {
@@ -2544,14 +2642,24 @@ object CipherBackend {
           .getOrNull() ?: context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
       } ?: return false
       if (bytes.size > 95 * 1024 * 1024) return false
-      val mime = attachment.contentType ?: "application/octet-stream"
+      val mime = attachment.contentType
+        ?: runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        ?: when (sanitizeFileName(attachment.fileName ?: "").substringAfterLast('.', "").lowercase()) {
+          "mp4", "m4v" -> "video/mp4"
+          "mov" -> "video/quicktime"
+          "webm" -> "video/webm"
+          "png" -> "image/png"
+          "webp" -> "image/webp"
+          "gif" -> "image/gif"
+          else -> "image/jpeg"
+        }
       val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
       val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
       val cipher = Cipher.getInstance("AES/GCM/NoPadding")
       cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
       val encrypted = cipher.doFinal(bytes)
       val objectName = UUID.randomUUID().toString()
-      val token = client(context).session?.accessToken ?: return false
+      val token = runCatching { client(context).validAccessToken() }.getOrNull() ?: return false
       withContext(Dispatchers.IO) {
         val request = Request.Builder()
           .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/$uid/$objectName")
@@ -2697,7 +2805,7 @@ object CipherBackend {
       }
     }
     val rows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at" +
+      "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at,conversation_id" +
         "&expires_at=gt.now()&order=created_at.desc&limit=200", null))
     val seen = context.getSharedPreferences("cipher_stories_seen", Context.MODE_PRIVATE)
     val editor = seen.edit()
@@ -2721,7 +2829,7 @@ object CipherBackend {
         displayBody = payload.optString("caption")
         if (!isMine || map.getLong("s_$storyId", -1L) <= 0) {
           attachments = runCatching {
-            val token = client(context).session?.accessToken ?: error("no session")
+            val token = client(context).validAccessToken()
             val encrypted = withContext(Dispatchers.IO) {
               val request = Request.Builder()
                 .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/${row.optString("media_path")}")
@@ -2767,6 +2875,11 @@ object CipherBackend {
           "/rest/v1/cipher_profiles?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
           .optJSONObject(0)
       }.getOrNull()
+      val storyConversationId = row.optStringOrNull("conversation_id")
+      val mediaPath = row.optString("media_path")
+      if ((kind == "image" || kind == "video") &&
+        !mediaPath.startsWith("$authorId/")
+      ) continue
       val localId = withContext(Dispatchers.IO) {
         if (isMine) {
           val existing = map.getLong("s_$storyId", -1L)
@@ -2805,7 +2918,15 @@ object CipherBackend {
             markOfficial(context, author.id, authorProfile.optBoolean("is_official_label"))
             syncRecipientAvatar(context, author.id, authorProfile)
           }
-          val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(author)
+          // Group stories land in that group's original thread; My Story
+          // stories land in the author's thread.
+          val threadId = if (storyConversationId != null) {
+            SignalDatabase.threads.getOrCreateThreadIdFor(
+              Recipient.externalGroupExact(cipherGroupId(storyConversationId))
+            )
+          } else {
+            SignalDatabase.threads.getOrCreateThreadIdFor(author)
+          }
           val existingByGuid = runCatching {
             SignalDatabase.rawDatabase.rawQuery(
               "SELECT _id FROM message WHERE server_guid = ? AND story_type > 0 LIMIT 1",
