@@ -20,7 +20,7 @@ import kotlin.Pair;
  */
 public class StickerUrl {
 
-  private static final Pattern STICKER_URL_PATTERN = Pattern.compile("^(?:https://(?:cipher|signal)\.art/addstickers|cipher://addstickers)/#pack_id=(.*)&pack_key=(.*)$");
+  private static final Pattern STICKER_URL_PATTERN = Pattern.compile("^(?:https://(?:cipher|signal)\\.art/addstickers|cipher://addstickers)/#pack_id=(.*)&pack_key=(.*)$");
 
   public static Optional<Pair<String, String>> parseExternalUri(@Nullable Uri uri) {
     if (uri == null) return Optional.empty();
