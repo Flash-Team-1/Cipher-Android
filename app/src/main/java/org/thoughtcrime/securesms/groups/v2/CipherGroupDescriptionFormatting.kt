@@ -56,10 +56,13 @@ object CipherGroupDescriptionFormatting {
   }
   class CipherLinkSpan(url: String) : URLSpan(url)
 
+  @JvmStatic
+
   fun codePointCount(text: CharSequence): Int =
     Character.codePointCount(text, 0, text.length)
 
   /** Input filter counting code points, so emoji count like the server. */
+  @JvmStatic
   fun codePointLimitFilter(max: Int): InputFilter = InputFilter { source, start, end, dest, dstart, dend ->
     val destCount = codePointCount(dest) - codePointCount(dest.subSequence(dstart, dend))
     val sourceCount = Character.codePointCount(source, start, end)
@@ -83,6 +86,7 @@ object CipherGroupDescriptionFormatting {
     Character.codePointCount(text, 0, utf16.coerceIn(0, text.length))
 
   /** Apply stored ranges to [spannable] (its text must be the description). */
+  @JvmStatic
   fun applyRanges(spannable: Spannable, formattingJson: String?, linkColor: Int) {
     val ranges = parse(formattingJson)
     val text = spannable.toString()
@@ -110,6 +114,7 @@ object CipherGroupDescriptionFormatting {
   }
 
   /** Extract editor spans back into stored JSON ranges. */
+  @JvmStatic
   fun extractRanges(editable: Editable): String {
     val text = editable.toString()
     val out = JSONArray()
@@ -142,6 +147,8 @@ object CipherGroupDescriptionFormatting {
   }
 
   data class Range(val type: String, val start: Int, val length: Int, val url: String?)
+
+  @JvmStatic
 
   fun parse(formattingJson: String?): List<Range> {
     if (formattingJson.isNullOrBlank() || formattingJson == "[]") return emptyList()
