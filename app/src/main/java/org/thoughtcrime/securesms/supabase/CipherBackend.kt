@@ -766,6 +766,7 @@ object CipherBackend {
   suspend fun mirrorConversations(context: Context, conversations: List<Conversation>) {
     runCatching { cleanSelfIdentityAndStuckMessages(context) }
     runCatching { repairMentionsSelf(context) }
+    runCatching { cleanupDecryptPlaceholders(context) }
     if (conversations.isEmpty()) return
     val syncPairs = mutableListOf<Pair<Conversation, Long>>()
     withContext(Dispatchers.IO) {
@@ -890,6 +891,24 @@ object CipherBackend {
       }
       runCatching { self.live().refresh() }
     }
+  }
+
+  /** Remove repeated "couldn't decrypt" placeholder rows inserted by older
+   *  builds and clear their seen mappings so the real messages can sync
+   *  again once decryptable. */
+  private fun cleanupDecryptPlaceholders(context: Context) {
+    val ids = mutableListOf<Long>()
+    SignalDatabase.rawDatabase.rawQuery(
+      "SELECT _id FROM message WHERE body LIKE '%مش قادر أفكها%'", null
+    ).use { cursor -> while (cursor.moveToNext()) ids.add(cursor.getLong(0)) }
+    if (ids.isEmpty()) return
+    val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val editor = seen.edit()
+    for ((key, value) in seen.all) {
+      if ((value as? Long) in ids) editor.remove(key)
+    }
+    editor.apply()
+    for (id in ids) runCatching { SignalDatabase.messages.deleteMessage(id) }
   }
 
   /** Mention badge (original mentions_self) must be set only when the
@@ -1099,8 +1118,23 @@ object CipherBackend {
       }
       val payloads = attachmentPayloads(msg.text)
       val seenLocalId = seen.getLong("s_${msg.id}", -1L)
-      val seenInThisThread = seenLocalId > 0 && withContext(Dispatchers.IO) {
-        SignalDatabase.messages.getMessageRecordOrNull(seenLocalId)?.threadId == threadId
+      val seenRecord = if (seenLocalId > 0) withContext(Dispatchers.IO) {
+        SignalDatabase.messages.getMessageRecordOrNull(seenLocalId)
+      } else null
+      val seenInThisThread = seenRecord?.threadId == threadId
+      // Dedupe: already synced into another live thread -> never insert a
+      // second copy. Re-sync only when that thread was archived (legacy
+      // V1/pseudo migration into the V2 thread).
+      if (seenRecord != null && !seenInThisThread) {
+        val oldThreadArchived = withContext(Dispatchers.IO) {
+          runCatching {
+            SignalDatabase.rawDatabase.rawQuery(
+              "SELECT archived FROM thread WHERE _id = ?",
+              arrayOf(seenRecord.threadId.toString())
+            ).use { it.moveToFirst() && it.getInt(0) == 1 }
+          }.getOrDefault(false)
+        }
+        if (!oldThreadArchived) continue
       }
       if (seen.contains("s_${msg.id}") && seenInThisThread) {
         // Upgrade legacy filename-text bubbles to real original attachments.
@@ -2387,6 +2421,26 @@ recipient.groupId.orElse(null)?.let {
   private suspend fun ensureSession(context: Context, peerId: String) {
     val store = AppDependencies.protocolStore.aci()
     val remote = SignalProtocolAddress(peerId, DEVICE_ID)
+    if (store.containsSession(remote)) {
+      // Existing session: verify peer identity from the device row without
+      // claiming (consuming) a one-time prekey on every send.
+      val deviceRow = runCatching {
+        JSONArray(rest(context, "GET",
+          "/rest/v1/cipher_devices?user_id=eq.$peerId&device_id=eq.$DEVICE_ID&select=identity_key_public", null))
+          .optJSONObject(0)
+      }.getOrNull()
+      val serverIdentity = deviceRow?.optStringOrNull("identity_key_public")
+      val knownIdentity = runCatching { store.getIdentity(remote) }.getOrNull()
+      if (serverIdentity == null || knownIdentity == null ||
+        knownIdentity.publicKey.serialize().contentEquals(unb64(serverIdentity))) {
+        return
+      }
+      // Peer identity changed (reinstall): archive and re-establish below.
+      runCatching { store.archiveSession(remote) }
+      runCatching {
+        store.saveIdentity(remote, IdentityKey(unb64(serverIdentity)))
+      }
+    }
     val bundleJson = client(context).claimPreKeyBundle(peerId, DEVICE_ID)
     val device = bundleJson.optJSONObject("device")
       ?: throw IllegalStateException("الطرف التاني لسه ما سجلش جهازه على Cipher")
@@ -2405,17 +2459,6 @@ recipient.groupId.orElse(null)?.let {
       KEMPublicKey(unb64(kyberPublic), 0, unb64(kyberPublic).size),
       unb64(device.getString("kyber_prekey_signature"))
     )
-    // Identity-change reset: peer reinstalled / new identity key -> archive old session.
-    val newIdentity = IdentityKey(unb64(device.getString("identity_key_public")))
-    val knownIdentity = runCatching { store.getIdentity(remote) }.getOrNull()
-    if (store.containsSession(remote)) {
-      if (knownIdentity != null &&
-        !knownIdentity.publicKey.serialize().contentEquals(newIdentity.publicKey.serialize())) {
-        runCatching { store.archiveSession(remote) }
-      } else {
-        return
-      }
-    }
     SessionBuilder(store, remote, localAddress(context)).process(bundle)
   }
 
@@ -2470,7 +2513,13 @@ recipient.groupId.orElse(null)?.let {
       } else cachedPlaintext(context, id)
       val text = cached ?: decryptRow(context, sender, row.getString("ciphertext"), uid)
         ?.also { cachePlaintext(context, id, it) }
-        ?: "🔒 رسالة مشفرة (مش قادر أفكها على الجهاز ده)"
+      if (text == null) {
+        // Undecryptable right now (stale session / missing prekey): do not
+        // insert a placeholder row and do not mark seen/receipted, so a
+        // later sync can decrypt it after session/prekey repair.
+        runCatching { repairSessionAfterDecryptFailure(context, sender) }
+        continue
+      }
       val senderName = if (sender == uid) "" else runCatching { profileName(context, sender) }.getOrDefault("")
       out.add(ChatMessage(id, sender, text, sender == uid, row.optString("sent_at"), senderName))
       if (sender != uid && !receipted.getBoolean(id, false)) {
@@ -2479,6 +2528,23 @@ recipient.groupId.orElse(null)?.let {
       }
     }
     return out
+  }
+
+  /** After a decrypt failure, make sure our own device/prekeys are
+   *  published (so the peer can re-establish) and archive the stale
+   *  session with the sender so our next outgoing message starts a fresh
+   *  prekey session the peer can decrypt. */
+  private suspend fun repairSessionAfterDecryptFailure(context: Context, senderId: String) {
+    val prefs = context.getSharedPreferences("cipher_decrypt_repair", Context.MODE_PRIVATE)
+    val last = prefs.getLong(senderId, 0L)
+    if (System.currentTimeMillis() - last < 10 * 60_000) return
+    prefs.edit().putLong(senderId, System.currentTimeMillis()).apply()
+    runCatching { provision(context, null, null) }
+    runCatching { replenishPrekeysIfLow(context) }
+    runCatching {
+      AppDependencies.protocolStore.aci()
+        .archiveSession(SignalProtocolAddress(senderId, DEVICE_ID))
+    }
   }
 
   private fun decryptRow(context: Context, senderId: String, ciphertextB64: String, myId: String): String? {
