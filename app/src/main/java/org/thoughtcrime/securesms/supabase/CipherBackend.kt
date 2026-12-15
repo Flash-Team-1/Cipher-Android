@@ -4859,6 +4859,30 @@ object CipherBackend {
     }.start()
   }
 
+  /**
+   * Repost a story to My Story on the Cipher server. Server enforces:
+   * story exists and is unexpired, group stories cannot be reposted
+   * (privacy), duplicates return the existing repost, fresh 24h expiry,
+   * original-author attribution kept. Replies go to the reposter.
+   */
+  @JvmStatic
+  fun repostStoryAsync(context: Context, localStoryMessageId: Long, onDone: (Boolean) -> Unit) {
+    Thread {
+      val ok = runCatching {
+        runBlocking {
+          val appContext = context.applicationContext
+          val serverId = storyMap(appContext).getString("l_$localStoryMessageId", null)
+            ?: return@runBlocking false
+          rest(appContext, "POST", "/rest/v1/rpc/cipher_repost_story",
+            JSONObject().put("p_story_id", serverId).toString())
+          syncStories(appContext, force = true)
+          true
+        }
+      }.getOrDefault(false)
+      onDone(ok)
+    }.start()
+  }
+
   /** Record an actual story view on the Cipher server (original viewer). */
   @JvmStatic
   fun recordStoryViewAsync(context: Context, localStoryMessageId: Long) {
@@ -4996,7 +5020,7 @@ object CipherBackend {
     }
     runCatching { refreshTombstones(context) }
     val rows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at,conversation_id" +
+      "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at,conversation_id,repost_of,original_author_id" +
         "&expires_at=gt.now()&order=created_at.desc&limit=200", null))
     val seen = context.getSharedPreferences("cipher_stories_seen", Context.MODE_PRIVATE)
     val editor = seen.edit()
@@ -5084,6 +5108,23 @@ object CipherBackend {
           .getOrNull() ?: continue
         displayBody = protoBody
       }
+      val repostOriginalAuthorId = row.optStringOrNull("original_author_id")
+      if (repostOriginalAuthorId != null && repostOriginalAuthorId != authorId) {
+        val originalName = runCatching { profileName(context, repostOriginalAuthorId) }
+          .getOrDefault("")
+        if (originalName.isNotBlank()) {
+          val attribution = "↻ " + originalName
+          displayBody = if (kind == "text") {
+            runCatching {
+              val post = StoryTextPost.ADAPTER.decode(Base64.decode(displayBody, Base64.NO_WRAP))
+              Base64.encodeToString(
+                StoryTextPost.ADAPTER.encode(post.copy(body = post.body + "\n\n" + attribution)),
+                Base64.NO_WRAP)
+            }.getOrDefault(displayBody)
+          } else if (displayBody.isBlank()) attribution
+          else displayBody + "\n\n" + attribution
+        }
+      }
       val authorProfile = if (isMine) null else runCatching {
         JSONArray(rest(context, "GET",
           "/rest/v1/cipher_profiles?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
@@ -5091,8 +5132,10 @@ object CipherBackend {
       }.getOrNull()
       val storyConversationId = row.optStringOrNull("conversation_id")
       val mediaPath = row.optString("media_path")
+      val originalAuthorId = row.optStringOrNull("original_author_id")
       if ((kind == "image" || kind == "video") &&
-        !mediaPath.startsWith("$authorId/")
+        !mediaPath.startsWith("$authorId/") &&
+        (originalAuthorId == null || !mediaPath.startsWith("$originalAuthorId/"))
       ) continue
       val localId = withContext(Dispatchers.IO) {
         if (isMine) {

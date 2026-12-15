@@ -11,4 +11,8 @@
     <string name="CipherGroup__format_monospace">Monospace</string>
     <string name="CipherGroup__format_bulleted_list">Bulleted list</string>
     <string name="CipherGroup__format_numbered_list">Numbered list</string>
+    <string name="CipherStory__repost">Repost</string>
+    <string name="CipherStory__reposted">Reposted to your story</string>
+    <string name="CipherStory__repost_failed">Couldn\'t repost this story</string>
+    <string name="CipherStory__reposted_from">↻ Reposted from %1$s</string>
 </resources>
