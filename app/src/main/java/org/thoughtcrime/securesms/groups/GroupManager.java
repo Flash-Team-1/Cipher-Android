@@ -73,6 +73,10 @@ public final class GroupManager {
       throw new GroupChangeFailedException("Not gv2");
     }
 
+    if (!avatarChanged && org.thoughtcrime.securesms.supabase.CipherBackend.saveGroupDetailsBlocking(
+          context, groupId.requireV2(), name, description)) {
+      return;
+    }
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.updateGroupTitleDescriptionAndAvatar(nameChanged ? name : null,
                                                 descriptionChanged ? description : null,
@@ -309,6 +313,10 @@ public final class GroupManager {
                                                          @NonNull GroupAccessControl newRights)
        throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.saveGroupPermissionBlocking(
+          context, groupId.requireV2(), "membership", newRights.name())) {
+      return;
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateMembershipRights(newRights);
     }
@@ -320,6 +328,10 @@ public final class GroupManager {
                                                  @NonNull GroupAccessControl newRights)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.saveGroupPermissionBlocking(
+          context, groupId.requireV2(), "attributes", newRights.name())) {
+      return;
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateAttributesRights(newRights);
     }
@@ -346,6 +358,10 @@ public final class GroupManager {
                                                   boolean isAnnouncementGroup)
       throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
   {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.saveGroupPermissionBlocking(
+          context, groupId.requireV2(), "announcement", Boolean.toString(isAnnouncementGroup))) {
+      return;
+    }
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateAnnouncementGroup(isAnnouncementGroup);
     }
