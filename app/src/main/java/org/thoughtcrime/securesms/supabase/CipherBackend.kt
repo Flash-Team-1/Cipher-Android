@@ -634,6 +634,111 @@ object CipherBackend {
   @Volatile private var realtimeSyncRunning = false
   @Volatile private var conversationCache: Map<String, Conversation> = emptyMap()
   private val realtimeTargetConvIds = mutableSetOf<String>()
+  @Volatile private var tombstoneMessages: Set<String> = emptySet()
+  @Volatile private var tombstoneStories: Set<String> = emptySet()
+  @Volatile private var clearCutoffs: Map<String, Long> = emptyMap()
+  @Volatile private var tombstonesFetchedAt = 0L
+
+  private fun localTombstones(context: Context) =
+    context.getSharedPreferences("cipher_deleted_items", Context.MODE_PRIVATE)
+
+  private fun isTombstoned(context: Context, kind: String, itemId: String): Boolean =
+    localTombstones(context).getBoolean("$kind:$itemId", false) ||
+      (kind == "message" && itemId in tombstoneMessages) ||
+      (kind == "story" && itemId in tombstoneStories)
+
+  private fun clearCutoff(context: Context, convId: String): Long = maxOf(
+    clearCutoffs[convId] ?: 0L,
+    localTombstones(context).getLong("conversation_clear:$convId", 0L)
+  )
+
+  /** Persist a delete-for-me tombstone locally (committed) and on the
+   *  server (per-user RLS row), so sync/realtime/relogin/reinstall can
+   *  never resurrect the item. Fire-and-forget server push; the local
+   *  tombstone is authoritative on this device immediately and the
+   *  server row is re-pushed on the next refresh if it failed. */
+  private fun addTombstone(
+    context: Context, kind: String, itemId: String,
+    conversationId: String? = null, deletedAtMillis: Long = System.currentTimeMillis()
+  ) {
+    val prefs = localTombstones(context)
+    val editor = prefs.edit()
+    if (kind == "conversation_clear") {
+      if (deletedAtMillis > prefs.getLong("conversation_clear:$itemId", 0L)) {
+        editor.putLong("conversation_clear:$itemId", deletedAtMillis)
+      }
+    } else {
+      editor.putBoolean("$kind:$itemId", true)
+    }
+    editor.commit()
+    when (kind) {
+      "message" -> tombstoneMessages = tombstoneMessages + itemId
+      "story" -> tombstoneStories = tombstoneStories + itemId
+      "conversation_clear" -> clearCutoffs = clearCutoffs + (itemId to deletedAtMillis)
+    }
+    val uid = client(context).session?.userId ?: return
+    CoroutineScope(Dispatchers.IO).launch {
+      runCatching {
+        rest(context, "POST",
+          "/rest/v1/cipher_deleted_items?on_conflict=user_id,item_kind,item_id",
+          JSONArray().put(JSONObject()
+            .put("user_id", uid).put("item_kind", kind).put("item_id", itemId)
+            .put("conversation_id", conversationId ?: JSONObject.NULL)
+            .put("deleted_at", java.time.Instant.ofEpochMilli(deletedAtMillis).toString())
+          ).toString(),
+          "resolution=merge-duplicates,return=minimal")
+      }
+    }
+  }
+
+  private suspend fun refreshTombstones(context: Context, force: Boolean = false) {
+    if (!force && System.currentTimeMillis() - tombstonesFetchedAt < 10_000) return
+    val uid = client(context).session?.userId ?: return
+    val rows = runCatching {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_deleted_items?user_id=eq.$uid&select=item_kind,item_id,conversation_id,deleted_at&limit=10000", null))
+    }.getOrNull() ?: return
+    val messages = mutableSetOf<String>()
+    val stories = mutableSetOf<String>()
+    val clears = mutableMapOf<String, Long>()
+    val editor = localTombstones(context).edit()
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      val kind = row.optString("item_kind")
+      val itemId = row.optString("item_id")
+      when (kind) {
+        "message" -> { messages.add(itemId); editor.putBoolean("message:$itemId", true) }
+        "story" -> { stories.add(itemId); editor.putBoolean("story:$itemId", true) }
+        "conversation_clear" -> {
+          val at = parseInstantMillis(row.optString("deleted_at"))
+          clears[itemId] = maxOf(clears[itemId] ?: 0L, at)
+          editor.putLong("conversation_clear:$itemId", at)
+        }
+      }
+    }
+    editor.commit()
+    tombstoneMessages = messages
+    tombstoneStories = stories
+    clearCutoffs = clears
+    tombstonesFetchedAt = System.currentTimeMillis()
+    // Re-push local tombstones the server does not have yet (offline delete).
+    val local = localTombstones(context).all
+    for ((key, value) in local) {
+      val parts = key.split(":", limit = 2)
+      if (parts.size != 2) continue
+      val (kind, itemId) = parts
+      val onServer = when (kind) {
+        "message" -> itemId in messages
+        "story" -> itemId in stories
+        "conversation_clear" -> itemId in clears
+        else -> true
+      }
+      if (!onServer) {
+        addTombstone(context, kind, itemId,
+          deletedAtMillis = (value as? Long) ?: System.currentTimeMillis())
+      }
+    }
+  }
   @Volatile private var realtimeFullPending = false
   @Volatile private var realtimeResendPending = false
 
@@ -641,7 +746,8 @@ object CipherBackend {
     "cipher_messages", "cipher_message_receipts", "cipher_conversations",
     "cipher_conversation_members", "cipher_stories", "cipher_story_views",
     "cipher_message_resend_requests", "cipher_profiles",
-    "cipher_group_bans", "cipher_group_join_requests", "cipher_typing"
+    "cipher_group_bans", "cipher_group_join_requests", "cipher_typing",
+    "cipher_deleted_items"
   )
 
   /** Coalesce bursts of websocket events into one serialized sync; events
@@ -866,6 +972,14 @@ object CipherBackend {
                         conversationId = record?.optString("conversation_id")
                           ?.takeIf { it.isNotBlank() }
                       )
+                    "cipher_deleted_items" -> {
+                      tombstonesFetchedAt = 0L
+                      scheduleRealtimeSync(
+                        appContext, stories = true,
+                        conversationId = record?.optString("conversation_id")
+                          ?.takeIf { it.isNotBlank() }
+                      )
+                    }
                     "cipher_message_resend_requests" ->
                       scheduleRealtimeSync(appContext, stories = false, resendOnly = true)
                     "cipher_stories", "cipher_story_views" ->
@@ -1008,7 +1122,7 @@ object CipherBackend {
     // (the sender's seen row matched the same local thread).
     for (name in listOf(
       "cipher_thread_seen", "cipher_decrypt_repair", "cipher_avatar_sync",
-      "cipher_stories_seen", "cipher_story_map", "cipher_story_pending",
+      "cipher_stories_seen", "cipher_story_map", "cipher_story_pending", "cipher_deleted_items",
       "cipher_resend_requested", "cipher_peer_device", "cipher_group_added_notified",
       "cipher_pending_group_create"
     )) {
@@ -1156,6 +1270,9 @@ object CipherBackend {
           "/rest/v1/cipher_message_receipts?user_id=eq.$uid&select=message_id&limit=1000", null))
       }.getOrNull()
     }
+    val tombstoneDeferred = CoroutineScope(Dispatchers.IO).async {
+      runCatching { refreshTombstones(context, force = true) }
+    }
     val profiles = mutableMapOf<String, JSONObject>()
     if (allUserIds.isNotEmpty()) {
       val rows = JSONArray(rest(context, "GET",
@@ -1166,6 +1283,7 @@ object CipherBackend {
       }
     }
     // Latest messages + unread estimate in two batched queries.
+    runCatching { tombstoneDeferred.await() }
     val lastByConv = mutableMapOf<String, JSONObject>()
     val recentByConv = mutableMapOf<String, MutableList<JSONObject>>()
     runCatching {
@@ -1176,6 +1294,8 @@ object CipherBackend {
         val expired = !row.isNull("expires_at") &&
           parseInstantMillis(row.optString("expires_at")) <= System.currentTimeMillis()
         if (expired) continue
+        if (row.optString("id") in tombstoneMessages) continue
+        if (parseInstantMillis(row.optString("sent_at")) <= (clearCutoffs[cid] ?: 0L)) continue
         if (cid !in lastByConv) lastByConv[cid] = row
         recentByConv.getOrPut(cid) { mutableListOf() }.add(row)
       }
@@ -1421,11 +1541,32 @@ object CipherBackend {
           // original list across reopen/relogin/reinstall, even before
           // its first decryptable bubble exists. Only leave/remove/ban
           // (authoritative reconcile above) may hide it.
+          // Bulk delete / clear chat detection: a conversation we knew
+          // (thread map + synced messages) whose thread row is gone was
+          // deleted locally; tombstone its history up to now so sync
+          // never brings it back. Newer messages still surface the chat.
+          val cutoff0 = clearCutoff(context, conv.id)
+          if (existingThreadId == null && conv.id in knownGroupIds && cutoff0 == 0L) {
+            val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+            val hadMessages = seenPrefs.all.any {
+              it.key.startsWith("c_") && it.value == conv.id
+            }
+            if (hadMessages) addTombstone(context, "conversation_clear", conv.id, conv.id)
+          }
+          val cutoff = clearCutoff(context, conv.id)
+          val clearedEmpty = cutoff > 0 && conv.lastAtMillis <= cutoff
           runCatching {
-            SignalDatabase.rawDatabase.execSQL(
-              "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ? AND (meaningful_messages = 0 OR archived = 1)",
-              arrayOf<Any>(threadId)
-            )
+            if (clearedEmpty) {
+              SignalDatabase.rawDatabase.execSQL(
+                "UPDATE thread SET meaningful_messages = 0, archived = 1 WHERE _id = ?",
+                arrayOf<Any>(threadId)
+              )
+            } else {
+              SignalDatabase.rawDatabase.execSQL(
+                "UPDATE thread SET meaningful_messages = 1, archived = 0 WHERE _id = ? AND (meaningful_messages = 0 OR archived = 1)",
+                arrayOf<Any>(threadId)
+              )
+            }
           }
           // Ordering stability: sync/realtime/poll must not touch the
           // thread date/snippet (and thus list order) unless there is a
@@ -1918,7 +2059,28 @@ object CipherBackend {
       }
       return
     }
+    runCatching { refreshTombstones(context) }
     for (msg in fetchMessages(context, conv, if (fast) 40 else 200)) {
+      if (isTombstoned(context, "message", msg.id) ||
+        parseInstantMillis(msg.sentAt) <= clearCutoff(context, conv.id)) {
+        // Deleted for me (here or another device): remove any local copy,
+        // clean snippet/badge/notification, never re-insert.
+        val localId = seen.getLong("s_${msg.id}", -1L)
+        if (localId > 0) {
+          withContext(Dispatchers.IO) {
+            val record = SignalDatabase.messages.getMessageRecordOrNull(localId)
+            if (record != null && record.threadId == threadId) {
+              runCatching { SignalDatabase.messages.deleteMessage(localId) }
+              runCatching { SignalDatabase.threads.update(threadId, true, false) }
+            }
+          }
+          runCatching {
+            NotificationManagerCompat.from(context)
+              .cancel((threadId and 0x3fffffff).toInt())
+          }
+        }
+        continue
+      }
       if (msg.conversationId != conv.id) continue
       val parsed = runCatching { JSONObject(msg.text) }.getOrNull()
       if (parsed?.optBoolean("cipher_delete") == true) {
@@ -2097,6 +2259,21 @@ object CipherBackend {
       }
       val payloads = attachmentPayloads(msg.text)
       val seenLocalId = seen.getLong("s_${msg.id}", -1L)
+      if (seenLocalId > 0 && seen.contains("s_${msg.id}")) {
+        val existingRecord = withContext(Dispatchers.IO) {
+          SignalDatabase.messages.getMessageRecordOrNull(seenLocalId)
+        }
+        if (existingRecord == null) {
+          // We synced this bubble before and it is gone locally: the user
+          // deleted it for me (any type: text/media/poll/official/group/
+          // direct/note). Tombstone it instead of resurrecting it.
+          addTombstone(context, "message", msg.id, conv.id)
+          withContext(Dispatchers.IO) {
+            runCatching { SignalDatabase.threads.update(threadId, true, false) }
+          }
+          continue
+        }
+      }
       val seenRecord = if (seenLocalId > 0) withContext(Dispatchers.IO) {
         SignalDatabase.messages.getMessageRecordOrNull(seenLocalId)
       } else null
@@ -3483,6 +3660,7 @@ object CipherBackend {
     val isStory = (record as? org.thoughtcrime.securesms.database.model.MmsMessageRecord)
       ?.storyType?.isStory == true
     if (isStory && storyServerId != null) {
+      addTombstone(context, "story", storyServerId)
       rest(context, "DELETE", "/rest/v1/cipher_stories?id=eq.$storyServerId", null)
       storyMap(context).edit().remove("l_$messageId").remove("s_$storyServerId").apply()
       return@runBlocking true
@@ -3501,6 +3679,7 @@ object CipherBackend {
     if (targetConv != null && targetConv != conv.id) {
       throw IllegalStateException("الرسالة دي من محادثة تانية")
     }
+    addTombstone(context, "message", targetServerId, conv.id)
     val payload = JSONObject()
       .put("cipher_delete", true).put("target", targetServerId)
     val serverId = sendMessage(context, conv, payload.toString(), kind = "delete")
@@ -4240,6 +4419,7 @@ object CipherBackend {
         }
       }
     }
+    runCatching { refreshTombstones(context) }
     val rows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at,conversation_id" +
         "&expires_at=gt.now()&order=created_at.desc&limit=200", null))
@@ -4253,7 +4433,25 @@ object CipherBackend {
       val kind = row.optString("kind")
       val body = row.optString("body")
       if (body.isBlank()) continue
-      if (seen.getBoolean(storyId, false) && map.getLong("s_$storyId", -1L) > 0) continue
+      if (isTombstoned(context, "story", storyId)) {
+        val localId = map.getLong("s_$storyId", -1L)
+        if (localId > 0) withContext(Dispatchers.IO) {
+          runCatching { SignalDatabase.messages.deleteMessage(localId) }
+        }
+        continue
+      }
+      if (seen.getBoolean(storyId, false) && map.getLong("s_$storyId", -1L) > 0) {
+        val mappedId = map.getLong("s_$storyId", -1L)
+        val exists = withContext(Dispatchers.IO) {
+          SignalDatabase.messages.getMessageRecordOrNull(mappedId) != null
+        }
+        if (!exists) {
+          // Story deleted locally: tombstone, never resurrect.
+          addTombstone(context, "story", storyId, row.optStringOrNull("conversation_id"))
+          continue
+        }
+        continue
+      }
       val sentAt = parseInstantMillis(row.optString("created_at"))
       val isMine = authorId == uid
       // Media payload -> original attachment file.
