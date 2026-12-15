@@ -11,7 +11,7 @@ import org.signal.core.ui.compose.QrCodeData
 import org.signal.core.util.concurrent.SignalDispatchers
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.profiles.manage.UsernameRepository.toLink
+import org.thoughtcrime.securesms.components.settings.app.usernamelinks.main.UsernameLinkSettingsRepository
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.storage.StorageSyncHelper
 
@@ -20,7 +20,7 @@ import org.thoughtcrime.securesms.storage.StorageSyncHelper
  */
 object UsernameLinkQrColorPickerRepository {
 
-  fun getUsername(): String = SignalStore.account.username.orEmpty()
+  fun getUsername(): String = UsernameLinkSettingsRepository.getUsername()
 
   fun getColorScheme(): UsernameQrCodeColorScheme = SignalStore.misc.usernameQrCodeColorScheme
 
@@ -28,10 +28,10 @@ object UsernameLinkQrColorPickerRepository {
    * The QR code for the user's username link, or null if they don't have a link.
    */
   suspend fun getQrCodeData(): QrCodeData? {
-    val usernameLink = SignalStore.account.usernameLink ?: return null
+    val usernameLink = UsernameLinkSettingsRepository.getUsernameLink() ?: return null
 
     return withContext(SignalDispatchers.Default) {
-      QrCodeData.forData(usernameLink.toLink())
+      QrCodeData.forData(usernameLink)
     }
   }
 
