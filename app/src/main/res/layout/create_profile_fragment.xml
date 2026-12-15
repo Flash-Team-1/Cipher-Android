@@ -190,6 +190,100 @@
                             android:singleLine="true" />
 
                     </com.google.android.material.textfield.TextInputLayout>
+
+                    <LinearLayout
+                        android:id="@+id/group_description_toolbar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="24dp"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <ImageButton
+                            android:id="@+id/format_bold"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/CipherGroup__format_bold"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_font_bold"
+                            app:tint="@color/signal_icon_tint_primary" />
+
+                        <TextView
+                            android:id="@+id/format_italic"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/CipherGroup__format_italic"
+                            android:gravity="center"
+                            android:text="I"
+                            android:textAppearance="@style/Signal.Text.TitleMedium"
+                            android:textStyle="italic" />
+
+                        <TextView
+                            android:id="@+id/format_strike"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/CipherGroup__format_strikethrough"
+                            android:gravity="center"
+                            android:text="S"
+                            android:textAppearance="@style/Signal.Text.TitleMedium" />
+
+                        <TextView
+                            android:id="@+id/format_mono"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/CipherGroup__format_monospace"
+                            android:fontFamily="monospace"
+                            android:gravity="center"
+                            android:text="M"
+                            android:textAppearance="@style/Signal.Text.TitleMedium" />
+
+                        <ImageButton
+                            android:id="@+id/format_link"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/CipherGroup__add_link"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_link_24"
+                            app:tint="@color/signal_icon_tint_primary" />
+
+                        <ImageButton
+                            android:id="@+id/format_bullet"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/CipherGroup__format_bulleted_list"
+                            android:padding="12dp"
+                            android:src="@drawable/symbol_list_bullet_24"
+                            app:tint="@color/signal_icon_tint_primary" />
+
+                        <TextView
+                            android:id="@+id/format_numbered"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/CipherGroup__format_numbered_list"
+                            android:gravity="center"
+                            android:text="1."
+                            android:textAppearance="@style/Signal.Text.TitleMedium" />
+
+                        <TextView
+                            android:id="@+id/group_description_counter"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="end"
+                            android:textAppearance="@style/Signal.Text.Caption"
+                            android:textColor="@color/signal_text_secondary"
+                            tools:text="0 / 2048" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <org.thoughtcrime.securesms.util.views.LearnMoreTextView

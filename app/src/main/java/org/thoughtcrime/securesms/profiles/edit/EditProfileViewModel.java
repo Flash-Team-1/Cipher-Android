@@ -43,6 +43,7 @@ class EditProfileViewModel extends ViewModel {
   private final EditProfileRepository         repository;
   private final GroupId                       groupId;
   private       String                        originalDescription;
+  private       String                        descriptionFormatting;
   private       Media                         avatarMedia;
 
   private EditProfileViewModel(@NonNull EditProfileRepository repository, boolean hasInstanceState, @Nullable GroupId groupId) {
@@ -131,6 +132,10 @@ class EditProfileViewModel extends ViewModel {
     this.familyName.setValue(familyName);
   }
 
+  public void setDescriptionFormatting(@Nullable String descriptionFormatting) {
+    this.descriptionFormatting = descriptionFormatting;
+  }
+
   public void setAvatar(byte[] avatar) {
     internalAvatar.setValue(avatar);
   }
@@ -161,6 +166,7 @@ class EditProfileViewModel extends ViewModel {
                                !Objects.equals(BidiUtil.stripBidiProtection(oldDisplayName), displayName),
                                description,
                                !Objects.equals(BidiUtil.stripBidiProtection(oldDescription), description),
+                               descriptionFormatting,
                                newAvatar,
                                !Arrays.equals(oldAvatar, newAvatar),
                                uploadResult::postValue);

@@ -10,5 +10,7 @@ import org.thoughtcrime.securesms.recipients.Recipient
 /** A member of the group, flattened into something the screen can render directly. */
 data class GroupMember(
   val recipient: Recipient,
-  val isAdmin: Boolean
+  val isAdmin: Boolean,
+  /** The group creator (server created_by): shown as Owner, never demotable/removable. */
+  val isOwner: Boolean = false
 )

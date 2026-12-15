@@ -35,6 +35,21 @@ interface EditProfileRepository {
 
   void getCurrentUsername(@NonNull Consumer<Optional<String>> callback);
 
+  /** Group description formatting ranges (JSON), when the editor produced them. */
+  default void uploadProfile(@NonNull ProfileName profileName,
+                             @NonNull String displayName,
+                             boolean displayNameChanged,
+                             @NonNull String description,
+                             boolean descriptionChanged,
+                             @Nullable String descriptionFormatting,
+                             @Nullable byte[] avatar,
+                             boolean avatarChanged,
+                             @NonNull Consumer<UploadResult> uploadResultConsumer)
+  {
+    uploadProfile(profileName, displayName, displayNameChanged, description, descriptionChanged,
+                  avatar, avatarChanged, uploadResultConsumer);
+  }
+
   enum UploadResult {
     SUCCESS,
     ERROR_IO,

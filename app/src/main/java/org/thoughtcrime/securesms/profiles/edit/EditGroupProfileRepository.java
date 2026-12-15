@@ -121,6 +121,31 @@ class EditGroupProfileRepository implements EditProfileRepository {
   }
 
   @Override
+  public void uploadProfile(@NonNull ProfileName profileName,
+                            @NonNull String displayName,
+                            boolean displayNameChanged,
+                            @NonNull String description,
+                            boolean descriptionChanged,
+                            @Nullable String descriptionFormatting,
+                            @Nullable byte[] avatar,
+                            boolean avatarChanged,
+                            @NonNull Consumer<UploadResult> uploadResultConsumer)
+  {
+    SimpleTask.run(() -> {
+      try {
+        GroupManager.updateGroupDetails(context, groupId, avatar, avatarChanged, displayName, displayNameChanged,
+                                        description, descriptionChanged, descriptionFormatting);
+
+        return UploadResult.SUCCESS;
+      } catch (GroupChangeException | IOException e) {
+        Log.d(TAG, "Error updating group details", e);
+        return UploadResult.ERROR_IO;
+      }
+
+    }, uploadResultConsumer::accept);
+  }
+
+  @Override
   public void getCurrentUsername(@NonNull Consumer<Optional<String>> callback) {
     callback.accept(Optional.empty());
   }

@@ -188,6 +188,14 @@
             android:layout_marginBottom="20dp"
             android:layout="@layout/conversation_item_link_preview_action" />
 
+
+        <ViewStub
+            android:id="@+id/conversation_item_call_to_action_stub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="8dp"
+            android:layout="@layout/conversation_item_call_to_action" />
+
         <org.thoughtcrime.securesms.components.ConversationItemFooter
             android:id="@+id/conversation_item_footer"
             android:layout_width="wrap_content"

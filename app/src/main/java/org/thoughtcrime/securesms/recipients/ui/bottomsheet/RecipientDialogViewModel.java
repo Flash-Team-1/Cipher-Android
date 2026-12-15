@@ -33,6 +33,7 @@ import org.thoughtcrime.securesms.groups.GroupId;
 import org.thoughtcrime.securesms.groups.LiveGroup;
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabel;
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelRepository;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 import org.thoughtcrime.securesms.groups.memberlabel.StyledMemberLabel;
 import org.thoughtcrime.securesms.groups.ui.GroupChangeFailureReason;
 import org.thoughtcrime.securesms.groups.ui.GroupErrors;
@@ -95,14 +96,15 @@ final class RecipientDialogViewModel extends ViewModel {
         GroupTable.MemberLevel       memberLevel    = group.memberLevel(r);
         boolean                      inGroup        = memberLevel.isInGroup();
         boolean                      recipientAdmin = memberLevel == GroupTable.MemberLevel.ADMINISTRATOR;
+        boolean                      recipientOwner = CipherBackend.isGroupCreator(context, recipientDialogRepository.getGroupId().requireV2(), r);
         DecryptedGroup               decryptedGroup = group.getHasV2GroupProperties() ? group.requireV2GroupProperties().getDecryptedGroup() : null;
         AccessControl.AccessRequired linkAccess     = decryptedGroup != null && decryptedGroup.accessControl != null ? decryptedGroup.accessControl.addFromInviteLink
                                                                                                                      : AccessControl.AccessRequired.UNKNOWN;
         boolean                      isLinkActive   = linkAccess == AccessControl.AccessRequired.ANY || linkAccess == AccessControl.AccessRequired.ADMINISTRATOR;
 
-        return new AdminActionStatus(active && inGroup && localAdmin,
+        return new AdminActionStatus(active && inGroup && localAdmin && !recipientOwner,
                                      active && inGroup && localAdmin && !recipientAdmin,
-                                     active && inGroup && localAdmin && recipientAdmin,
+                                     active && inGroup && localAdmin && recipientAdmin && !recipientOwner,
                                      isLinkActive);
       });
     } else {

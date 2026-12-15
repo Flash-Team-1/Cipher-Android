@@ -122,7 +122,9 @@ class GroupSettingsViewModel(
       }
 
       GroupSettingsEvent.ViewGroupDescriptionClicked -> {
-        _actions.send(ConversationSettingsAction.ShowGroupDescriptionDialog(groupId, state.descriptionShouldLinkify))
+        // Full description opens in the original-style bottom sheet,
+        // not the old dialog.
+        _state.update { it.copy(dialog = Dialog.DescriptionSheet) }
       }
 
       GroupSettingsEvent.LegacyGroupLearnMoreClicked -> {
@@ -430,7 +432,10 @@ class GroupSettingsViewModel(
       isTerminated = details.isTerminated,
       title = details.title,
       description = details.description,
+      descriptionFormatting = details.descriptionFormatting,
       descriptionShouldLinkify = details.descriptionShouldLinkify,
+      creatorName = details.creatorName,
+      createdAtMillis = details.createdAtMillis,
       groupLinkEnabled = details.groupLinkEnabled,
       membershipCountDescription = details.membershipCountDescription,
       legacyGroupState = details.legacyGroupState,

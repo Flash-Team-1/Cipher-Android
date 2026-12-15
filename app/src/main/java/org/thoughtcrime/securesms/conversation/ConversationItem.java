@@ -1268,7 +1268,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       bodyText.setTextAsync(StringUtil.trim(styledText));
       bodyText.setVisibility(View.VISIBLE);
 
-      if (conversationMessage.getBottomButton() != null) {
+      if (conversationMessage.getBottomButton() != null && callToActionStub.present()) {
         callToActionStub.get().setVisibility(View.VISIBLE);
         callToActionStub.get().setText(conversationMessage.getBottomButton().label);
         callToActionStub.get().setOnClickListener(v -> {
@@ -1710,6 +1710,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
   }
 
   private void presentLinkPreviewAction(@StringRes int label, @NonNull View.OnClickListener onClickListener) {
+    if (!linkPreviewActionStub.present()) return;
     MaterialButton button = linkPreviewActionStub.get();
 
     linkPreviewActionStub.setVisibility(View.VISIBLE);
@@ -1874,7 +1875,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
   }
 
   private void setPoll(@NonNull MessageRecord messageRecord, int chatColor) {
-    if (hasPoll(messageRecord) && !messageRecord.isRemoteDelete()) {
+    if (hasPoll(messageRecord) && !messageRecord.isRemoteDelete() && pollView.present()) {
       PollRecord poll = MessageRecordUtil.getPoll(messageRecord);
       PollComponentKt.setContent(pollView.get(), poll, isOutgoing(), chatColor, () -> {
         if (eventListener != null && batchSelected.isEmpty()) {

@@ -86,6 +86,34 @@ public final class GroupManager {
   }
 
   @WorkerThread
+  public static void updateGroupDetails(@NonNull Context context,
+                                        @NonNull GroupId groupId,
+                                        @Nullable byte[] avatar,
+                                        boolean avatarChanged,
+                                        @NonNull String name,
+                                        boolean nameChanged,
+                                        @NonNull String description,
+                                        boolean descriptionChanged,
+                                        @Nullable String descriptionFormatting)
+      throws GroupChangeFailedException, GroupInsufficientRightsException, IOException, GroupNotAMemberException, GroupChangeBusyException
+  {
+    if (!groupId.isV2()) {
+      throw new GroupChangeFailedException("Not gv2");
+    }
+
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.saveGroupDetailsBlocking(
+          context, groupId.requireV2(), name, description, avatar, avatarChanged, descriptionFormatting)) {
+      return;
+    }
+    try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
+      edit.updateGroupTitleDescriptionAndAvatar(nameChanged ? name : null,
+                                                descriptionChanged ? description : null,
+                                                avatar,
+                                                avatarChanged);
+    }
+  }
+
+  @WorkerThread
   public static void terminateGroup(@NonNull Context context, @NonNull GroupId.V2 groupId)
       throws GroupChangeBusyException, GroupChangeFailedException, IOException
   {

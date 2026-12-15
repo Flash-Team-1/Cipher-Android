@@ -1444,6 +1444,8 @@ object CipherBackend {
     val attributesAccess: String = "member",
     val announcementOnly: Boolean = false,
     val description: String? = null,
+    val descriptionFormatting: String? = null,
+    val creatorName: String? = null,
     val groupAvatarPath: String? = null,
     val terminated: Boolean = false,
     val disappearingTimer: Int = 0,
@@ -1473,7 +1475,7 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval,created_at&limit=10000", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,description_formatting,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval,created_at&limit=10000", null))
     // Membership is authoritative: a partial conversation response must
     // fail the whole sync instead of looking like groups were removed.
     val returnedConvIds = (0 until convRows.length())
@@ -1546,6 +1548,9 @@ object CipherBackend {
     }
     val tombstoneDeferred = CoroutineScope(Dispatchers.IO).async {
       runCatching { refreshTombstones(context, force = true) }
+    }
+    for (i in 0 until convRows.length()) {
+      convRows.getJSONObject(i).optStringOrNull("created_by")?.let { allUserIds.add(it) }
     }
     val profiles = mutableMapOf<String, JSONObject>()
     if (allUserIds.isNotEmpty()) {
@@ -1630,6 +1635,10 @@ object CipherBackend {
           attributesAccess = row.optStringOrNull("attributes_access") ?: "member",
           announcementOnly = row.optBoolean("announcement_only"),
           description = row.optStringOrNull("description"),
+          descriptionFormatting = row.opt("description_formatting")?.takeIf { it != JSONObject.NULL }?.toString(),
+          creatorName = row.optStringOrNull("created_by")?.let { creatorId ->
+            profiles[creatorId]?.let { profileDisplayName(it) }
+          },
           groupAvatarPath = row.optStringOrNull("avatar_path"),
           terminated = row.optBoolean("terminated"),
           disappearingTimer = row.optInt("disappearing_timer"),
@@ -1644,6 +1653,7 @@ object CipherBackend {
     }
     val sorted = result.sortedWith(compareByDescending<Conversation> { it.isOfficial }.thenByDescending { it.lastAtMillis })
     conversationCache = sorted.associateBy { it.id }
+    cacheGroupOwnerInfo(context, sorted)
     return sorted
   }
 
@@ -4199,12 +4209,61 @@ object CipherBackend {
     context: Context, groupId: GroupId.V2, accessName: String
   ): Boolean = saveGroupPermissionBlocking(context, groupId, "member_label", accessName)
 
+  /** Group creator (Owner) identity from the server created_by/created_at,
+   *  cached locally so the original group-details UI can render the
+   *  Created by line, the Owner label and description formatting without
+   *  a network round-trip. Refreshed on every authoritative sync. */
+  data class GroupOwnerInfo(
+    val creatorId: String?,
+    val creatorName: String?,
+    val createdAtMillis: Long,
+    val descriptionFormatting: String?
+  )
+
+  private fun cacheGroupOwnerInfo(context: Context, conversations: List<Conversation>) {
+    val groups = conversations.filter { it.kind == "group" }
+    if (groups.isEmpty()) return
+    val prefs = context.getSharedPreferences("cipher_group_owner", Context.MODE_PRIVATE)
+    val editor = prefs.edit()
+    for (conv in groups) {
+      val groupKey = runCatching { cipherGroupId(conv.id).toString() }.getOrNull() ?: continue
+      for (key in listOf(conv.id, groupKey)) {
+        editor.putString("${key}_creator_id", conv.createdBy)
+        editor.putString("${key}_creator_name", conv.creatorName)
+        editor.putLong("${key}_created_at", conv.createdAtMillis)
+        editor.putString("${key}_description_formatting", conv.descriptionFormatting)
+      }
+    }
+    editor.apply()
+  }
+
+  @JvmStatic
+  fun groupOwnerInfo(context: Context, groupId: GroupId.V2): GroupOwnerInfo {
+    val prefs = context.getSharedPreferences("cipher_group_owner", Context.MODE_PRIVATE)
+    val key = groupId.toString()
+    return GroupOwnerInfo(
+      creatorId = prefs.getString("${key}_creator_id", null),
+      creatorName = prefs.getString("${key}_creator_name", null),
+      createdAtMillis = prefs.getLong("${key}_created_at", 0L),
+      descriptionFormatting = prefs.getString("${key}_description_formatting", null)
+    )
+  }
+
+  /** True when [recipient] is the group creator: the member sheet must
+   *  not offer demote/remove for the Owner (server enforces it too). */
+  @JvmStatic
+  fun isGroupCreator(context: Context, groupId: GroupId.V2, recipient: Recipient): Boolean {
+    val creatorId = groupOwnerInfo(context, groupId).creatorId ?: return false
+    return recipient.aci.orElse(null)?.toString() == creatorId
+  }
+
   /** Original edit-group-info (name/description/avatar), wired to the
    *  Cipher server with attributes permission enforced server-side. */
   /** Upload + persist group name/description/avatar on Cipher server. */
   private suspend fun saveGroupDetailsInternal(
     context: Context, convId: String, name: String, description: String,
-    avatar: ByteArray?, avatarChanged: Boolean
+    avatar: ByteArray?, avatarChanged: Boolean,
+    descriptionFormatting: String? = null
   ) {
     var avatarPath: String? = null
     var clearAvatar = false
@@ -4243,9 +4302,16 @@ object CipherBackend {
         }
       }
     }
-    rest(context, "POST", "/rest/v1/rpc/cipher_set_group_details",
+    // Formatting ranges travel with the description; when the caller did
+    // not supply them (name/avatar-only edit), keep the synced ranges.
+    val formattingJson = descriptionFormatting
+      ?: context.getSharedPreferences("cipher_group_owner", Context.MODE_PRIVATE)
+        .getString("${convId}_description_formatting", null)
+      ?: "[]"
+    rest(context, "POST", "/rest/v1/rpc/cipher_set_group_details_v2",
       JSONObject().put("p_conversation_id", convId)
         .put("p_title", name).put("p_description", description)
+        .put("p_description_formatting", runCatching { JSONArray(formattingJson) }.getOrDefault(JSONArray()))
         .put("p_avatar_path", avatarPath ?: JSONObject.NULL)
         .put("p_clear_avatar", clearAvatar).toString())
     val conv = listConversations(context).firstOrNull { it.id == convId }
@@ -4256,6 +4322,12 @@ object CipherBackend {
   fun saveGroupDetailsBlocking(
     context: Context, groupId: GroupId.V2, name: String, description: String,
     avatar: ByteArray?, avatarChanged: Boolean
+  ): Boolean = saveGroupDetailsBlocking(context, groupId, name, description, avatar, avatarChanged, null)
+
+  @JvmStatic
+  fun saveGroupDetailsBlocking(
+    context: Context, groupId: GroupId.V2, name: String, description: String,
+    avatar: ByteArray?, avatarChanged: Boolean, descriptionFormatting: String?
   ): Boolean {
     var handled = false
     runBlocking {
@@ -4267,7 +4339,7 @@ object CipherBackend {
         ?: if (client(context).session != null) {
           throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
         } else return@runBlocking
-      saveGroupDetailsInternal(context, convId, name, description, avatar, avatarChanged)
+      saveGroupDetailsInternal(context, convId, name, description, avatar, avatarChanged, descriptionFormatting)
       handled = true
     }
     return handled
