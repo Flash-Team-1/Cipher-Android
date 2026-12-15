@@ -591,6 +591,10 @@ object CipherBackend {
     }.start()
   }
 
+  /** PostgREST JSON null -> optString returns the literal "null"; never leak it to UI. */
+  private fun JSONObject.optStringOrNull(key: String): String? =
+    if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() && it != "null" }
+
   data class Conversation(
     val id: String, val kind: String, val title: String, val memberIds: List<String>,
     val readOnly: Boolean = false, val peerId: String? = null, val peerUsername: String? = null,
@@ -621,10 +625,10 @@ object CipherBackend {
     for (i in 0 until memberRows.length()) {
       val row = memberRows.getJSONObject(i)
       membersByConv.getOrPut(row.getString("conversation_id")) { mutableListOf() }.add(row.getString("user_id"))
-      val labelText = row.optString("label_text")
-      if (labelText.isNotBlank()) {
+      val labelText = row.optStringOrNull("label_text")
+      if (labelText != null) {
         labelsByConv.getOrPut(row.getString("conversation_id")) { mutableMapOf() }[
-          row.getString("user_id")] = labelText to row.optString("label_emoji")
+          row.getString("user_id")] = labelText to (row.optStringOrNull("label_emoji") ?: "")
       }
       if (row.optString("role") in setOf("owner", "admin")) {
         adminsByConv.getOrPut(row.getString("conversation_id")) { mutableSetOf() }
@@ -698,12 +702,12 @@ object CipherBackend {
           peerId = peerId, peerUsername = peer?.let { fullUsername(it) },
           isOfficial = isOfficialPeer, isVerified = peer?.optBoolean("is_verified") == true,
           isOfficialLabel = peer?.optBoolean("is_official_label") == true,
-          avatarPath = peer?.optString("avatar_path")?.ifBlank { null },
+          avatarPath = peer?.optStringOrNull("avatar_path"),
           lastSnippet = snippet, lastAtMillis = lastAt, unread = unread,
-          createdBy = row.optString("created_by").ifBlank { null },
+          createdBy = row.optStringOrNull("created_by"),
           adminIds = adminsByConv[cid].orEmpty(),
           memberLabels = labelsByConv[cid].orEmpty(),
-          memberLabelAccess = row.optString("member_label_access").ifBlank { "member" }
+          memberLabelAccess = row.optStringOrNull("member_label_access") ?: "member"
         )
       )
     }
@@ -733,11 +737,12 @@ object CipherBackend {
           else -> "📎 ${first?.optString("name")?.ifBlank { "ملف" } ?: "ملف"}"
         }
       }
-      parsed?.optBoolean("cipher_story_reply") == true -> parsed.optString("text")
+      parsed?.optBoolean("cipher_mentions") == true -> parsed.optString("text")
+      parsed?.optBoolean("cipher_story_reply") == true -> displayBody(parsed.optString("text"))
       parsed?.optBoolean("cipher_poll") == true -> "📊 ${parsed.optString("question")}"
       parsed?.optBoolean("cipher_poll_vote") == true -> "📊 تصويت"
       parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
-      else -> text.take(120)
+      else -> displayBody(text).take(120)
     }
   }
 
@@ -749,6 +754,7 @@ object CipherBackend {
    */
   suspend fun mirrorConversations(context: Context, conversations: List<Conversation>) {
     runCatching { cleanSelfIdentityAndStuckMessages(context) }
+    runCatching { repairMentionsSelf(context) }
     if (conversations.isEmpty()) return
     val syncPairs = mutableListOf<Pair<Conversation, Long>>()
     withContext(Dispatchers.IO) {
@@ -873,6 +879,23 @@ object CipherBackend {
     }
   }
 
+  /** Mention badge (original mentions_self) must be set only when the
+   *  mentioned user is the current user. Repair rows synced before the
+   *  structured-mention fix, in both directions. */
+  private fun repairMentionsSelf(context: Context) {
+    val selfId = Recipient.self().id.toLong()
+    val uid = client(context).session?.userId
+      ?: Recipient.self().aci.orElse(null)?.toString()
+    SignalDatabase.rawDatabase.execSQL(
+      "UPDATE message SET mentions_self = CASE WHEN EXISTS (" +
+        "SELECT 1 FROM mention WHERE mention.message_id = message._id AND (" +
+        "mention.recipient_id = ? OR mention.recipient_id IN " +
+        "(SELECT _id FROM recipient WHERE aci = ?))) THEN 1 ELSE 0 END " +
+        "WHERE story_type = 0",
+      arrayOf<Any>(selfId, uid ?: "")
+    )
+  }
+
   /** Deterministic V2 master key for a Cipher server group (same on all devices). */
   private fun cipherGroupMasterKey(convId: String): GroupMasterKey {
     val digest = java.security.MessageDigest.getInstance("SHA-256")
@@ -900,8 +923,8 @@ object CipherBackend {
         aciBytes = ServiceId.ACI.parseOrThrow(memberId).toByteString(),
         role = if (memberId in adminIds) Member.Role.ADMINISTRATOR else Member.Role.DEFAULT,
         joinedAtRevision = 0,
-        labelString = conv.memberLabels[memberId]?.first.orEmpty(),
-        labelEmoji = conv.memberLabels[memberId]?.second.orEmpty()
+        labelString = conv.memberLabels[memberId]?.first?.takeIf { it != "null" }.orEmpty(),
+        labelEmoji = conv.memberLabels[memberId]?.second?.takeIf { it != "null" }.orEmpty()
       )
     }
     val state = DecryptedGroup(
@@ -1273,6 +1296,10 @@ recipient.groupId.orElse(null)?.let {
     val parentStoryServerId = if (parentStoryLocalId > 0) {
       storyMap(context).getString("l_$parentStoryLocalId", null)
     } else null
+    if (parentStoryServerId != null && conv.isOfficial) {
+      // No replies to the official account's stories (server enforces too).
+      throw IllegalStateException("لا يمكن الرد على استوري الحساب الرسمي")
+    }
     fun wrapStoryReply(text: String): String {
       if (parentStoryServerId == null) return text
       return JSONObject()
@@ -1330,7 +1357,9 @@ recipient.groupId.orElse(null)?.let {
         .put("mentions", mentionsJson(context, outgoing))
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment"))
     } else {
-      serverIds.add(sendMessage(context, conv, wrapStoryReply(mentionPayload(context, outgoing))))
+      serverIds.add(sendMessage(
+        context, conv, wrapStoryReply(mentionPayload(context, outgoing)),
+        kind = if (parentStoryServerId != null) "story_reply" else "text"))
     }
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE).edit()
     for (serverId in serverIds) {
@@ -1406,6 +1435,7 @@ recipient.groupId.orElse(null)?.let {
     val body = displayBody(text)
     if (structured != null && structured.length() > 0) {
       val uid = client(context).session?.userId
+        ?: Recipient.self().aci.orElse(null)?.toString()
       return (0 until structured.length()).mapNotNull { i ->
         val item = structured.optJSONObject(i) ?: return@mapNotNull null
         val userId = item.optString("user_id")
@@ -1428,7 +1458,8 @@ recipient.groupId.orElse(null)?.let {
       val needle = "@$name"
       var index = body.indexOf(needle)
       while (index >= 0) {
-        val recipientId = if (memberId == client(context).session?.userId)
+        val recipientId = if (memberId == (client(context).session?.userId
+            ?: Recipient.self().aci.orElse(null)?.toString()))
           Recipient.self().id
         else runCatching {
           Recipient.externalPush(ServiceId.ACI.parseOrThrow(memberId)).id
@@ -1590,6 +1621,27 @@ recipient.groupId.orElse(null)?.let {
   fun openMirroredChat(context: Context, threadId: Long): Boolean {
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
     val convId = prefs.getString("thread_$threadId", null) ?: return false
+    // Open the original conversation immediately from the local DB. Never
+    // block the tap on network mirror/sync (a slow or failed fetch used to
+    // swallow the click and the group chat simply would not enter).
+    val opened = runCatching {
+      val storedRecipientId = prefs.getString("recipient_$convId", null)
+        ?.let { runCatching { RecipientId.from(it) }.getOrNull() }
+      val threadRecipient = SignalDatabase.threads.getRecipientForThreadId(threadId)
+      val (recipientId, correctThreadId) = when {
+        // Stored recipient is authoritative; resolve its real thread so the
+        // recipient/thread pair always matches (no mismatch crash).
+        storedRecipientId != null -> storedRecipientId to
+          SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.resolved(storedRecipientId))
+        threadRecipient != null -> threadRecipient.id to threadId
+        else -> return@runCatching false
+      }
+      val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
+        .createBuilderSync(context, recipientId, correctThreadId).build()
+      context.startActivity(intent)
+      true
+    }.getOrDefault(false)
+    // Background refresh: mirror + sync messages into the opened thread.
     Thread {
       runCatching {
         runBlocking {
@@ -1605,13 +1657,10 @@ recipient.groupId.orElse(null)?.let {
             SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.resolved(rid))
           }
           syncConversationMessages(appContext, conv, correctThreadId)
-          val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
-            .createBuilderSync(context, rid, correctThreadId).build()
-          context.startActivity(intent)
         }
       }
     }.start()
-    return true
+    return opened
   }
 
 
@@ -2003,7 +2052,20 @@ recipient.groupId.orElse(null)?.let {
 
   private suspend fun syncStoriesLocked(context: Context) {
     val uid = client(context).session?.userId ?: return
-    withContext(Dispatchers.IO) { cleanupDuplicateStories(context) }
+    withContext(Dispatchers.IO) {
+      cleanupDuplicateStories(context)
+      // Already-synced official stories become no-reply in the original UI.
+      runCatching {
+        val officialId = SignalStore.releaseChannel.releaseChannelRecipientId
+        if (officialId != null && officialId != Recipient.self().id) {
+          SignalDatabase.rawDatabase.execSQL(
+            "UPDATE message SET story_type = CASE story_type WHEN 1 THEN 2 WHEN 3 THEN 4 ELSE story_type END " +
+              "WHERE story_type IN (1, 3) AND from_recipient_id = ?",
+            arrayOf<Any>(officialId.toLong())
+          )
+        }
+      }
+    }
     val rows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_stories?select=id,author_id,kind,body,media_path,created_at,expires_at" +
         "&expires_at=gt.now()&order=created_at.desc&limit=200", null))
@@ -2129,8 +2191,13 @@ recipient.groupId.orElse(null)?.let {
               serverTimeMillis = sentAt,
               receivedTimeMillis = System.currentTimeMillis(),
               body = displayBody,
-              storyType = if (kind == "text") StoryType.TEXT_STORY_WITH_REPLIES
-                else StoryType.STORY_WITH_REPLIES,
+              // Official account stories take no replies: original
+              // WITHOUT_REPLIES type hides the reply UI in the viewer.
+              storyType = if (authorProfile?.optBoolean("is_official") == true) {
+                if (kind == "text") StoryType.TEXT_STORY_WITHOUT_REPLIES
+                else StoryType.STORY_WITHOUT_REPLIES
+              } else if (kind == "text") StoryType.TEXT_STORY_WITH_REPLIES
+              else StoryType.STORY_WITH_REPLIES,
               serverGuid = storyId,
               attachments = attachments
             ),
