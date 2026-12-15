@@ -3,7 +3,7 @@
     <!-- RegistrationLockV2Dialog -->
     <string name="RegistrationLockV2Dialog_turn_on_registration_lock">Otetaanko rekisteröintiesto käyttöön?</string>
     <string name="RegistrationLockV2Dialog_turn_off_registration_lock">Poistetaanko rekisteröintiesto käytöstä?</string>
-    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Jos et muista Cipher-tunnuslukua, kun rekisteröit Signalin uudelleen, tili lukitaan 7 päiväksi.</string>
+    <string name="RegistrationLockV2Dialog_if_you_forget_your_signal_pin_when_registering_again">Jos et muista Cipher-tunnuslukua, kun rekisteröit Cipher uudelleen, tili lukitaan 7 päiväksi.</string>
     <string name="RegistrationLockV2Dialog_turn_on">Ota käyttöön</string>
     <string name="RegistrationLockV2Dialog_turn_off">Poista käytöstä</string>
     <string name="preferences__advanced_pin_settings">Tunnusluvun lisäasetukset</string>
@@ -40,7 +40,7 @@
     <!-- AccountSettingsFragment -->
     <string name="AccountSettingsFragment__account">Tili</string>
     <string name="AccountSettingsFragment__youll_be_asked_less_frequently">Kysymme harvemmin ajan kuluessa</string>
-    <string name="AccountSettingsFragment__require_your_signal_pin">Vaadi Cipher-tunnuslukua aina, kun tällä puhelinnumerolla rekisteröidytään Signaliin.</string>
+    <string name="AccountSettingsFragment__require_your_signal_pin">Vaadi Cipher-tunnuslukua aina, kun tällä puhelinnumerolla rekisteröidytään Cipher.</string>
     <string name="AccountSettingsFragment__change_phone_number">Vaihda puhelinnumero</string>
     <!-- Account setting that allows user to request and export their signal account data -->
     <string name="AccountSettingsFragment__request_account_data">Tilitietosi</string>
@@ -136,7 +136,7 @@
     <string name="AccountSettingsFragment__learn_more">Lue lisää</string>
 
     <!-- ExportAccountDataFragment -->
-  <!-- Removed by excludeNonTranslatables <string name="export_account_data_url" translatable="false">https://support.signal.org/hc/articles/5538911756954</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="export_account_data_url" translatable="false">https://Cipher/hc/articles/5538911756954</string> -->
     <!-- Part of requesting account data flow, this is the section title for requesting that account data -->
     <string name="ExportAccountDataFragment__your_account_data">Tilitietosi</string>
     <!-- Explanation of account data the user can request. %1$s is replaced with Learn more with a link -->
@@ -205,7 +205,7 @@
     <!-- Dialog message shown when the account already has as many authenticator apps as it\'s allowed -->
     <string name="TotpSetupScreen__you_cant_add_more_than_d">Voit lisätä enintään %1$d autentikointisovellusta. Poista ensin joku aiemmista.</string>
     <!-- Dialog message shown when we couldn\'t reach the service to start setting up an authenticator app -->
-    <string name="TotpSetupScreen__couldnt_reach_signal">Signaliin ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.</string>
+    <string name="TotpSetupScreen__couldnt_reach_signal">Cipher ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.</string>
     <!-- Header of the third step of authenticator app setup -->
     <string name="TotpSetupScreen__step_3">Vaihe 3</string>
     <!-- Body of the third step of authenticator app setup -->
@@ -243,7 +243,7 @@
     <!-- Error shown under the code field when the code the user entered was rejected -->
     <string name="TotpCodeEntryScreen__incorrect_code">Väärä koodi. Anna autentikointisovelluksen antama koodi.</string>
     <!-- Error shown under the code field when we couldn\'t reach the service to check the code -->
-    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Signaliin ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.</string>
+    <string name="TotpCodeEntryScreen__couldnt_reach_signal">Cipher ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.</string>
 
     <!-- Default name given to an authenticator app the moment it\'s set up, before the user chooses their own name for it -->
     <string name="TotpRepository__authenticator">Autentikointisovellus</string>
@@ -453,7 +453,7 @@
     <!-- Dialog message shown when downloading a language pack fails because the device is out of storage. -->
     <string name="preferences_language_change_download_failed_storage_message">Couldn\'t download language pack. Free up space on your device and try again.</string>
     <!-- Dialog message shown when a language pack can\'t be downloaded because the Google Play Store or Google Play services app is missing, or Google Play didn\'t install this copy of Signal. Directs the user to download a universal build with full language support from signal.org. "Google Play" is a product name and "signal.org" is a web address; do not translate either. -->
-    <string name="preferences_language_change_download_failed_play_unavailable_message">Google Play can\'t download language packs for this copy of Signal. Download an APK from signal.org to use all supported languages.</string>
+    <string name="preferences_language_change_download_failed_play_unavailable_message">Google Play can\'t download language packs for this copy of Cipher. Download an APK from Cipher to use all supported languages.</string>
     <!-- Dialog message shown when a language pack can\'t be downloaded because the user turned off the Google Play Store app in system settings. "Google Play" is a product name; do not translate it. -->
     <string name="preferences_language_change_download_failed_play_disabled_message">Language packs are downloaded through Google Play, which is turned off on this device. Enable it in settings to download this language.</string>
     <!-- Dialog message shown when a language pack can\'t be downloaded because the user turned off the Google Play services app in system settings. "Google Play" is a product name; do not translate it. -->
@@ -478,15 +478,15 @@
     <!-- Section title above two radio buttons for enabling and disabling whether users can find me by my phone number  -->
     <string name="PhoneNumberPrivacySettingsFragment_who_can_find_me_by_number_heading">Kuka voi löytää minut puhelinnumerolla</string>
     <!-- Subtext below radio buttons when who can find me by number is set to everyone -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Kuka tahansa, jolla on numerosi, näkee, että olet Signalissa, ja voi aloittaa keskustelun kanssasi.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_on_description">Kuka tahansa, jolla on numerosi, näkee, että olet Cipher, ja voi aloittaa keskustelun kanssasi.</string>
     <!-- Subtext below radio buttons when who can find me by number is set to nobody -->
-    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Kukaan ei näe, että olet Signalissa, ellet lähetä jollekulle viestiä tai juttele jonkun kanssa.</string>
+    <string name="PhoneNumberPrivacySettingsFragment_discovery_off_description">Kukaan ei näe, että olet Cipher, ellet lähetä jollekulle viestiä tai juttele jonkun kanssa.</string>
     <!-- Snackbar text when pressing invalid radio item -->
     <string name="PhoneNumberPrivacySettingsFragment__to_change_this_setting">"Jos haluat muuttaa asetusta, määritä Kuka näkee numeroni -asetukseksi Ei kukaan."</string>
     <!-- Dialog title shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
     <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_title">Oletko varma?</string>
     <!-- Dialog warning message shown when selecting "Nobody" in phone number privacy settings for who can find me by number -->
-    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Jos määrität asetuksen ”Kuka voi löytää minut puhelinnumerolla” tilaan ”Ei kukaan”, sinua on vaikea löytää Signalissa.</string>
+    <string name="PhoneNumberPrivacySettingsFragment__nobody_can_find_me_warning_message">Jos määrität asetuksen ”Kuka voi löytää minut puhelinnumerolla” tilaan ”Ei kukaan”, sinua on vaikea löytää Cipher.</string>
     <!-- Dialog button text for canceling change action -->
     <string name="PhoneNumberPrivacySettingsFragment__cancel">Peruuta</string>
     <string name="PhoneNumberPrivacy_everyone">Kaikki</string>
@@ -536,7 +536,7 @@
     <!-- Text shown with toggle that when switched on will enable screen lock -->
     <string name="ScreenLockSettingsFragment__use_screen_lock">Käytä näytön lukitusta</string>
     <!-- Description of what screen locking will do and how notification content will not be shown when screen is locked -->
-    <string name="ScreenLockSettingsFragment__your_android_device">Android-laitteesi lukitusasetukset vaaditaan Signalin lukituksen avaamiseen, kun poistut sovelluksesta tai vaihdat sovellusten välillä. Kun laite on lukittu, viestien sisältö ei näy ilmoitusten esikatselussa.</string>
+    <string name="ScreenLockSettingsFragment__your_android_device">Android-laitteesi lukitusasetukset vaaditaan Cipher lukituksen avaamiseen, kun poistut sovelluksesta tai vaihdat sovellusten välillä. Kun laite on lukittu, viestien sisältö ei näy ilmoitusten esikatselussa.</string>
     <!-- Title text explaining when users should start the screen lock -->
     <string name="ScreenLockSettingsFragment__start_screen_lock">Käynnistä näytön lukitus</string>
     <!-- Option text explaining that screen lock should start after 1 minute of inactivity -->
@@ -548,9 +548,9 @@
     <!-- Option text explaining that screen lock should start at a custom time set by the user -->
     <string name="ScreenLockSettingsFragment__custom_time">Muu aika</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn on screen lock -->
-    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Käytä Signalin näytön lukitusta</string>
+    <string name="ScreenLockSettingsFragment__use_signal_screen_lock">Käytä Cipher näytön lukitusta</string>
     <!-- Title on biometrics prompt explaining that biometrics are needed to turn off screen lock -->
-    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Poista Signalin näytön lukitus</string>
+    <string name="ScreenLockSettingsFragment__turn_off_signal_lock">Poista Cipher näytön lukitus</string>
 
     <!-- HelpSettingsFragment -->
     <string name="preferences__help">Tuki</string>
@@ -572,7 +572,7 @@
     <!-- Visible warning label for the limitations of changing the app icon. -->
     <string name="preferences__app_icon_warning">Sovelluskuvakkeet ja nimet näkyvät aloitusnäytössä ja sovellusvalikossa.</string>
     <!-- Visible warning label explaining that changing the app icon and name does not affect notifications. -->
-    <string name="preferences__app_icon_notification_warning">Ilmoituksissa näytetään aina Signalin oletuskuvake ja nimi.</string>
+    <string name="preferences__app_icon_notification_warning">Ilmoituksissa näytetään aina Cipher oletuskuvake ja nimi.</string>
     <!--Text description of a graphic illustrating the limitations of the app icon change. -->
     <string name="preferences__graphic_illustrating_where_the_replacement_app_icon_will_be_visible">Kuva, joka havainnollistaa, missä korvaava sovelluskuvake näkyy.</string>
 
@@ -592,9 +592,9 @@
     <!-- Title for the confirmation dialog of changing the app icon. -->
     <string name="preferences__app_icon_dialog_title">Vaihda sovelluskuvakkeeksi ja nimeksi \"%1$s\"</string>
     <!-- Description for the confirmation dialog of changing the app icon. -->
-    <string name="preferences__app_icon_dialog_description">Cipher on suljettava sovelluskuvakkeen ja nimen vaihtamiseksi. Ilmoituksissa näytetään aina Signalin oletuskuvake ja nimi.</string>
+    <string name="preferences__app_icon_dialog_description">Cipher on suljettava sovelluskuvakkeen ja nimen vaihtamiseksi. Ilmoituksissa näytetään aina Cipher oletuskuvake ja nimi.</string>
     <!-- Visible warning label for the limitations of changing the app icon with learn more call to action. -->
-    <string name="preferences__app_icon_warning_learn_more">Valitse sovelluskuvake ja nimi, jotka näkyvät puhelimesi aloitusnäytössä ja sovellusvalikossa. Ilmoituksissa näytetään aina Signalin oletuskuvake ja nimi. Lue lisää</string>
+    <string name="preferences__app_icon_warning_learn_more">Valitse sovelluskuvake ja nimi, jotka näkyvät puhelimesi aloitusnäytössä ja sovellusvalikossa. Ilmoituksissa näytetään aina Cipher oletuskuvake ja nimi. Lue lisää</string>
     <!--Call to action to get more information about the limitations of the change app icon functionality. -->
     <string name="preferences__app_icon_learn_more">Lue lisää</string>
 
@@ -624,7 +624,7 @@
     <string name="ApplicationPreferenceActivity_you_havent_set_a_passphrase_yet">Et ole vielä määritellyt salalausetta.</string>
     <string name="ApplicationPreferencesActivity_disable">Poista käytöstä</string>
     <string name="ApplicationPreferencesActivity_disable_passphrase">Poistetaanko salalause käytöstä?</string>
-    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Tämä avaa Signalin ja viesti-ilmoitusten lukituksen pysyvästi.</string>
+    <string name="ApplicationPreferencesActivity_this_will_permanently_unlock_signal_and_message_notifications">Tämä avaa Cipher ja viesti-ilmoitusten lukituksen pysyvästi.</string>
     <string name="PrivacySettingsFragment__app_security">Turvallisuus</string>
     <!-- This refers to the multi-tasking overview (recent apps) from the Android operating system.-->
     <string name="PrivacySettingsFragment__block_screenshots_in_the_recents_list_and_inside_the_app">Estä näyttökuvat Viimeisimmät-luettelosta ja sovelluksen sisältä</string>
@@ -648,7 +648,7 @@
     <string name="PrivacySettingsFragment__signal_message_and_calls">Cipher-viestit ja -puhelut, välitä puhelut aina ja lähettäjäsinetti</string>
     <!-- Text shown when screen lock is not enabled -->
     <string name="ScreenLockSettingsFragment__off">Ei käytössä</string>
-    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Lukitse automaattisesti salalauseella, jos Signalia ei ole käytetty määriteltynä aikavälinä</string>
+    <string name="preferences__auto_lock_signal_after_a_specified_time_interval_of_inactivity">Lukitse automaattisesti salalauseella, jos Cipher ei ole käytetty määriteltynä aikavälinä</string>
     <string name="preferences__change_passphrase">Salalauseen vaihto</string>
     <string name="preferences__change_your_passphrase">Vaihda salalause</string>
     <!-- Legacy preference menu item to enable a passphrase screen lock that is only available to those who have previously had a passphrase -->
@@ -660,7 +660,7 @@
     <!-- Legacy preference menu item to enable locking of app after inactivity -->
     <string name="preferences__inactivity_timeout_passphrase">Ajasta lukitus</string>
     <string name="preferences__incognito_keyboard">Yksityinen näppäimistö</string>
-  <!-- Removed by excludeNonTranslatables <string name="preferences__incognito_keyboard_learn_more" translatable="false">https://support.signal.org/hc/articles/360055276112</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="preferences__incognito_keyboard_learn_more" translatable="false">https://Cipher/hc/articles/360055276112</string> -->
     <string name="preferences__lock_signal_and_message_notifications_with_a_passphrase">Lukitse näyttö ja ilmoitukset salalauseella</string>
     <!-- Privacy settings payments section description -->
     <string name="preferences__payment_lock">Maksun lukitus</string>
@@ -670,7 +670,7 @@
     <string name="preferences__this_setting_is_not_a_guarantee">Asetus ei välttämättä toimi, eikä näppäimistösi välttämättä tottele sitä.</string>
     <string name="preferences__typing_indicators">Kirjoittamisen ilmaisin</string>
     <!-- Subtext below option to launch into phone number privacy settings screen -->
-    <string name="preferences_app_protection__choose_who_can_see">Valitse, kuka voi nähdä puhelinnumerosi ja kuka voi sen avulla ottaa sinuun yhteyttä Signalissa.</string>
+    <string name="preferences_app_protection__choose_who_can_see">Valitse, kuka voi nähdä puhelinnumerosi ja kuka voi sen avulla ottaa sinuun yhteyttä Cipher.</string>
     <!-- Privacy settings payments section title -->
     <string name="preferences_app_protection__payments">Maksut</string>
     <!-- Snackbar text shown when trying to enable screen lock but the user does not have a password or biometrics enabled -->
@@ -737,7 +737,7 @@
     <!-- Warning row in app settings shown when the user\'s backups subscription was already redeemed -->
     <string name="AppSettingsScreen__couldnt_redeem_your_backups_subscription">Varmuuskopiotilausta ei voitu lunastaa</string>
     <!-- App settings row that opens donations -->
-    <string name="AppSettingsScreen__donate_to_signal">Lahjoita Signalille</string>
+    <string name="AppSettingsScreen__donate_to_signal">Lahjoita Cipher</string>
     <!-- App settings row that opens internal-only preferences -->
     <string name="AppSettingsScreen__internal_preferences">Sisäiset asetukset</string>
     <!-- App settings row that opens linked devices -->
@@ -797,7 +797,7 @@
     <!-- Error shown under the code field when the service rejected the code -->
     <string name="TwoFactorVerifyScreen__incorrect_code">Väärä koodi. Anna autentikointisovelluksen antama koodi.</string>
     <!-- Error shown when the service could not be reached -->
-    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Signaliin ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.</string>
+    <string name="TwoFactorVerifyScreen__couldnt_reach_signal">Cipher ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.</string>
     <!-- Dialog shown when verifying with a passkey failed -->
     <string name="TwoFactorVerifyScreen__something_went_wrong_with_your_passkey">Pääsyavaimen luomisessa tapahtui virhe. Yritä uudelleen tai ota yhteyttä tukeen.</string>
 
@@ -919,7 +919,7 @@
     <string name="UsernameEditScreen__save">Tallenna</string>
     <!-- Link at the end of the explanation of usernames, which opens a support article about them -->
     <string name="UsernameEditScreen__learn_more">Lue lisää</string>
-  <!-- Removed by excludeNonTranslatables <string name="username_support_url" translatable="false">https://support.signal.org/hc/articles/6712070553754</string> -->
+  <!-- Removed by excludeNonTranslatables <string name="username_support_url" translatable="false">https://Cipher/hc/articles/6712070553754</string> -->
 
     <!-- EditProfileScreen -->
     <!-- Explanation below the name, about and badges rows on the profile screen, saying who can see your profile -->
@@ -927,7 +927,7 @@
     <!-- The title of a dialog prompting user to update to the latest version of Signal. -->
     <string name="EditProfileFragment_deprecated_dialog_title">Päivitä Cipher</string>
     <!-- The body of a dialog prompting user to update to the latest version of Signal. -->
-    <string name="EditProfileFragment_deprecated_dialog_body">Tämä Cipher-versio on vanhentunut. Päivitä nyt jatkaaksesi Signalin käyttöä.</string>
+    <string name="EditProfileFragment_deprecated_dialog_body">Tämä Cipher-versio on vanhentunut. Päivitä nyt jatkaaksesi Cipher käyttöä.</string>
     <!-- The button on a dialog prompting user to update to the latest version of Signal. When clicked, the user will be taken to the store to update their app. -->
     <string name="EditProfileFragment_deprecated_dialog_update_button">Päivitä</string>
     <!-- The title of a dialog informing the user that they cannot use this app feature when they are unregistered. -->
@@ -983,7 +983,7 @@
     <!-- Content description for the button that closes the tip about your username link -->
     <string name="EditProfileScreen__close_tip">Sulje</string>
     <!-- Title of the sheet shown when someone without badges taps Badges on their profile -->
-    <string name="BecomeASustainerFragment__get_badges">Hanki profiiliisi merkkejä tukemalla Signalia.</string>
+    <string name="BecomeASustainerFragment__get_badges">Hanki profiiliisi merkkejä tukemalla Cipher.</string>
     <!-- Explanation in the sheet shown when someone without badges taps Badges on their profile -->
     <string name="BecomeASustainerFragment__signal_is_a_non_profit">Cipher by Flash Team, supported only by people like you.</string>
     <!-- Button in the sheet shown when someone without badges taps Badges on their profile, which opens monthly donations -->
@@ -1067,7 +1067,7 @@
     <!-- Shown when the QR code you scanned leads to a username link that no one has -->
     <string name="UsernameLinkSettingsScreen__qr_result_not_found_no_username">Tätä käyttäjää ei löytynyt.</string>
     <!-- Shown in place of the camera on the scan tab when the camera permission hasn\'t been granted -->
-    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Jotta voit skannata QR-koodin, anna Signalille kameran käyttöoikeus.</string>
+    <string name="UsernameLinkSettingsScreen__allow_camera_to_scan">Jotta voit skannata QR-koodin, anna Cipher kameran käyttöoikeus.</string>
     <!-- Button on the scan tab that asks for the camera permission -->
     <string name="UsernameLinkSettingsScreen__allow_access">Myönnä käyttöoikeus</string>
     <!-- Shown when the camera permission was denied, or permanently denied, and a QR code can\'t be scanned -->
@@ -1079,7 +1079,7 @@
     <!-- Setting section title header for storage optimization -->
     <string name="ManageStorageSettingsFragment__on_device_storage">Cipher-tallennustila</string>
     <!-- Setting row title for storage optimization -->
-    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimoi Signalin tallennustila</string>
+    <string name="ManageStorageSettingsFragment__optimize_on_device_storage">Optimoi Cipher tallennustila</string>
     <!-- Setting row explanation for storage optimization -->
     <string name="ManageStorageSettingsFragment__unused_media_will_be_offloaded">Käyttämätön media poistetaan, mutta se voidaan ladata varmuuskopiosta milloin tahansa.</string>
     <!-- Settings section title header show above manage settings options for automatic chat history management (deleting) -->
@@ -1105,7 +1105,7 @@
     <!-- Title of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
     <string name="ManageStorageSettingsFragment__media_will_be_removed_from_your_on_device_backup">Mediasisältö poistetaan laitteessa olevasta varmuuskopiosta</string>
     <!-- Body of a dialog shown when turning on "Optimize Signal storage" while on-device backups are enabled -->
-    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Laittamalla Signalin tallennustilan optimoinnin pois päältä voit siirtää vanhan mediasisällön sivuun. Voi ladata sen takaisin laitteellesi milloin vain. Tämä poistaa myös vanhan mediasisällön laitteella olevasta varmuuskopiosta.</string>
+    <string name="ManageStorageSettingsFragment__turning_on_optimize_signal_storage_will_offload">Laittamalla Cipher tallennustilan optimoinnin pois päältä voit siirtää vanhan mediasisällön sivuun. Voi ladata sen takaisin laitteellesi milloin vain. Tämä poistaa myös vanhan mediasisällön laitteella olevasta varmuuskopiosta.</string>
     <!-- Dialog action to confirm turning on "Optimize Signal storage" -->
     <string name="ManageStorageSettingsFragment__turn_on">Ota käyttöön</string>
 
@@ -1139,11 +1139,11 @@
     <!-- Banner action when notification permission is disabled -->
     <string name="NotificationSettingsFragment__turn_on">Ota käyttöön</string>
     <string name="NotificationsSettingsFragment__calls">Puhelut</string>
-    <string name="NotificationsSettingsFragment__contact_joins_signal">Yhteystieto liittyy Signaliin</string>
+    <string name="NotificationsSettingsFragment__contact_joins_signal">Yhteystieto liittyy Cipher</string>
     <!-- Notification preference summary text -->
     <string name="NotificationsSettingsFragment__create_a_profile_to_receive_notifications_only_from_people_and_groups_you_choose">Luo oma profiili vastaanottaaksesi ilmoituksia vain valitsemiltasi yhteystiedoilta ja ryhmiltä.</string>
     <!-- Notification body to get notified when someone joins Signal -->
-    <string name="NotificationsSettingsFragment__notify_contact">Näytä ilmoitus, kun puhelimesi yhteystieto liittyy Signaliin</string>
+    <string name="NotificationsSettingsFragment__notify_contact">Näytä ilmoitus, kun puhelimesi yhteystieto liittyy Cipher</string>
     <!-- Option to reset their notification settings -->
     <string name="NotificationsSettingsFragment__reset">Palauta ilmoitusasetukset</string>
     <!-- Dialog to reset their notification settings -->
@@ -1229,7 +1229,7 @@
     <!-- AdvancedPrivacySettingsScreen -->
     <string name="preferences__advanced">Lisäasetukset</string>
     <string name="preferences_advanced__always_relay_calls">Välitä aina kaikki puhelut</string>
-    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Kaikki puhelut välitetään Signalin palvelimen kautta, jotta IP-osoitteesi ei paljastu yhteystiedollesi. Heikentää puhelun laatua.</string>
+    <string name="preferences_advanced__relay_all_calls_through_the_signal_server_to_avoid_revealing_your_ip_address">Kaikki puhelut välitetään Cipher palvelimen kautta, jotta IP-osoitteesi ei paljastu yhteystiedollesi. Heikentää puhelun laatua.</string>
     <!-- Heading for the \'censorship circumvention\' section of privacy preferences -->
     <string name="preferences_communication__category_censorship_circumvention">Sensuurin kiertäminen</string>
     <!-- Title of the \'censorship circumvention\' toggle switch -->
@@ -1281,9 +1281,9 @@
     <!-- Title of toolbar for the advanced pin settings screen -->
     <string name="preferences__advanced_pin_settings_title">Tunnusluvun lisäasetukset</string>
     <string name="preferences__enable_pin">Ota tunnusluku käyttöön</string>
-    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">Tunnusluvulla salataan Signaliin tallentamasi tiedot, jotta vain sinä pääset niihin käsiksi. Profiili, asetukset ja yhteystiedot palautetaan, kun asennat Signalin uudelleen. Sovelluksen avaamiseen ei tarvita tunnuslukua.</string>
+    <string name="preferences__pins_keep_information_stored_with_signal_encrypted_so_only_you_can_access_it">Tunnusluvulla salataan Cipher tallentamasi tiedot, jotta vain sinä pääset niihin käsiksi. Profiili, asetukset ja yhteystiedot palautetaan, kun asennat Cipher uudelleen. Sovelluksen avaamiseen ei tarvita tunnuslukua.</string>
     <string name="preferences__disable_pin">Poista tunnusluku käytöstä</string>
-    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Jos poistat tunnusluvun käytöstä, menetät kaikki tietosi rekisteröityessäsi Signaliin uudelleen, ellet varmuuskopioi tietoja manuaalisesti. Et voi myöskään ottaa rekisteröintiestoa käyttöön, jos tunnusluku on pois päältä.</string>
+    <string name="preferences__if_you_disable_the_pin_you_will_lose_all_data">Jos poistat tunnusluvun käytöstä, menetät kaikki tietosi rekisteröityessäsi Cipher uudelleen, ellet varmuuskopioi tietoja manuaalisesti. Et voi myöskään ottaa rekisteröintiestoa käyttöön, jos tunnusluku on pois päältä.</string>
     <string name="ApplicationPreferencesActivity_pins_are_required_for_registration_lock">Rekisteröintiesto vaatii tunnusluvun. Poista rekisteröintiesto käytöstä ennen tunnusluvun poistamista.</string>
     <string name="ApplicationPreferencesActivity_record_payments_recovery_phrase">Tallenna maksujen palautuslause</string>
     <string name="ApplicationPreferencesActivity_before_you_can_disable_your_pin">Ennen tunnusluvun ottamista pois käytöstä tallenna palautuslause. Sitä tarvitaan maksutilin palauttamiseen.</string>
