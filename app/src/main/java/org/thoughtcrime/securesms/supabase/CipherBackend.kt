@@ -1107,8 +1107,8 @@ object CipherBackend {
                     val peerId = rec?.optString("user_id").orEmpty()
                     if (peerId.isNotBlank()) {
                       synchronized(peerPresence) {
-                        peerPresence[peerId] = rec.optBoolean("online") to
-                          parseInstantMillis(rec.optString("last_seen_at"))
+                        peerPresence[peerId] = (rec?.optBoolean("online") == true) to
+                          parseInstantMillis(rec?.optString("last_seen_at").orEmpty())
                       }
                     }
                     return
@@ -1123,11 +1123,7 @@ object CipherBackend {
                       peerId != client(appContext).session?.userId) {
                       nameCache.remove(peerId)
                       Thread {
-                        runCatching {
-                          withContext(Dispatchers.IO) {
-                            materializeProfileRecipient(appContext, rec)
-                          }
-                        }
+                        runCatching { materializeProfileRecipient(appContext, rec) }
                       }.apply { isDaemon = true; name = "cipher-profile-event" }.start()
                     }
                     scheduleRealtimeSync(appContext, stories = false)
