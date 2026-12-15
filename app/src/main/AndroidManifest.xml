@@ -230,6 +230,17 @@
                     android:host="addstickers"
                     android:scheme="sgnl" />
             </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="addstickers"
+                    android:scheme="cipher" />
+            </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -258,6 +269,17 @@
                 <data
                     android:host="signal.group"
                     android:scheme="sgnl" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="group"
+                    android:scheme="cipher" />
             </intent-filter>
 
             <intent-filter
@@ -322,6 +344,17 @@
 
                 <data android:scheme="https" />
                 <data android:host="signal.me" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="me"
+                    android:scheme="cipher" />
             </intent-filter>
 
             <intent-filter>
