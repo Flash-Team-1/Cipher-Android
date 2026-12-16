@@ -311,7 +311,6 @@
                             tools:text="0 / 2048" />
                     </LinearLayout>
                 </LinearLayout>
-                </LinearLayout>
 
                 <org.thoughtcrime.securesms.util.views.LearnMoreTextView
                     android:id="@+id/group_description_text"
