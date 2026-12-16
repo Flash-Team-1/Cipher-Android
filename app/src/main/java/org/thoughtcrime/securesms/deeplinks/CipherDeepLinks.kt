@@ -13,6 +13,7 @@ import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
 import org.thoughtcrime.securesms.components.settings.app.subscription.donate.CheckoutFlowActivity
 import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.blocked.BlockedUsersActivity
 import org.thoughtcrime.securesms.main.MainListRoute
 import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.profiles.manage.EditProfileActivity
@@ -55,7 +56,7 @@ object CipherDeepLinks {
       "settings/notifications" -> AppSettingsActivity.notifications(context)
       "settings/notification-profiles" -> AppSettingsActivity.notificationProfiles(context)
       "settings/privacy" -> AppSettingsActivity.privacy(context)
-      "settings/privacy/blocked" -> AppSettingsActivity.privacyBlocked(context)
+      "settings/privacy/blocked" -> Intent(context, BlockedUsersActivity::class.java)
       "settings/privacy/hidden" -> AppSettingsActivity.privacyHidden(context)
       "settings/privacy/advanced" -> AppSettingsActivity.privacyAdvanced(context)
       "settings/privacy/phone-number" -> AppSettingsActivity.privacyPhoneNumber(context)
@@ -89,7 +90,12 @@ object CipherDeepLinks {
       "username", "settings/username" -> EditProfileActivity.getIntentForUsernameEdit(context)
       "qr", "username-link", "settings/qr", "settings/username-link" -> AppSettingsActivity.usernameLinkSettings(context)
       else -> null
-    } ?: return false
+    } ?: run {
+      // Unknown cipher:// links must never crash (e.g. tapped in message
+      // text with no manifest filter). Consume them safely, except the
+      // payload hosts that keep their original handlers.
+      return host !in setOf("group", "me", "addstickers")
+    }
 
     // A deep link must never crash the app: any destination failure
     // falls back to the original settings home, then to chats.

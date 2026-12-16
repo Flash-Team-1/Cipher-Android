@@ -186,12 +186,8 @@ object ApkUpdateInstaller {
   }
 
   private fun shouldAutoUpdate(): Boolean {
-    // Once we have designs for allowing users to opt-out of auto-updates, we can re-enable this
-    return false
+    return Build.VERSION.SDK_INT >= 31 && SignalStore.apkUpdate.autoUpdate &&
+      !AppForegroundObserver.isForegrounded()
 
-//    val webRtcViewModel = EventBus.getDefault().getStickyEvent(WebRtcViewModel::class.java)
-//    val isCallActive = webRtcViewModel != null && webRtcViewModel.state != WebRtcViewModel.State.IDLE
-//
-//    return Build.VERSION.SDK_INT >= 31 && SignalStore.apkUpdate.autoUpdate && !AppForegroundObserver.isForegrounded() && !isCallActive
   }
 }
