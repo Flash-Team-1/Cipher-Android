@@ -625,7 +625,7 @@ public final class GroupManager {
       }
     }
     if (org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
-      throw new GroupLinkNotActiveException();
+      throw new GroupLinkNotActiveException(new IOException("Cipher group link not active"), Optional.empty());
     }
     return new GroupManagerV2(context).getGroupJoinInfoFromServer(groupMasterKey, groupLinkPassword);
   }
