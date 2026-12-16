@@ -608,7 +608,7 @@ public class CreateProfileFragment extends LoggingFragment {
     GradientDrawable handleBg = new GradientDrawable();
     handleBg.setShape(GradientDrawable.RECTANGLE);
     handleBg.setCornerRadius(2 * density);
-    handleBg.setColor(ContextCompat.getColor(ctx, R.color.signal_colorSurfaceVariant));
+    handleBg.setColor(ContextCompat.getColor(ctx, org.signal.core.ui.R.color.signal_colorSurfaceVariant));
     handle.setBackground(handleBg);
     LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(
       (int) (36 * density), (int) (4 * density));
@@ -659,8 +659,9 @@ public class CreateProfileFragment extends LoggingFragment {
 
     com.google.android.material.textfield.TextInputLayout urlLayout =
       new com.google.android.material.textfield.TextInputLayout(
-        new android.view.ContextThemeWrapper(ctx, R.style.Signal_ThemeOverlay_TextInputLayout),
-        null, 0, R.style.Widget_Signal_TextInputLayout);
+        new android.view.ContextThemeWrapper(ctx, R.style.Signal_ThemeOverlay_TextInputLayout));
+    urlLayout.setBoxBackgroundMode(com.google.android.material.textfield.TextInputLayout.BOX_BACKGROUND_OUTLINE);
+    urlLayout.setBoxCornerRadii(12 * density, 12 * density, 12 * density, 12 * density);
     urlLayout.setHint(R.string.CipherGroup__link_url_label);
     EditText urlInput = new EditText(ctx);
     urlInput.setHint(R.string.CipherGroup__add_link);
@@ -680,8 +681,9 @@ public class CreateProfileFragment extends LoggingFragment {
 
     com.google.android.material.textfield.TextInputLayout textLayout =
       new com.google.android.material.textfield.TextInputLayout(
-        new android.view.ContextThemeWrapper(ctx, R.style.Signal_ThemeOverlay_TextInputLayout),
-        null, 0, R.style.Widget_Signal_TextInputLayout);
+        new android.view.ContextThemeWrapper(ctx, R.style.Signal_ThemeOverlay_TextInputLayout));
+    textLayout.setBoxBackgroundMode(com.google.android.material.textfield.TextInputLayout.BOX_BACKGROUND_OUTLINE);
+    textLayout.setBoxCornerRadii(12 * density, 12 * density, 12 * density, 12 * density);
     textLayout.setHint(R.string.CipherGroup__link_text_label);
     EditText textInput = new EditText(ctx);
     textInput.setHint(R.string.CipherGroup__link_text_label);
