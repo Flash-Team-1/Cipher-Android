@@ -582,9 +582,14 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
   }
 
   private fun openHome() {
+    val pending = runCatching {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra<Intent>("next_intent")?.data
+    }.getOrNull()
     startActivity(
       Intent(this, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+        .apply { if (pending != null) data = pending }
     )
     finish()
   }

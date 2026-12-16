@@ -8459,4 +8459,5 @@
     <string name="BackupKeyRotationDialogs__limit_exceeded_body_no_backups">You\'ve exhausted the number of new keys you can create. You will be able to create a new recovery key in 7 days.</string>
 
     <!-- EOF -->
+    <string name="CipherDeepLink__user_not_found">We couldn't find that Cipher user.</string>
 </resources>

@@ -9226,4 +9226,5 @@
     <string name="BackupKeyRotationDialogs__limit_exceeded_body_no_backups">استنفدت عدد المفاتيح التي يمكنك إنشاؤها. سيصبح بإمكانك إنشاء مفتاح استعادة جديد في 7 أيام.</string>
 
     <!-- EOF -->
+    <string name="CipherDeepLink__user_not_found">مش لاقيين مستخدم Cipher ده.</string>
 </resources>
