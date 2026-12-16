@@ -1,6 +1,7 @@
 package org.thoughtcrime.securesms.jobs
 
 import android.app.DownloadManager
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -75,7 +76,15 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
 
     val updateDescriptor: UpdateDescriptor = JsonUtils.fromJson(rawUpdateDescriptor, UpdateDescriptor::class.java)
 
-    if (updateDescriptor.versionCode <= 0 || updateDescriptor.versionName == null || updateDescriptor.url == null || updateDescriptor.digest == null) {
+    // ABI split selection: download only this device's split (arm64-v8a
+    // primary) instead of the universal APK; fall back to the default url.
+    val selectedAbi = Build.SUPPORTED_ABIS.firstOrNull { abi ->
+      updateDescriptor.abiUrls?.containsKey(abi) == true &&
+        updateDescriptor.abiDigests?.containsKey(abi) == true
+    }
+    val effectiveUrl = selectedAbi?.let { updateDescriptor.abiUrls?.get(it) } ?: updateDescriptor.url
+    val effectiveDigest = selectedAbi?.let { updateDescriptor.abiDigests?.get(it) } ?: updateDescriptor.digest
+    if (updateDescriptor.versionCode <= 0 || updateDescriptor.versionName == null || effectiveUrl == null || effectiveDigest == null) {
       Log.w(TAG, "Invalid update descriptor! $updateDescriptor")
       return
     } else {
@@ -84,8 +93,8 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
 
     if (shouldUpdate(getCurrentAppVersionCode(), updateDescriptor, SignalStore.apkUpdate.lastApkUploadTime, Environment.IS_WEBSITE)) {
       Log.i(TAG, "Newer version code available. Current: (versionCode: ${getCurrentAppVersionCode()}, uploadTime: ${SignalStore.apkUpdate.lastApkUploadTime}), Update: (versionCode: ${updateDescriptor.versionCode}, uploadTime: ${updateDescriptor.uploadTimestamp})")
-      val digest: ByteArray = Hex.fromStringCondensed(updateDescriptor.digest)
-      val downloadStatus: DownloadStatus = getDownloadStatus(updateDescriptor.url, digest)
+      val digest: ByteArray = Hex.fromStringCondensed(effectiveDigest)
+      val downloadStatus: DownloadStatus = getDownloadStatus(effectiveUrl, digest)
 
       Log.i(TAG, "Download status: ${downloadStatus.status}")
 
@@ -94,7 +103,7 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
         handleDownloadComplete(downloadStatus.downloadId)
       } else if (downloadStatus.status == DownloadStatus.Status.MISSING) {
         Log.i(TAG, "Download status missing, starting download...")
-        handleDownloadStart(updateDescriptor.url, updateDescriptor.versionName, digest, updateDescriptor.uploadTimestamp ?: 0)
+        handleDownloadStart(effectiveUrl, updateDescriptor.versionName, digest, updateDescriptor.uploadTimestamp ?: 0)
       }
     } else {
       Log.d(TAG, "Version code is the same or older than our own. Current: (versionCode: ${getCurrentAppVersionCode()}, uploadTime: ${SignalStore.apkUpdate.lastApkUploadTime}), Update: (versionCode: ${updateDescriptor.versionCode}, uploadTime: ${updateDescriptor.uploadTimestamp})")
@@ -162,7 +171,7 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
     val downloadRequest = DownloadManager.Request(Uri.parse(uri)).apply {
       setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI)
       setTitle("Downloading Signal update")
-      setDescription("Downloading Signal $versionName")
+      setDescription("Downloading Cipher $versionName")
       setDestinationInExternalFilesDir(context, null, "signal-update.apk")
       setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
     }
@@ -228,7 +237,13 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
     val digest: String? = null,
 
     @JsonProperty
-    val uploadTimestamp: Long? = null
+    val uploadTimestamp: Long? = null,
+
+    @JsonProperty("abiUrls")
+    val abiUrls: Map<String, String>? = null,
+
+    @JsonProperty("abiSha256sums")
+    val abiDigests: Map<String, String>? = null
   )
 
   private class DownloadStatus(val status: Status, val downloadId: Long) {
