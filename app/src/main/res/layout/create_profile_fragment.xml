@@ -204,15 +204,19 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/rounded_rectangle_surface_variant_32"
                             android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:orientation="horizontal"
+                            android:padding="4dp">
 
                             <TextView
                                 android:id="@+id/format_bold"
-                                android:layout_width="42dp"
+                                android:layout_width="0dp"
                                 android:layout_height="44dp"
+                                android:layout_weight="1"
                                 android:layout_marginEnd="2dp"
-                                android:background="?selectableItemBackgroundBorderless"
+                                android:foreground="?selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/CipherGroup__format_bold"
                                 android:gravity="center"
                                 android:text="B"
@@ -221,10 +225,11 @@
 
                             <TextView
                                 android:id="@+id/format_italic"
-                                android:layout_width="42dp"
+                                android:layout_width="0dp"
                                 android:layout_height="44dp"
+                                android:layout_weight="1"
                                 android:layout_marginEnd="2dp"
-                                android:background="?selectableItemBackgroundBorderless"
+                                android:foreground="?selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/CipherGroup__format_italic"
                                 android:gravity="center"
                                 android:text="I"
@@ -233,10 +238,11 @@
 
                             <TextView
                                 android:id="@+id/format_strike"
-                                android:layout_width="42dp"
+                                android:layout_width="0dp"
                                 android:layout_height="44dp"
+                                android:layout_weight="1"
                                 android:layout_marginEnd="2dp"
-                                android:background="?selectableItemBackgroundBorderless"
+                                android:foreground="?selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/CipherGroup__format_strikethrough"
                                 android:gravity="center"
                                 android:text="S"
@@ -244,10 +250,11 @@
 
                             <TextView
                                 android:id="@+id/format_mono"
-                                android:layout_width="42dp"
+                                android:layout_width="0dp"
                                 android:layout_height="44dp"
+                                android:layout_weight="1"
                                 android:layout_marginEnd="2dp"
-                                android:background="?selectableItemBackgroundBorderless"
+                                android:foreground="?selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/CipherGroup__format_monospace"
                                 android:fontFamily="monospace"
                                 android:gravity="center"
@@ -256,10 +263,11 @@
 
                             <ImageButton
                                 android:id="@+id/format_link"
-                                android:layout_width="42dp"
+                                android:layout_width="0dp"
                                 android:layout_height="44dp"
+                                android:layout_weight="1"
                                 android:layout_marginEnd="2dp"
-                                android:background="?selectableItemBackgroundBorderless"
+                                android:foreground="?selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/CipherGroup__add_link"
                                 android:padding="10dp"
                                 android:src="@drawable/ic_link_24"
@@ -267,10 +275,11 @@
 
                             <ImageButton
                                 android:id="@+id/format_bullet"
-                                android:layout_width="42dp"
+                                android:layout_width="0dp"
                                 android:layout_height="44dp"
+                                android:layout_weight="1"
                                 android:layout_marginEnd="2dp"
-                                android:background="?selectableItemBackgroundBorderless"
+                                android:foreground="?selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/CipherGroup__format_bulleted_list"
                                 android:padding="10dp"
                                 android:src="@drawable/symbol_list_bullet_24"
@@ -278,9 +287,10 @@
 
                             <TextView
                                 android:id="@+id/format_numbered"
-                                android:layout_width="42dp"
+                                android:layout_width="0dp"
                                 android:layout_height="44dp"
-                                android:background="?selectableItemBackgroundBorderless"
+                                android:layout_weight="1"
+                                android:foreground="?selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/CipherGroup__format_numbered_list"
                                 android:gravity="center"
                                 android:text="1."
