@@ -141,7 +141,7 @@ class Api(private val ctx: Context) {
   }
 
   fun reports(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,reason,status,created_at&order=created_at.desc&limit=200", null))
+    "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,target_label,context,reason,status,created_at&order=created_at.desc&limit=200", null))
 
   fun stickerReports(): JSONArray = JSONArray(call("GET",
     "/rest/v1/cipher_sticker_reports?select=id,pack_id,reporter_id,reason,created_at&order=created_at.desc&limit=200", null))
@@ -918,7 +918,9 @@ private fun ReportsScreen(reports: List<JSONObject>, users: List<JSONObject>,
   val filtered = reports.filter {
     query.isBlank() || it.optString("reason").contains(query, true) ||
       it.optString("status").contains(query, true) ||
-      userLabel(users, it.optString("reporter_id")).contains(query, true)
+      userLabel(users, it.optString("reporter_id")).contains(query, true) ||
+      it.optString("target_label").contains(query, true) ||
+      it.optString("target_id").contains(query, true)
   }
   Column(Modifier.fillMaxSize()) {
     SearchField(query, t("بحث في البلاغات", "Search reports")) { query = it }
@@ -936,7 +938,7 @@ private fun ReportsScreen(reports: List<JSONObject>, users: List<JSONObject>,
                    else MaterialTheme.colorScheme.onSurfaceVariant)
           Spacer(Modifier.width(18.dp))
           Column(Modifier.weight(1f)) {
-            Text(report.optString("reason").ifBlank { t("بلاغ", "Report") }, fontSize = 17.sp)
+            Text(report.optString("target_label").ifBlank { report.optString("reason") }.ifBlank { t("بلاغ", "Report") }, fontSize = 17.sp)
             Text("${userLabel(users, report.optString("reporter_id"))} · $status",
               color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
           }
@@ -963,6 +965,20 @@ private fun ReportDetailScreen(report: JSONObject, users: List<JSONObject>, busy
         "${report.optString("target_type")} · ${report.optString("created_at").take(16).replace("T", " ")}")
       SettingsRow(R.drawable.ic_person, t("المُبلِّغ", "Reporter"),
         userLabel(users, report.optString("reporter_id")))
+      if (report.optString("target_label").isNotBlank()) {
+        SettingsRow(R.drawable.ic_flag,
+          if (report.optString("target_type") == "group") t("الجروب المُبلَّغ عنه", "Reported group")
+          else t("المُبلَّغ عنه", "Reported"),
+          report.optString("target_label"))
+      }
+      SettingsRow(R.drawable.ic_flag, t("السبب", "Reason"),
+        report.optString("reason").ifBlank { "Spam" })
+      SettingsRow(R.drawable.ic_flag, "ID", report.optString("target_id"))
+      report.optJSONObject("context")?.let { ctx ->
+        if (ctx.length() > 0) {
+          SettingsRow(R.drawable.ic_flag, t("السياق", "Context"), ctx.toString())
+        }
+      }
       target?.let { user ->
         SettingsRow(R.drawable.ic_person, t("الحساب المُبلَّغ عنه", "Reported account"),
           userLabel(users, user.optString("user_id"))) { onOpenUser(user) }
