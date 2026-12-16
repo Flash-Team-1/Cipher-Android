@@ -4383,8 +4383,8 @@ object CipherBackend {
       val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
       report(context, "group", conv.id, reason, JSONObject()
         .put("group_id", conv.id)
-        .put("group_title", conv.title ?: JSONObject.NULL)
-        .put("member_count", conv.members.size)
+        .put("group_title", conv.title)
+        .put("member_count", conv.memberIds.size)
         .put("source", "report_spam"))
       true
     }
