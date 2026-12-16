@@ -10,6 +10,7 @@ import org.thoughtcrime.securesms.components.menu.ActionItem
 import org.thoughtcrime.securesms.components.menu.SignalContextMenu
 import org.thoughtcrime.securesms.components.settings.PreferenceModel
 import org.thoughtcrime.securesms.util.DateUtils
+import org.thoughtcrime.securesms.util.visible
 import org.thoughtcrime.securesms.util.adapter.mapping.LayoutFactory
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingAdapter
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingViewHolder
@@ -26,6 +27,7 @@ object StoryViewItem {
 
   class Model(
     val storyViewItemData: StoryViewItemData,
+    val reposted: Boolean = false,
     val canRemoveMember: Boolean,
     val goToChat: (Model) -> Unit,
     val removeFromStory: (Model) -> Unit
@@ -38,6 +40,7 @@ object StoryViewItem {
       return storyViewItemData == newItem.storyViewItemData &&
         storyViewItemData.recipient.hasSameContent(newItem.storyViewItemData.recipient) &&
         canRemoveMember == newItem.canRemoveMember &&
+        reposted == newItem.reposted &&
         super.areContentsTheSame(newItem)
     }
   }
@@ -47,10 +50,15 @@ object StoryViewItem {
     private val avatarView: AvatarImageView = itemView.findViewById(R.id.avatar)
     private val nameView: TextView = itemView.findViewById(R.id.name)
     private val viewedAtView: TextView = itemView.findViewById(R.id.viewed_at)
+    private val repostedView: TextView = itemView.findViewById(R.id.reposted)
 
     override fun bind(model: Model) {
       avatarView.setAvatar(model.storyViewItemData.recipient)
       nameView.text = model.storyViewItemData.recipient.getDisplayName(context)
+      repostedView.visible = model.reposted
+      if (model.reposted) {
+        repostedView.text = "↻ " + context.getString(R.string.CipherStory__reposted_label)
+      }
       val (dateString, dateContentDesc) = formatDate(model.storyViewItemData.timeViewedInMillis)
       viewedAtView.text = dateString
       viewedAtView.contentDescription = dateContentDesc

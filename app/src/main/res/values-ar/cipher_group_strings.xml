@@ -40,4 +40,11 @@
     <string name="CipherGroup__link_save">حفظ</string>
     <string name="CipherGroup__link_remove">إزالة الرابط</string>
     <string name="CipherGroup__link_close">إغلاق</string>
+    <plurals name="CipherStory__d_reposts">
+        <item quantity="one">إعادة نشر واحدة</item>
+        <item quantity="two">إعادتا نشر</item>
+        <item quantity="few">%1$d إعادات نشر</item>
+        <item quantity="many">%1$d إعادة نشر</item>
+        <item quantity="other">%1$d إعادة نشر</item>
+    </plurals>
 </resources>

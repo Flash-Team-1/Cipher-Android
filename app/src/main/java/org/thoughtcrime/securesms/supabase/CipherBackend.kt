@@ -5091,6 +5091,19 @@ object CipherBackend {
       .getInt("count_$serverId", 0)
   }
 
+  /** Cached author-only reposter account ids for one of my stories. */
+  @JvmStatic
+  fun storyReposterIds(context: Context, localStoryMessageId: Long): Set<String> {
+    val serverId = storyMap(context).getString("l_$localStoryMessageId", null)
+      ?: return emptySet()
+    val raw = context.getSharedPreferences("cipher_story_repost_info", Context.MODE_PRIVATE)
+      .getString("ids_$serverId", null) ?: return emptySet()
+    return runCatching {
+      val arr = JSONArray(raw)
+      (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.toSet()
+    }.getOrDefault(emptySet())
+  }
+
   /** Cached author-only reposter names for one of my stories. */
   @JvmStatic
   fun storyReposterNames(context: Context, localStoryMessageId: Long): List<String> {
@@ -5510,9 +5523,13 @@ object CipherBackend {
         rows.optJSONObject(i)?.optString("display_name")?.takeIf { it.isNotBlank() }
           ?: rows.optJSONObject(i)?.optString("username")?.takeIf { it.isNotBlank() }
       }
+      val ids = (0 until rows.length()).mapNotNull { i ->
+        rows.optJSONObject(i)?.optString("reposter_id")?.takeIf { it.isNotBlank() }
+      }
       if (prefs.getInt("count_$serverId", -1) != names.size) changed = true
       prefs.edit().putInt("count_$serverId", names.size)
-        .putString("names_$serverId", JSONArray(names).toString()).apply()
+        .putString("names_$serverId", JSONArray(names).toString())
+        .putString("ids_$serverId", JSONArray(ids).toString()).apply()
     }
     if (changed) {
       withContext(Dispatchers.IO) {
