@@ -874,6 +874,7 @@ object CipherBackend {
     "cipher_conversation_members", "cipher_stories", "cipher_story_views",
     "cipher_message_resend_requests", "cipher_profiles",
     "cipher_group_bans", "cipher_group_join_requests", "cipher_typing",
+    "cipher_supporter_badges",
     "cipher_deleted_items", "cipher_presence"
   )
 
@@ -961,6 +962,7 @@ object CipherBackend {
                   }
                 }
               }
+              if (doFull) runCatching { syncSupporterBadges(appContext) }
               if (doStories) runCatching { syncStories(appContext, force = true) }
               lastSyncAt = System.currentTimeMillis()
             }
@@ -1139,7 +1141,16 @@ object CipherBackend {
                         runCatching { materializeProfileRecipient(appContext, rec) }
                       }.apply { isDaemon = true; name = "cipher-profile-event" }.start()
                     }
+                    Thread {
+                      runCatching { runBlocking { syncSupporterBadges(appContext) } }
+                    }.apply { isDaemon = true; name = "cipher-badge-event" }.start()
                     scheduleRealtimeSync(appContext, stories = false)
+                    return
+                  }
+                  if (table == "cipher_supporter_badges") {
+                    Thread {
+                      runCatching { runBlocking { syncSupporterBadges(appContext) } }
+                    }.apply { isDaemon = true; name = "cipher-badge-event" }.start()
                     return
                   }
                   val record = data?.optJSONObject("record")
@@ -6544,9 +6555,13 @@ object CipherBackend {
     withContext(Dispatchers.IO) {
       val byUser = mutableMapOf<String, MutableList<org.signal.core.models.badges.Badge>>()
       val seenUsers = mutableSetOf<String>()
+      val myId = client(context).session?.userId
       for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
         val userId = row.optString("user_id"); if (userId.isBlank()) continue
+        // Privacy: hidden badges are owner-only (RLS enforces this too);
+        // never materialize another user's hidden badges locally.
+        if (userId != myId && !row.optBoolean("display_on_profile", true)) continue
         seenUsers += userId
         val expires = row.optStringOrNull("expires_at")?.let { parseInstantMillis(it) }
         if (expires != null && expires <= System.currentTimeMillis()) continue
@@ -6581,6 +6596,21 @@ object CipherBackend {
           }
         }
         runCatching { recipient.live().refresh() }
+      }
+      // Clear stale cached badges for anyone no longer returned (display
+      // turned off, revoked, or expired) so hiding propagates everywhere.
+      runCatching {
+        SignalDatabase.recipients.getAll().use { iterator ->
+          while (iterator.hasNext()) {
+            val record = iterator.next()
+            if (record.badges.isEmpty()) continue
+            val aci = record.aci?.toString() ?: continue
+            if (aci !in seenUsers) {
+              runCatching { SignalDatabase.recipients.setBadges(record.id, emptyList()) }
+              runCatching { Recipient.resolved(record.id).live().refresh() }
+            }
+          }
+        }
       }
     }
   }
