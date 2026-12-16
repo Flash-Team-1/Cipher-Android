@@ -304,7 +304,7 @@ object CipherBackend {
   suspend fun myProfile(context: Context): JSONObject? {
     val uid = client(context).session?.userId ?: return null
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned,can_contact_official", null))
+      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned,can_contact_official", null))
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
 
@@ -1555,7 +1555,7 @@ object CipherBackend {
     val profiles = mutableMapOf<String, JSONObject>()
     if (allUserIds.isNotEmpty()) {
       val rows = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_profiles?user_id=in.(${allUserIds.joinToString(",")})&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
+        "/rest/v1/cipher_profiles?user_id=in.(${allUserIds.joinToString(",")})&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
       for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
         profiles[row.getString("user_id")] = row
@@ -1623,7 +1623,7 @@ object CipherBackend {
         Conversation(
           id = cid, kind = kind, title = title, memberIds = ids, readOnly = readOnly,
           peerId = peerId, peerUsername = peer?.let { fullUsername(it) },
-          isOfficial = isOfficialPeer, isVerified = peer?.optBoolean("is_verified") == true,
+          isOfficial = isOfficialPeer, isVerified = peer?.let { isVerifiedProfile(it) } == true,
           isOfficialLabel = peer?.optBoolean("is_official_label") == true,
           avatarPath = peer?.optStringOrNull("avatar_path"),
           lastSnippet = snippet, lastAtMillis = lastAt, unread = unread,
@@ -4619,6 +4619,13 @@ object CipherBackend {
     return verifiedCache[id.serialize()] == true
   }
 
+  /** Blue verification with optional admin-set expiry: expired = hidden. */
+  fun isVerifiedProfile(profile: JSONObject): Boolean {
+    if (!profile.optBoolean("is_verified")) return false
+    val expires = profile.optStringOrNull("verified_expires_at")?.let { parseInstantMillis(it) } ?: 0L
+    return expires <= 0L || expires > System.currentTimeMillis()
+  }
+
   fun markVerified(context: Context, id: RecipientId, verified: Boolean) {
     loadFlagCaches(context)
     verifiedCache[id.serialize()] = verified
@@ -4668,7 +4675,7 @@ object CipherBackend {
     if (profile.optBoolean("is_official")) {
       runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
     }
-    markVerified(context, recipient.id, profile.optBoolean("is_verified"))
+    markVerified(context, recipient.id, isVerifiedProfile(profile))
     markOfficial(context, recipient.id, profile.optBoolean("is_official_label"))
     if (profile.optBoolean("is_official_label")) {
       runCatching { SignalDatabase.recipients.setAbout(recipient.id, officialLabel(context), null) }
@@ -4685,7 +4692,7 @@ object CipherBackend {
     val uid = client(context).session?.userId ?: return
     nameCache.clear()
     val rows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned" +
+      "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned" +
         "&is_banned=eq.false&order=is_official.desc,username.asc&limit=500", null))
     withContext(Dispatchers.IO) {
       for (i in 0 until rows.length()) {
@@ -4757,7 +4764,7 @@ object CipherBackend {
     if (aci != null && aci != selfId) {
       val profile = runCatching {
         JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
+          "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
           .optJSONObject(0)
       }.getOrNull()
       if (profile != null && !profile.optBoolean("is_banned")) {
@@ -5386,7 +5393,7 @@ object CipherBackend {
       }
       val authorProfile = if (isMine) null else runCatching {
         JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_profiles?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
+          "/rest/v1/cipher_profiles?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
           .optJSONObject(0)
       }.getOrNull()
       val storyConversationId = row.optStringOrNull("conversation_id")
@@ -5430,7 +5437,7 @@ object CipherBackend {
             if (authorProfile.optBoolean("is_official")) {
               runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(author.id) }
             }
-            markVerified(context, author.id, authorProfile.optBoolean("is_verified"))
+            markVerified(context, author.id, isVerifiedProfile(authorProfile))
             markOfficial(context, author.id, authorProfile.optBoolean("is_official_label"))
             syncRecipientAvatar(context, author.id, authorProfile)
           }
@@ -5560,7 +5567,7 @@ object CipherBackend {
       if (viewerIds.isEmpty()) emptyMap() else {
         val arr = JSONArray(rest(context, "GET",
           "/rest/v1/cipher_profiles?user_id=in.(${viewerIds.joinToString(",")})" +
-            "&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,is_official_label,is_banned", null))
+            "&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
         (0 until arr.length()).associate {
           val p = arr.getJSONObject(it); p.optString("user_id") to p
         }
@@ -5580,7 +5587,7 @@ object CipherBackend {
             SignalDatabase.recipients.setProfileName(viewer.id, ProfileName.fromParts(name, ""))
           }
           runCatching { SignalDatabase.recipients.setUsername(viewer.id, fullUsername(profile)) }
-          markVerified(context, viewer.id, profile.optBoolean("is_verified"))
+          markVerified(context, viewer.id, isVerifiedProfile(profile))
           markOfficial(context, viewer.id, profile.optBoolean("is_official_label"))
         }
         // Keep count and viewers list consistent for every audience type:
@@ -5626,7 +5633,7 @@ object CipherBackend {
     nameCache[userId]?.let { return it }
     val arr = runCatching {
       JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_profiles?user_id=eq.$userId&select=username,display_name,is_official,is_verified,is_official_label", null))
+        "/rest/v1/cipher_profiles?user_id=eq.$userId&select=username,display_name,is_official,is_verified,verified_expires_at,is_official_label", null))
     }.getOrNull()
     val name = if (arr != null && arr.length() > 0) {
       val o = arr.getJSONObject(0)
