@@ -116,8 +116,24 @@ class Api(private val ctx: Context) {
     return if (arr.length() > 0) arr.getJSONObject(0) else null
   }
 
-  fun users(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,is_official,is_verified,is_official_label,is_admin,is_banned,can_contact_official&order=is_official.desc,username.asc&limit=500", null))
+  fun users(): JSONArray {
+    val arr = JSONArray(call("GET",
+      "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,is_official,is_verified,is_official_label,is_admin,is_banned,can_contact_official&order=is_official.desc,username.asc&limit=500", null))
+    val plans = runCatching { JSONArray(call("GET",
+      "/rest/v1/cipher_backup_plans?select=user_id,plan", null)) }.getOrDefault(JSONArray())
+    val badges = runCatching { JSONArray(call("GET",
+      "/rest/v1/cipher_supporter_badges?select=user_id,badge,expires_at", null)) }.getOrDefault(JSONArray())
+    val planById = (0 until plans.length()).associate {
+      plans.getJSONObject(it).optString("user_id") to plans.getJSONObject(it).optString("plan") }
+    val badgeById = (0 until badges.length()).associate {
+      badges.getJSONObject(it).optString("user_id") to badges.getJSONObject(it).optString("badge") }
+    for (i in 0 until arr.length()) {
+      val u = arr.getJSONObject(i)
+      u.put("backup_plan", planById[u.optString("user_id")] ?: "free")
+      u.put("supporter_badge", badgeById[u.optString("user_id")] ?: "")
+    }
+    return arr
+  }
 
   fun reports(): JSONArray = JSONArray(call("GET",
     "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,reason,status,created_at&order=created_at.desc&limit=200", null))
@@ -139,6 +155,11 @@ class Api(private val ctx: Context) {
     rpc("cipher_admin_set_admin", JSONObject().put("p_user_id", userId).put("p_admin", v))
   fun setBanned(userId: String, v: Boolean) =
     rpc("cipher_admin_set_banned", JSONObject().put("p_user_id", userId).put("p_banned", v))
+  fun setBackupPaid(userId: String, v: Boolean) =
+    rpc("cipher_admin_set_backup_plan", JSONObject().put("p_user_id", userId).put("p_paid", v))
+  fun setSupporterBadge(userId: String, badge: String) =
+    rpc("cipher_admin_set_supporter_badge", JSONObject().put("p_user_id", userId)
+      .put("p_badge", badge).put("p_days", JSONObject.NULL))
   fun setCanContact(userId: String, v: Boolean) =
     rpc("cipher_admin_set_can_contact_official", JSONObject().put("p_user_id", userId).put("p_allowed", v))
   fun setReportStatus(id: String, status: String) =
@@ -350,7 +371,9 @@ private fun AdminApp() {
             onOfficialLabel = { v -> act { withContext(Dispatchers.IO) { api.setOfficialLabel(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onAdmin = { v -> act { withContext(Dispatchers.IO) { api.setAdmin(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
-            onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } })
+            onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
+            onBackupPaid = { v -> act { withContext(Dispatchers.IO) { api.setBackupPaid(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
+            onSupporterBadge = { badge -> act { withContext(Dispatchers.IO) { api.setSupporterBadge(user.optString("user_id"), badge) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } })
         }
         Screen.Reports -> ReportsScreen(reports, users) { selectedReport = it; screen = Screen.ReportDetail }
         Screen.ReportDetail -> selectedReport?.let { report ->
@@ -601,7 +624,9 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
                              canManageAdmin: Boolean,
                              onVerified: (Boolean) -> Unit, onOfficialLabel: (Boolean) -> Unit,
                              onAdmin: (Boolean) -> Unit, onCanContact: (Boolean) -> Unit,
-                             onBanned: (Boolean) -> Unit) {
+                             onBanned: (Boolean) -> Unit,
+                             onBackupPaid: (Boolean) -> Unit = {},
+                             onSupporterBadge: (String) -> Unit = {}) {
   LazyColumn(Modifier.fillMaxSize()) {
     item {
       Column(Modifier.fillMaxWidth().padding(vertical = 24.dp),
@@ -642,6 +667,27 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
       SwitchRow(R.drawable.ic_chat, t("يقدر يتواصل مع Cipher", "Can contact Cipher"),
         t("يسمح له يبعت في الشات الرسمي", "Allow sending in the official chat"),
         user.optBoolean("can_contact_official"), enabled = !busy && !isSelf, onChange = onCanContact)
+      SwitchRow(R.drawable.ic_chat, t("نسخ احتياطي مدفوع", "Paid backup"),
+        t("منح من الأدمن: نص وكل الميديا لحد 100GB. من غير منح الخطة مجانية (ميديا 45 يوم)",
+          "Admin grant: text + all media up to 100GB. Without a grant the plan is free (45 days of media)"),
+        user.optString("backup_plan") == "paid_granted",
+        enabled = !busy && !isSelf, onChange = onBackupPaid)
+      SwitchRow(R.drawable.ic_verified, t("شارة داعم", "Supporter badge"),
+        t("شارة داعم أصلية تظهر في البروفايل والشات. منفصلة عن التوثيق والرسمي والأدمن",
+          "Original supporter badge on profile and chat. Separate from verified/official/admin"),
+        user.optString("supporter_badge") == "supporter",
+        enabled = !busy && !isSelf,
+        onChange = { v -> onSupporterBadge(if (v) "supporter" else "") })
+      SwitchRow(R.drawable.ic_verified, t("شارة متبرع", "Donor badge"),
+        t("نوع تاني من شارات الداعم الأصلية", "Another original supporter badge variant"),
+        user.optString("supporter_badge") == "donor",
+        enabled = !busy && !isSelf,
+        onChange = { v -> onSupporterBadge(if (v) "donor" else "") })
+      SwitchRow(R.drawable.ic_verified, t("شارة راعي", "Patron badge"),
+        t("نوع تالت من شارات الداعم الأصلية", "A third original supporter badge variant"),
+        user.optString("supporter_badge") == "patron",
+        enabled = !busy && !isSelf,
+        onChange = { v -> onSupporterBadge(if (v) "patron" else "") })
       SwitchRow(R.drawable.ic_block, t("محظور", "Banned"),
         t("يمنعه من الإرسال", "Block from sending"),
         user.optBoolean("is_banned"), enabled = !busy && !isSelf, onChange = onBanned)
