@@ -73,23 +73,17 @@ class BadgeImageView @JvmOverloads constructor(
   }
 
   fun setBadge(badge: Badge?, requestManager: RequestManager) {
-    val cipherBadgeRes = when (badge?.id) {
-      "CIPHER_BOOST" -> R.drawable.cipher_badge_boost
-      "CIPHER_STAR" -> R.drawable.cipher_badge_star
-      "CIPHER_PLANET" -> R.drawable.cipher_badge_planet
-      "CIPHER_SUN" -> R.drawable.cipher_badge_sun
-      else -> 0
-    }
-    if (badge != null && cipherBadgeRes != 0) {
-      requestManager.clear(this)
-      setImageResource(cipherBadgeRes)
-      isClickable = true
-    } else if (badge != null) {
+    if (badge != null) {
+      // Cipher supporter badges use the exact original sprite artwork; the
+      // original transformation cuts the full circular badge (light/dark
+      // frame for this theme) at the size this view was created for.
+      val effectiveBadge = Badges.resolveCipherBadge(badge)
+      scaleType = ScaleType.FIT_CENTER
       requestManager
-        .load(badge)
+        .load(effectiveBadge)
         .downsample(DownsampleStrategy.NONE)
         .diskCacheStrategy(diskCacheStrategy)
-        .transform(BadgeSpriteTransformation(BadgeSpriteTransformation.Size.fromInteger(badgeSize), badge.imageDensity, ThemeUtil.isDarkTheme(context)))
+        .transform(BadgeSpriteTransformation(BadgeSpriteTransformation.Size.fromInteger(badgeSize), effectiveBadge.imageDensity, ThemeUtil.isDarkTheme(context)))
         .into(this)
 
       isClickable = true
