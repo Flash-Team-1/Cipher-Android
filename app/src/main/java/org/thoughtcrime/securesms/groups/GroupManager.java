@@ -630,6 +630,22 @@ public final class GroupManager {
     return new GroupManagerV2(context).getGroupJoinInfoFromServer(groupMasterKey, groupLinkPassword);
   }
 
+  /** Cipher group photo for the original invite preview sheet, or null. */
+  @WorkerThread
+  public static @Nullable byte[] getGroupJoinAvatarBytes(@NonNull Context context,
+                                                         @NonNull GroupMasterKey groupMasterKey,
+                                                         @Nullable GroupLinkPassword groupLinkPassword) {
+    if (groupLinkPassword == null) {
+      return null;
+    }
+    try {
+      return org.thoughtcrime.securesms.supabase.CipherBackend.groupJoinAvatarBytesBlocking(
+        context, groupMasterKey.serialize(), groupLinkPassword.serialize());
+    } catch (RuntimeException e) {
+      return null;
+    }
+  }
+
   @WorkerThread
   public static GroupActionResult joinGroup(@NonNull Context context,
                                             @NonNull GroupMasterKey groupMasterKey,

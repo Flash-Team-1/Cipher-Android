@@ -107,6 +107,12 @@ final class GroupJoinRepository {
 
   private @Nullable byte[] tryGetAvatarBytes(@NonNull DecryptedGroupJoinInfo joinInfo) {
     try {
+      byte[] cipherAvatar = GroupManager.getGroupJoinAvatarBytes(context,
+                                                                 groupInviteLinkUrl.getGroupMasterKey(),
+                                                                 groupInviteLinkUrl.getPassword());
+      if (cipherAvatar != null) {
+        return cipherAvatar;
+      }
       return AvatarGroupsV2DownloadJob.downloadGroupAvatarBytes(context, groupInviteLinkUrl.getGroupMasterKey(), joinInfo.avatar);
     } catch (IOException e) {
       Log.w(TAG, "Failed to get group avatar", e);
