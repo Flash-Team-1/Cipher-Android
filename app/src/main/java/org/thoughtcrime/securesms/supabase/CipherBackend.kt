@@ -4381,7 +4381,11 @@ object CipherBackend {
   fun reportGroupBlocking(context: Context, groupId: GroupId.V2, reason: String): Boolean =
     runBlocking {
       val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
-      report(context, "group", conv.id, reason)
+      report(context, "group", conv.id, reason, JSONObject()
+        .put("group_id", conv.id)
+        .put("group_title", conv.title ?: JSONObject.NULL)
+        .put("member_count", conv.members.size)
+        .put("source", "report_spam"))
       true
     }
 
@@ -6352,12 +6356,14 @@ object CipherBackend {
 
   // --------------------------------------------------------------- reports
 
-  suspend fun report(context: Context, targetType: String, targetId: String, reason: String) {
-    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    rest(context, "POST", "/rest/v1/cipher_reports?on_conflict=reporter_id,target_type,target_id",
-      JSONArray().put(JSONObject().put("reporter_id", uid).put("target_type", targetType)
-        .put("target_id", targetId).put("reason", reason)).toString(),
-      "resolution=ignore-duplicates,return=minimal")
+  suspend fun report(context: Context, targetType: String, targetId: String, reason: String,
+                     reportContext: JSONObject = JSONObject()) {
+    client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    // Server RPC validates the target, dedupes per reporter, rate-limits,
+    // and stores the group/user label + context for Cipher Admin.
+    rest(context, "POST", "/rest/v1/rpc/cipher_report",
+      JSONObject().put("p_target_type", targetType).put("p_target_id", targetId)
+        .put("p_reason", reason).put("p_context", reportContext).toString())
   }
 
   suspend fun downloadAttachment(context: Context, conversationId: String, payload: JSONObject): ByteArray {
