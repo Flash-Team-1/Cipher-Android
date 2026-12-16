@@ -38,10 +38,13 @@ class TextStoryPostCreationViewModel(
   savedStateHandle: SavedStateHandle,
   private val repository: TextStoryPostSendRepository,
   draftText: CharSequence? = null,
+  initialPost: String? = null,
   private val identityChangesSince: Long = System.currentTimeMillis()
 ) : ViewModel() {
 
-  private val store = RxStore(restoreState(savedStateHandle) ?: buildInitialState(draftText))
+  private val store = RxStore(
+    restoreState(savedStateHandle) ?: buildInitialState(draftText, initialPost)
+  )
   private val textFontSubject: Subject<TextFont> = BehaviorSubject.create()
   private val temporaryBodySubject: Subject<String> = BehaviorSubject.createDefault("")
   private val disposables = CompositeDisposable()
@@ -142,11 +145,16 @@ class TextStoryPostCreationViewModel(
     private const val TEXT_STORY_INSTANCE_STATE = "text.story.instance.state"
     private const val MAX_DRAFT_LENGTH = 700
 
-    fun create(extras: CreationExtras, draftText: CharSequence? = null): TextStoryPostCreationViewModel {
+    fun create(
+      extras: CreationExtras,
+      draftText: CharSequence? = null,
+      initialPost: String? = null
+    ): TextStoryPostCreationViewModel {
       return TextStoryPostCreationViewModel(
         savedStateHandle = extras.createSavedStateHandle(),
         repository = TextStoryPostSendRepository(),
-        draftText = draftText
+        draftText = draftText,
+        initialPost = initialPost
       )
     }
 
@@ -156,7 +164,36 @@ class TextStoryPostCreationViewModel(
         ?.getParcelableCompat(TEXT_STORY_INSTANCE_STATE, TextStoryPostCreationState::class.java)
     }
 
-    private fun buildInitialState(draftText: CharSequence?): TextStoryPostCreationState {
+    private fun buildInitialState(
+      draftText: CharSequence?,
+      initialPost: String? = null
+    ): TextStoryPostCreationState {
+      // Edited repost: seed body, font, background and text colors from
+      // the original text story so the editor opens exactly as posted.
+      val original = initialPost?.let {
+        runCatching {
+          org.thoughtcrime.securesms.database.model.databaseprotos.StoryTextPost.ADAPTER
+            .decode(android.util.Base64.decode(it, android.util.Base64.NO_WRAP))
+        }.getOrNull()
+      }
+      if (original != null) {
+        val body = draftText?.toString()?.takeIf { it.isNotBlank() } ?: original.body
+        return TextStoryPostCreationState(
+          body = body,
+          textColor = original.textForegroundColor,
+          textColorStyle = if (original.textBackgroundColor == android.graphics.Color.TRANSPARENT) {
+            TextColorStyle.NO_BACKGROUND
+          } else {
+            TextColorStyle.NORMAL
+          },
+          textFont = TextFont.fromStyle(original.style),
+          backgroundColor = original.background?.let { bg ->
+            org.thoughtcrime.securesms.conversation.colors.ChatColors.forChatColor(
+              org.thoughtcrime.securesms.conversation.colors.ChatColors.Id.NotSet, bg
+            )
+          } ?: TextStoryBackgroundColors.getInitialBackgroundColor()
+        )
+      }
       val message: String = draftText?.toString()?.takeIf { it.isNotBlank() } ?: return TextStoryPostCreationState()
 
       val firstLinkUrl: String? = LinkPreviewUtil

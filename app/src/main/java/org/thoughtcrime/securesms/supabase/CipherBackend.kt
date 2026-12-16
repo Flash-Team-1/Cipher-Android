@@ -1669,6 +1669,79 @@ object CipherBackend {
     }.getOrNull()
   }
 
+  /** Localized label for one attachment payload (original resources). */
+  private fun attachmentPreviewLabel(context: Context, item: JSONObject?): String {
+    val mime = item?.optString("mime").orEmpty().lowercase()
+    val name = item?.optString("name").orEmpty()
+    return when {
+      item?.optBoolean("voice_note") == true ->
+        context.getString(R.string.ThreadRecord_voice_message)
+      item?.optBoolean("video_gif") == true || mime == "image/gif" ->
+        context.getString(R.string.ThreadRecord_gif)
+      item?.optBoolean("borderless") == true || mime == "image/webp" && name.contains("sticker", true) ->
+        context.getString(R.string.ThreadRecord_sticker)
+      mime.startsWith("image/") -> context.getString(R.string.ThreadRecord_photo)
+      mime.startsWith("video/") -> context.getString(R.string.ThreadRecord_video)
+      mime.startsWith("audio/") -> context.getString(R.string.Slide_audio)
+      mime.contains("vcard") || mime.contains("contact") ->
+        context.getString(R.string.AttachmentKeyboard_contact)
+      mime.contains("location") -> context.getString(R.string.AttachmentKeyboard_location)
+      name.isNotBlank() -> name
+      else -> context.getString(R.string.ThreadRecord_file)
+    }
+  }
+
+  /**
+   * Chat-list / notification preview for a decrypted Cipher payload.
+   * Every label comes from original localized string resources in the
+   * app's current language; nothing localized is stored on the server.
+   * Deleted previews match the in-chat text exactly.
+   */
+  private fun previewForPayload(context: Context, text: String, deletedByMe: Boolean): String {
+    val parsed = runCatching { JSONObject(text) }.getOrNull()
+      ?: return displayBody(text).take(120)
+    return when {
+      parsed.optBoolean("cipher_attachment") -> {
+        val caption = parsed.optString("caption")
+        caption.ifBlank { attachmentPreviewLabel(context, parsed) }
+      }
+      parsed.optBoolean("cipher_attachments") -> {
+        val caption = parsed.optString("caption")
+        if (caption.isNotBlank()) caption else {
+          val items = parsed.optJSONArray("items")
+          val label = attachmentPreviewLabel(context, items?.optJSONObject(0))
+          val count = items?.length() ?: 0
+          if (count > 1) context.getString(R.string.CipherPreview__album, label, count)
+          else label
+        }
+      }
+      parsed.optBoolean("cipher_quote") -> previewForPayload(context, parsed.optString("text"), deletedByMe)
+      parsed.optBoolean("cipher_mentions") -> parsed.optString("text")
+      parsed.optBoolean("cipher_story_reply") -> previewForPayload(context, parsed.optString("text"), deletedByMe)
+      parsed.optBoolean("cipher_edit") -> previewForPayload(context, parsed.optString("text"), deletedByMe)
+      parsed.optBoolean("cipher_poll") ->
+        context.getString(R.string.Poll__poll_question, parsed.optString("question"))
+      parsed.optBoolean("cipher_poll_vote") ->
+        context.getString(R.string.CipherPreview__poll_vote)
+      parsed.optBoolean("cipher_delete") -> context.getString(
+        if (deletedByMe) R.string.ThreadRecord_you_deleted_this_message
+        else R.string.ThreadRecord_this_message_was_deleted
+      )
+      parsed.optBoolean("cipher_reaction") -> parsed.optString("emoji").ifBlank { "❤️" }
+      parsed.optBoolean("cipher_pin") ->
+        context.getString(R.string.CipherPreview__pinned_message)
+      parsed.optBoolean("cipher_unpin") ->
+        context.getString(R.string.CipherPreview__unpinned_message)
+      parsed.optBoolean("cipher_sticker") ->
+        context.getString(R.string.ThreadRecord_sticker)
+      parsed.optBoolean("cipher_location") ->
+        context.getString(R.string.AttachmentKeyboard_location)
+      parsed.optBoolean("cipher_contact") || parsed.optBoolean("cipher_shared_contact") ->
+        context.getString(R.string.AttachmentKeyboard_contact)
+      else -> displayBody(text).take(120)
+    }
+  }
+
   private fun snippetFor(context: Context, row: JSONObject, uid: String): String? {
     val kind = row.optString("kind")
     // The chat-list snippet must come from the decrypted local bubble (or
@@ -1686,32 +1759,7 @@ object CipherBackend {
       else -> cachedPlaintext(context, row.optString("id"))
         ?: localBodyForServerMessage(context, row.optString("id"))
     } ?: return null
-    val parsed = runCatching { JSONObject(text) }.getOrNull()
-    return when {
-      parsed?.optBoolean("cipher_attachment") == true -> "📎 ${parsed.optString("name").ifBlank { "ملف" }}"
-      parsed?.optBoolean("cipher_attachments") == true -> {
-        val first = parsed.optJSONArray("items")?.optJSONObject(0)
-        val mime = first?.optString("mime").orEmpty()
-        when {
-          first?.optBoolean("voice_note") == true -> "🎤 رسالة صوتية"
-          mime.startsWith("image/") -> "📷 صورة"
-          mime.startsWith("video/") -> "🎥 فيديو"
-          else -> "📎 ${first?.optString("name")?.ifBlank { "ملف" } ?: "ملف"}"
-        }
-      }
-      parsed?.optBoolean("cipher_quote") == true -> displayBody(parsed.optString("text"))
-      parsed?.optBoolean("cipher_mentions") == true -> parsed.optString("text")
-      parsed?.optBoolean("cipher_story_reply") == true -> displayBody(parsed.optString("text"))
-      parsed?.optBoolean("cipher_edit") == true -> displayBody(parsed.optString("text"))
-      parsed?.optBoolean("cipher_poll") == true -> "📊 ${parsed.optString("question")}"
-      parsed?.optBoolean("cipher_poll_vote") == true -> "📊 تصويت"
-      parsed?.optBoolean("cipher_delete") == true -> "رسالة محذوفة"
-      parsed?.optBoolean("cipher_reaction") == true -> parsed.optString("emoji").ifBlank { "❤️" }
-      parsed?.optBoolean("cipher_pin") == true -> "📌 رسالة مثبتة"
-      parsed?.optBoolean("cipher_unpin") == true -> "📌 إلغاء تثبيت رسالة"
-      parsed?.optBoolean("cipher_sticker") == true -> "ملصق"
-      else -> displayBody(text).take(120)
-    }
+    return previewForPayload(context, text, deletedByMe = row.optString("sender_id") == uid)
   }
 
   /**
@@ -1976,7 +2024,7 @@ object CipherBackend {
       }.getOrNull() ?: continue
       notifyCipherItem(
         context, (threadId and 0x3fffffff).toInt(), conv.title,
-        "تمت إضافتك إلى المجموعة", threadId, recipient.id
+        context.getString(R.string.CipherPreview__added_to_group), threadId, recipient.id
       )
     }
   }
@@ -2240,11 +2288,16 @@ object CipherBackend {
       parsed.optBoolean("cipher_welcome") -> parsed.optString("text")
       parsed.optBoolean("cipher_story_reply") -> displayBody(parsed.optString("text"))
       parsed.optBoolean("cipher_edit") -> displayBody(parsed.optString("text"))
-      parsed.optBoolean("cipher_delete") -> "رسالة محذوفة"
+      // Control payloads carry no bubble body; previews render the
+      // localized label at display time (previewForPayload).
+      parsed.optBoolean("cipher_delete") -> ""
       parsed.optBoolean("cipher_reaction") -> parsed.optString("emoji").ifBlank { "❤️" }
-      parsed.optBoolean("cipher_pin") -> "📌 رسالة مثبتة"
-      parsed.optBoolean("cipher_unpin") -> "📌 إلغاء تثبيت رسالة"
-      parsed.optBoolean("cipher_sticker") -> "ملصق"
+      parsed.optBoolean("cipher_pin") -> ""
+      parsed.optBoolean("cipher_unpin") -> ""
+      parsed.optBoolean("cipher_sticker") -> ""
+      parsed.optBoolean("cipher_poll_vote") -> ""
+      parsed.optBoolean("cipher_location") -> ""
+      parsed.optBoolean("cipher_contact") || parsed.optBoolean("cipher_shared_contact") -> ""
       else -> text
     }
   }
@@ -2891,13 +2944,15 @@ object CipherBackend {
         val senderName = runCatching { profileName(context, msg.senderId) }
           .getOrDefault(conv.title)
         val title = if (conv.kind == "group") conv.title else senderName
-        val text = displayBody(msg.text).ifBlank {
-          if (payloads.isNotEmpty()) "📎 مرفق" else "رسالة جديدة"
+        val text = previewForPayload(context, msg.text, deletedByMe = msg.mine).ifBlank {
+          if (payloads.isNotEmpty()) context.getString(R.string.CipherPreview__attachment)
+          else context.getString(R.string.SingleRecipientNotificationBuilder_new_message)
         }
         notifyCipherItem(
           context, (threadId and 0x3fffffff).toInt(), title,
           when {
-            mentionsSelf && conv.kind == "group" -> "$senderName ذكرك: $text"
+            mentionsSelf && conv.kind == "group" ->
+              context.getString(R.string.CipherPreview__mentioned_you, senderName, text)
             conv.kind == "group" -> "$senderName: $text"
             else -> text
           },
@@ -4473,7 +4528,7 @@ object CipherBackend {
   }
 
   fun officialLabel(context: Context): String =
-    if (context.resources.configuration.locales[0].language == "ar") "حساب رسمي" else "Official account"
+    context.getString(R.string.CipherPreview__official_account)
 
   /** Materialize a Cipher profile as a fully-formed original contact:
    *  registered + profile-sharing + full username, so the original
@@ -4744,6 +4799,21 @@ object CipherBackend {
         resolveConversationStrict(context, it.threadId, storyRecipient, listConversations(context))
       } ?: return false
       row.put("conversation_id", conv.id)
+      // Group stories are never reposts (privacy): drop any pending
+      // repost context instead of attaching it to a group story.
+      cancelStoryRepost(context)
+    } else {
+      val pending = context.getSharedPreferences(
+        "cipher_story_repost_pending", Context.MODE_PRIVATE)
+      val originalId = pending.getString("original", null)
+      val pendingAt = pending.getLong("at", 0L)
+      if (!originalId.isNullOrBlank() &&
+        System.currentTimeMillis() - pendingAt < 30 * 60_000
+      ) {
+        row.put("repost_of", originalId)
+      } else if (!originalId.isNullOrBlank()) {
+        cancelStoryRepost(context)
+      }
     }
     if (outgoing.storyType.isTextStory || outgoing.attachments.isEmpty()) {
       val storyRanges = rangesJsonFor(context, outgoing)
@@ -4819,9 +4889,21 @@ object CipherBackend {
         .put("body", payload.toString())
         .put("media_path", "$uid/$objectName")
     }
-    val inserted = JSONArray(rest(context, "POST",
-      "/rest/v1/cipher_stories?on_conflict=author_id,client_story_id",
-      row.toString(), "resolution=merge-duplicates,return=representation"))
+    val inserted = try {
+      JSONArray(rest(context, "POST",
+        "/rest/v1/cipher_stories?on_conflict=author_id,client_story_id",
+        row.toString(), "resolution=merge-duplicates,return=representation"))
+    } catch (e: Exception) {
+      // Original expired/was deleted while editing: still post the
+      // edited story as the user's own, without repost attribution.
+      if (!row.has("repost_of")) throw e
+      row.remove("repost_of")
+      cancelStoryRepost(context)
+      JSONArray(rest(context, "POST",
+        "/rest/v1/cipher_stories?on_conflict=author_id,client_story_id",
+        row.toString(), "resolution=merge-duplicates,return=representation"))
+    }
+    if (row.has("repost_of")) cancelStoryRepost(context)
     val serverId = inserted.optJSONObject(0)?.optString("id").orEmpty()
     if (serverId.isNotBlank()) {
       storyMap(context).edit()
@@ -4860,6 +4942,49 @@ object CipherBackend {
       }.getOrDefault(false)
       onDone(ok)
     }.start()
+  }
+
+  /**
+   * Begin an edited repost: remember the original story while the
+   * original story editor/composer is open. Nothing is recorded on the
+   * server until the user actually posts; cancelling clears this.
+   */
+  @JvmStatic
+  fun beginStoryRepost(context: Context, localStoryMessageId: Long): Boolean {
+    val serverId = storyMap(context).getString("l_$localStoryMessageId", null)
+      ?: return false
+    context.getSharedPreferences("cipher_story_repost_pending", Context.MODE_PRIVATE)
+      .edit().putString("original", serverId)
+      .putLong("at", System.currentTimeMillis()).commit()
+    return true
+  }
+
+  @JvmStatic
+  fun cancelStoryRepost(context: Context) {
+    context.getSharedPreferences("cipher_story_repost_pending", Context.MODE_PRIVATE)
+      .edit().clear().apply()
+  }
+
+  /** Cached author-only repost count for one of my stories (0 = none). */
+  @JvmStatic
+  fun storyRepostCount(context: Context, localStoryMessageId: Long): Int {
+    val serverId = storyMap(context).getString("l_$localStoryMessageId", null)
+      ?: return 0
+    return context.getSharedPreferences("cipher_story_repost_info", Context.MODE_PRIVATE)
+      .getInt("count_$serverId", 0)
+  }
+
+  /** Cached author-only reposter names for one of my stories. */
+  @JvmStatic
+  fun storyReposterNames(context: Context, localStoryMessageId: Long): List<String> {
+    val serverId = storyMap(context).getString("l_$localStoryMessageId", null)
+      ?: return emptyList()
+    val raw = context.getSharedPreferences("cipher_story_repost_info", Context.MODE_PRIVATE)
+      .getString("names_$serverId", null) ?: return emptyList()
+    return runCatching {
+      val arr = JSONArray(raw)
+      (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+    }.getOrDefault(emptyList())
   }
 
   /**
@@ -5115,7 +5240,7 @@ object CipherBackend {
       if (repostOriginalAuthorId != null && repostOriginalAuthorId != authorId) {
         val originalName = runCatching { profileName(context, repostOriginalAuthorId) }
           .getOrDefault("")
-        if (originalName.isNotBlank()) {
+        if (originalName.isNotBlank() && !displayBody.contains("↻ " + originalName)) {
           val attribution = "↻ " + originalName
           displayBody = if (kind == "text") {
             runCatching {
@@ -5229,13 +5354,56 @@ object CipherBackend {
             ?: runCatching { profileName(context, authorId) }.getOrDefault("Cipher")
           notifyCipherItem(
             context, ("story-$storyId").hashCode() and 0x3fffffff,
-            authorName, "نشر استوري جديد"
+            authorName, context.getString(R.string.CipherPreview__posted_story)
           )
         }
       }
     }
     editor.commit()
     syncStoryViewers(context, uid)
+    syncStoryRepostInfo(context, uid)
+  }
+
+  /**
+   * Author-only repost indicator data: for each of my unexpired stories,
+   * ask the server who reposted it (RPC returns rows only to the
+   * original author) and cache count + names for the original viewer
+   * bottom bar and viewers sheet.
+   */
+  private suspend fun syncStoryRepostInfo(context: Context, uid: String) {
+    val map = storyMap(context)
+    val myLocalIds = withContext(Dispatchers.IO) {
+      map.all.entries.filter { it.key.startsWith("s_") }.mapNotNull { entry ->
+        val localId = (entry.value as? Long) ?: return@mapNotNull null
+        val record = SignalDatabase.messages.getMessageRecordOrNull(localId)
+        if (record != null && record.isOutgoing && record.storyType.isStory) {
+          entry.key.removePrefix("s_")
+        } else null
+      }
+    }.take(30)
+    if (myLocalIds.isEmpty()) return
+    val prefs = context.getSharedPreferences("cipher_story_repost_info", Context.MODE_PRIVATE)
+    var changed = false
+    for (serverId in myLocalIds) {
+      val rows = runCatching {
+        JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_story_repost_info",
+          JSONObject().put("p_story_id", serverId).toString()))
+      }.getOrNull() ?: continue
+      val names = (0 until rows.length()).mapNotNull { i ->
+        rows.optJSONObject(i)?.optString("display_name")?.takeIf { it.isNotBlank() }
+          ?: rows.optJSONObject(i)?.optString("username")?.takeIf { it.isNotBlank() }
+      }
+      if (prefs.getInt("count_$serverId", -1) != names.size) changed = true
+      prefs.edit().putInt("count_$serverId", names.size)
+        .putString("names_$serverId", JSONArray(names).toString()).apply()
+    }
+    if (changed) {
+      withContext(Dispatchers.IO) {
+        runCatching {
+          AppDependencies.databaseObserver.notifyStoryObservers(Recipient.self().id)
+        }
+      }
+    }
   }
 
   /** Server story views -> original viewed receipts on my story messages. */

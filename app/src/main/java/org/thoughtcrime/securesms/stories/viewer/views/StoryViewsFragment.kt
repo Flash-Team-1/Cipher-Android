@@ -10,6 +10,7 @@ import org.signal.core.util.concurrent.LifecycleDisposable
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.settings.DSLConfiguration
 import org.thoughtcrime.securesms.components.settings.DSLSettingsFragment
+import org.thoughtcrime.securesms.components.settings.DSLSettingsText
 import org.thoughtcrime.securesms.components.settings.configure
 import org.thoughtcrime.securesms.conversation.ConversationIntents
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -74,7 +75,28 @@ class StoryViewsFragment :
   }
 
   private fun getConfiguration(state: StoryViewsState): DSLConfiguration {
+    val reposterNames = org.thoughtcrime.securesms.supabase.CipherBackend
+      .storyReposterNames(requireContext(), storyId)
     return configure {
+      if (reposterNames.isNotEmpty()) {
+        sectionHeaderPref(
+          if (reposterNames.size == 1) {
+            DSLSettingsText.from("↻ " + getString(R.string.CipherStory__reposted_label))
+          } else {
+            DSLSettingsText.from(
+              "↻ " + getString(R.string.CipherStory__reposted_count, reposterNames.size)
+            )
+          }
+        )
+        textPref(
+          title = DSLSettingsText.from(
+            getString(
+              R.string.CipherStory__reposted_by, reposterNames.joinToString(", ")
+            )
+          )
+        )
+        dividerPref()
+      }
       state.views.sortedBy { it.recipient.getDisplayName(requireContext()).lowercase() }.forEach { storyViewItemData ->
         customPref(
           StoryViewItem.Model(

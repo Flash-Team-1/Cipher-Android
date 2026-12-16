@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="CipherGroup__owner">المالك</string>
+    <string name="CipherGroup__created_by_at">أُنشئت بواسطة %1$s في %2$s</string>
+    <string name="CipherGroup__description_counter">%1$d / %2$d</string>
+    <string name="CipherGroup__add_link">إضافة رابط</string>
+    <string name="CipherGroup__link_url_hint">https://example.com</string>
+    <string name="CipherGroup__format_bold">عريض</string>
+    <string name="CipherGroup__format_italic">مائل</string>
+    <string name="CipherGroup__format_strikethrough">يتوسطه خط</string>
+    <string name="CipherGroup__format_monospace">أحادي المسافة</string>
+    <string name="CipherGroup__format_bulleted_list">قائمة نقطية</string>
+    <string name="CipherGroup__format_numbered_list">قائمة مرقمة</string>
+    <string name="CipherStory__repost">إعادة نشر</string>
+    <string name="CipherStory__reposted">أُعيد نشرها في قصتك</string>
+    <string name="CipherStory__repost_failed">تعذرت إعادة نشر هذه القصة</string>
+    <string name="CipherStory__reposted_from">↻ أُعيد نشرها من %1$s</string>
+    <string name="CipherStory__reposted_label">أُعيد نشرها</string>
+    <string name="CipherStory__reposted_count">أُعيد نشرها · %1$d</string>
+    <string name="CipherStory__reposted_by">أعاد نشرها %1$s</string>
+    <string name="CipherPreview__poll_vote">تصويت في استطلاع</string>
+    <string name="CipherPreview__pinned_message">ثبّت رسالة</string>
+    <string name="CipherPreview__unpinned_message">ألغى تثبيت رسالة</string>
+    <string name="CipherPreview__attachment">مرفق</string>
+    <string name="CipherPreview__album">%1$s · %2$d</string>
+    <string name="CipherPreview__mentioned_you">ذكرك %1$s: %2$s</string>
+    <string name="CipherPreview__added_to_group">تمت إضافتك إلى المجموعة</string>
+    <string name="CipherPreview__posted_story">نشر قصة جديدة</string>
+    <string name="CipherPreview__official_account">حساب رسمي</string>
+    <string name="CipherAttachment__button">زر</string>
+    <string name="CipherAttachment__button_message_hint">نص الرسالة</string>
+    <string name="CipherAttachment__button_label_hint">نص الزر</string>
+    <string name="CipherAttachment__button_link_hint">رابط الزر https:// أو cipher://</string>
+    <string name="CipherAttachment__button_invalid">اكتب الرسالة ونص الزر ورابط صحيح</string>
+</resources>
