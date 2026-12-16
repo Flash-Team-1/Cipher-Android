@@ -60,14 +60,14 @@ fun ViewBadgeSheetEntry(
     return
   }
 
-  if (recipient.badges.isEmpty()) {
+  if (recipient.badges.none { it.visible && !it.isExpired() }) {
     LaunchedEffect(Unit) { sheet.dismiss() }
     return
   }
 
   ViewBadgeSheetContent(
     state = ViewBadgeSheetState(
-      badges = recipient.badges,
+      badges = recipient.badges.filter { it.visible && !it.isExpired() },
       startBadge = startBadge,
       shortName = recipient.getShortDisplayName(context),
       showAction = recipientId != Recipient.self().id,

@@ -420,7 +420,7 @@ class Recipient(
       return if (isSelf && !SignalStore.inAppPayments.getDisplayBadgesOnProfile()) {
         null
       } else {
-        badges.firstOrNull()
+        badges.firstOrNull { it.visible && !it.isExpired() }
       }
     }
 
