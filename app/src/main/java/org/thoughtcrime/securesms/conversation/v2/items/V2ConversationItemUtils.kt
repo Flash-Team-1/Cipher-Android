@@ -42,6 +42,22 @@ object V2ConversationItemUtils {
     LinkifyCompat.addLinks(messageBody, Linkify.EMAIL_ADDRESSES or Linkify.PHONE_NUMBERS)
     messageBody.addDetectedLinks()
 
+    // Cipher links (sections, group invites, users, stickers) are clickable too.
+    val cipherPattern = Regex("cipher://[^\\s]+", RegexOption.IGNORE_CASE)
+    cipherPattern.findAll(messageBody).forEach { match ->
+      var end = match.range.last + 1
+      while (end > match.range.first && messageBody[end - 1] in ".,;:!?)]}'\"") end--
+      if (end <= match.range.first) return@forEach
+      if (isBodyTruncated && (end until messageBody.length).none { Character.isWhitespace(messageBody[it]) }) return@forEach
+      val url = messageBody.subSequence(match.range.first, end).toString()
+      messageBody.setSpan(
+        InterceptableLongClickCopyLinkSpan(url, urlClickHandler),
+        match.range.first,
+        end,
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+      )
+    }
+
     messageBody.getSpans(0, messageBody.length, URLSpan::class.java).forEach { urlSpan ->
       val url = urlSpan.url
       val start = messageBody.getSpanStart(urlSpan)

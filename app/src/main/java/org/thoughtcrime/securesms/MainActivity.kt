@@ -911,6 +911,11 @@ class MainActivity :
   }
 
   private fun handleDeepLinkIntent(intent: Intent) {
+    if (org.thoughtcrime.securesms.deeplinks.CipherDeepLinks.handle(this, intent.data)) {
+      intent.data = null
+      setIntent(intent)
+      return
+    }
     handleConversationIntent(intent)
     handleGroupLinkInIntent(intent)
     handleProxyInIntent(intent)
@@ -918,6 +923,10 @@ class MainActivity :
     handleCallLinkInIntent(intent)
     handleDonateReturnIntent(intent)
     handleQuickRestoreIntent(intent)
+    if (intent.data?.scheme.equals("cipher", ignoreCase = true)) {
+      intent.data = null
+      setIntent(intent)
+    }
   }
 
   @SuppressLint("NewApi")

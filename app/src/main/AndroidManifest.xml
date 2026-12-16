@@ -281,6 +281,32 @@
                     android:host="group"
                     android:scheme="cipher" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:host="chats" android:scheme="cipher" />
+                <data android:host="archive" android:scheme="cipher" />
+                <data android:host="archived" android:scheme="cipher" />
+                <data android:host="calls" android:scheme="cipher" />
+                <data android:host="stories" android:scheme="cipher" />
+                <data android:host="settings" android:scheme="cipher" />
+                <data android:host="help" android:scheme="cipher" />
+                <data android:host="about" android:scheme="cipher" />
+                <data android:host="support" android:scheme="cipher" />
+                <data android:host="profile" android:scheme="cipher" />
+                <data android:host="username" android:scheme="cipher" />
+                <data android:host="qr" android:scheme="cipher" />
+                <data android:host="username-link" android:scheme="cipher" />
+                <data android:host="badges" android:scheme="cipher" />
+                <data android:host="donate" android:scheme="cipher" />
+                <data android:host="gift-badge" android:scheme="cipher" />
+                <data android:host="invite" android:scheme="cipher" />
+                <data android:host="u" android:scheme="cipher" />
+            </intent-filter>
+
 
             <intent-filter
                 android:autoVerify="true"

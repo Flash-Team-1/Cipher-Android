@@ -125,7 +125,8 @@ public class LongMessageFragment extends FullScreenDialogFragment {
       SpannableString body = new SpannableString(getTrimmedBody(message.get().getFullBody()));
       V2ConversationItemUtils.linkifyUrlLinks(body,
                                               true,
-                                              url -> CommunicationActions.handlePotentialGroupLinkUrl(requireActivity(), url) ||
+                                              url -> org.thoughtcrime.securesms.deeplinks.CipherDeepLinks.handle(requireActivity(), android.net.Uri.parse(url)) ||
+                                                     CommunicationActions.handlePotentialGroupLinkUrl(requireActivity(), url) ||
                                                      CommunicationActions.handlePotentialProxyLinkUrl(requireActivity(), url));
 
       bubble.setVisibility(View.VISIBLE);

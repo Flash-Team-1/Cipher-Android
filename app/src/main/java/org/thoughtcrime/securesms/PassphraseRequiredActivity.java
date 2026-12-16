@@ -165,7 +165,14 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       case STATE_RESUME_LINKING_REG:  return getResumeLinkedRegistrationIntent();
       case STATE_CLOCK_SKEW:          return getClockSkewIntent();
       case STATE_RESUME_REGISTRATION: return getResumeRegistrationIntent();
-      case STATE_CIPHER_AUTH:         return new Intent(this, CipherAuthActivity.class);
+      case STATE_CIPHER_AUTH: {
+        Intent authIntent = new Intent(this, CipherAuthActivity.class);
+        if (getIntent() != null && getIntent().getData() != null
+            && "cipher".equalsIgnoreCase(getIntent().getData().getScheme())) {
+          authIntent.putExtra(NEXT_INTENT_EXTRA, getIntent());
+        }
+        return authIntent;
+      }
       default:                        return null;
     }
   }

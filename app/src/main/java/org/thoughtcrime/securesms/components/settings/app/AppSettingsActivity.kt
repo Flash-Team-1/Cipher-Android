@@ -80,12 +80,29 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       AppSettingsRoute.ChatsRoute.Chats -> AppSettingsFragmentDirections.actionDirectToChatsSettingsFragment()
       is AppSettingsRoute.BackupsRoute.Backups -> AppSettingsFragmentDirections.actionDirectToBackupsSettingsFragment().setLaunchCheckoutFlow(appSettingsRoute.launchCheckoutFlow)
       AppSettingsRoute.Invite -> AppSettingsFragmentDirections.actionDirectToInviteFragment()
-      AppSettingsRoute.DataAndStorageRoute.DataAndStorage -> AppSettingsFragmentDirections.actionDirectToStoragePreferenceFragment()
+      AppSettingsRoute.DataAndStorageRoute.DataAndStorage -> AppSettingsFragmentDirections.actionDirectToDataAndStorageSettingsFragment()
       AppSettingsRoute.AccountRoute.Account -> if (SignalStore.account.isPrimaryDevice) {
         AppSettingsFragmentDirections.actionDirectToAccountSettingsFragment()
       } else {
         AppSettingsFragmentDirections.actionDirectToLinkedDeviceAccountSettingsFragment()
       }
+      AppSettingsRoute.AppearanceRoute.Appearance -> AppSettingsFragmentDirections.actionDirectToAppearanceSettingsFragment()
+      AppSettingsRoute.AppearanceRoute.AppIconSelection -> AppSettingsFragmentDirections.actionDirectToAppIconSelectionFragment()
+      AppSettingsRoute.HelpRoute.Settings -> AppSettingsFragmentDirections.actionDirectToHelpSettingsFragment()
+      AppSettingsRoute.HelpRoute.Licenses -> AppSettingsFragmentDirections.actionDirectToLicenseFragment()
+      AppSettingsRoute.DataAndStorageRoute.Storage -> AppSettingsFragmentDirections.actionDirectToStoragePreferenceFragment()
+      AppSettingsRoute.AppUpdates -> AppSettingsFragmentDirections.actionDirectToAppUpdatesFragment()
+      AppSettingsRoute.DonationsRoute.Badges -> AppSettingsFragmentDirections.actionDirectToManageBadges()
+      AppSettingsRoute.DonationsRoute.Featured -> AppSettingsFragmentDirections.actionDirectToFeaturedBadgeFragment()
+      AppSettingsRoute.DonationsRoute.Receipts -> AppSettingsFragmentDirections.actionDirectToDonationReceiptListFragment()
+      AppSettingsRoute.PrivacyRoute.BlockedUsers -> AppSettingsFragmentDirections.actionDirectToBlockedUsersActivity()
+      AppSettingsRoute.PrivacyRoute.HiddenContacts -> AppSettingsFragmentDirections.actionDirectToHiddenContactsFragment()
+      AppSettingsRoute.PrivacyRoute.Advanced -> AppSettingsFragmentDirections.actionDirectToAdvancedPrivacySettingsFragment()
+      AppSettingsRoute.PrivacyRoute.PhoneNumberPrivacy -> AppSettingsFragmentDirections.actionDirectToPhoneNumberPrivacySettingsFragment()
+      AppSettingsRoute.PrivacyRoute.ScreenLock -> AppSettingsFragmentDirections.actionDirectToScreenLockSettingsFragment()
+      AppSettingsRoute.PrivacyRoute.ExpiringMessages -> AppSettingsFragmentDirections.actionDirectToAppSettingsExpireTimer()
+      is AppSettingsRoute.StoriesRoute.Privacy -> AppSettingsFragmentDirections.actionAppSettingsFragmentToStoryPrivacySettings(appSettingsRoute.titleId)
+      AppSettingsRoute.Payments -> AppSettingsFragmentDirections.actionDirectToPaymentsActivity()
       else -> error("Unsupported start location: ${appSettingsRoute.javaClass.name}")
     }
 
@@ -195,7 +212,7 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
     @JvmStatic
     fun manageSubscriptions(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.DonationsRoute.Donations())
 
-    fun manageStorage(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.DataAndStorageRoute.DataAndStorage)
+    fun manageStorage(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.DataAndStorageRoute.Storage)
 
     @JvmStatic
     fun notificationProfiles(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.NotificationsRoute.NotificationProfiles)
@@ -250,6 +267,55 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
 
     @JvmStatic
     fun upgradeLocalBackups(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.BackupsRoute.Local(triggerUpdateFlow = true))
+
+    @JvmStatic
+    fun appearance(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.AppearanceRoute.Appearance)
+
+    @JvmStatic
+    fun appIcon(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.AppearanceRoute.AppIconSelection)
+
+    @JvmStatic
+    fun helpSettings(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.HelpRoute.Settings)
+
+    @JvmStatic
+    fun licenses(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.HelpRoute.Licenses)
+
+    @JvmStatic
+    fun dataAndStorage(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.DataAndStorageRoute.DataAndStorage)
+
+    @JvmStatic
+    fun appUpdates(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.AppUpdates)
+
+    @JvmStatic
+    fun badges(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.DonationsRoute.Badges)
+
+    @JvmStatic
+    fun featuredBadge(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.DonationsRoute.Featured)
+
+    @JvmStatic
+    fun donationReceipts(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.DonationsRoute.Receipts)
+
+    @JvmStatic
+    fun storiesPrivacy(context: Context): Intent =
+      getIntentForStartLocation(context, AppSettingsRoute.StoriesRoute.Privacy(titleId = R.string.preferences__stories))
+
+    @JvmStatic
+    fun privacyBlocked(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.PrivacyRoute.BlockedUsers)
+
+    @JvmStatic
+    fun privacyHidden(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.PrivacyRoute.HiddenContacts)
+
+    @JvmStatic
+    fun privacyAdvanced(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.PrivacyRoute.Advanced)
+
+    @JvmStatic
+    fun privacyPhoneNumber(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.PrivacyRoute.PhoneNumberPrivacy)
+
+    @JvmStatic
+    fun privacyScreenLock(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.PrivacyRoute.ScreenLock)
+
+    @JvmStatic
+    fun privacyDisappearing(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.PrivacyRoute.ExpiringMessages)
 
     private fun getIntentForStartLocation(context: Context, startRoute: AppSettingsRoute): Intent {
       if (RemoteConfig.useAppSettingsNavigation) {

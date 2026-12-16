@@ -4525,8 +4525,12 @@ class ConversationFragment :
     override fun onCallToAction(action: String) {
       // Official announcement button: only validated https/cipher actions.
       if (action.startsWith("https://") || action.startsWith("cipher://")) {
-        runCatching {
-          startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(action)))
+        val handled = action.startsWith("cipher://") &&
+          org.thoughtcrime.securesms.deeplinks.CipherDeepLinks.handle(requireContext(), android.net.Uri.parse(action))
+        if (!handled) {
+          runCatching {
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(action)))
+          }
         }
         return
       }
@@ -4599,7 +4603,8 @@ class ConversationFragment :
     override fun onScheduledIndicatorClicked(view: View, conversationMessage: ConversationMessage) = Unit
 
     override fun onUrlClicked(url: String): Boolean {
-      if (CommunicationActions.handlePotentialGroupLinkUrl(requireActivity(), url) ||
+      if (org.thoughtcrime.securesms.deeplinks.CipherDeepLinks.handle(requireActivity(), android.net.Uri.parse(url)) ||
+        CommunicationActions.handlePotentialGroupLinkUrl(requireActivity(), url) ||
         CommunicationActions.handlePotentialProxyLinkUrl(requireActivity(), url)
       ) {
         return true
