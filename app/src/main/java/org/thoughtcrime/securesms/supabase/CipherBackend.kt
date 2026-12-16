@@ -4681,6 +4681,7 @@ object CipherBackend {
    *  in NewConversation and CreateGroup finds Cipher users (and keeps the
    *  selection through to group details). */
   suspend fun syncCipherContacts(context: Context) {
+    runCatching { syncSupporterBadges(context) }
     val uid = client(context).session?.userId ?: return
     nameCache.clear()
     val rows = JSONArray(rest(context, "GET",
@@ -6193,5 +6194,174 @@ object CipherBackend {
     cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(unb64(payload.getString("key")), "AES"),
       GCMParameterSpec(128, unb64(payload.getString("iv"))))
     return cipher.doFinal(encrypted)
+  }
+
+  // ---- Cipher backup plans (free / admin-granted paid) + supporter badges ----
+  @JvmStatic
+  fun backupPlanBlocking(context: Context): String = runCatching {
+    runBlocking { rest(context, "POST", "/rest/v1/rpc/cipher_backup_plan", "{}") }
+      .trim().trim('"')
+  }.getOrDefault("free")
+
+  @JvmStatic
+  fun chooseBackupPlanAsync(context: Context, paid: Boolean, onDone: (Boolean, String) -> Unit) {
+    Thread {
+      val result = runCatching {
+        runBlocking {
+          val plan = if (paid) {
+            rest(context, "POST", "/rest/v1/rpc/cipher_backup_plan", "{}").trim().trim('"')
+          } else {
+            rest(context, "POST", "/rest/v1/rpc/cipher_choose_free_backup", "{}").trim().trim('"')
+          }
+          if (paid && plan != "paid_granted") throw IllegalStateException("paid-not-granted")
+          backupNow(context, plan)
+          plan
+        }
+      }
+      onDone(result.isSuccess, result.getOrDefault(""))
+    }.start()
+  }
+
+  private fun backupKey(): javax.crypto.SecretKey {
+    val entropy = SignalStore.account.accountEntropyPool.toString()
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+      .digest(("cipher-backup-v1:" + entropy).toByteArray(Charsets.UTF_8))
+    return javax.crypto.spec.SecretKeySpec(digest, "AES")
+  }
+
+  /** End-to-end encrypted backup snapshot on the Cipher server: text
+   *  messages in full, media metadata for the last 45 days (free) or all
+   *  media (admin-granted paid, 100GB cap enforced server-side). Media
+   *  bytes stay as encrypted objects on the Cipher server and are
+   *  re-downloaded on restore. The snapshot itself is AES-GCM encrypted
+   *  on-device with a key derived from the recovery key; the server only
+   *  ever sees ciphertext. Losing the recovery key loses the backup. */
+  suspend fun backupNow(context: Context, plan: String): JSONObject {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    val paid = plan == "paid_granted"
+    val cutoff = if (paid) 0L else System.currentTimeMillis() - 45L*24*3600*1000
+    val snapshot = withContext(Dispatchers.IO) {
+      val db = SignalDatabase.rawDatabase
+      val messages = JSONArray()
+      db.rawQuery("SELECT _id, thread_id, body, date_sent, type, from_recipient_id, to_recipient_id FROM message WHERE body IS NOT NULL AND body != '' ORDER BY date_sent", null).use { c ->
+        while (c.moveToNext()) messages.put(JSONObject()
+          .put("id", c.getLong(0)).put("thread", c.getLong(1)).put("body", c.getString(2))
+          .put("date", c.getLong(3)).put("type", c.getLong(4))
+          .put("from", c.getLong(5)).put("to", c.getLong(6)))
+      }
+      val media = JSONArray()
+      db.rawQuery("SELECT a._id, a.message_id, a.content_type, a.data_size, a.file_name, m.date_sent FROM attachment a JOIN message m ON m._id = a.message_id WHERE m.date_sent >= ? ORDER BY m.date_sent", arrayOf(cutoff.toString())).use { c ->
+        while (c.moveToNext()) media.put(JSONObject()
+          .put("id", c.getLong(0)).put("message", c.getLong(1)).put("mime", c.getString(2))
+          .put("size", c.getLong(3)).put("name", c.getString(4)).put("date", c.getLong(5)))
+      }
+      JSONObject().put("version", 1).put("plan", plan)
+        .put("created_at", System.currentTimeMillis())
+        .put("messages", messages).put("media", media)
+    }
+    val plain = snapshot.toString().toByteArray(Charsets.UTF_8)
+    val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, backupKey(),
+      javax.crypto.spec.GCMParameterSpec(128, iv))
+    val blob = iv + cipher.doFinal(plain)
+    val path = "$uid/backup.bin"
+    val token = client(context).validAccessToken()
+    withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$path")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token")
+        .header("x-upsert", "true")
+        .header("Content-Type", "application/octet-stream")
+        .post(blob.toRequestBody("application/octet-stream".toMediaType()))
+        .build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+      }
+    }
+    val recorded = rest(context, "POST", "/rest/v1/rpc/cipher_record_backup",
+      JSONObject().put("p_storage_path", path).put("p_size_bytes", blob.size)
+        .put("p_message_count", snapshot.getJSONArray("messages").length())
+        .put("p_media_count", snapshot.getJSONArray("media").length()).toString())
+    backendPrefs(context).edit()
+      .putLong("backup_last_at", System.currentTimeMillis())
+      .putLong("backup_size", blob.size.toLong())
+      .putString("backup_plan", plan).apply()
+    return JSONObject(recorded)
+  }
+
+  /** Download + decrypt the backup snapshot, verify it, then re-sync
+   *  chats/messages/media from the Cipher server (original restore). */
+  suspend fun restoreBackup(context: Context): JSONObject {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    val token = client(context).validAccessToken()
+    val blob = withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$uid/backup.bin")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token").build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        response.body?.bytes() ?: throw IllegalStateException("Empty backup")
+      }
+    }
+    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(javax.crypto.Cipher.DECRYPT_MODE, backupKey(),
+      javax.crypto.spec.GCMParameterSpec(128, blob.copyOfRange(0, 12)))
+    val snapshot = JSONObject(String(cipher.doFinal(blob.copyOfRange(12, blob.size)), Charsets.UTF_8))
+    runCatching { syncCipherContacts(context) }
+    runCatching { syncStories(context, force = true) }
+    return snapshot
+  }
+
+  suspend fun deleteBackup(context: Context) {
+    val uid = client(context).session?.userId ?: return
+    runCatching { rest(context, "DELETE", "/rest/v1/cipher_backups?user_id=eq.$uid", null, "return=minimal") }
+    val token = runCatching { client(context).validAccessToken() }.getOrNull() ?: return
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$uid/backup.bin")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token").delete().build()
+        http.newCall(request).execute().close()
+      }
+    }
+    backendPrefs(context).edit().remove("backup_last_at").remove("backup_size").apply()
+  }
+
+  /** Admin-granted supporter/donor badge, shown through the original
+   *  badge UI. Separate from verified/official/admin flags. */
+  suspend fun syncSupporterBadges(context: Context) {
+    val rows = runCatching {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_supporter_badges?select=user_id,badge,expires_at", null))
+    }.getOrNull() ?: return
+    withContext(Dispatchers.IO) {
+      for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        val userId = row.optString("user_id"); if (userId.isBlank()) continue
+        val expires = row.optStringOrNull("expires_at")?.let { parseInstantMillis(it) } ?: 0L
+        if (expires in 1..System.currentTimeMillis()) continue
+        val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(userId))
+        val name = when (row.optString("badge")) {
+          "donor" -> "Cipher Donor"; "patron" -> "Cipher Patron"; else -> "Cipher Supporter"
+        }
+        val badge = org.signal.core.models.badges.Badge(
+          id = "CIPHER_" + row.optString("badge").uppercase(),
+          category = org.signal.core.models.badges.Badge.Category.Donor,
+          name = name,
+          description = name,
+          imageUrl = android.net.Uri.parse("android.resource://org.flash.cipher/drawable/ic_sustainer_heart"),
+          imageDensity = "xhdpi",
+          expirationTimestamp = expires,
+          visible = true,
+          duration = 0L
+        )
+        runCatching { SignalDatabase.recipients.setBadges(recipient.id, listOf(badge)) }
+        runCatching { recipient.live().refresh() }
+      }
+    }
   }
 }

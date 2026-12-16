@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import org.signal.core.util.billing.BillingPurchaseResult
 import org.signal.core.util.concurrent.SignalDispatchers
 import org.signal.core.util.logging.Log
+import org.signal.core.util.money.FiatMoney
 import org.signal.core.util.next
 import org.signal.donations.InAppPaymentType
 import org.thoughtcrime.securesms.backup.DeletionState
@@ -87,32 +88,30 @@ class MessageBackupsFlowViewModel(
       }
     }
 
-    viewModelScope.launch {
-      SignalNetwork.archiveService
-        .triggerBackupIdReservation()
-        .onRight {
-          Log.d(TAG, "Successfully triggered backup id reservation.")
-          internalStateFlow.update { it.copy(paymentReadyState = MessageBackupsFlowState.PaymentReadyState.READY) }
-        }
-        .onLeft { error ->
-          if (error.isServerRejection) {
-            Log.w(TAG, "Failed to trigger backup id reservation. (${error::class.simpleName})")
-            internalStateFlow.update { it.copy(paymentReadyState = MessageBackupsFlowState.PaymentReadyState.FAILED) }
-          }
-        }
+    // Cipher: backup plans live on the Cipher server (free for everyone,
+    // paid only by admin grant). No Signal reservation/billing gate, so
+    // the free-plan button is enabled as soon as a tier is selected.
+    viewModelScope.launch(SignalDispatchers.IO) {
+      val plan = org.thoughtcrime.securesms.supabase.CipherBackend
+        .backupPlanBlocking(AppDependencies.application)
+      internalStateFlow.update {
+        it.copy(
+          paymentReadyState = MessageBackupsFlowState.PaymentReadyState.READY,
+          currentMessageBackupTier = if (plan == "paid_granted") MessageBackupTier.PAID else it.currentMessageBackupTier,
+          selectedMessageBackupTier = if (plan == "paid_granted") MessageBackupTier.PAID else it.selectedMessageBackupTier
+        )
+      }
     }
 
     viewModelScope.launch {
-      val allBackupTypes: List<MessageBackupsType> = try {
-        withContext(SignalDispatchers.IO) {
-          BackupRepository.getBackupTypes(
-            listOf(MessageBackupTier.FREE, MessageBackupTier.PAID)
-          )
-        }
-      } catch (e: Exception) {
-        Log.w(TAG, "Failed to download available backup types.", e)
-        emptyList()
-      }
+      val allBackupTypes: List<MessageBackupsType> = listOf(
+        MessageBackupsType.Free(mediaRetentionDays = 45),
+        MessageBackupsType.Paid(
+          pricePerMonth = FiatMoney(java.math.BigDecimal.ZERO, java.util.Currency.getInstance("USD")),
+          storageAllowanceBytes = 100L * 1024 * 1024 * 1024,
+          mediaTtl = kotlin.time.Duration.INFINITE
+        )
+      )
 
       internalStateFlow.update { state ->
         state.copy(
@@ -328,47 +327,29 @@ class MessageBackupsFlowViewModel(
   private fun validateTypeAndUpdateState(state: MessageBackupsFlowState): MessageBackupsFlowState {
     return when (state.selectedMessageBackupTier!!) {
       MessageBackupTier.FREE -> {
-        viewModelScope.launch(SignalDispatchers.Default) {
-          SignalDatabase.recipients.markNeedsSync(Recipient.self().id)
-          StorageSyncHelper.scheduleSyncForDataChange()
-        }
         SignalStore.backup.backupTier = MessageBackupTier.FREE
         SignalStore.uiHints.markHasEverEnabledRemoteBackups()
-
+        org.thoughtcrime.securesms.supabase.CipherBackend.chooseBackupPlanAsync(
+          AppDependencies.application, paid = false
+        ) { _, _ -> }
         state.copy(stage = MessageBackupsStage.COMPLETED)
       }
 
       MessageBackupTier.PAID -> {
-        check(state.selectedMessageBackupTier == MessageBackupTier.PAID)
-        check(state.allBackupTypes.any { it.tier == state.selectedMessageBackupTier })
-
-        viewModelScope.launch(SignalDispatchers.IO) {
-          internalStateFlow.update { it.copy(inAppPayment = null) }
-
-          val paidFiat = AppDependencies.billingApi.queryProduct()!!.price
-
-          SignalDatabase.inAppPayments.clearCreated()
-          val id = SignalDatabase.inAppPayments.insert(
-            type = InAppPaymentType.RECURRING_BACKUP,
-            state = InAppPaymentTable.State.CREATED,
-            subscriberId = null,
-            endOfPeriod = null,
-            inAppPaymentData = InAppPaymentData(
-              badge = null,
-              amount = paidFiat.toFiatValue(),
-              level = SubscriptionsConfiguration.BACKUPS_LEVEL.toLong(),
-              recipientId = Recipient.self().id.serialize(),
-              paymentMethodType = InAppPaymentData.PaymentMethodType.GOOGLE_PLAY_BILLING
-            )
-          )
-
-          val inAppPayment = SignalDatabase.inAppPayments.getById(id)!!
-          internalStateFlow.update {
-            it.copy(inAppPayment = inAppPayment, stage = MessageBackupsStage.CHECKOUT_SHEET)
-          }
+        // Cipher paid backup is activated by admin grant only; there is
+        // no payment flow to fake. If not granted, stay on selection.
+        val plan = org.thoughtcrime.securesms.supabase.CipherBackend
+          .backupPlanBlocking(AppDependencies.application)
+        if (plan == "paid_granted") {
+          SignalStore.backup.backupTier = MessageBackupTier.PAID
+          SignalStore.uiHints.markHasEverEnabledRemoteBackups()
+          org.thoughtcrime.securesms.supabase.CipherBackend.chooseBackupPlanAsync(
+            AppDependencies.application, paid = true
+          ) { _, _ -> }
+          state.copy(stage = MessageBackupsStage.COMPLETED)
+        } else {
+          state.copy(stage = MessageBackupsStage.FAILURE)
         }
-
-        state.copy(stage = MessageBackupsStage.CREATING_IN_APP_PAYMENT)
       }
     }
   }
