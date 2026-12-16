@@ -2347,7 +2347,10 @@ object CipherBackend {
         "${conv.id}:${payload.optString("object")}".toByteArray(Charsets.UTF_8)
       ).toString()
       val cachedFile = File(File(context.cacheDir, "cipher_attachments"), "$cacheKey-$name")
-      val bytes = if (cachedFile.exists() && cachedFile.length() > 0) {
+      val embedded = payload.optString("data_b64")
+      val bytes = if (embedded.isNotBlank()) {
+        Base64.decode(embedded, Base64.NO_WRAP)
+      } else if (cachedFile.exists() && cachedFile.length() > 0) {
         withContext(Dispatchers.IO) { cachedFile.readBytes() }
       } else {
         downloadAttachment(context, conv.id, payload)
@@ -2548,6 +2551,7 @@ object CipherBackend {
                   serverTimeMillis = editSentAt,
                   receivedTimeMillis = target.dateReceived,
                   body = displayBody(msg.text),
+                  linkPreviews = materializeLinkPreviews(context, conv, msg.text),
                   serverGuid = msg.id,
                   messageRanges = parseRanges(msg.text),
                   mentions = parseMentions(context, conv, msg.text)
@@ -2726,6 +2730,36 @@ object CipherBackend {
               }
             }
           }
+          // Link-preview repair: a bubble synced before preview
+          // transport (or by an older build) gains the original
+          // preview card + thumbnail from the E2E payload.
+          runCatching {
+            val record = seenRecord as? org.thoughtcrime.securesms.database.model.MmsMessageRecord
+            if (record != null && seenLocalId > 0 && record.linkPreviews.isEmpty() &&
+              linkPreviewsArray(msg.text) != null &&
+              !seen.getBoolean("lp_${msg.id}", false)
+            ) {
+              val previews = materializeLinkPreviews(context, conv, msg.text)
+              if (previews.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                  val thumbs = previews.mapNotNull { it.thumbnail.orElse(null) }
+                  val inserted = if (thumbs.isEmpty()) emptyMap() else
+                    SignalDatabase.attachments.insertAttachmentsForMessage(
+                      seenLocalId, thumbs, emptyList())
+                  val serialized = SignalDatabase.messages
+                    .getSerializedLinkPreviews(inserted, previews)
+                  if (!serialized.isNullOrBlank()) {
+                    SignalDatabase.rawDatabase.execSQL(
+                      "UPDATE message SET link_previews = ? WHERE _id = ?",
+                      arrayOf<Any>(serialized, seenLocalId))
+                    AppDependencies.databaseObserver
+                      .notifyMessageUpdateObservers(MessageId(seenLocalId))
+                  }
+                }
+                seen.edit().putBoolean("lp_${msg.id}", true).apply()
+              }
+            }
+          }
           val quotePayload = quoteAttachmentPayload(msg.text)
           if (quotePayload != null && seenLocalId > 0 &&
             !seen.getBoolean("qa_${msg.id}", false)
@@ -2775,6 +2809,7 @@ object CipherBackend {
       }
       val mentions = parseMentions(context, conv, msg.text)
       val mentionsSelf = mentions.any { it.recipientId == Recipient.self().id }
+      val linkPreviews = materializeLinkPreviews(context, conv, msg.text)
       val isTerminate = parsed?.optBoolean("cipher_poll_terminate") == true
       val terminateTargetLocalId = if (isTerminate) {
         seen.getLong("s_${parsed?.optString("target")}", -1L)
@@ -2833,6 +2868,7 @@ object CipherBackend {
               mentions = mentions,
               bodyRanges = parseRanges(msg.text),
               outgoingQuote = parseQuote(context, msg.text, quoteAttachment),
+              linkPreviews = linkPreviews,
               expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, Recipient.self().id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
@@ -2865,6 +2901,7 @@ object CipherBackend {
               mentions = mentions,
               messageRanges = parseRanges(msg.text),
               quote = parseQuote(context, msg.text, quoteAttachment),
+              linkPreviews = linkPreviews,
               expiresIn = msg.expiresInSeconds * 1000L,
               poll = pollFromPayload(msg.text, author.id.toLong()),
               messageExtras = if (isTerminate) MessageExtras(
@@ -3221,6 +3258,8 @@ object CipherBackend {
         .put("mentions", mentionsJson(context, outgoing))
         .put("ranges", rangesJsonFor(context, outgoing))
       quoteJson(context, outgoing)?.let { bundle.put("quote", it) }
+      val bundlePreviews = linkPreviewsJson(context, outgoing)
+      if (bundlePreviews.length() > 0) bundle.put("link_previews", bundlePreviews)
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment",
         expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
           .takeIf { it > 0 } ?: conv.disappearingTimer,
@@ -3408,6 +3447,9 @@ object CipherBackend {
     // other side materializes the same thumbnail/file in the quote.
     val originalPlain = serverId?.let { cachedPlaintext(context, it) }
     val quoteAttachment = originalPlain?.let { attachmentPayloads(it).firstOrNull() }
+      ?: originalPlain?.let { plain ->
+        linkPreviewsArray(plain)?.optJSONObject(0)?.optJSONObject("thumbnail")
+      }
     if (quoteAttachment != null) result.put("attachment", quoteAttachment)
     return result
   }
@@ -3507,17 +3549,92 @@ object CipherBackend {
     )
   }
 
+  /**
+   * Link previews travel inside the E2E-encrypted message payload
+   * (url/title/description/date + thumbnail bytes, capped), so the
+   * recipient materializes the original link-preview UI and the server
+   * only ever sees ciphertext.
+   */
+  private fun linkPreviewsJson(context: Context, outgoing: OutgoingMessage): JSONArray {
+    val result = JSONArray()
+    for (preview in outgoing.linkPreviews.take(1)) {
+      val item = JSONObject()
+        .put("url", preview.url)
+        .put("title", preview.title)
+        .put("description", preview.description)
+        .put("date", preview.date)
+      val thumb = preview.thumbnail.orElse(null)
+      val uri = thumb?.uri
+      if (thumb != null && uri != null) {
+        val bytes = runCatching {
+          PartAuthority.getAttachmentStream(context, uri).use { it.readBytes() }
+        }.getOrNull() ?: runCatching {
+          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull()
+        if (bytes != null && bytes.isNotEmpty() && bytes.size <= 256 * 1024) {
+          item.put("thumbnail", JSONObject()
+            .put("cipher_attachment", true)
+            .put("name", sanitizeFileName(thumb.fileName ?: "link-preview.jpg"))
+            .put("mime", thumb.contentType ?: "image/jpeg")
+            .put("object", "linkpreview-" + UUID.nameUUIDFromBytes(
+              preview.url.toByteArray(Charsets.UTF_8)).toString())
+            .put("width", thumb.width).put("height", thumb.height)
+            .put("data_b64", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+        }
+      }
+      result.put(item)
+    }
+    return result
+  }
+
+  private fun linkPreviewsArray(text: String): JSONArray? {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null
+    parsed.optJSONArray("link_previews")?.let { if (it.length() > 0) return it }
+    val nested = runCatching { JSONObject(parsed.optString("text")) }.getOrNull()
+    return nested?.optJSONArray("link_previews")?.takeIf { it.length() > 0 }
+  }
+
+  /** Materialize original LinkPreview objects from an E2E payload. */
+  private suspend fun materializeLinkPreviews(
+    context: Context, conv: Conversation, text: String
+  ): List<org.thoughtcrime.securesms.linkpreview.LinkPreview> {
+    val array = linkPreviewsArray(text) ?: return emptyList()
+    val result = mutableListOf<org.thoughtcrime.securesms.linkpreview.LinkPreview>()
+    for (i in 0 until array.length()) {
+      val item = array.optJSONObject(i) ?: continue
+      val url = item.optString("url")
+      if (url.isBlank()) continue
+      val thumbPayload = item.optJSONObject("thumbnail")
+      val thumb = thumbPayload?.let { payload ->
+        payload.put("conversation_id", conv.id)
+        runCatching { materializeAttachments(context, conv, listOf(payload)).firstOrNull() }
+          .getOrNull()
+      }
+      result += org.thoughtcrime.securesms.linkpreview.LinkPreview(
+        url,
+        item.optString("title"),
+        item.optString("description"),
+        item.optLong("date"),
+        java.util.Optional.ofNullable(thumb)
+      )
+    }
+    return result
+  }
+
   private fun mentionPayload(context: Context, outgoing: OutgoingMessage): String {
     val text = expandMentions(context, outgoing)
     val ranges = rangesJsonFor(context, outgoing)
     val quote = quoteJson(context, outgoing)
-    if (outgoing.mentions.isEmpty() && ranges.length() == 0 && quote == null) return text
+    val previews = linkPreviewsJson(context, outgoing)
+    if (outgoing.mentions.isEmpty() && ranges.length() == 0 && quote == null &&
+      previews.length() == 0) return text
     val payload = JSONObject()
       .put("cipher_mentions", true)
       .put("text", text)
       .put("mentions", mentionsJson(context, outgoing))
     if (ranges.length() > 0) payload.put("ranges", ranges)
     if (quote != null) payload.put("quote", quote)
+    if (previews.length() > 0) payload.put("link_previews", previews)
     return payload.toString()
   }
 
