@@ -44,8 +44,8 @@ object Badges {
     return Badge(
       badge.id,
       fromCode(badge.category),
-      badge.name,
-      badge.description,
+      badge.name.replace("Signal", "Cipher"),
+      badge.description.replace("Signal", "Cipher"),
       Uri.parse(badge.imageUrl),
       badge.imageDensity,
       badge.expiration,
@@ -74,8 +74,8 @@ object Badges {
     return Badge(
       serviceBadge.id,
       fromCode(serviceBadge.category),
-      serviceBadge.name,
-      serviceBadge.description,
+      serviceBadge.name.replace("Signal", "Cipher"),
+      serviceBadge.description.replace("Signal", "Cipher"),
       uriAndDensity.first,
       uriAndDensity.second,
       serviceBadge.expiration?.let { getTimestamp(it) } ?: 0,

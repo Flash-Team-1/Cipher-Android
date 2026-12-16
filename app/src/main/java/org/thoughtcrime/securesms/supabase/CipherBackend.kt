@@ -6353,14 +6353,19 @@ object CipherBackend {
         if (expires in 1..System.currentTimeMillis()) continue
         val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(userId))
         val name = when (row.optString("badge")) {
-          "donor" -> "Cipher Donor"; "patron" -> "Cipher Patron"; else -> "Cipher Supporter"
+          "boost" -> "Cipher Boost"; "planet" -> "Cipher Planet"
+          "sun" -> "Cipher Sun"; else -> "Cipher Star"
         }
         val badge = org.signal.core.models.badges.Badge(
           id = "CIPHER_" + row.optString("badge").uppercase(),
           category = org.signal.core.models.badges.Badge.Category.Donor,
           name = name,
           description = name,
-          imageUrl = android.net.Uri.parse("android.resource://org.flash.cipher/drawable/ic_sustainer_heart"),
+          imageUrl = android.net.Uri.parse(
+            "android.resource://org.flash.cipher/drawable/" + when (row.optString("badge")) {
+              "sun" -> "ic_avatar_sunset"; "star" -> "symbol_star_24"
+              else -> "ic_sustainer_heart"
+            }),
           imageDensity = "xhdpi",
           expirationTimestamp = expires,
           visible = true,
