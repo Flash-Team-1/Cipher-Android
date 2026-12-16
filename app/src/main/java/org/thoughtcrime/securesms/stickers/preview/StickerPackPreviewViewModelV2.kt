@@ -65,7 +65,20 @@ class StickerPackPreviewViewModelV2(
       StickerPackPreviewEvent.InstallClicked -> {
         if (!isPackInstalled()) {
           updateInstalledState(true)
-          StickerManagementRepository.installStickerPack(packId = params.id, packKey = params.key, notify = true)
+          val cipherPack = runCatching {
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .cipherStickerPackByLocalId(AppDependencies.application, params.id.value)
+          }.getOrNull()
+          if (cipherPack != null) {
+            runCatching {
+              org.thoughtcrime.securesms.supabase.CipherBackend
+                .installCipherStickerPack(AppDependencies.application, cipherPack.id)
+              org.thoughtcrime.securesms.supabase.CipherBackend
+                .materializeCipherStickerPack(AppDependencies.application, cipherPack, installed = true)
+            }
+          } else {
+            StickerManagementRepository.installStickerPack(packId = params.id, packKey = params.key, notify = true)
+          }
         }
       }
 
@@ -77,6 +90,14 @@ class StickerPackPreviewViewModelV2(
         if (isPackInstalled()) {
           updateInstalledState(false)
           StickerManagementRepository.uninstallStickerPacks(mapOf(params.id to params.key))
+          runCatching {
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .cipherStickerPackByLocalId(AppDependencies.application, params.id.value)
+              ?.let {
+                org.thoughtcrime.securesms.supabase.CipherBackend
+                  .uninstallCipherStickerPack(AppDependencies.application, it.id)
+              }
+          }
         }
       }
 
@@ -147,6 +168,12 @@ class StickerPackPreviewViewModelV2(
   }
 
   private suspend fun loadManifest(params: StickerPackParams) {
+    // Cipher user packs: materialize from Cipher server into local tables
+    // first, then the original preview renders them.
+    runCatching {
+      org.thoughtcrime.securesms.supabase.CipherBackend
+        .resolveCipherStickerLink(AppDependencies.application, params.id.value)
+    }
     val loaded = fetchManifest(params)
 
     if (loaded == null) {

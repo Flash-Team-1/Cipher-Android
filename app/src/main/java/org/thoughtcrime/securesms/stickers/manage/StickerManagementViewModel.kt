@@ -92,7 +92,20 @@ class StickerManagementViewModel : ViewModel() {
     viewModelScope.launch {
       updatePackDownloadStatus(pack.id, DownloadStatus.InProgress)
 
-      StickerManagementRepository.installStickerPack(packId = pack.id, packKey = pack.key, notify = true)
+      val cipherPack = runCatching {
+        org.thoughtcrime.securesms.supabase.CipherBackend
+          .cipherStickerPackByLocalId(AppDependencies.application, pack.id.value)
+      }.getOrNull()
+      if (cipherPack != null) {
+        runCatching {
+          org.thoughtcrime.securesms.supabase.CipherBackend
+            .installCipherStickerPack(AppDependencies.application, cipherPack.id)
+          org.thoughtcrime.securesms.supabase.CipherBackend
+            .materializeCipherStickerPack(AppDependencies.application, cipherPack, installed = true)
+        }
+      } else {
+        StickerManagementRepository.installStickerPack(packId = pack.id, packKey = pack.key, notify = true)
+      }
       updatePackDownloadStatus(pack.id, DownloadStatus.Downloaded)
 
       internalUiState.update {
@@ -132,6 +145,16 @@ class StickerManagementViewModel : ViewModel() {
     val packsToUninstall = internalUiState.value.installedPacks.filter { packIds.contains(it.id) }
     viewModelScope.launch {
       StickerManagementRepository.uninstallStickerPacks(packsToUninstall.associate { it.id to it.key })
+      packsToUninstall.forEach { pack ->
+        runCatching {
+          org.thoughtcrime.securesms.supabase.CipherBackend
+            .cipherStickerPackByLocalId(AppDependencies.application, pack.id.value)
+            ?.let {
+              org.thoughtcrime.securesms.supabase.CipherBackend
+                .uninstallCipherStickerPack(AppDependencies.application, it.id)
+            }
+        }
+      }
 
       internalUiState.update {
         it.copy(

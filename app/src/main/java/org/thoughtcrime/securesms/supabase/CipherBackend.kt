@@ -874,7 +874,7 @@ object CipherBackend {
     "cipher_conversation_members", "cipher_stories", "cipher_story_views",
     "cipher_message_resend_requests", "cipher_profiles",
     "cipher_group_bans", "cipher_group_join_requests", "cipher_typing",
-    "cipher_supporter_badges",
+    "cipher_supporter_badges", "cipher_sticker_packs", "cipher_stickers", "cipher_sticker_installs",
     "cipher_deleted_items", "cipher_presence"
   )
 
@@ -2496,7 +2496,11 @@ object CipherBackend {
           quote = false,
           quoteTargetContentType = null,
           caption = payload.optString("caption").ifBlank { null },
-          stickerLocator = null,
+          stickerLocator = payload.optJSONObject("sticker")?.let { st ->
+            org.thoughtcrime.securesms.stickers.StickerLocator(
+              st.optString("pack_id"), st.optString("pack_key"),
+              st.optInt("sticker_id"), st.optString("emoji").ifBlank { null })
+          },
           blurHash = null,
           audioHash = null,
           transformProperties = null
@@ -3192,13 +3196,19 @@ object CipherBackend {
       sanitizeFileName(attachment.fileName ?: "file"),
       attachment.contentType ?: "application/octet-stream", bytes,
       voiceNote = attachment.voiceNote,
-      borderless = attachment.borderless,
+      borderless = attachment.borderless || attachment.stickerLocator != null,
       videoGif = attachment.videoGif,
       width = attachment.width,
       height = attachment.height,
       caption = attachment.caption,
       objectName = objectName
-    ))
+    )).apply {
+      attachment.stickerLocator?.let { loc ->
+        put("sticker", JSONObject()
+          .put("pack_id", loc.packId).put("pack_key", loc.packKey)
+          .put("sticker_id", loc.stickerId).put("emoji", loc.emoji ?: ""))
+      }
+    }
   }
 
   suspend fun handleOriginalSend(context: Context, messageId: Long): Boolean {
@@ -6306,63 +6316,233 @@ object CipherBackend {
   }
 
   // -------------------------------------------------------------- stickers
+  // User packs (WhatsApp-style creation) materialized into the original
+  // local sticker tables, so the media keyboard, management screen and
+  // pack preview are the original Signal/Cipher surfaces. Server writes
+  // go through RPCs (validation, rate limits, ban check); storage is
+  // private and read with the signed-in token.
 
-  suspend fun listStickerPacks(context: Context): JSONArray =
-    JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_sticker_packs?select=id,slug,title,description,is_published&order=created_at.asc", null))
-
-  suspend fun listStickers(context: Context, packId: String): JSONArray =
-    JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_stickers?pack_id=eq.$packId&select=id,emoji,object_path&order=sort_order.asc", null))
-
-  fun stickerPublicUrl(objectPath: String): String =
-    "${CipherSupabaseConfig.url}/storage/v1/object/public/cipher-stickers/$objectPath"
-
-  /** Official account only (RLS): create/update a pack. */
-  suspend fun upsertStickerPack(context: Context, slug: String, title: String, published: Boolean): JSONObject {
-    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    val row = JSONObject().put("slug", slug.trim().lowercase()).put("title", title.trim())
-      .put("is_published", published).put("created_by", uid)
-    val arr = JSONArray(rest(context, "POST",
-      "/rest/v1/cipher_sticker_packs?on_conflict=slug",
-      JSONArray().put(row).toString(), "resolution=merge-duplicates,return=representation"))
-    return arr.getJSONObject(0)
+  data class CipherStickerPack(
+    val id: String, val slug: String, val title: String, val author: String,
+    val description: String?, val coverPath: String?, val published: Boolean,
+    val mine: Boolean, val localPackId: String, val shareKey: String,
+    val version: Int, val suspended: Boolean
+  ) {
+    val shareLink: String get() = "cipher://addstickers/#pack_id=$localPackId&pack_key=$shareKey"
   }
 
-  /** Official account only (RLS): upload sticker image + register row. */
-  suspend fun uploadSticker(context: Context, packId: String, packSlug: String, name: String, mime: String, bytes: ByteArray) {
+  data class CipherStickerItem(
+    val id: String, val emoji: String?, val objectPath: String, val sortOrder: Int
+  )
+
+  private fun packFromJson(row: JSONObject, uid: String?): CipherStickerPack = CipherStickerPack(
+    id = row.optString("id"), slug = row.optString("slug"),
+    title = row.optString("title"), author = row.optString("author_name").ifBlank { "Cipher" },
+    description = row.optString("description").ifBlank { null },
+    coverPath = row.optString("cover_path").ifBlank { null },
+    published = row.optBoolean("is_published"),
+    mine = uid != null && row.optString("created_by") == uid,
+    localPackId = row.optString("local_pack_id"), shareKey = row.optString("share_key"),
+    version = row.optInt("version", 1), suspended = !row.isNull("suspended_at")
+  )
+
+  suspend fun listCipherStickerPacks(context: Context): List<CipherStickerPack> {
+    val uid = client(context).session?.userId
+    val rows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,deleted_at&deleted_at=is.null&order=created_at.asc", null))
+    return (0 until rows.length()).map { packFromJson(rows.getJSONObject(it), uid) }
+  }
+
+  suspend fun cipherStickerPackByLocalId(context: Context, localPackId: String): CipherStickerPack? {
+    val uid = client(context).session?.userId
+    val rows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_sticker_packs?local_pack_id=eq.$localPackId&deleted_at=is.null&select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at", null))
+    return if (rows.length() == 0) null else packFromJson(rows.getJSONObject(0), uid)
+  }
+
+  suspend fun listCipherStickers(context: Context, packId: String): List<CipherStickerItem> {
+    val rows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_stickers?pack_id=eq.$packId&select=id,emoji,object_path,sort_order&order=sort_order.asc,created_at.asc", null))
+    return (0 until rows.length()).map {
+      val r = rows.getJSONObject(it)
+      CipherStickerItem(r.optString("id"), r.optString("emoji").ifBlank { null },
+        r.optString("object_path"), r.optInt("sort_order"))
+    }
+  }
+
+  suspend fun installedCipherPackIds(context: Context): Set<String> {
+    val uid = client(context).session?.userId ?: return emptySet()
+    val rows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_sticker_installs?user_id=eq.$uid&select=pack_id", null))
+    return (0 until rows.length()).map { rows.getJSONObject(it).optString("pack_id") }.toSet()
+  }
+
+  private suspend fun stickerRpc(context: Context, name: String, body: JSONObject): String =
+    rest(context, "POST", "/rest/v1/rpc/$name", body.toString())
+
+  suspend fun createCipherStickerPack(context: Context, title: String, author: String, description: String?): CipherStickerPack {
+    val uid = client(context).session?.userId
+    val out = stickerRpc(context, "cipher_sticker_create_pack", JSONObject()
+      .put("p_title", title.trim()).put("p_author", author.trim())
+      .put("p_description", description?.trim().orEmpty()))
+    return packFromJson(JSONObject(out), uid)
+  }
+
+  suspend fun updateCipherStickerPack(context: Context, pack: CipherStickerPack, title: String, author: String, description: String?, coverPath: String?): CipherStickerPack {
+    val uid = client(context).session?.userId
+    val out = stickerRpc(context, "cipher_sticker_update_pack", JSONObject()
+      .put("p_pack_id", pack.id).put("p_title", title.trim()).put("p_author", author.trim())
+      .put("p_description", description?.trim().orEmpty())
+      .put("p_cover_path", coverPath ?: JSONObject.NULL))
+    return packFromJson(JSONObject(out), uid)
+  }
+
+  suspend fun setCipherStickerPackPublished(context: Context, packId: String, published: Boolean) {
+    stickerRpc(context, "cipher_sticker_set_published", JSONObject()
+      .put("p_pack_id", packId).put("p_published", published))
+  }
+
+  suspend fun deleteCipherStickerPack(context: Context, packId: String) {
+    stickerRpc(context, "cipher_sticker_delete_pack", JSONObject().put("p_pack_id", packId))
+  }
+
+  suspend fun installCipherStickerPack(context: Context, packId: String) {
+    stickerRpc(context, "cipher_sticker_install", JSONObject().put("p_pack_id", packId))
+  }
+
+  suspend fun uninstallCipherStickerPack(context: Context, packId: String) {
+    stickerRpc(context, "cipher_sticker_uninstall", JSONObject().put("p_pack_id", packId))
+  }
+
+  suspend fun reportCipherStickerPack(context: Context, packId: String, reason: String) {
+    stickerRpc(context, "cipher_sticker_report", JSONObject()
+      .put("p_pack_id", packId).put("p_reason", reason))
+  }
+
+  suspend fun removeCipherSticker(context: Context, packId: String, stickerId: String) {
+    stickerRpc(context, "cipher_sticker_remove", JSONObject()
+      .put("p_pack_id", packId).put("p_sticker_id", stickerId))
+  }
+
+  suspend fun reorderCipherStickers(context: Context, packId: String, stickerIds: List<String>) {
+    stickerRpc(context, "cipher_sticker_reorder", JSONObject()
+      .put("p_pack_id", packId).put("p_sticker_ids", JSONArray(stickerIds)))
+  }
+
+  /** Upload processed WebP bytes (static or animated) + register the row. */
+  suspend fun uploadCipherSticker(
+    context: Context, packId: String, bytes: ByteArray, emoji: String?, sortOrder: Int
+  ): CipherStickerItem {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    val objectPath = "$uid/${sanitizeFileName(packSlug)}/${java.util.UUID.randomUUID()}-${sanitizeFileName(name)}"
     val token = client(context).session?.accessToken ?: throw IllegalStateException("Not signed in")
+    if (bytes.size > 1024 * 1024) throw IllegalStateException("Sticker is larger than 1 MB")
+    val objectPath = "$uid/$packId/${java.util.UUID.randomUUID()}.webp"
     withContext(Dispatchers.IO) {
       val request = Request.Builder()
         .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
         .header("apikey", CipherSupabaseConfig.publishableKey)
         .header("Authorization", "Bearer $token")
-        .header("Content-Type", mime)
-        .post(bytes.toRequestBody(mime.toMediaType()))
+        .header("Content-Type", "image/webp")
+        .post(bytes.toRequestBody("image/webp".toMediaType()))
         .build()
       http.newCall(request).execute().use { response ->
         if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
       }
     }
-    val row = JSONObject().put("pack_id", packId).put("object_path", objectPath)
-    rest(context, "POST", "/rest/v1/cipher_stickers?on_conflict=pack_id,object_path",
-      JSONArray().put(row).toString(), "resolution=ignore-duplicates,return=minimal")
+    val out = stickerRpc(context, "cipher_sticker_add", JSONObject()
+      .put("p_pack_id", packId).put("p_object_path", objectPath)
+      .put("p_emoji", emoji?.trim().orEmpty()).put("p_sort_order", sortOrder))
+    val r = JSONObject(out)
+    return CipherStickerItem(r.optString("id"), r.optString("emoji").ifBlank { null },
+      r.optString("object_path"), r.optInt("sort_order"))
   }
 
-  suspend fun installStickerPack(context: Context, packId: String) {
-    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    rest(context, "POST", "/rest/v1/cipher_sticker_installs?on_conflict=user_id,pack_id",
-      JSONArray().put(JSONObject().put("user_id", uid).put("pack_id", packId)).toString(),
-      "resolution=ignore-duplicates,return=minimal")
+  suspend fun downloadCipherSticker(context: Context, objectPath: String): ByteArray {
+    val token = client(context).session?.accessToken ?: throw IllegalStateException("Not signed in")
+    return withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token")
+        .build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        response.body?.bytes() ?: ByteArray(0)
+      }
+    }
   }
 
-  suspend fun reportStickerPack(context: Context, packId: String, reason: String) {
-    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    rest(context, "POST", "/rest/v1/cipher_sticker_reports?on_conflict=pack_id,reporter_id",
-      JSONArray().put(JSONObject().put("pack_id", packId).put("reporter_id", uid).put("reason", reason)).toString(),
-      "resolution=ignore-duplicates,return=minimal")
+  /**
+   * Materialize a Cipher pack into the original local sticker tables.
+   * Installed packs appear in the media keyboard; available packs appear
+   * in Stickers management with the original install button.
+   */
+  suspend fun materializeCipherStickerPack(
+    context: Context, pack: CipherStickerPack, installed: Boolean
+  ) {
+    val stickers = listCipherStickers(context, pack.id)
+    if (stickers.isEmpty()) return
+    val coverPath = pack.coverPath ?: stickers.first().objectPath
+    val coverBytes = runCatching { downloadCipherSticker(context, coverPath) }.getOrNull()
+    withContext(Dispatchers.IO) {
+      if (coverBytes != null && coverBytes.isNotEmpty()) {
+        SignalDatabase.stickers.insertSticker(
+          org.thoughtcrime.securesms.database.model.IncomingSticker(
+            packId = pack.localPackId, packKey = pack.shareKey,
+            packTitle = pack.title, packAuthor = pack.author,
+            stickerId = 0, emoji = stickers.first().emoji,
+            contentType = "image/webp", isCover = true, isInstalled = installed
+          ),
+          java.io.ByteArrayInputStream(coverBytes), notify = false
+        )
+      }
+    }
+    stickers.forEachIndexed { index, sticker ->
+      val bytes = runCatching { downloadCipherSticker(context, sticker.objectPath) }.getOrNull()
+        ?: return@forEachIndexed
+      if (bytes.isEmpty()) return@forEachIndexed
+      withContext(Dispatchers.IO) {
+        SignalDatabase.stickers.insertSticker(
+          org.thoughtcrime.securesms.database.model.IncomingSticker(
+            packId = pack.localPackId, packKey = pack.shareKey,
+            packTitle = pack.title, packAuthor = pack.author,
+            stickerId = index, emoji = sticker.emoji,
+            contentType = "image/webp", isCover = false, isInstalled = installed
+          ),
+          java.io.ByteArrayInputStream(bytes), notify = false
+        )
+      }
+    }
+    if (installed) {
+      withContext(Dispatchers.IO) {
+        runCatching { SignalDatabase.stickers.markPackAsInstalled(pack.localPackId, false) }
+      }
+    }
+  }
+
+  /** Sync published + own packs and install state into local tables. */
+  suspend fun syncCipherStickerPacks(context: Context) {
+    if (client(context).session?.userId == null) return
+    val packs = runCatching { listCipherStickerPacks(context) }.getOrNull() ?: return
+    val installedIds = runCatching { installedCipherPackIds(context) }.getOrDefault(emptySet())
+    val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+    for (pack in packs) {
+      if (pack.suspended && !pack.mine) continue
+      val installed = pack.mine || pack.id in installedIds
+      val stamp = "${pack.version}:${installed}:${pack.published}"
+      if (prefs.getString(pack.localPackId, null) == stamp) continue
+      runCatching { materializeCipherStickerPack(context, pack, installed) }
+        .onSuccess { prefs.edit().putString(pack.localPackId, stamp).apply() }
+    }
+  }
+
+  /** Resolve a cipher://addstickers link to a Cipher pack, if it is one. */
+  suspend fun resolveCipherStickerLink(context: Context, localPackId: String): CipherStickerPack? {
+    val pack = runCatching { cipherStickerPackByLocalId(context, localPackId) }.getOrNull() ?: return null
+    runCatching {
+      materializeCipherStickerPack(context, pack, installed = false)
+    }
+    return pack
   }
 
   // --------------------------------------------------------------- reports

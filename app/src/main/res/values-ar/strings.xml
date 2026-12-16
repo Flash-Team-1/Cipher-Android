@@ -9227,4 +9227,30 @@
 
     <!-- EOF -->
     <string name="CipherDeepLink__user_not_found">مش لاقيين مستخدم Cipher ده.</string>
+    <string name="CipherStickers__create_pack">إنشاء حزمة استيكرات</string>
+    <string name="CipherStickers__edit_pack">تعديل حزمة الاستيكرات</string>
+    <string name="CipherStickers__pack_name">اسم الحزمة</string>
+    <string name="CipherStickers__author">المؤلف</string>
+    <string name="CipherStickers__description">الوصف (اختياري)</string>
+    <string name="CipherStickers__add_stickers">إضافة استيكرات (صور أو فيديو)</string>
+    <string name="CipherStickers__publish">نشر</string>
+    <string name="CipherStickers__unpublish">إلغاء النشر</string>
+    <string name="CipherStickers__create_and_publish">إنشاء الحزمة</string>
+    <string name="CipherStickers__save">حفظ</string>
+    <string name="CipherStickers__my_packs">حزمي</string>
+    <string name="CipherStickers__published_packs">الحزم المنشورة</string>
+    <string name="CipherStickers__published">منشورة</string>
+    <string name="CipherStickers__draft">مسودة</string>
+    <string name="CipherStickers__edit">تعديل</string>
+    <string name="CipherStickers__share">مشاركة الرابط</string>
+    <string name="CipherStickers__delete">حذف</string>
+    <string name="CipherStickers__install">تثبيت</string>
+    <string name="CipherStickers__installed">اتثبتت</string>
+    <string name="CipherStickers__report">إبلاغ</string>
+    <string name="CipherStickers__reported">وصل البلاغ</string>
+    <string name="CipherStickers__emoji">إيموجي</string>
+    <string name="CipherStickers__animated">متحرك</string>
+    <string name="CipherStickers__trim_7s">قص (7 ثواني)</string>
+    <string name="CipherStickers__saved">اتحفظت حزمة الاستيكرات</string>
+    <string name="CipherStickers__unsupported">ملف غير مدعوم</string>
 </resources>

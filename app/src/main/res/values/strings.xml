@@ -8460,4 +8460,30 @@
 
     <!-- EOF -->
     <string name="CipherDeepLink__user_not_found">We could not find that Cipher user.</string>
+    <string name="CipherStickers__create_pack">Create sticker pack</string>
+    <string name="CipherStickers__edit_pack">Edit sticker pack</string>
+    <string name="CipherStickers__pack_name">Pack name</string>
+    <string name="CipherStickers__author">Author</string>
+    <string name="CipherStickers__description">Description (optional)</string>
+    <string name="CipherStickers__add_stickers">Add stickers (images or video)</string>
+    <string name="CipherStickers__publish">Publish</string>
+    <string name="CipherStickers__unpublish">Unpublish</string>
+    <string name="CipherStickers__create_and_publish">Create pack</string>
+    <string name="CipherStickers__save">Save</string>
+    <string name="CipherStickers__my_packs">My packs</string>
+    <string name="CipherStickers__published_packs">Published packs</string>
+    <string name="CipherStickers__published">Published</string>
+    <string name="CipherStickers__draft">Draft</string>
+    <string name="CipherStickers__edit">Edit</string>
+    <string name="CipherStickers__share">Share link</string>
+    <string name="CipherStickers__delete">Delete</string>
+    <string name="CipherStickers__install">Install</string>
+    <string name="CipherStickers__installed">Installed</string>
+    <string name="CipherStickers__report">Report</string>
+    <string name="CipherStickers__reported">Report sent</string>
+    <string name="CipherStickers__emoji">Emoji</string>
+    <string name="CipherStickers__animated">Animated</string>
+    <string name="CipherStickers__trim_7s">Trim (7 seconds)</string>
+    <string name="CipherStickers__saved">Sticker pack saved</string>
+    <string name="CipherStickers__unsupported">Unsupported file</string>
 </resources>

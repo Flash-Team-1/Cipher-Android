@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -195,6 +196,14 @@ fun StickerManagementScreen(
   modifier: Modifier = Modifier
 ) {
   val pagerState = rememberPagerState(pageCount = { 2 })
+  var showCipherCreator by remember { mutableStateOf(false) }
+  val cipherContext = LocalContext.current
+  LaunchedEffect(Unit) {
+    runCatching { org.thoughtcrime.securesms.supabase.CipherBackend.syncCipherStickerPacks(cipherContext) }
+  }
+  if (showCipherCreator) {
+    CipherStickerCreatorSheet(onDismiss = { showCipherCreator = false })
+  }
   val coroutineScope = rememberCoroutineScope()
 
   val pages = listOf(
@@ -254,6 +263,7 @@ fun StickerManagementScreen(
           onBackPress = onNavigateBack,
           showMenuButton = isInstalledTabActive,
           onSearchClick = { onSetSearchModeEnabled(true) },
+          onCreatePackClick = { showCipherCreator = true },
           onSetMultiSelectModeEnabled = onSetMultiSelectModeEnabled
         )
       }
@@ -320,6 +330,7 @@ private fun TopAppBar(
   showMenuButton: Boolean = false,
   onBackPress: () -> Unit,
   onSearchClick: () -> Unit,
+  onCreatePackClick: () -> Unit = {},
   onSetMultiSelectModeEnabled: (Boolean) -> Unit
 ) {
   Scaffolds.DefaultTopAppBar(
@@ -341,6 +352,13 @@ private fun TopAppBar(
       }
     },
     actions = {
+      IconButton(onClick = onCreatePackClick) {
+        Text(
+          text = "+",
+          style = MaterialTheme.typography.titleLarge,
+          color = MaterialTheme.colorScheme.onSurface
+        )
+      }
       IconButton(
         onClick = onSearchClick,
         modifier = Modifier.padding(horizontal = if (showMenuButton) 0.dp else 8.dp)
