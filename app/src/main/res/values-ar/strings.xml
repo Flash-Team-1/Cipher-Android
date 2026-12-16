@@ -436,6 +436,7 @@
     <string name="ConversationActivity__group_suspended_until">الجروب ده متوقّف مؤقتًا ومحدش يقدر يكتب فيه. هتقدر تكتب تاني بعد %1$s (%2$s).</string>
     <string name="ConversationActivity__group_suspended_remaining_days">%1$d يوم و%2$d ساعة</string>
     <string name="ConversationActivity__group_suspended_reason">السبب: %1$s</string>
+    <string name="ConversationActivity__group_suspended_permanent">الجروب ده متبنّد ومحدش يقدر يكتب فيه لحد ما إدارة Cipher ترفع التبنيد.</string>
     <string name="ConversationActivity_admins">المُشرِفون</string>
     <string name="ConversationActivity_message_an_admin">مراسلة أحد المُشرِفين</string>
     <string name="ConversationActivity_cant_start_group_call">تعذر بدء المكالمة الجماعية</string>
