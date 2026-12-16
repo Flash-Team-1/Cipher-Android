@@ -444,15 +444,30 @@ public class CreateProfileFragment extends LoggingFragment {
   }
 
   private void setFormatButtonActive(@NonNull View button, boolean active) {
+    Object previous = button.getTag();
+    boolean changed = !(previous instanceof Boolean) || (Boolean) previous != active;
+    button.setTag(active);
+    button.setSelected(active);
+    button.setAlpha(button.isEnabled() ? 1f : 0.38f);
     if (active) {
       GradientDrawable pill = new GradientDrawable();
       pill.setShape(GradientDrawable.RECTANGLE);
-      pill.setCornerRadius(12 * getResources().getDisplayMetrics().density);
-      pill.setColor(ContextCompat.getColor(requireContext(), R.color.signal_colorSurfaceVariant));
+      pill.setCornerRadius(18 * getResources().getDisplayMetrics().density);
+      pill.setColor(ContextCompat.getColor(
+        requireContext(), org.signal.core.ui.R.color.signal_colorSecondaryContainer));
       button.setBackground(pill);
     } else {
       button.setBackgroundResource(android.R.color.transparent);
       button.setBackgroundTintList(null);
+    }
+    if (changed) {
+      float target = active ? 1.05f : 1f;
+      button.animate().scaleX(target).scaleY(target).setDuration(140)
+        .withEndAction(() -> {
+          if (active) {
+            button.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+          }
+        }).start();
     }
     int color = ContextCompat.getColor(requireContext(),
       active ? org.signal.core.ui.R.color.signal_colorPrimary : R.color.signal_icon_tint_primary);
