@@ -63,7 +63,7 @@ class TextStoryPostCreationFragment : Fragment(R.layout.stories_text_post_creati
     get() = requireListener()
 
   private val viewModel: TextStoryPostCreationViewModel by activityViewModel { extras ->
-    TextStoryPostCreationViewModel.create(extras, callback.textStoryDraftText)
+    TextStoryPostCreationViewModel.create(extras, callback.textStoryDraftText, callback.textStoryInitialPost)
   }
 
   private val linkPreviewViewModel: LinkPreviewViewModelV2 by activityViewModel { extras ->
@@ -354,6 +354,10 @@ class TextStoryPostCreationFragment : Fragment(R.layout.stories_text_post_creati
      * Text the flow was launched with, used to seed the post body and link preview.
      */
     val textStoryDraftText: CharSequence?
+
+    /** Original text-story proto (base64) when reposting, else null. */
+    val textStoryInitialPost: String?
+      get() = null
 
     /**
      * The story was sent by this flow, so there is no payload to hand back to whoever launched it.

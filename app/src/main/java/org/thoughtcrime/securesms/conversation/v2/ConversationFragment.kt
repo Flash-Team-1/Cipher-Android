@@ -3017,15 +3017,15 @@ class ConversationFragment :
       orientation = android.widget.LinearLayout.VERTICAL
       setPadding(pad, pad / 2, pad, 0)
     }
-    val messageInput = EditText(ctx).apply { hint = "نص الرسالة" }
-    val labelInput = EditText(ctx).apply { hint = "نص الزرار" }
+    val messageInput = EditText(ctx).apply { hint = getString(R.string.CipherAttachment__button_message_hint) }
+    val labelInput = EditText(ctx).apply { hint = getString(R.string.CipherAttachment__button_label_hint) }
     val linkInput = EditText(ctx).apply {
-      hint = "رابط الزرار https:// أو cipher://"
+      hint = getString(R.string.CipherAttachment__button_link_hint)
       inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
     }
     layout.addView(messageInput); layout.addView(labelInput); layout.addView(linkInput)
     MaterialAlertDialogBuilder(ctx)
-      .setTitle("زر")
+      .setTitle(R.string.CipherAttachment__button)
       .setView(layout)
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -3035,7 +3035,7 @@ class ConversationFragment :
         val valid = body.isNotEmpty() && label.isNotEmpty() && label.length <= 64 &&
           (action.startsWith("https://") || action.startsWith("cipher://")) && !action.contains(' ')
         if (!valid) {
-          Toast.makeText(ctx, "اكتب الرسالة ونص الزرار ورابط صحيح", Toast.LENGTH_LONG).show()
+          Toast.makeText(ctx, R.string.CipherAttachment__button_invalid, Toast.LENGTH_LONG).show()
           return@setPositiveButton
         }
         val ranges = BodyRangeList.Builder().apply {

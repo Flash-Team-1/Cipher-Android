@@ -91,6 +91,11 @@ class MediaSendV3Activity :
   override val textStoryDraftText: CharSequence?
     get() = if (contractArgs.asTextStory) contractArgs.initialMessage else null
 
+  override val textStoryInitialPost: String?
+    get() = intent.getStringExtra(
+      org.thoughtcrime.securesms.mediasend.MediaSendLauncher.EXTRA_TEXT_STORY_POST
+    )
+
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     theme.onCreate(this)
 

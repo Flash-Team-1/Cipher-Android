@@ -4,6 +4,7 @@ import android.animation.Animator
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -123,6 +124,16 @@ class StoryViewerPageFragment :
   AboutSheet.Callback {
 
   private val storyVolumeViewModel: StoryVolumeViewModel by viewModels(ownerProducer = { requireActivity() })
+
+  // Edited repost editor: cancel clears the pending repost (posts
+  // nothing); posting consumes it in CipherBackend.postStory.
+  private val repostEditorLauncher = registerForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+  ) { result ->
+    if (result.resultCode != Activity.RESULT_OK) {
+      org.thoughtcrime.securesms.supabase.CipherBackend.cancelStoryRepost(requireContext())
+    }
+  }
 
   private lateinit var progressBar: SegmentedProgressBar
   private lateinit var storySlate: StorySlateView
@@ -1156,23 +1167,101 @@ class StoryViewerPageFragment :
     viewsAndReplies.setText(R.string.StoryViewerPageFragment__send_failed)
   }
 
+  /**
+   * WhatsApp-like repost: first open the original story editor/composer
+   * prefilled with the original media/text/caption/formatting and the
+   * attribution line; the user edits/adds, then posts to My Story.
+   * Cancelling returns here and posts nothing.
+   */
+  private fun openRepostEditor(storyPost: StoryPost) {
+    val backend = org.thoughtcrime.securesms.supabase.CipherBackend
+    if (storyPost.group != null || !backend.beginStoryRepost(requireContext(), storyPost.id)) {
+      Snackbar.make(requireView(), R.string.CipherStory__repost_failed, Snackbar.LENGTH_SHORT).show()
+      return
+    }
+    val authorName = storyPost.sender.getDisplayName(requireContext())
+    val attribution = "↻ " + authorName
+    val intent = when (val content = storyPost.content) {
+      is StoryPost.Content.AttachmentContent -> {
+        val attachment = content.attachment
+        val uri = attachment.uri
+        if (uri == null) {
+          backend.cancelStoryRepost(requireContext())
+          Snackbar.make(requireView(), R.string.CipherStory__repost_failed, Snackbar.LENGTH_SHORT).show()
+          return
+        }
+        val media = org.signal.core.models.media.Media(
+          uri = uri,
+          contentType = attachment.contentType,
+          date = System.currentTimeMillis(),
+          width = attachment.width,
+          height = attachment.height,
+          size = attachment.size,
+          duration = 0,
+          isBorderless = attachment.borderless,
+          isVideoGif = attachment.videoGif,
+          bucketId = null,
+          caption = attachment.caption,
+          transformProperties = attachment.transformProperties,
+          fileName = attachment.fileName
+        )
+        val caption = SpannableString(
+          listOfNotNull(attachment.caption?.takeIf { it.isNotBlank() }, attribution)
+            .joinToString("\n\n")
+        )
+        val ranges = storyPost.conversationMessage.messageRecord.messageRanges
+        if (ranges != null && caption.isNotEmpty()) {
+          MessageStyler.style(
+            storyPost.conversationMessage.messageRecord.dateSent, ranges, caption
+          )
+        }
+        org.thoughtcrime.securesms.mediasend.MediaSendLauncher.storyRepost(
+          requireContext(), listOf(media), caption, asTextStory = false
+        )
+      }
+      is StoryPost.Content.TextContent -> {
+        val record = storyPost.conversationMessage.messageRecord
+        val original = runCatching {
+          org.thoughtcrime.securesms.database.model.databaseprotos.StoryTextPost.ADAPTER
+            .decode(android.util.Base64.decode(record.body, android.util.Base64.NO_WRAP))
+        }.getOrNull()
+        val body = listOfNotNull(
+          original?.body?.takeIf { it.isNotBlank() }, attribution
+        ).joinToString("\n\n")
+        org.thoughtcrime.securesms.mediasend.MediaSendLauncher.storyRepost(
+          requireContext(), emptyList(), body, asTextStory = true,
+          initialTextStoryPost = record.body
+        )
+      }
+    }
+    repostEditorLauncher.launch(intent)
+  }
+
   private fun presentViewsAndRepliesBottomBar(post: StoryPost, isReceiptsEnabled: Boolean) {
     val views = resources.getQuantityString(R.plurals.StoryViewerFragment__d_views, post.viewCount, post.viewCount)
     val replies = resources.getQuantityString(R.plurals.StoryViewerFragment__d_replies, post.replyCount, post.replyCount)
+    // Author-only repost indicator next to views/replies.
+    val repostCount = if (Recipient.self() == post.sender) {
+      org.thoughtcrime.securesms.supabase.CipherBackend
+        .storyRepostCount(requireContext(), post.id)
+    } else 0
+    val reposted = when {
+      repostCount <= 0 -> null
+      repostCount == 1 -> "↻ " + getString(R.string.CipherStory__reposted_label)
+      else -> "↻ " + getString(R.string.CipherStory__reposted_count, repostCount)
+    }
 
     if (Recipient.self() == post.sender) {
-      if (isReceiptsEnabled) {
-        if (post.replyCount == 0) {
-          presentViewsAndRepliesWithChevron(views)
-        } else {
-          presentViewsAndRepliesWithChevron(getString(R.string.StoryViewerFragment__s_s, views, replies))
-        }
-      } else {
-        if (post.replyCount == 0) {
+      val segments = mutableListOf<String>()
+      if (isReceiptsEnabled) segments += views
+      if (post.replyCount > 0) segments += replies
+      if (reposted != null) segments += reposted
+      when {
+        segments.isNotEmpty() ->
+          presentViewsAndRepliesWithChevron(segments.joinToString(" · "))
+        else -> {
           viewsAndReplies.icon = null
           viewsAndReplies.setText(R.string.StoryViewerPageFragment__views_off)
-        } else {
-          presentViewsAndRepliesWithChevron(replies)
         }
       }
     } else if (post.replyCount > 0) {
@@ -1266,21 +1355,7 @@ class StoryViewerPageFragment :
       onInfo = {
         showInfo(it)
       },
-      onRepost = { storyPost ->
-        org.thoughtcrime.securesms.supabase.CipherBackend.repostStoryAsync(
-          requireContext(), storyPost.id
-        ) { ok ->
-          activity?.runOnUiThread {
-            if (isAdded) {
-              Snackbar.make(
-                requireView(),
-                if (ok) R.string.CipherStory__reposted else R.string.CipherStory__repost_failed,
-                Snackbar.LENGTH_SHORT
-              ).show()
-            }
-          }
-        }
-      }
+      onRepost = { storyPost -> openRepostEditor(storyPost) }
     )
   }
 

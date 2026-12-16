@@ -15,4 +15,21 @@
     <string name="CipherStory__reposted">Reposted to your story</string>
     <string name="CipherStory__repost_failed">Couldn\'t repost this story</string>
     <string name="CipherStory__reposted_from">↻ Reposted from %1$s</string>
+    <string name="CipherStory__reposted_label">Reposted</string>
+    <string name="CipherStory__reposted_count">Reposted · %1$d</string>
+    <string name="CipherStory__reposted_by">Reposted by %1$s</string>
+    <string name="CipherPreview__poll_vote">Poll vote</string>
+    <string name="CipherPreview__pinned_message">Pinned a message</string>
+    <string name="CipherPreview__unpinned_message">Unpinned a message</string>
+    <string name="CipherPreview__attachment">Attachment</string>
+    <string name="CipherPreview__album">%1$s · %2$d</string>
+    <string name="CipherPreview__mentioned_you">%1$s mentioned you: %2$s</string>
+    <string name="CipherPreview__added_to_group">You were added to the group</string>
+    <string name="CipherPreview__posted_story">Posted a new story</string>
+    <string name="CipherPreview__official_account">Official account</string>
+    <string name="CipherAttachment__button">Button</string>
+    <string name="CipherAttachment__button_message_hint">Message text</string>
+    <string name="CipherAttachment__button_label_hint">Button label</string>
+    <string name="CipherAttachment__button_link_hint">Button link https:// or cipher://</string>
+    <string name="CipherAttachment__button_invalid">Enter a message, button label, and a valid link</string>
 </resources>

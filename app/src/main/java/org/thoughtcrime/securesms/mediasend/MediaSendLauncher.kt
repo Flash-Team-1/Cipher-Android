@@ -152,6 +152,40 @@ object MediaSendLauncher {
   }
 
   /**
+   * Edited story repost: opens the original story editor/composer with
+   * the original media/text/caption prefilled and My Story preselected.
+   * Cancelling posts nothing. [initialTextStoryPost] carries the
+   * original text-story style/background/colors (base64 proto).
+   */
+  @JvmStatic
+  fun storyRepost(
+    context: Context,
+    media: List<Media>,
+    message: CharSequence?,
+    asTextStory: Boolean,
+    initialTextStoryPost: String? = null
+  ): Intent {
+    val myStory = org.thoughtcrime.securesms.recipients.Recipient.distributionList(
+      org.thoughtcrime.securesms.database.model.DistributionListId.from(
+        org.thoughtcrime.securesms.database.model.DistributionListId.MY_STORY_ID
+      )
+    )
+    val intent = share(
+      context,
+      media,
+      listOf(ContactSearchKey.RecipientSearchKey(myStory.id, true)),
+      message,
+      asTextStory
+    )
+    if (initialTextStoryPost != null) {
+      intent.putExtra(EXTRA_TEXT_STORY_POST, initialTextStoryPost)
+    }
+    return intent
+  }
+
+  const val EXTRA_TEXT_STORY_POST = "cipher.text.story.post"
+
+  /**
    * Reads the payload the caller is expected to send itself, for either implementation.
    *
    * Returns null when the flow performed the send on its own, as it does whenever the destinations were chosen
