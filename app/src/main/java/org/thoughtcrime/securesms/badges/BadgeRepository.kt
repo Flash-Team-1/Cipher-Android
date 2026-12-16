@@ -15,6 +15,8 @@ import org.thoughtcrime.securesms.jobs.MultiDeviceProfileContentUpdateJob
 import org.thoughtcrime.securesms.jobs.RefreshOwnProfileJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.storage.StorageSyncHelper
 import org.thoughtcrime.securesms.util.ProfileUtil
 
@@ -38,6 +40,20 @@ object BadgeRepository {
 
     val recipientTable: RecipientTable = SignalDatabase.recipients
     val badges = selfBadges.map { it.copy(visible = displayBadgesOnProfile) }
+
+    if (CipherMode.isCipherAccount()) {
+      val saved = runCatching {
+        runBlocking { CipherBackend.setBadgeDisplay(
+          org.thoughtcrime.securesms.dependencies.AppDependencies.application,
+          displayBadgesOnProfile) }
+      }.isSuccess
+      if (!saved) return NetworkResult.forApplicationError(
+        IllegalStateException("Cipher badge display update failed"))
+      SignalStore.inAppPayments.setDisplayBadgesOnProfile(displayBadgesOnProfile)
+      recipientTable.setBadges(Recipient.self().id, badges)
+      Recipient.self().live().refresh()
+      return NetworkResult.forSuccess(badges)
+    }
 
     Log.d(TAG, "[setVisibilityForAllBadgesSync] Uploading profile...", true)
     return uploadProfile(badges).map {
@@ -65,6 +81,22 @@ object BadgeRepository {
   }
 
   suspend fun setFeaturedBadge(featuredBadge: Badge): NetworkResult<Unit> = withContext(SignalDispatchers.IO) {
+    if (CipherMode.isCipherAccount()) {
+      val badgeKey = featuredBadge.id.removePrefix("CIPHER_").lowercase()
+      val saved = runCatching {
+        CipherBackend.setFeaturedBadge(
+          org.thoughtcrime.securesms.dependencies.AppDependencies.application, badgeKey)
+      }.isSuccess
+      if (!saved) return@withContext NetworkResult.forApplicationError(
+        IllegalStateException("Cipher featured badge update failed"))
+      val reordered = listOf(featuredBadge.copy(visible = true)) +
+        Recipient.self().badges.filterNot { it.id == featuredBadge.id }
+          .map { it.copy(visible = true) }
+      SignalDatabase.recipients.setBadges(Recipient.self().id, reordered)
+      SignalStore.inAppPayments.setDisplayBadgesOnProfile(true)
+      Recipient.self().live().refresh()
+      return@withContext NetworkResult.forSuccess(Unit)
+    }
     val badges = Recipient.self().badges
     val reOrderedBadges = listOf(featuredBadge.copy(visible = true)) + (badges.filterNot { it.id == featuredBadge.id })
 
