@@ -60,10 +60,11 @@ class DisabledInputView @JvmOverloads constructor(
   private var suspendedGroup: TextView? = null
   private var suspensionUntilMillis: Long = 0L
   private var suspensionReason: String? = null
+  private var suspensionPermanent: Boolean = false
   private val suspensionHandler = Handler(Looper.getMainLooper())
   private val suspensionTicker = object : Runnable {
     override fun run() {
-      if (suspensionUntilMillis <= System.currentTimeMillis()) {
+      if (!suspensionPermanent && suspensionUntilMillis <= System.currentTimeMillis()) {
         listener?.onGroupSuspensionExpired()
         return
       }
@@ -221,9 +222,10 @@ class DisabledInputView @JvmOverloads constructor(
 
   /** Whole group temporarily suspended by Cipher Admin: same bottom
    *  banner design as announcement-groups, with remaining duration. */
-  fun showAsGroupSuspended(untilMillis: Long, reason: String?) {
+  fun showAsGroupSuspended(untilMillis: Long, reason: String?, permanent: Boolean = false) {
     suspensionUntilMillis = untilMillis
     suspensionReason = reason
+    suspensionPermanent = permanent
     suspendedGroup = show(
       existingView = suspendedGroup,
       create = { inflater.inflate(R.layout.conversation_cannot_send_announcement_group, this, false) as TextView },
@@ -234,19 +236,20 @@ class DisabledInputView @JvmOverloads constructor(
   }
 
   private fun bindSuspensionText(view: TextView) {
-    val remainingSeconds = ((suspensionUntilMillis - System.currentTimeMillis()) / 1000L)
-      .coerceAtLeast(0L)
-    val remaining = if (remainingSeconds >= 86400L) {
-      val days = remainingSeconds / 86400L
-      val hours = (remainingSeconds % 86400L) / 3600L
-      context.getString(R.string.ConversationActivity__group_suspended_remaining_days, days, hours)
+    val base = if (suspensionPermanent) {
+      context.getString(R.string.ConversationActivity__group_suspended_permanent)
     } else {
-      DateUtils.formatElapsedTime(remainingSeconds)
+      val remainingSeconds = ((suspensionUntilMillis - System.currentTimeMillis()) / 1000L)
+        .coerceAtLeast(0L)
+      val hours = remainingSeconds / 3600L
+      val minutes = (remainingSeconds % 3600L) / 60L
+      val seconds = remainingSeconds % 60L
+      val remaining = String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+      val until = DateFormat.getDateFormat(context).format(suspensionUntilMillis) +
+        " " + DateFormat.getTimeFormat(context).format(suspensionUntilMillis)
+      context.getString(
+        R.string.ConversationActivity__group_suspended_until, remaining, until)
     }
-    val until = DateFormat.getDateFormat(context).format(suspensionUntilMillis) +
-      " " + DateFormat.getTimeFormat(context).format(suspensionUntilMillis)
-    val base = context.getString(
-      R.string.ConversationActivity__group_suspended_until, remaining, until)
     view.text = if (!suspensionReason.isNullOrBlank()) {
       base + "\n" + context.getString(
         R.string.ConversationActivity__group_suspended_reason, suspensionReason)
@@ -298,6 +301,7 @@ class DisabledInputView @JvmOverloads constructor(
     suspensionHandler.removeCallbacks(suspensionTicker)
     suspensionUntilMillis = 0L
     suspensionReason = null
+    suspensionPermanent = false
     removeAllViews()
     currentView = null
     expiredOrUnauthorized = null

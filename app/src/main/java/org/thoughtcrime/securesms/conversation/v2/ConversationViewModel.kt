@@ -361,7 +361,13 @@ class ConversationViewModel(
             org.thoughtcrime.securesms.supabase.CipherBackend
               .groupSuspension(AppDependencies.application, groupId.requireV2())?.reason
           }.getOrNull()
-        }
+        },
+        suspendedPermanent = recipient.groupId.orElse(null)?.let { groupId ->
+          runCatching {
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .groupSuspension(AppDependencies.application, groupId.requireV2())?.permanent
+          }.getOrNull()
+        } ?: false
       )
     }.doOnNext {
       hasMessageRequestStateSubject.onNext(it.messageRequestState)

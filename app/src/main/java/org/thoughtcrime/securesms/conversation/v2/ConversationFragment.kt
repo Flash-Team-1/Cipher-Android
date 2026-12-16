@@ -2080,7 +2080,7 @@ class ConversationFragment :
       !inputReadyState.messageRequestState.isAccepted -> disabledInputView.showAsMessageRequest(inputReadyState.conversationRecipient, inputReadyState.messageRequestState)
       inputReadyState.isRequestingMember == true -> disabledInputView.showAsRequestingMember()
       inputReadyState.isActiveGroup == false -> disabledInputView.showAsNoLongerAMember()
-      inputReadyState.isSuspended -> disabledInputView.showAsGroupSuspended(inputReadyState.suspendedUntilMillis, inputReadyState.suspensionReason)
+      inputReadyState.isSuspended -> disabledInputView.showAsGroupSuspended(inputReadyState.suspendedUntilMillis, inputReadyState.suspensionReason, inputReadyState.suspendedPermanent)
       inputReadyState.isAnnouncementGroup == true && inputReadyState.isAdmin == false -> disabledInputView.showAsAnnouncementGroupAdminsOnly()
       isReleaseNotes -> Unit
       inputReadyState.shouldShowInviteToSignal() -> disabledInputView.showAsInviteToSignal(requireContext(), inputReadyState.conversationRecipient, inputReadyState.threadContainsSms)

@@ -424,6 +424,7 @@
     <string name="ConversationActivity__group_suspended_until">This group is temporarily suspended. Nobody can send messages. You can write again in %1$s (%2$s).</string>
     <string name="ConversationActivity__group_suspended_remaining_days">%1$d days, %2$d hours</string>
     <string name="ConversationActivity__group_suspended_reason">Reason: %1$s</string>
+    <string name="ConversationActivity__group_suspended_permanent">This group is suspended. Nobody can send messages until Cipher Admin lifts the suspension.</string>
     <string name="ConversationActivity_admins">admins</string>
     <string name="ConversationActivity_message_an_admin">Message an admin</string>
     <string name="ConversationActivity_cant_start_group_call">Can\'t start group call</string>

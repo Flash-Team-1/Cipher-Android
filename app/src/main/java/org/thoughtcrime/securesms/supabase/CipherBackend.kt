@@ -1457,6 +1457,7 @@ object CipherBackend {
     val createdAtMillis: Long = 0L,
     val suspendedUntilMillis: Long = 0L,
     val suspensionReason: String? = null,
+    val suspendedPermanent: Boolean = false,
     val invitePassword: String? = null
   )
 
@@ -1478,7 +1479,7 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,description_formatting,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval,created_at,suspended_until,suspension_reason,invite_password&limit=10000", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,description_formatting,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval,created_at,suspended_until,suspension_reason,suspended_permanent,invite_password&limit=10000", null))
     // Membership is authoritative: a partial conversation response must
     // fail the whole sync instead of looking like groups were removed.
     val returnedConvIds = (0 until convRows.length())
@@ -1653,6 +1654,7 @@ object CipherBackend {
           createdAtMillis = parseInstantMillis(row.optString("created_at")),
           suspendedUntilMillis = parseInstantMillis(row.optString("suspended_until")),
           suspensionReason = row.optStringOrNull("suspension_reason"),
+          suspendedPermanent = row.optBoolean("suspended_permanent"),
           invitePassword = row.optStringOrNull("invite_password"),
         )
       )
@@ -3154,7 +3156,7 @@ object CipherBackend {
         throw IllegalStateException("الأدمن فقط يقدر يبعت في الجروب ده")
       }
     }
-    if (conv.kind == "group" && conv.suspendedUntilMillis > System.currentTimeMillis()) {
+    if (conv.kind == "group" && (conv.suspendedPermanent || conv.suspendedUntilMillis > System.currentTimeMillis())) {
       // Admin-suspended group: nobody writes (server enforces too).
       throw IllegalStateException("الجروب ده متوقّف مؤقتًا ومحدش يقدر يكتب فيه دلوقتي")
     }
@@ -3983,18 +3985,20 @@ object CipherBackend {
     val editor = prefs.edit()
     for (conv in conversations) {
       if (conv.kind != "group") continue
-      if (conv.suspendedUntilMillis > System.currentTimeMillis()) {
+      if (conv.suspendedPermanent || conv.suspendedUntilMillis > System.currentTimeMillis()) {
         editor.putLong("until_${conv.id}", conv.suspendedUntilMillis)
+        editor.putBoolean("permanent_${conv.id}", conv.suspendedPermanent)
         editor.putString("reason_${conv.id}", conv.suspensionReason)
       } else {
         editor.remove("until_${conv.id}")
+        editor.remove("permanent_${conv.id}")
         editor.remove("reason_${conv.id}")
       }
     }
     editor.apply()
   }
 
-  data class GroupSuspension(val untilMillis: Long, val reason: String?)
+  data class GroupSuspension(val untilMillis: Long, val reason: String?, val permanent: Boolean = false)
 
   /** Active admin suspension for a Cipher group, or null. Reads the local
    *  cache refreshed by every sync/realtime pass; expiry is time-based so
@@ -4004,8 +4008,9 @@ object CipherBackend {
     val convId = cipherConversationIdForGroup(context, groupId) ?: return null
     val prefs = context.getSharedPreferences("cipher_group_suspension", Context.MODE_PRIVATE)
     val until = prefs.getLong("until_$convId", 0L)
-    if (until <= System.currentTimeMillis()) return null
-    return GroupSuspension(until, prefs.getString("reason_$convId", null))
+    val permanent = prefs.getBoolean("permanent_$convId", false)
+    if (!permanent && until <= System.currentTimeMillis()) return null
+    return GroupSuspension(until, prefs.getString("reason_$convId", null), permanent)
   }
 
   @JvmStatic
