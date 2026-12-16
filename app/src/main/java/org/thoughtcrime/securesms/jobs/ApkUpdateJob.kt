@@ -68,13 +68,26 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
     val request = Request.Builder().url(BuildConfig.APK_UPDATE_MANIFEST_URL).build()
 
     val rawUpdateDescriptor: String = client.newCall(request).execute().use { response ->
+      if (response.code == 404) {
+        // No update published yet: a successful check with nothing to do,
+        // never a crash or a fake update.
+        Log.i(TAG, "No Cipher update manifest published yet")
+        SignalStore.apkUpdate.lastSuccessfulCheck = System.currentTimeMillis()
+        return
+      }
       if (!response.isSuccessful || response.body == null) {
         throw IOException("Failed to read update descriptor")
       }
       response.body!!.string()
     }
 
-    val updateDescriptor: UpdateDescriptor = JsonUtils.fromJson(rawUpdateDescriptor, UpdateDescriptor::class.java)
+    val updateDescriptor: UpdateDescriptor = try {
+      JsonUtils.fromJson(rawUpdateDescriptor, UpdateDescriptor::class.java)
+    } catch (e: Exception) {
+      Log.w(TAG, "Invalid Cipher update manifest", e)
+      SignalStore.apkUpdate.lastSuccessfulCheck = System.currentTimeMillis()
+      return
+    }
 
     // ABI split selection: download only this device's split (arm64-v8a
     // primary) instead of the universal APK; fall back to the default url.
@@ -170,7 +183,7 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
 
     val downloadRequest = DownloadManager.Request(Uri.parse(uri)).apply {
       setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI)
-      setTitle("Downloading Signal update")
+      setTitle("Downloading Cipher update")
       setDescription("Downloading Cipher $versionName")
       setDestinationInExternalFilesDir(context, null, "signal-update.apk")
       setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)

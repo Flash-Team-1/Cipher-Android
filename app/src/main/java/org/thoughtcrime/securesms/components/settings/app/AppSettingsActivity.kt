@@ -93,7 +93,7 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       AppSettingsRoute.DataAndStorageRoute.Storage -> AppSettingsFragmentDirections.actionDirectToStoragePreferenceFragment()
       AppSettingsRoute.AppUpdates -> AppSettingsFragmentDirections.actionDirectToAppUpdatesFragment()
       AppSettingsRoute.DonationsRoute.Badges -> AppSettingsFragmentDirections.actionDirectToManageBadges()
-      AppSettingsRoute.DonationsRoute.Featured -> AppSettingsFragmentDirections.actionDirectToFeaturedBadgeFragment()
+      AppSettingsRoute.DonationsRoute.Featured -> AppSettingsFragmentDirections.actionDirectToManageBadges()
       AppSettingsRoute.DonationsRoute.Receipts -> AppSettingsFragmentDirections.actionDirectToDonationReceiptListFragment()
       AppSettingsRoute.PrivacyRoute.BlockedUsers -> AppSettingsFragmentDirections.actionDirectToBlockedUsersActivity()
       AppSettingsRoute.PrivacyRoute.HiddenContacts -> AppSettingsFragmentDirections.actionDirectToHiddenContactsFragment()
@@ -117,6 +117,14 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       // the nested manage_badges graph) must never crash the app. On any
       // failure fall back to the closest original parent screen.
       val navigated = runCatching { navController.safeNavigate(action) }.isSuccess
+      if (navigated && resolveStartRoute() == AppSettingsRoute.DonationsRoute.Featured) {
+        // Featured lives inside the nested manage_badges graph: enter the
+        // graph first (above), then its internal action, exactly like the
+        // original Badges overview -> Featured flow.
+        runCatching {
+          navController.safeNavigate(R.id.action_badgeManageFragment_to_featuredBadgeFragment)
+        }
+      }
       if (!navigated) {
         Log.w(TAG, "Direct settings navigation failed, falling back")
         runCatching {

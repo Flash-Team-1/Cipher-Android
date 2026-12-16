@@ -31,8 +31,8 @@ plugins {
 val staticIps = Properties().apply { file("static-ips.properties").reader().use { load(it) } }
 staticIps.stringPropertyNames().forEach { rootProject.extra[it] = staticIps.getProperty(it) }
 
-val canonicalVersionCode = 1836
-val canonicalVersionName = "8.37.53"
+val canonicalVersionCode = 1837
+val canonicalVersionName = "8.37.54"
 val currentHotfixVersion = 0
 val maxHotfixVersions = 100
 
@@ -457,15 +457,15 @@ android {
     create("play") {
       dimension = "distribution"
       isDefault = true
-      buildConfigField("boolean", "MANAGES_APP_UPDATES", "true")
-      buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "\"https://raw.githubusercontent.com/Flash-Team-1/Cipher-Updates/main/latest.json\"")
+      buildConfigField("boolean", "MANAGES_APP_UPDATES", "false")
+      buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "null")
       buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"play\"")
     }
 
     create("website") {
       dimension = "distribution"
       buildConfigField("boolean", "MANAGES_APP_UPDATES", "true")
-      buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "\"https://updates.signal.org/android/latest.json\"")
+      buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "\"https://raw.githubusercontent.com/Flash-Team-1/Cipher-Updates/main/latest.json\"")
       buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"website\"")
     }
 
