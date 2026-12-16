@@ -5,6 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.ImageButton;
 import android.graphics.Typeface;
 import android.text.Editable;
 import android.text.InputFilter;
@@ -210,6 +213,7 @@ public class CreateProfileFragment extends LoggingFragment {
         binding.familyName.addTextChangedListener(new AfterTextChanged(s -> {
           viewModel.setFamilyName(s.toString());
           updateDescriptionCounter(s);
+          updateFormattingToolbarState();
         }));
         initializeDescriptionFormattingToolbar();
         binding.familyNameWrapper.setHint(R.string.EditProfileFragment__group_description);
@@ -218,6 +222,16 @@ public class CreateProfileFragment extends LoggingFragment {
         }
         binding.familyName.setSingleLine(false);
         binding.familyName.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        // Comfortable multiline editor: room to read/write a long
+        // formatted description, text starts at the top.
+        float density = getResources().getDisplayMetrics().density;
+        binding.familyName.setMinHeight((int) (112 * density));
+        binding.familyName.setMaxHeight((int) (240 * density));
+        binding.familyName.setGravity(Gravity.TOP | Gravity.START);
+        binding.familyName.setLineSpacing(4 * density, 1.12f);
+        binding.familyName.setVerticalScrollBarEnabled(true);
+        binding.familyName.setPadding((int) (16 * density), (int) (28 * density),
+                                      (int) (16 * density), (int) (14 * density));
 
         binding.groupDescriptionText.setLearnMoreVisible(false);
         binding.groupDescriptionText.setText(R.string.CreateProfileActivity_group_descriptions_will_be_visible_to_members_of_this_group_and_people_who_have_been_invited);
@@ -371,6 +385,72 @@ public class CreateProfileFragment extends LoggingFragment {
     binding.formatLink.setOnClickListener(v -> showAddLinkDialog());
     binding.formatBullet.setOnClickListener(v -> toggleListSpan(true));
     binding.formatNumbered.setOnClickListener(v -> toggleListSpan(false));
+    binding.familyName.setOnClickListener(v -> updateFormattingToolbarState());
+    binding.familyName.setOnFocusChangeListener((v, hasFocus) -> updateFormattingToolbarState());
+    binding.familyName.setOnTouchListener((v, event) -> {
+      v.post(this::updateFormattingToolbarState);
+      return false;
+    });
+    updateFormattingToolbarState();
+  }
+
+  /** Highlight the formatting buttons active at the cursor/selection,
+   *  in the original surface-variant pill style. */
+  private void updateFormattingToolbarState() {
+    if (binding == null || binding.groupDescriptionToolbar.getVisibility() != View.VISIBLE) {
+      return;
+    }
+    Editable text  = binding.familyName.getText();
+    int      start = Math.max(binding.familyName.getSelectionStart(), 0);
+    int      end   = Math.max(binding.familyName.getSelectionEnd(), start);
+    int      from  = Math.min(start, Math.max(text.length() - 1, 0));
+    int      to    = Math.max(end, Math.min(start + 1, text.length()));
+
+    boolean bold = false, italic = false;
+    for (StyleSpan span : text.getSpans(from, to, StyleSpan.class)) {
+      if (span.getStyle() == Typeface.BOLD || span.getStyle() == Typeface.BOLD_ITALIC) bold = true;
+      if (span.getStyle() == Typeface.ITALIC || span.getStyle() == Typeface.BOLD_ITALIC) italic = true;
+    }
+    setFormatButtonActive(binding.formatBold, bold);
+    setFormatButtonActive(binding.formatItalic, italic);
+    setFormatButtonActive(binding.formatStrike,
+                          text.getSpans(from, to, StrikethroughSpan.class).length > 0);
+    boolean mono = false;
+    for (TypefaceSpan span : text.getSpans(from, to, TypefaceSpan.class)) {
+      if ("monospace".equals(span.getFamily())) mono = true;
+    }
+    setFormatButtonActive(binding.formatMono, mono);
+    setFormatButtonActive(binding.formatLink,
+                          text.getSpans(from, to, CipherGroupDescriptionFormatting.CipherLinkSpan.class).length > 0);
+    int lineStart = text.toString().lastIndexOf('\n', Math.max(start - 1, 0)) + 1;
+    int lineEnd   = text.toString().indexOf('\n', end);
+    if (lineEnd < 0) lineEnd = text.length();
+    setFormatButtonActive(binding.formatBullet,
+                          text.getSpans(lineStart, Math.max(lineEnd, lineStart),
+                                        CipherGroupDescriptionFormatting.CipherBulletSpan.class).length > 0);
+    setFormatButtonActive(binding.formatNumbered,
+                          text.getSpans(lineStart, Math.max(lineEnd, lineStart),
+                                        CipherGroupDescriptionFormatting.CipherNumberedSpan.class).length > 0);
+  }
+
+  private void setFormatButtonActive(@NonNull View button, boolean active) {
+    if (active) {
+      GradientDrawable pill = new GradientDrawable();
+      pill.setShape(GradientDrawable.RECTANGLE);
+      pill.setCornerRadius(12 * getResources().getDisplayMetrics().density);
+      pill.setColor(ContextCompat.getColor(requireContext(), R.color.signal_colorSurfaceVariant));
+      button.setBackground(pill);
+    } else {
+      button.setBackgroundResource(android.R.color.transparent);
+      button.setBackgroundTintList(null);
+    }
+    int color = ContextCompat.getColor(requireContext(),
+      active ? org.signal.core.ui.R.color.signal_colorPrimary : R.color.signal_icon_tint_primary);
+    if (button instanceof TextView) {
+      ((TextView) button).setTextColor(color);
+    } else if (button instanceof ImageButton) {
+      ((ImageButton) button).setColorFilter(color);
+    }
   }
 
   private void toggleStyleSpan(@NonNull Object span, @NonNull Class<?> spanClass) {
@@ -383,11 +463,13 @@ public class CreateProfileFragment extends LoggingFragment {
     for (Object existing : text.getSpans(start, Math.max(end, start + 1), spanClass)) {
       if (text.getSpanStart(existing) <= start && text.getSpanEnd(existing) >= end && end > start) {
         text.removeSpan(existing);
+        updateFormattingToolbarState();
         return;
       }
     }
     int flags = end > start ? Spanned.SPAN_EXCLUSIVE_EXCLUSIVE : Spanned.SPAN_INCLUSIVE_INCLUSIVE;
     text.setSpan(span, start, end, flags);
+    updateFormattingToolbarState();
   }
 
   private void toggleListSpan(boolean bullet) {
@@ -404,6 +486,7 @@ public class CreateProfileFragment extends LoggingFragment {
       : CipherGroupDescriptionFormatting.CipherNumberedSpan.class;
     for (Object existing : text.getSpans(lineStart, lineEnd, spanClass)) {
       text.removeSpan(existing);
+      updateFormattingToolbarState();
       return;
     }
     Object span = bullet
@@ -411,6 +494,7 @@ public class CreateProfileFragment extends LoggingFragment {
       : new CipherGroupDescriptionFormatting.CipherNumberedSpan(
           text.getSpans(0, lineStart, CipherGroupDescriptionFormatting.CipherNumberedSpan.class).length + 1);
     text.setSpan(span, lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    updateFormattingToolbarState();
   }
 
   private void showAddLinkDialog() {
@@ -442,6 +526,7 @@ public class CreateProfileFragment extends LoggingFragment {
         }
         text.setSpan(new CipherGroupDescriptionFormatting.CipherLinkSpan(url),
                      spanStart, spanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        updateFormattingToolbarState();
       })
       .setNegativeButton(android.R.string.cancel, null)
       .show();
@@ -453,16 +538,30 @@ public class CreateProfileFragment extends LoggingFragment {
     if (descriptionFormattingApplied || editingGroupId == null || !editingGroupId.isV2()) {
       return;
     }
+    CipherBackend.GroupOwnerInfo info =
+      CipherBackend.groupOwnerInfo(requireContext(), editingGroupId.requireV2());
+    // Never open over an empty field when a synced description exists
+    // (local record can lag the server copy shown in group details).
+    if (binding.familyName.getText().length() == 0
+        && info.getDescription() != null && !info.getDescription().isEmpty()) {
+      binding.familyName.setText(info.getDescription());
+      binding.familyName.setSelection(binding.familyName.getText().length());
+      viewModel.setFamilyName(info.getDescription());
+    }
+    if (binding.familyName.getText().length() == 0) {
+      updateDescriptionCounter(binding.familyName.getText());
+      return;
+    }
     descriptionFormattingApplied = true;
-    String formatting = CipherBackend.groupOwnerInfo(requireContext(), editingGroupId.requireV2())
-                                     .getDescriptionFormatting();
-    if (formatting != null && binding.familyName.getText().length() > 0) {
+    String formatting = info.getDescriptionFormatting();
+    if (formatting != null) {
       CipherGroupDescriptionFormatting.applyRanges(
         binding.familyName.getText(),
         formatting,
         ContextCompat.getColor(requireContext(), org.signal.core.ui.R.color.signal_colorPrimary));
     }
     updateDescriptionCounter(binding.familyName.getText());
+    updateFormattingToolbarState();
   }
 
   private void handleUpload() {

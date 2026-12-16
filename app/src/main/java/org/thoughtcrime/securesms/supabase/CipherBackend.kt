@@ -4217,7 +4217,8 @@ object CipherBackend {
     val creatorId: String?,
     val creatorName: String?,
     val createdAtMillis: Long,
-    val descriptionFormatting: String?
+    val descriptionFormatting: String?,
+    val description: String? = null
   )
 
   private fun cacheGroupOwnerInfo(context: Context, conversations: List<Conversation>) {
@@ -4232,6 +4233,7 @@ object CipherBackend {
         editor.putString("${key}_creator_name", conv.creatorName)
         editor.putLong("${key}_created_at", conv.createdAtMillis)
         editor.putString("${key}_description_formatting", conv.descriptionFormatting)
+        editor.putString("${key}_description", conv.description)
       }
     }
     editor.apply()
@@ -4245,7 +4247,8 @@ object CipherBackend {
       creatorId = prefs.getString("${key}_creator_id", null),
       creatorName = prefs.getString("${key}_creator_name", null),
       createdAtMillis = prefs.getLong("${key}_created_at", 0L),
-      descriptionFormatting = prefs.getString("${key}_description_formatting", null)
+      descriptionFormatting = prefs.getString("${key}_description_formatting", null),
+      description = prefs.getString("${key}_description", null)
     )
   }
 

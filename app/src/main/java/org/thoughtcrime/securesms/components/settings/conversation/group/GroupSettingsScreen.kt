@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -485,16 +486,16 @@ private fun GroupDescription(
         )
       }
     } else {
-      val isLong = description.length > 140 || description.count { it == '\n' } >= 2
+      val isLong = description.length > 180 || description.count { it == '\n' } >= 3
       FormattedDescriptionText(
         description = description,
         descriptionFormatting = descriptionFormatting,
         centered = true,
-        maxLines = 2,
+        maxLines = 3,
         modifier = Modifier
           .fillMaxWidth()
           .clickable(onClick = onViewClick)
-          .padding(horizontal = 32.dp, vertical = 8.dp)
+          .padding(horizontal = 24.dp, vertical = 8.dp)
       )
       if (isLong) {
         Text(
@@ -541,20 +542,30 @@ private fun FormattedDescriptionText(
   descriptionFormatting: String?,
   centered: Boolean,
   maxLines: Int,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  prominent: Boolean = false
 ) {
-  val context = LocalContext.current
   val linkColor = MaterialTheme.colorScheme.primary
-  val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+  val textColor = if (prominent) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
   AndroidView(
     factory = { ctx ->
       EmojiTextView(ctx).apply {
         movementMethod = LongClickMovementMethod.getInstance(ctx)
-        if (centered) gravity = Gravity.CENTER
+        gravity = if (centered) Gravity.CENTER else Gravity.START or Gravity.TOP
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        textSize = 16f
+        setLineSpacing(6f * resources.displayMetrics.density, 1.12f)
+        includeFontPadding = true
       }
     },
     update = { view ->
-      val spannable = SpannableString(description)
+      // Keep indentation visible (Android collapses leading spaces when
+      // wrapping) without changing offsets, so stored ranges still line up.
+      val displayText = description.lineSequence().joinToString("\n") { line ->
+        val indent = line.takeWhile { it == ' ' || it == '\t' }
+        "\u00A0".repeat(indent.length) + line.substring(indent.length)
+      }
+      val spannable = SpannableString(displayText)
       CipherGroupDescriptionFormatting.applyRanges(
         spannable,
         descriptionFormatting,
@@ -593,11 +604,12 @@ private fun GroupDescriptionBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   ) {
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .fillMaxHeight(0.92f)
-        .padding(bottom = 24.dp)
+        .heightIn(max = maxSheetHeight)
+        .padding(bottom = 20.dp)
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -614,6 +626,7 @@ private fun GroupDescriptionBottomSheet(
         Text(
           text = stringResource(R.string.GroupDescriptionDialog__group_description),
           style = MaterialTheme.typography.titleLarge,
+          fontWeight = FontWeight.SemiBold,
           textAlign = TextAlign.Center,
           modifier = Modifier.weight(1f)
         )
@@ -635,10 +648,11 @@ private fun GroupDescriptionBottomSheet(
       Column(
         modifier = Modifier
           .fillMaxWidth()
-          .weight(1f)
+          .weight(1f, fill = false)
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+          .padding(horizontal = 24.dp)
+          .padding(top = 10.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
       ) {
         if (!state.description.isNullOrEmpty()) {
           FormattedDescriptionText(
@@ -646,14 +660,17 @@ private fun GroupDescriptionBottomSheet(
             descriptionFormatting = state.descriptionFormatting,
             centered = false,
             maxLines = Int.MAX_VALUE,
+            prominent = true,
             modifier = Modifier.fillMaxWidth()
           )
         }
         if (!state.creatorName.isNullOrBlank() && state.createdAtMillis > 0) {
+          Dividers.Default()
           Text(
             text = createdByText(state.creatorName, state.createdAtMillis),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp)
           )
         }
       }

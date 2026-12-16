@@ -19,6 +19,7 @@ import org.thoughtcrime.securesms.groups.GroupManager;
 import org.thoughtcrime.securesms.profiles.AvatarHelper;
 import org.thoughtcrime.securesms.profiles.ProfileName;
 import org.thoughtcrime.securesms.recipients.Recipient;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 import org.signal.core.util.concurrent.SimpleTask;
 
 import java.io.IOException;
@@ -90,10 +91,24 @@ class EditGroupProfileRepository implements EditProfileRepository {
     SimpleTask.run(() -> {
       RecipientId recipientId = getRecipientId();
 
-      return SignalDatabase.groups()
-                           .getGroup(recipientId)
-                           .map(GroupRecord::getDescription)
-                           .orElse("");
+      String local = SignalDatabase.groups()
+                                   .getGroup(recipientId)
+                                   .map(GroupRecord::getDescription)
+                                   .orElse("");
+      if (local != null && !local.isEmpty()) {
+        return local;
+      }
+      // The server description can be ahead of the local group record
+      // (e.g. just saved / not yet mirrored): fall back to the synced
+      // Cipher cache so the editor never opens empty over a real
+      // description shown in group details.
+      if (groupId.isV2()) {
+        String cached = CipherBackend.groupOwnerInfo(context, groupId.requireV2()).getDescription();
+        if (cached != null) {
+          return cached;
+        }
+      }
+      return local == null ? "" : local;
     }, descriptionConsumer::accept);
   }
 
