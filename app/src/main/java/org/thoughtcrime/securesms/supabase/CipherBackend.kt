@@ -1458,7 +1458,9 @@ object CipherBackend {
     val suspendedUntilMillis: Long = 0L,
     val suspensionReason: String? = null,
     val suspendedPermanent: Boolean = false,
-    val invitePassword: String? = null
+    val invitePassword: String? = null,
+    val pendingJoin: Boolean = false,
+    val memberProfiles: Map<String, JSONObject> = emptyMap()
   )
 
   /** Hot-path conversation list: send/typing/reaction/pin/poll-vote must
@@ -1475,7 +1477,11 @@ object CipherBackend {
     val mine = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_conversation_members?user_id=eq.$uid&select=conversation_id&limit=10000", null))
     val convIds = (0 until mine.length()).map { mine.getJSONObject(it).getString("conversation_id") }
-    if (convIds.isEmpty()) return emptyList()
+    if (convIds.isEmpty()) {
+      val pendingOnly = pendingJoinConversations(context, uid)
+      conversationCache = pendingOnly.associateBy { it.id }
+      return pendingOnly
+    }
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
@@ -1656,15 +1662,75 @@ object CipherBackend {
           suspensionReason = row.optStringOrNull("suspension_reason"),
           suspendedPermanent = row.optBoolean("suspended_permanent"),
           invitePassword = row.optStringOrNull("invite_password"),
+          memberProfiles = if (kind == "group") ids.mapNotNull { id -> profiles[id]?.let { id to it } }.toMap() else emptyMap()
         )
       )
     }
+    // Groups we only requested to join: keep the correct pending identity
+    // mirrored (name/photo/members/requesting state) until approval, when
+    // the membership row above takes over the same deterministic group.
+    val memberIds = result.map { it.id }.toSet()
+    result.addAll(pendingJoinConversations(context, uid).filter { it.id !in memberIds })
     val sorted = result.sortedWith(compareByDescending<Conversation> { it.isOfficial }.thenByDescending { it.lastAtMillis })
     conversationCache = sorted.associateBy { it.id }
     cacheGroupOwnerInfo(context, sorted)
     cacheGroupSuspensions(context, sorted)
     return sorted
   }
+
+  /** Conversation mirror built from a join-preview payload (invite link or
+   *  pending request). Member profiles travel with it so the original
+   *  member list shows real names/photos, never Unknown. */
+  private fun conversationFromJoinPreview(info: JSONObject, uid: String): Conversation {
+    val members = info.optJSONArray("members") ?: JSONArray()
+    val memberIds = mutableListOf<String>()
+    val adminIds = mutableSetOf<String>()
+    val labels = mutableMapOf<String, Pair<String, String>>()
+    val profiles = mutableMapOf<String, JSONObject>()
+    for (i in 0 until members.length()) {
+      val member = members.optJSONObject(i) ?: continue
+      val memberId = member.optString("user_id").ifBlank { continue }
+      memberIds.add(memberId)
+      if (member.optString("role") in setOf("owner", "admin")) adminIds.add(memberId)
+      member.optStringOrNull("label_text")?.let { label ->
+        labels[memberId] = label to (member.optStringOrNull("label_emoji") ?: "")
+      }
+      profiles[memberId] = member
+    }
+    val pending = info.optBoolean("pending")
+    val createdBy = info.optStringOrNull("created_by")
+    return Conversation(
+      id = info.optString("conversation_id"),
+      kind = "group",
+      title = info.optStringOrNull("title") ?: "Cipher",
+      memberIds = memberIds,
+      createdBy = createdBy,
+      adminIds = adminIds,
+      memberLabels = labels,
+      announcementOnly = info.optBoolean("announcement_only"),
+      description = info.optStringOrNull("description"),
+      descriptionFormatting = info.opt("description_formatting")
+        ?.takeIf { it != JSONObject.NULL }?.toString(),
+      creatorName = createdBy?.let { profiles[it]?.let { p -> profileDisplayName(p) } },
+      groupAvatarPath = info.optStringOrNull("avatar_path"),
+      disappearingTimer = info.optInt("disappearing_timer"),
+      inviteEnabled = true,
+      inviteApproval = info.optBoolean("approval"),
+      requestingIds = if (pending) setOf(uid) else emptySet(),
+      createdAtMillis = parseInstantMillis(info.optString("created_at")),
+      pendingJoin = pending,
+      memberProfiles = profiles
+    )
+  }
+
+  private suspend fun pendingJoinConversations(context: Context, uid: String): List<Conversation> =
+    runCatching {
+      val rows = JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_my_pending_groups", "{}"))
+      (0 until rows.length()).mapNotNull { i ->
+        rows.optJSONObject(i)?.takeIf { it.optString("conversation_id").isNotBlank() }
+          ?.let { conversationFromJoinPreview(it, uid) }
+      }
+    }.getOrDefault(emptyList())
 
   /** Local bubble body for a server message we already synced (own messages
    *  sent from this device have no self envelope in older builds). */
@@ -1835,6 +1901,24 @@ object CipherBackend {
           }
           markVerified(context, recipient.id, conv.isVerified)
           markOfficial(context, recipient.id, conv.isOfficialLabel)
+          if (conv.kind == "group") {
+            // Real member identities for the original member list (also
+            // while our join request is still pending approval).
+            for ((memberId, profile) in conv.memberProfiles) {
+              runCatching {
+                val memberRecipient = Recipient.externalPush(
+                  ServiceId.ACI.parseOrThrow(memberId))
+                SignalDatabase.recipients.setProfileName(
+                  memberRecipient.id,
+                  ProfileName.fromParts(profileDisplayName(profile), ""))
+                fullUsername(profile)?.let { username ->
+                  runCatching { SignalDatabase.recipients.setUsername(memberRecipient.id, username) }
+                }
+                markVerified(context, memberRecipient.id, isVerifiedProfile(profile))
+                syncRecipientAvatar(context, memberRecipient.id, profile)
+              }
+            }
+          }
           syncRecipientAvatar(
             context, recipient.id,
             JSONObject().put("avatar_path",
@@ -1875,7 +1959,7 @@ object CipherBackend {
           // Only a group with no local thread at all is "newly added";
           // a known group re-mirroring (realtime/poll/reconnect, cleared
           // prefs) must never re-notify.
-          val isNewGroup = conv.kind == "group" && conv.id !in knownGroupIds &&
+          val isNewGroup = conv.kind == "group" && !conv.pendingJoin && conv.id !in knownGroupIds &&
             existingThreadId == null
           if (isNewGroup) newlyAddedGroups.add(conv)
           // Server membership is authoritative for visibility: a group
@@ -1995,7 +2079,11 @@ object CipherBackend {
         }
       }.getOrDefault("?")
       val before = withContext(Dispatchers.IO) { localFingerprint() }
-      runCatching { syncConversationMessages(context, conv, threadId) }
+      // A pending join request must never pull group history; messages
+      // sync only once approval makes us a real member (server RLS too).
+      if (!conv.pendingJoin) {
+        runCatching { syncConversationMessages(context, conv, threadId) }
+      }
       val after = withContext(Dispatchers.IO) { localFingerprint() }
       // Only a genuinely changed local message set may recompute the
       // snippet/date/order. threads.update on every poll/realtime pass
@@ -2283,7 +2371,7 @@ object CipherBackend {
     runCatching {
       SignalDatabase.recipients.setExpireMessagesForGroup(recipient.id, conv.disappearingTimer)
     }
-    runCatching { SignalDatabase.groups.setMember(groupId, true) }
+    runCatching { SignalDatabase.groups.setMember(groupId, !conv.pendingJoin) }
     return recipient
   }
 
@@ -4204,7 +4292,8 @@ object CipherBackend {
 
   data class GroupJoinInfo(
     val conversationId: String, val title: String, val description: String,
-    val memberCount: Int, val approval: Boolean, val announcementOnly: Boolean
+    val memberCount: Int, val approval: Boolean, val announcementOnly: Boolean,
+    val avatarPath: String? = null
   )
 
   @JvmStatic
@@ -4223,8 +4312,28 @@ object CipherBackend {
       description = info.optString("description"),
       memberCount = info.optInt("member_count"),
       approval = info.optBoolean("approval"),
-      announcementOnly = info.optBoolean("announcement_only")
+      announcementOnly = info.optBoolean("announcement_only"),
+      avatarPath = info.optStringOrNull("avatar_path")
     )
+  }
+
+  /** Group photo bytes for the original invite preview sheet. Cipher group
+   *  avatars are plain objects in the public cipher-avatars bucket, so they
+   *  are downloaded directly instead of through Signal's encrypted CDN. */
+  @JvmStatic
+  fun groupJoinAvatarBytesBlocking(
+    context: Context, masterKey: ByteArray, password: ByteArray
+  ): ByteArray? = runBlocking {
+    val avatarPath = groupJoinInfoBlocking(context, masterKey, password)?.avatarPath
+      ?: return@runBlocking null
+    val url = avatarPublicUrl(avatarPath) ?: return@runBlocking null
+    withContext(Dispatchers.IO) {
+      runCatching {
+        http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+          if (r.isSuccessful) r.body?.bytes()?.takeIf { it.isNotEmpty() } else null
+        }
+      }.getOrNull()
+    }
   }
 
   /** Join via invite link. Returns conversation id, or null if not Cipher link. */
@@ -4238,7 +4347,15 @@ object CipherBackend {
         .put("p_password_hash", sha256Hex(password)).toString()))
     val convId = result.optString("conversation_id").ifBlank { null }
       ?: return@runBlocking null
-    if (result.optBoolean("joined")) remirrorGroup(context, convId)
+    val uid = client(context).session?.userId ?: return@runBlocking convId
+    if (result.optBoolean("joined")) {
+      remirrorGroup(context, convId)
+    } else if (result.optBoolean("pending")) {
+      // Request sent, awaiting admin approval: mirror the real group
+      // (name/photo/description/members) in the original requesting
+      // state instead of opening an empty Unknown conversation.
+      mirrorConversations(context, listOf(conversationFromJoinPreview(result, uid)))
+    }
     convId
   }
 
@@ -4273,6 +4390,7 @@ object CipherBackend {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     rest(context, "POST", "/rest/v1/rpc/cipher_group_cancel_join",
       JSONObject().put("p_conversation_id", conv.id).toString())
+    runCatching { mirrorConversations(context, listConversations(context), authoritative = true) }
     true
   }
 
