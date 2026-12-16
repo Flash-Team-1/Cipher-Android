@@ -67,7 +67,7 @@ class StickerPackPreviewViewModelV2(
           updateInstalledState(true)
           val cipherPack = runCatching {
             org.thoughtcrime.securesms.supabase.CipherBackend
-              .cipherStickerPackByLocalId(AppDependencies.application, params.id.value)
+              .cipherStickerPackByLocalId(AppDependencies.application, params!!.id.value)
           }.getOrNull()
           if (cipherPack != null) {
             runCatching {
@@ -92,7 +92,7 @@ class StickerPackPreviewViewModelV2(
           StickerManagementRepository.uninstallStickerPacks(mapOf(params.id to params.key))
           runCatching {
             org.thoughtcrime.securesms.supabase.CipherBackend
-              .cipherStickerPackByLocalId(AppDependencies.application, params.id.value)
+              .cipherStickerPackByLocalId(AppDependencies.application, params!!.id.value)
               ?.let {
                 org.thoughtcrime.securesms.supabase.CipherBackend
                   .uninstallCipherStickerPack(AppDependencies.application, it.id)
@@ -114,7 +114,7 @@ class StickerPackPreviewViewModelV2(
 
       StickerPackPreviewEvent.CopyLinkClicked -> {
         showPrompt(null)
-        Util.copyToClipboard(AppDependencies.application, StickerUrl.createShareLink(params.id.value, params.key.value))
+        Util.copyToClipboard(AppDependencies.application, StickerUrl.createShareLink(params!!.id.value, params.key.value))
         internalActions.send(StickerPackPreviewAction.LinkCopied)
       }
 
@@ -172,7 +172,7 @@ class StickerPackPreviewViewModelV2(
     // first, then the original preview renders them.
     runCatching {
       org.thoughtcrime.securesms.supabase.CipherBackend
-        .resolveCipherStickerLink(AppDependencies.application, params.id.value)
+        .resolveCipherStickerLink(AppDependencies.application, params!!.id.value)
     }
     val loaded = fetchManifest(params)
 
@@ -186,13 +186,13 @@ class StickerPackPreviewViewModelV2(
 
   private suspend fun fetchManifest(params: StickerPackParams): ContentState.HasData? {
     return suspendCancellableCoroutine { continuation ->
-      stickerPreviewRepo.getStickerManifest(params.id.value, params.key.value) { result ->
+      stickerPreviewRepo.getStickerManifest(params!!.id.value, params.key.value) { result ->
         continuation.resume(
           result.map { pack ->
             ContentState.HasData(
               stickerManifest = pack.manifest,
               isPackInstalled = pack.isInstalled,
-              isBlessed = BlessedPacks.contains(params.id.value)
+              isBlessed = BlessedPacks.contains(params!!.id.value)
             )
           }.orNull()
         )
