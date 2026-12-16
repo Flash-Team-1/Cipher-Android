@@ -32,4 +32,12 @@
     <string name="CipherAttachment__button_label_hint">Button label</string>
     <string name="CipherAttachment__button_link_hint">Button link https:// or cipher://</string>
     <string name="CipherAttachment__button_invalid">Enter a message, button label, and a valid link</string>
+    <string name="CipherGroup__edit_link">Edit link</string>
+    <string name="CipherGroup__add_link_helper">Add helpful information or resources for all members to quickly access.</string>
+    <string name="CipherGroup__link_url_label">URL</string>
+    <string name="CipherGroup__link_text_label">Text</string>
+    <string name="CipherGroup__link_add">Add</string>
+    <string name="CipherGroup__link_save">Save</string>
+    <string name="CipherGroup__link_remove">Remove link</string>
+    <string name="CipherGroup__link_close">Close</string>
 </resources>
