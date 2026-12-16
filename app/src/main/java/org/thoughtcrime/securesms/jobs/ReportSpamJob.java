@@ -15,6 +15,7 @@ import org.thoughtcrime.securesms.jobmanager.impl.NetworkConstraint;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
 import org.thoughtcrime.securesms.net.SignalNetwork;
 import org.thoughtcrime.securesms.recipients.Recipient;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 import org.whispersystems.signalservice.api.NetworkResultUtil;
 import org.signal.core.models.ServiceId;
 import org.signal.network.exceptions.NonSuccessfulResponseCodeException;
@@ -75,6 +76,14 @@ public class ReportSpamJob extends BaseJob {
     Recipient threadRecipient = SignalDatabase.threads().getRecipientForThreadId(threadId);
     if (threadRecipient == null) {
       Log.w(TAG, "No recipient for thread");
+      return;
+    }
+
+    // Cipher: group Report spam goes to Cipher Admin reports on our server.
+    if (threadRecipient.isGroup()) {
+      boolean reported = CipherBackend.reportGroupBlocking(
+          org.thoughtcrime.securesms.dependencies.AppDependencies.getApplication(), threadRecipient.requireGroupId().requireV2(), "Spam");
+      Log.i(TAG, "Cipher group report delivered=" + reported);
       return;
     }
 
