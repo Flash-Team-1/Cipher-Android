@@ -95,6 +95,12 @@ class ShareableGroupLinkRepository(
         Log.w(TAG, e)
         GroupChangeResult.failure(GroupChangeFailureReason.fromException(e))
       }
+      } catch (e: IllegalStateException) {
+        // Cipher server-side rejection (e.g. group unresolved / no rights):
+        // show a user error instead of crashing the settings screen.
+        Log.w(TAG, e)
+        GroupChangeResult.failure(GroupChangeFailureReason.OTHER)
+      }
     }
   }
 

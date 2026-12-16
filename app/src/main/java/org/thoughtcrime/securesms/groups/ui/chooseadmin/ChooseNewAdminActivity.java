@@ -40,6 +40,7 @@ public final class ChooseNewAdminActivity extends PassphraseRequiredActivity {
   private GroupMemberListView            groupList;
   private CircularProgressMaterialButton done;
   private GroupId.V2                     groupId;
+  private String                         groupTitle;
 
   private final DynamicTheme dynamicTheme = new DynamicNoActionBarTheme();
 
@@ -72,6 +73,10 @@ public final class ChooseNewAdminActivity extends PassphraseRequiredActivity {
     } catch (BadGroupIdException e) {
       throw new AssertionError(e);
     }
+
+    // Capture the title now: after leaving, the local group row is
+    // cleared and the display name degrades to "Unknown".
+    groupTitle = Recipient.externalGroupExact(groupId).getDisplayName(this);
 
     groupList = findViewById(R.id.choose_new_admin_group_list);
     done      = findViewById(R.id.choose_new_admin_done);
@@ -119,7 +124,7 @@ public final class ChooseNewAdminActivity extends PassphraseRequiredActivity {
 
   private void handleUpdateAndLeaveResult(@NonNull GroupChangeResult updateResult) {
     if (updateResult.isSuccess()) {
-      String title = Recipient.externalGroupExact(groupId).getDisplayName(this);
+      String title = groupTitle != null ? groupTitle : Recipient.externalGroupExact(groupId).getDisplayName(this);
       Toast.makeText(this, getString(R.string.ChooseNewAdminActivity_you_left, title), Toast.LENGTH_LONG).show();
       startActivity(MainActivity.clearTop(this));
       finish();

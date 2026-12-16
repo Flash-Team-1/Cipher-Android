@@ -314,6 +314,13 @@ public final class MessageRequestRepository {
     executor.execute(() -> {
       Recipient recipient = Recipient.resolved(recipientId);
       try {
+        // Cipher group report goes to the Cipher Admin reports inbox and
+        // must land on the server before we claim success.
+        if (recipient.isGroup() && recipient.getGroupId().isPresent() &&
+            org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
+          org.thoughtcrime.securesms.supabase.CipherBackend.reportGroupBlocking(
+              context, recipient.getGroupId().get().requireV2(), "spam");
+        }
         RecipientUtil.block(context, recipient);
       } catch (GroupChangeException | IOException e) {
         Log.w(TAG, e);
@@ -380,10 +387,12 @@ public final class MessageRequestRepository {
 
       Recipient.live(recipientId).refresh();
 
-      AppDependencies.getJobManager().add(new ReportSpamJob(threadId, System.currentTimeMillis()));
+      if (!org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
+        AppDependencies.getJobManager().add(new ReportSpamJob(threadId, System.currentTimeMillis()));
 
-      if (SignalStore.account().isMultiDevice()) {
-        AppDependencies.getJobManager().add(MultiDeviceMessageRequestResponseJob.forBlockAndReportSpam(recipientId));
+        if (SignalStore.account().isMultiDevice()) {
+          AppDependencies.getJobManager().add(MultiDeviceMessageRequestResponseJob.forBlockAndReportSpam(recipientId));
+        }
       }
 
       onMessageRequestBlocked.run();
@@ -395,8 +404,13 @@ public final class MessageRequestRepository {
                                         @NonNull Runnable onReported)
   {
     executor.execute(() -> {
+      Recipient recipient = Recipient.resolved(recipientId);
       try {
-        Recipient recipient = Recipient.resolved(recipientId);
+        if (recipient.isGroup() && recipient.getGroupId().isPresent() &&
+            org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
+          org.thoughtcrime.securesms.supabase.CipherBackend.reportGroupBlocking(
+              context, recipient.getGroupId().get().requireV2(), "spam");
+        }
         SignalDatabase.messages().insertMessageOutbox(
             OutgoingMessage.reportSpamMessage(recipient, System.currentTimeMillis(), TimeUnit.SECONDS.toMillis(recipient.getExpiresInSeconds())),
             threadId,
@@ -405,12 +419,16 @@ public final class MessageRequestRepository {
         );
       } catch (MmsException e) {
         Log.w(TAG, "Unable to insert report spam message", e);
+      } catch (RuntimeException e) {
+        Log.w(TAG, "Unable to report group to Cipher server", e);
       }
 
-      AppDependencies.getJobManager().add(new ReportSpamJob(threadId, System.currentTimeMillis()));
+      if (!org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
+        AppDependencies.getJobManager().add(new ReportSpamJob(threadId, System.currentTimeMillis()));
 
-      if (SignalStore.account().isMultiDevice()) {
-        AppDependencies.getJobManager().add(MultiDeviceMessageRequestResponseJob.forReportSpam(recipientId));
+        if (SignalStore.account().isMultiDevice()) {
+          AppDependencies.getJobManager().add(MultiDeviceMessageRequestResponseJob.forReportSpam(recipientId));
+        }
       }
 
       onReported.run();

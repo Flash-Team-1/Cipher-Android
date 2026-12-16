@@ -19,8 +19,12 @@ class InputReadyState(
   val groupRecord: GroupRecord?,
   val isClientExpired: Boolean,
   val isUnauthorized: Boolean,
-  val threadContainsSms: Boolean
+  val threadContainsSms: Boolean,
+  val suspendedUntilMillis: Long = 0L,
+  val suspensionReason: String? = null
 ) {
+  /** Admin temporarily suspended this whole group; nobody can write. */
+  val isSuspended: Boolean get() = suspendedUntilMillis > System.currentTimeMillis()
   private val selfMemberLevel: GroupTable.MemberLevel? = groupRecord?.let {
     val level = it.memberLevel(Recipient.self())
     if (!it.isActive && level == GroupTable.MemberLevel.FULL_MEMBER) {
@@ -60,6 +64,8 @@ class InputReadyState(
     if (groupRecord != other.groupRecord) return false
     if (isClientExpired != other.isClientExpired) return false
     if (isUnauthorized != other.isUnauthorized) return false
+    if (suspendedUntilMillis != other.suspendedUntilMillis) return false
+    if (suspensionReason != other.suspensionReason) return false
 
     return true
   }
@@ -70,6 +76,8 @@ class InputReadyState(
     result = 31 * result + (groupRecord?.hashCode() ?: 0)
     result = 31 * result + isClientExpired.hashCode()
     result = 31 * result + isUnauthorized.hashCode()
+    result = 31 * result + suspendedUntilMillis.hashCode()
+    result = 31 * result + (suspensionReason?.hashCode() ?: 0)
     return result
   }
 }

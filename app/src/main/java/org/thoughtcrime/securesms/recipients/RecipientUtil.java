@@ -161,17 +161,22 @@ public class RecipientUtil {
 
     recipient = recipient.resolve();
 
+    // Apply the block first: a leave failure must not leave the group
+    // unblocked (that was the screenshot bug: error toast, no block).
+    SignalDatabase.recipients().setBlocked(recipient.getId(), true, System.currentTimeMillis());
+
     if (recipient.isGroup() && recipient.getGroupId().get().isPush()) {
       GroupManager.leaveGroupFromBlockOrMessageRequest(context, recipient.getGroupId().get().requirePush());
     }
 
-    SignalDatabase.recipients().setBlocked(recipient.getId(), true, System.currentTimeMillis());
     insertBlockedUpdate(recipient, SignalDatabase.threads().getOrCreateThreadIdFor(recipient));
 
     RecipientUtil.updateProfileSharingAfterBlock(recipient, true);
 
-    AppDependencies.getJobManager().add(new MultiDeviceBlockedUpdateJob());
-    StorageSyncHelper.scheduleSyncForDataChange();
+    if (!org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
+      AppDependencies.getJobManager().add(new MultiDeviceBlockedUpdateJob());
+      StorageSyncHelper.scheduleSyncForDataChange();
+    }
   }
 
   @WorkerThread

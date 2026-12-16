@@ -349,7 +349,19 @@ class ConversationViewModel(
         groupRecord = groupRecord.orNull(),
         isClientExpired = SignalStore.misc.isClientDeprecated,
         isUnauthorized = SignalStore.account.isUnauthorizedReceived,
-        threadContainsSms = !recipient.isRegistered && !recipient.isPushGroup && !recipient.isSelf && messageRequestRepository.threadContainsSms(threadId)
+        threadContainsSms = !recipient.isRegistered && !recipient.isPushGroup && !recipient.isSelf && messageRequestRepository.threadContainsSms(threadId),
+        suspendedUntilMillis = recipient.groupId.orElse(null)?.let { groupId ->
+          runCatching {
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .groupSuspension(AppDependencies.application, groupId.requireV2())?.untilMillis
+          }.getOrNull()
+        } ?: 0L,
+        suspensionReason = recipient.groupId.orElse(null)?.let { groupId ->
+          runCatching {
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .groupSuspension(AppDependencies.application, groupId.requireV2())?.reason
+          }.getOrNull()
+        }
       )
     }.doOnNext {
       hasMessageRequestStateSubject.onNext(it.messageRequestState)

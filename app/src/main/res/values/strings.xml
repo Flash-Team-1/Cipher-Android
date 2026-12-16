@@ -421,6 +421,9 @@
     <string name="DisabledInputView__incognito_mode" translatable="false">Incognito mode (Labs)</string>
     <string name="ConversationActivity_you_cant_send_messages_because_group_ended">You can\'t send messages because the group has ended.</string>
     <string name="ConversationActivity_only_s_can_send_messages">Only %1$s can send messages.</string>
+    <string name="ConversationActivity__group_suspended_until">This group is temporarily suspended. Nobody can send messages. You can write again in %1$s (%2$s).</string>
+    <string name="ConversationActivity__group_suspended_remaining_days">%1$d days, %2$d hours</string>
+    <string name="ConversationActivity__group_suspended_reason">Reason: %1$s</string>
     <string name="ConversationActivity_admins">admins</string>
     <string name="ConversationActivity_message_an_admin">Message an admin</string>
     <string name="ConversationActivity_cant_start_group_call">Can\'t start group call</string>
