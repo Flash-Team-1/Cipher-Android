@@ -39,9 +39,9 @@ object CipherGroupDescriptionFormatting {
   const val MAX_GROUP_NAME_CHARACTERS = 100
 
   /** Marker spans so list items survive the editor round-trip. */
-  class CipherBulletSpan : BulletSpan(24)
+  class CipherBulletSpan : BulletSpan(56)
   class CipherNumberedSpan(private val number: Int) : LeadingMarginSpan {
-    override fun getLeadingMargin(first: Boolean): Int = 48
+    override fun getLeadingMargin(first: Boolean): Int = 84
     override fun drawLeadingMargin(
       canvas: Canvas, paint: Paint, x: Int, dir: Int,
       top: Int, baseline: Int, bottom: Int,
@@ -50,7 +50,7 @@ object CipherGroupDescriptionFormatting {
       if (first) {
         val label = "$number."
         val width = paint.measureText(label)
-        canvas.drawText(label, x + dir * (48 - width - 8), baseline.toFloat(), paint)
+        canvas.drawText(label, x + dir * (84 - width - 14), baseline.toFloat(), paint)
       }
     }
   }
@@ -111,7 +111,24 @@ object CipherGroupDescriptionFormatting {
         spannable.setSpan(UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
     }
+    // Plain URLs typed/pasted into the description are tappable too,
+    // unless an explicit link range already covers them.
+    val linked = spannable.getSpans(0, spannable.length, CipherLinkSpan::class.java)
+      .map { spannable.getSpanStart(it) to spannable.getSpanEnd(it) }
+    for (match in URL_REGEX.findAll(text)) {
+      var end = match.range.last + 1
+      while (end > match.range.first && text[end - 1] in ".,;:!?)]}\"'") end--
+      val start = match.range.first
+      if (end <= start || linked.any { start < it.second && end > it.first }) continue
+      val raw = text.substring(start, end)
+      val url = if (raw.startsWith("www.")) "https://$raw" else raw
+      spannable.setSpan(CipherLinkSpan(url), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      spannable.setSpan(ForegroundColorSpan(linkColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      spannable.setSpan(UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
   }
+
+  private val URL_REGEX = Regex("(?i)\\b(?:https?://|www\\.)[^\\s<>]+")
 
   /** Extract editor spans back into stored JSON ranges. */
   @JvmStatic
