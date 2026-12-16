@@ -23,6 +23,8 @@ import android.view.View;
 import android.view.ViewAnimationUtils;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -382,7 +384,15 @@ public class CreateProfileFragment extends LoggingFragment {
     binding.formatItalic.setOnClickListener(v -> toggleStyleSpan(new StyleSpan(Typeface.ITALIC), StyleSpan.class));
     binding.formatStrike.setOnClickListener(v -> toggleStyleSpan(new StrikethroughSpan(), StrikethroughSpan.class));
     binding.formatMono.setOnClickListener(v -> toggleStyleSpan(new TypefaceSpan("monospace"), TypefaceSpan.class));
-    binding.formatLink.setOnClickListener(v -> showAddLinkDialog());
+    binding.formatLink.setOnClickListener(v -> showAddLinkSheet());
+    // Tasteful original press feedback: subtle scale on the formatting
+    // toolbar and the primary Save button (Material ripple stays).
+    for (View button : new View[] {
+        binding.formatBold, binding.formatItalic, binding.formatStrike,
+        binding.formatMono, binding.formatLink, binding.formatBullet,
+        binding.formatNumbered, binding.finishButton }) {
+      addPressScaleAnimation(button);
+    }
     binding.formatBullet.setOnClickListener(v -> toggleListSpan(true));
     binding.formatNumbered.setOnClickListener(v -> toggleListSpan(false));
     binding.familyName.setOnClickListener(v -> updateFormattingToolbarState());
@@ -497,39 +507,266 @@ public class CreateProfileFragment extends LoggingFragment {
     updateFormattingToolbarState();
   }
 
-  private void showAddLinkDialog() {
+  /** Subtle press scale (0.96) with the original Material ripple. */
+  private void addPressScaleAnimation(@NonNull View view) {
+    view.setOnTouchListener((v, event) -> {
+      switch (event.getActionMasked()) {
+        case android.view.MotionEvent.ACTION_DOWN:
+          v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
+          break;
+        case android.view.MotionEvent.ACTION_UP:
+        case android.view.MotionEvent.ACTION_CANCEL:
+          v.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+          break;
+      }
+      return false;
+    });
+  }
+
+  private static String normalizeLinkUrl(@NonNull String raw) {
+    String url = raw.trim();
+    if (url.isEmpty() || url.contains(" ") || url.contains("\n")) {
+      return null;
+    }
+    String lower = url.toLowerCase(java.util.Locale.ROOT);
+    if (lower.startsWith("cipher://")) {
+      return url.length() > "cipher://".length() ? url : null;
+    }
+    if (lower.startsWith("http://")) {
+      url = "https://" + url.substring("http://".length());
+      lower = url.toLowerCase(java.util.Locale.ROOT);
+    } else if (!lower.startsWith("https://")) {
+      url = "https://" + url;
+      lower = url.toLowerCase(java.util.Locale.ROOT);
+    }
+    String host = url.substring("https://".length());
+    int slash = host.indexOf('/');
+    if (slash >= 0) host = host.substring(0, slash);
+    int colon = host.indexOf(':');
+    if (colon >= 0) host = host.substring(0, colon);
+    if (!host.contains(".") || host.startsWith(".") || host.endsWith(".")) {
+      return null;
+    }
+    return url;
+  }
+
+  /**
+   * WhatsApp-like Add link Bottom Sheet rendered in the original Cipher
+   * design: drag handle, X close, title, remove icon when editing an
+   * existing link, helper text, URL + display-text fields, and an
+   * Add/Save button disabled until the URL is valid.
+   */
+  private void showAddLinkSheet() {
     Editable text  = binding.familyName.getText();
     int      start = Math.max(binding.familyName.getSelectionStart(), 0);
     int      end   = Math.max(binding.familyName.getSelectionEnd(), start);
-    String   selected = text.subSequence(start, end).toString().trim();
+    String   selected = text.subSequence(start, end).toString();
 
-    EditText urlInput = new EditText(requireContext());
-    urlInput.setHint(R.string.CipherGroup__link_url_hint);
-    urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-    if (selected.startsWith("http://") || selected.startsWith("https://")) {
-      urlInput.setText(selected);
+    // Editing an existing link under the cursor/selection?
+    CipherGroupDescriptionFormatting.CipherLinkSpan existing = null;
+    int existingStart = -1, existingEnd = -1;
+    for (CipherGroupDescriptionFormatting.CipherLinkSpan span :
+         text.getSpans(Math.min(start, Math.max(text.length() - 1, 0)),
+                       Math.max(end, Math.min(start + 1, text.length())),
+                       CipherGroupDescriptionFormatting.CipherLinkSpan.class)) {
+      existing = span;
+      existingStart = text.getSpanStart(span);
+      existingEnd = text.getSpanEnd(span);
+      break;
     }
+    final CipherGroupDescriptionFormatting.CipherLinkSpan editingSpan = existing;
+    final int spanStart = existing != null ? existingStart : start;
+    final int spanEnd   = existing != null ? existingEnd : end;
+    String existingText = existing != null
+      ? text.subSequence(existingStart, existingEnd).toString() : selected.trim();
 
-    new MaterialAlertDialogBuilder(requireContext(), R.style.ThemeOverlay_Signal_MaterialAlertDialog)
-      .setTitle(R.string.CipherGroup__add_link)
-      .setView(urlInput)
-      .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-        String url = urlInput.getText().toString().trim();
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-          url = "https://" + url;
-        }
-        int spanStart = start;
-        int spanEnd   = end;
-        if (spanEnd <= spanStart) {
-          text.insert(spanStart, url);
-          spanEnd = spanStart + url.length();
-        }
-        text.setSpan(new CipherGroupDescriptionFormatting.CipherLinkSpan(url),
-                     spanStart, spanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    android.content.Context ctx = requireContext();
+    float density = getResources().getDisplayMetrics().density;
+    int pad = (int) (24 * density);
+
+    LinearLayout root = new LinearLayout(ctx);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setPadding(pad, (int) (8 * density), pad, (int) (20 * density));
+
+    // Drag handle (original sheet style).
+    View handle = new View(ctx);
+    GradientDrawable handleBg = new GradientDrawable();
+    handleBg.setShape(GradientDrawable.RECTANGLE);
+    handleBg.setCornerRadius(2 * density);
+    handleBg.setColor(ContextCompat.getColor(ctx, R.color.signal_colorSurfaceVariant));
+    handle.setBackground(handleBg);
+    LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(
+      (int) (36 * density), (int) (4 * density));
+    handleParams.gravity = Gravity.CENTER_HORIZONTAL;
+    handleParams.bottomMargin = (int) (12 * density);
+    root.addView(handle, handleParams);
+
+    // Title row: X close, centered title, remove (editing only).
+    LinearLayout titleRow = new LinearLayout(ctx);
+    titleRow.setOrientation(LinearLayout.HORIZONTAL);
+    titleRow.setGravity(Gravity.CENTER_VERTICAL);
+    ImageView close = new ImageView(ctx);
+    close.setImageResource(org.signal.core.ui.R.drawable.symbol_x_24);
+    close.setColorFilter(ContextCompat.getColor(ctx, R.color.signal_icon_tint_primary));
+    close.setContentDescription(getString(R.string.CipherGroup__link_close));
+    close.setPadding((int) (8 * density), (int) (8 * density),
+                     (int) (8 * density), (int) (8 * density));
+    titleRow.addView(close, new LinearLayout.LayoutParams(
+      (int) (40 * density), (int) (40 * density)));
+    TextView title = new TextView(ctx);
+    title.setText(existing != null
+      ? R.string.CipherGroup__edit_link : R.string.CipherGroup__add_link);
+    title.setTextAppearance(org.signal.core.ui.R.style.Signal_Text_TitleMedium);
+    title.setGravity(Gravity.CENTER);
+    titleRow.addView(title, new LinearLayout.LayoutParams(
+      0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    ImageView remove = new ImageView(ctx);
+    remove.setImageResource(org.signal.core.ui.R.drawable.symbol_trash_24);
+    remove.setColorFilter(ContextCompat.getColor(ctx, R.color.signal_icon_tint_primary));
+    remove.setContentDescription(getString(R.string.CipherGroup__link_remove));
+    remove.setPadding((int) (8 * density), (int) (8 * density),
+                      (int) (8 * density), (int) (8 * density));
+    remove.setVisibility(existing != null ? View.VISIBLE : View.INVISIBLE);
+    titleRow.addView(remove, new LinearLayout.LayoutParams(
+      (int) (40 * density), (int) (40 * density)));
+    root.addView(titleRow);
+
+    TextView helper = new TextView(ctx);
+    helper.setText(R.string.CipherGroup__add_link_helper);
+    helper.setTextAppearance(org.signal.core.ui.R.style.Signal_Text_BodyMedium);
+    helper.setTextColor(ContextCompat.getColor(
+      ctx, org.signal.core.ui.R.color.signal_colorOnSurfaceVariant));
+    LinearLayout.LayoutParams helperParams = new LinearLayout.LayoutParams(
+      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    helperParams.topMargin = (int) (8 * density);
+    helperParams.bottomMargin = (int) (16 * density);
+    root.addView(helper, helperParams);
+
+    com.google.android.material.textfield.TextInputLayout urlLayout =
+      new com.google.android.material.textfield.TextInputLayout(
+        new android.view.ContextThemeWrapper(ctx, R.style.Signal_ThemeOverlay_TextInputLayout),
+        null, 0, R.style.Widget_Signal_TextInputLayout);
+    urlLayout.setHint(R.string.CipherGroup__link_url_label);
+    EditText urlInput = new EditText(ctx);
+    urlInput.setHint(R.string.CipherGroup__add_link);
+    urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+    urlInput.setSingleLine(true);
+    urlInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+    if (existing != null) {
+      urlInput.setText(existing.getURL());
+    } else if (selected.trim().startsWith("http://")
+               || selected.trim().startsWith("https://")
+               || selected.trim().startsWith("cipher://")) {
+      urlInput.setText(selected.trim());
+    }
+    urlLayout.addView(urlInput);
+    root.addView(urlLayout, new LinearLayout.LayoutParams(
+      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+    com.google.android.material.textfield.TextInputLayout textLayout =
+      new com.google.android.material.textfield.TextInputLayout(
+        new android.view.ContextThemeWrapper(ctx, R.style.Signal_ThemeOverlay_TextInputLayout),
+        null, 0, R.style.Widget_Signal_TextInputLayout);
+    textLayout.setHint(R.string.CipherGroup__link_text_label);
+    EditText textInput = new EditText(ctx);
+    textInput.setHint(R.string.CipherGroup__link_text_label);
+    textInput.setSingleLine(true);
+    textInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+    if (!existingText.isEmpty()
+        && !existingText.startsWith("http://")
+        && !existingText.startsWith("https://")) {
+      textInput.setText(existingText);
+    }
+    textLayout.addView(textInput);
+    LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    textParams.topMargin = (int) (12 * density);
+    root.addView(textLayout, textParams);
+
+    com.google.android.material.button.MaterialButton addButton =
+      new com.google.android.material.button.MaterialButton(ctx);
+    addButton.setText(existing != null
+      ? R.string.CipherGroup__link_save : R.string.CipherGroup__link_add);
+    addButton.setCornerRadius((int) (28 * density));
+    addButton.setEnabled(normalizeLinkUrl(urlInput.getText().toString()) != null);
+    LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
+      ViewGroup.LayoutParams.MATCH_PARENT, (int) (52 * density));
+    addParams.topMargin = (int) (20 * density);
+    root.addView(addButton, addParams);
+    addPressScaleAnimation(addButton);
+    addPressScaleAnimation(close);
+    if (existing != null) addPressScaleAnimation(remove);
+
+    urlInput.addTextChangedListener(new AfterTextChanged(s ->
+      addButton.setEnabled(normalizeLinkUrl(s.toString()) != null)));
+
+    com.google.android.material.bottomsheet.BottomSheetDialog sheet =
+      new com.google.android.material.bottomsheet.BottomSheetDialog(ctx);
+    sheet.setContentView(root);
+    sheet.setOnShowListener(d -> {
+      View bottomSheet = sheet.findViewById(
+        com.google.android.material.R.id.design_bottom_sheet);
+      if (bottomSheet != null) {
+        com.google.android.material.bottomsheet.BottomSheetBehavior<View> behavior =
+          com.google.android.material.bottomsheet.BottomSheetBehavior.from(bottomSheet);
+        behavior.setState(
+          com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+        behavior.setSkipCollapsed(true);
+      }
+      urlInput.requestFocus();
+      urlInput.setSelection(urlInput.getText().length());
+      android.view.inputmethod.InputMethodManager imm =
+        (android.view.inputmethod.InputMethodManager)
+          ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+      if (imm != null) {
+        imm.showSoftInput(urlInput,
+          android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+      }
+    });
+
+    close.setOnClickListener(v -> sheet.dismiss());
+    remove.setOnClickListener(v -> {
+      if (editingSpan != null) {
+        text.removeSpan(editingSpan);
         updateFormattingToolbarState();
-      })
-      .setNegativeButton(android.R.string.cancel, null)
-      .show();
+      }
+      sheet.dismiss();
+    });
+    addButton.setOnClickListener(v -> {
+      String url = normalizeLinkUrl(urlInput.getText().toString());
+      if (url == null) return;
+      String display = textInput.getText().toString().trim();
+      if (display.isEmpty()) display = url;
+      int from = spanStart;
+      int to = spanEnd;
+      if (editingSpan != null) {
+        text.removeSpan(editingSpan);
+      }
+      if (to > from) {
+        if (!text.subSequence(from, to).toString().equals(display)) {
+          text.replace(from, to, display);
+          to = from + display.length();
+        }
+      } else {
+        text.insert(from, display);
+        to = from + display.length();
+      }
+      text.setSpan(new CipherGroupDescriptionFormatting.CipherLinkSpan(url),
+                   from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+      binding.familyName.setSelection(to);
+      updateDescriptionCounter(text);
+      updateFormattingToolbarState();
+      sheet.dismiss();
+    });
+    textInput.setOnEditorActionListener((v, actionId, event) -> {
+      if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+          && addButton.isEnabled()) {
+        addButton.performClick();
+        return true;
+      }
+      return false;
+    });
+    sheet.show();
   }
 
   /** Apply the server-synced formatting ranges once the current

@@ -32,4 +32,12 @@
     <string name="CipherAttachment__button_label_hint">نص الزر</string>
     <string name="CipherAttachment__button_link_hint">رابط الزر https:// أو cipher://</string>
     <string name="CipherAttachment__button_invalid">اكتب الرسالة ونص الزر ورابط صحيح</string>
+    <string name="CipherGroup__edit_link">تعديل الرابط</string>
+    <string name="CipherGroup__add_link_helper">أضف معلومات أو مصادر مفيدة ليصل إليها جميع الأعضاء بسرعة.</string>
+    <string name="CipherGroup__link_url_label">الرابط</string>
+    <string name="CipherGroup__link_text_label">النص</string>
+    <string name="CipherGroup__link_add">إضافة</string>
+    <string name="CipherGroup__link_save">حفظ</string>
+    <string name="CipherGroup__link_remove">إزالة الرابط</string>
+    <string name="CipherGroup__link_close">إغلاق</string>
 </resources>
