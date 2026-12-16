@@ -149,6 +149,15 @@ class Api(private val ctx: Context) {
   fun packs(): JSONArray = JSONArray(call("GET",
     "/rest/v1/cipher_sticker_packs?select=id,slug,title,description,is_published,created_by,created_at&order=created_at.desc&limit=200", null))
 
+  fun groups(): JSONArray = JSONArray(rpc("cipher_admin_list_groups",
+    JSONObject().put("p_search", "")))
+
+  fun setGroupSuspension(conversationId: String, minutes: Int?, reason: String) =
+    rpc("cipher_admin_set_group_suspension", JSONObject()
+      .put("p_conversation_id", conversationId)
+      .put("p_minutes", minutes ?: JSONObject.NULL)
+      .put("p_reason", reason.ifBlank { null } ?: JSONObject.NULL))
+
   private fun rpc(name: String, body: JSONObject): String =
     call("POST", "/rest/v1/rpc/$name", body.toString())
 
@@ -255,7 +264,7 @@ private fun CipherAdminTheme(content: @Composable () -> Unit) {
   MaterialTheme(colorScheme = colors, content = content)
 }
 
-private enum class Screen { Loading, Login, Home, Users, UserDetail, Reports, ReportDetail, StickerReports, Packs, Announce }
+private enum class Screen { Loading, Login, Home, Users, UserDetail, Groups, GroupDetail, Reports, ReportDetail, StickerReports, Packs, Announce }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -269,8 +278,10 @@ private fun AdminApp() {
   var reports by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
   var stickerReports by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
   var packs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var groups by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
   var selectedUser by remember { mutableStateOf<JSONObject?>(null) }
   var selectedReport by remember { mutableStateOf<JSONObject?>(null) }
+  var selectedGroup by remember { mutableStateOf<JSONObject?>(null) }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
   var notice by remember { mutableStateOf<String?>(null) }
@@ -283,6 +294,7 @@ private fun AdminApp() {
     reports = api.reports().objects()
     stickerReports = api.stickerReports().objects()
     packs = api.packs().objects()
+    groups = runCatching { api.groups().objects() }.getOrDefault(emptyList())
     freshUsers
   }
 
@@ -325,6 +337,8 @@ private fun AdminApp() {
   val title = when (screen) {
     Screen.Users -> t("المستخدمين", "Users")
     Screen.UserDetail -> selectedUser?.optString("display_name")?.ifBlank { "Cipher" } ?: "Cipher"
+    Screen.Groups -> t("الجروبات", "Groups")
+    Screen.GroupDetail -> selectedGroup?.optString("title")?.ifBlank { "Cipher" } ?: "Cipher"
     Screen.Reports -> t("البلاغات", "Reports")
     Screen.ReportDetail -> t("بلاغ", "Report")
     Screen.StickerReports -> t("بلاغات الملصقات", "Sticker reports")
@@ -344,6 +358,7 @@ private fun AdminApp() {
               screen = when (screen) {
                 Screen.UserDetail -> Screen.Users
                 Screen.ReportDetail -> Screen.Reports
+                Screen.GroupDetail -> Screen.Groups
                 else -> Screen.Home
               }
             }) { Icon(painterResource(R.drawable.ic_back), contentDescription = t("رجوع", "Back")) }
@@ -369,7 +384,7 @@ private fun AdminApp() {
           }
         }
         Screen.Home -> HomeScreen(me, users.size, reports.count { it.optString("status") == "open" },
-          stickerReports.size, packs.size,
+          stickerReports.size, packs.size, groups.size,
           onOpen = { screen = it },
           onSignOut = { act { withContext(Dispatchers.IO) { api.signOut() }; me = null; screen = Screen.Login } })
         Screen.Users -> UsersScreen(users) { selectedUser = it; screen = Screen.UserDetail }
@@ -387,6 +402,17 @@ private fun AdminApp() {
               if (badge.startsWith("-")) api.revokeSupporterBadge(user.optString("user_id"), badge.drop(1))
               else api.setSupporterBadge(user.optString("user_id"), badge, days) }
               selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } })
+        }
+        Screen.Groups -> GroupsScreen(groups) { selectedGroup = it; screen = Screen.GroupDetail }
+        Screen.GroupDetail -> selectedGroup?.let { group ->
+          GroupDetailScreen(group, busy,
+            onSuspend = { minutes, reason -> act {
+              withContext(Dispatchers.IO) { api.setGroupSuspension(group.optString("conversation_id"), minutes, reason) }
+              loadAll()
+              selectedGroup = groups.firstOrNull { it.optString("conversation_id") == group.optString("conversation_id") }
+              notice = if (minutes == null) t("اترفع تبنيد الجروب", "Group ban lifted")
+                       else t("الجروب اتبنّد مؤقتًا", "Group suspended")
+            } })
         }
         Screen.Reports -> ReportsScreen(reports, users) { selectedReport = it; screen = Screen.ReportDetail }
         Screen.ReportDetail -> selectedReport?.let { report ->
@@ -511,7 +537,7 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
-                       stickerReportCount: Int, packCount: Int,
+                       stickerReportCount: Int, packCount: Int, groupCount: Int,
                        onOpen: (Screen) -> Unit, onSignOut: () -> Unit) {
   LazyColumn(Modifier.fillMaxSize()) {
     item {
@@ -534,6 +560,9 @@ private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
       SettingsRow(R.drawable.ic_person, t("المستخدمين", "Users"),
         t("التوثيق والحظر والتواصل", "Verification, bans and contact"),
         trailing = userCount.toString()) { onOpen(Screen.Users) }
+      SettingsRow(R.drawable.ic_chat, t("الجروبات", "Groups"),
+        t("تبنيد الجروب مؤقتًا بمدة", "Temporarily suspend a group"),
+        trailing = groupCount.toString()) { onOpen(Screen.Groups) }
       SettingsRow(R.drawable.ic_flag, t("البلاغات", "Reports"),
         t("بلاغات المستخدمين والمحتوى", "User and content reports"),
         trailing = openReports.toString()) { onOpen(Screen.Reports) }
@@ -612,6 +641,144 @@ private fun UsersScreen(users: List<JSONObject>, onOpen: (JSONObject) -> Unit) {
         Text(t("مفيش مستخدمين", "No users"), Modifier.padding(24.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
+    }
+  }
+}
+
+
+private fun groupSuspendedUntil(group: JSONObject): String =
+  group.optString("suspended_until").takeIf { it.isNotBlank() && it != "null" } ?: ""
+
+private fun isGroupSuspended(group: JSONObject): Boolean {
+  val until = groupSuspendedUntil(group)
+  if (until.isBlank()) return false
+  val millis = runCatching { java.time.OffsetDateTime.parse(until).toInstant().toEpochMilli() }
+    .getOrDefault(0L)
+  return millis > System.currentTimeMillis()
+}
+
+@Composable
+private fun GroupsScreen(groups: List<JSONObject>, onOpen: (JSONObject) -> Unit) {
+  var query by remember { mutableStateOf("") }
+  val filtered = groups.filter {
+    query.isBlank() || it.optString("title").contains(query, true) ||
+      it.optString("owner_username").contains(query.removePrefix("@"), true) ||
+      it.optString("owner_display_name").contains(query, true)
+  }
+  LazyColumn(Modifier.fillMaxSize()) {
+    item { SearchField(query, t("ابحث باسم الجروب أو صاحبه", "Search by group or owner")) { query = it } }
+    if (filtered.isEmpty()) {
+      item {
+        Text(t("مفيش جروبات مطابقة", "No matching groups"),
+          Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    items(filtered) { group ->
+      val suspended = isGroupSuspended(group)
+      Row(Modifier.fillMaxWidth().clickable { onOpen(group) }
+        .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Avatar(group.optString("title").ifBlank { "?" }, false)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+          Text(group.optString("title").ifBlank { t("جروب بدون اسم", "Untitled group") },
+            fontSize = 17.sp, fontWeight = FontWeight.Medium)
+          Text(
+            t("${group.optLong("member_count")} عضو", "${group.optLong("member_count")} members") +
+              (group.optString("owner_username").takeIf { it.isNotBlank() }
+                ?.let { " · @" + it } ?: ""),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+          if (suspended) {
+            Text(t("متبنّد لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)}",
+                   "Suspended until ${groupSuspendedUntil(group).replace('T', ' ').take(16)}"),
+              color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+          }
+        }
+        Icon(painterResource(R.drawable.ic_chevron), contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      HorizontalDivider(Modifier.padding(start = 84.dp))
+    }
+  }
+}
+
+@Composable
+private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
+                              onSuspend: (Int?, String) -> Unit) {
+  val suspended = isGroupSuspended(group)
+  val presets = listOf(
+    60 to t("ساعة", "1 hour"),
+    360 to t("6 ساعات", "6 hours"),
+    1440 to t("يوم", "1 day"),
+    4320 to t("3 أيام", "3 days"),
+    10080 to t("أسبوع", "1 week"),
+    43200 to t("30 يوم", "30 days")
+  )
+  var presetIndex by remember(group.optString("conversation_id")) { mutableStateOf(2) }
+  var customHours by remember(group.optString("conversation_id")) { mutableStateOf("") }
+  var reason by remember(group.optString("conversation_id")) {
+    mutableStateOf(group.optString("suspension_reason").takeIf { it != "null" } ?: "")
+  }
+  val customMinutes = customHours.toIntOrNull()?.takeIf { it > 0 }?.times(60)
+  val minutes = customMinutes ?: presets[presetIndex].first
+
+  LazyColumn(Modifier.fillMaxSize()) {
+    item {
+      Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(group.optString("title").ifBlank { "?" }, false)
+        Spacer(Modifier.width(16.dp))
+        Column {
+          Text(group.optString("title").ifBlank { t("جروب بدون اسم", "Untitled group") },
+            fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+          Text(t("${group.optLong("member_count")} عضو", "${group.optLong("member_count")} members") +
+              (group.optString("owner_username").takeIf { it.isNotBlank() }
+                ?.let { " · @" + it } ?: ""),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      HorizontalDivider()
+      SectionLabel(t("تبنيد الجروب", "Group suspension"))
+      if (suspended) {
+        SettingsRow(R.drawable.ic_block, t("الجروب متبنّد حاليًا", "Group is suspended"),
+          t("لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — محدش يقدر يكتب",
+            "Until ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — nobody can write"))
+      } else {
+        SettingsRow(R.drawable.ic_chat, t("الجروب شغال", "Group is active"),
+          t("الأعضاء يقدروا يكتبوا عادي", "Members can write normally"))
+      }
+      SettingsRow(R.drawable.ic_flag, t("مدة التبنيد", "Suspension duration"),
+        if (customMinutes != null) t("$customHours ساعة (مخصصة)", "$customHours hours (custom)")
+        else presets[presetIndex].second,
+        trailing = t("غيّر", "Change")) {
+        customHours = ""
+        presetIndex = (presetIndex + 1) % presets.size
+      }
+      OutlinedTextField(customHours, { customHours = it.filter { c -> c.isDigit() }.take(5) },
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        singleLine = true,
+        label = { Text(t("مدة مخصصة بالساعات (اختياري)", "Custom duration in hours (optional)")) },
+        shape = RoundedCornerShape(16.dp))
+      OutlinedTextField(reason, { reason = it.take(200) },
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        label = { Text(t("السبب (اختياري)", "Reason (optional)")) },
+        shape = RoundedCornerShape(16.dp))
+      Spacer(Modifier.height(12.dp))
+      Button(onClick = { onSuspend(minutes, reason) }, enabled = !busy,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
+        shape = RoundedCornerShape(26.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+        Text(if (suspended) t("مدّد التبنيد", "Extend suspension")
+             else t("بنّد الجروب مؤقتًا", "Suspend group"))
+      }
+      if (suspended) {
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = { onSuspend(null, "") }, enabled = !busy,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
+          shape = RoundedCornerShape(26.dp)) {
+          Text(t("ارفع التبنيد دلوقتي", "Lift suspension now"))
+        }
+      }
+      Spacer(Modifier.height(24.dp))
     }
   }
 }
