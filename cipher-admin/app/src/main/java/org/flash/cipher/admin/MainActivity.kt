@@ -650,6 +650,7 @@ private fun groupSuspendedUntil(group: JSONObject): String =
   group.optString("suspended_until").takeIf { it.isNotBlank() && it != "null" } ?: ""
 
 private fun isGroupSuspended(group: JSONObject): Boolean {
+  if (group.optBoolean("suspended_permanent")) return true
   val until = groupSuspendedUntil(group)
   if (until.isBlank()) return false
   val millis = runCatching { java.time.OffsetDateTime.parse(until).toInstant().toEpochMilli() }
@@ -689,8 +690,12 @@ private fun GroupsScreen(groups: List<JSONObject>, onOpen: (JSONObject) -> Unit)
                 ?.let { " · @" + it } ?: ""),
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
           if (suspended) {
-            Text(t("متبنّد لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)}",
-                   "Suspended until ${groupSuspendedUntil(group).replace('T', ' ').take(16)}"),
+            Text(
+              if (group.optBoolean("suspended_permanent"))
+                t("متبنّد دائمًا لحد ما يترفع يدويًا", "Suspended until manually lifted")
+              else
+                t("متبنّد لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)}",
+                  "Suspended until ${groupSuspendedUntil(group).replace('T', ' ').take(16)}"),
               color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
           }
         }
@@ -707,14 +712,18 @@ private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
                               onSuspend: (Int?, String) -> Unit) {
   val suspended = isGroupSuspended(group)
   val presets = listOf(
+    10 to t("10 دقايق", "10 minutes"),
+    30 to t("30 دقيقة", "30 minutes"),
     60 to t("ساعة", "1 hour"),
     360 to t("6 ساعات", "6 hours"),
+    720 to t("12 ساعة", "12 hours"),
     1440 to t("يوم", "1 day"),
     4320 to t("3 أيام", "3 days"),
-    10080 to t("أسبوع", "1 week"),
-    43200 to t("30 يوم", "30 days")
+    10080 to t("7 أيام", "7 days"),
+    43200 to t("30 يوم", "30 days"),
+    -1 to t("دائم لحد ما يترفع يدويًا", "Permanent until manually lifted")
   )
-  var presetIndex by remember(group.optString("conversation_id")) { mutableStateOf(2) }
+  var presetIndex by remember(group.optString("conversation_id")) { mutableStateOf(5) }
   var customHours by remember(group.optString("conversation_id")) { mutableStateOf("") }
   var reason by remember(group.optString("conversation_id")) {
     mutableStateOf(group.optString("suspension_reason").takeIf { it != "null" } ?: "")
@@ -740,8 +749,12 @@ private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
       SectionLabel(t("تبنيد الجروب", "Group suspension"))
       if (suspended) {
         SettingsRow(R.drawable.ic_block, t("الجروب متبنّد حاليًا", "Group is suspended"),
-          t("لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — محدش يقدر يكتب",
-            "Until ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — nobody can write"))
+          if (group.optBoolean("suspended_permanent"))
+            t("دائم لحد ما ترفعه يدويًا — محدش يقدر يكتب",
+              "Permanent until you lift it — nobody can write")
+          else
+            t("لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — محدش يقدر يكتب",
+              "Until ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — nobody can write"))
       } else {
         SettingsRow(R.drawable.ic_chat, t("الجروب شغال", "Group is active"),
           t("الأعضاء يقدروا يكتبوا عادي", "Members can write normally"))
