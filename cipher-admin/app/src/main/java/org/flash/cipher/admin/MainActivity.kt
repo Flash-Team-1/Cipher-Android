@@ -122,18 +122,20 @@ class Api(private val ctx: Context) {
     val plans = runCatching { JSONArray(call("GET",
       "/rest/v1/cipher_backup_plans?select=user_id,plan", null)) }.getOrDefault(JSONArray())
     val badges = runCatching { JSONArray(call("GET",
-      "/rest/v1/cipher_supporter_badges?select=user_id,badge,expires_at", null)) }.getOrDefault(JSONArray())
+      "/rest/v1/cipher_supporter_badges?select=user_id,badge,expires_at,featured", null)) }.getOrDefault(JSONArray())
     val planById = (0 until plans.length()).associate {
       plans.getJSONObject(it).optString("user_id") to plans.getJSONObject(it).optString("plan") }
-    val badgeById = (0 until badges.length()).associate {
-      badges.getJSONObject(it).optString("user_id") to badges.getJSONObject(it).optString("badge") }
-    val badgeExpiryById = (0 until badges.length()).associate {
-      badges.getJSONObject(it).optString("user_id") to badges.getJSONObject(it).optString("expires_at") }
+    val badgesById = (0 until badges.length()).map { badges.getJSONObject(it) }
+      .groupBy { it.optString("user_id") }
     for (i in 0 until arr.length()) {
       val u = arr.getJSONObject(i)
       u.put("backup_plan", planById[u.optString("user_id")] ?: "free")
-      u.put("supporter_badge", badgeById[u.optString("user_id")] ?: "")
-      u.put("supporter_expires_at", badgeExpiryById[u.optString("user_id")] ?: "")
+      val mine = badgesById[u.optString("user_id")] ?: emptyList()
+      u.put("supporter_badges", JSONArray(mine.map { it.optString("badge") }))
+      u.put("supporter_expiries", JSONObject(mine.associate {
+        it.optString("badge") to it.optString("expires_at") }))
+      u.put("supporter_featured", mine.firstOrNull { it.optBoolean("featured") }
+        ?.optString("badge") ?: "")
     }
     return arr
   }
@@ -164,6 +166,9 @@ class Api(private val ctx: Context) {
   fun setSupporterBadge(userId: String, badge: String, days: Int? = null) =
     rpc("cipher_admin_set_supporter_badge", JSONObject().put("p_user_id", userId)
       .put("p_badge", badge).put("p_days", days ?: JSONObject.NULL))
+  fun revokeSupporterBadge(userId: String, badge: String) =
+    rpc("cipher_admin_revoke_supporter_badge", JSONObject().put("p_user_id", userId)
+      .put("p_badge", badge))
   fun setCanContact(userId: String, v: Boolean) =
     rpc("cipher_admin_set_can_contact_official", JSONObject().put("p_user_id", userId).put("p_allowed", v))
   fun setReportStatus(id: String, status: String) =
@@ -378,7 +383,10 @@ private fun AdminApp() {
             onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBackupPaid = { v -> act { withContext(Dispatchers.IO) { api.setBackupPaid(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
-            onSupporterBadge = { badge, days -> act { withContext(Dispatchers.IO) { api.setSupporterBadge(user.optString("user_id"), badge, days) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } })
+            onSupporterBadge = { badge, days -> act { withContext(Dispatchers.IO) {
+              if (badge.startsWith("-")) api.revokeSupporterBadge(user.optString("user_id"), badge.drop(1))
+              else api.setSupporterBadge(user.optString("user_id"), badge, days) }
+              selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } })
         }
         Screen.Reports -> ReportsScreen(reports, users) { selectedReport = it; screen = Screen.ReportDetail }
         Screen.ReportDetail -> selectedReport?.let { report ->
@@ -697,15 +705,17 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
         "sun" to t("شارة Sun", "Sun badge")
       ).forEach { (badgeId, badgeTitle) ->
         SwitchRow(R.drawable.ic_verified, badgeTitle,
-          t("شارة داعم أصلية تظهر في البروفايل والشات، واحدة بس فعالة. منفصلة عن التوثيق والرسمي والأدمن",
-            "Original supporter badge on profile and chat, one active at a time. Separate from verified/official/admin") +
-            if (user.optString("supporter_badge") == badgeId) {
-              user.optString("supporter_expires_at").takeIf { it.isNotBlank() && it != "null" }
-                ?.let { " · " + t("تنتهي ", "expires ") + it.take(10) }.orEmpty()
-            } else "",
-          user.optString("supporter_badge") == badgeId,
+          t("شارة داعم أصلية تظهر في البروفايل والشات، يقدر يملك أكتر من واحدة ويختار المميزة. منفصلة عن التوثيق والرسمي والأدمن",
+            "Original supporter badge on profile and chat; can own several and pick the featured one. Separate from verified/official/admin") +
+            (user.optJSONObject("supporter_expiries")?.optString(badgeId) ?: "")
+              .takeIf { it.isNotBlank() && it != "null" }
+              ?.let { " · " + t("تنتهي ", "expires ") + it.take(10) }.orEmpty() +
+            if (user.optString("supporter_featured") == badgeId)
+              " · " + t("المميزة", "Featured") else "",
+          (user.optJSONArray("supporter_badges")?.let { arr ->
+            (0 until arr.length()).any { arr.optString(it) == badgeId } } ?: false),
           enabled = !busy && (!isSelf || canSelfGrant),
-          onChange = { v -> onSupporterBadge(if (v) badgeId else "", badgeDays) })
+          onChange = { v -> onSupporterBadge(if (v) badgeId else "-" + badgeId, badgeDays) })
       }
       SwitchRow(R.drawable.ic_block, t("محظور", "Banned"),
         t("يمنعه من الإرسال", "Block from sending"),
