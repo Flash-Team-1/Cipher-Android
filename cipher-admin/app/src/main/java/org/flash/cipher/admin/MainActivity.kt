@@ -371,6 +371,7 @@ private fun AdminApp() {
         Screen.UserDetail -> selectedUser?.let { user ->
           UserDetailScreen(user, isSelf = user.optString("user_id") == api.userId, busy = busy,
             canManageAdmin = me?.optBoolean("is_official") == true,
+            canSelfGrant = me?.optBoolean("is_official") == true,
             onVerified = { v, days -> act { withContext(Dispatchers.IO) { api.setVerified(user.optString("user_id"), v, days) }; loadAll(); selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onOfficialLabel = { v -> act { withContext(Dispatchers.IO) { api.setOfficialLabel(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onAdmin = { v -> act { withContext(Dispatchers.IO) { api.setAdmin(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
@@ -625,7 +626,7 @@ private fun SwitchRow(icon: Int, title: String, subtitle: String, checked: Boole
 
 @Composable
 private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
-                             canManageAdmin: Boolean,
+                             canManageAdmin: Boolean, canSelfGrant: Boolean = false,
                              onVerified: (Boolean, Int?) -> Unit, onOfficialLabel: (Boolean) -> Unit,
                              onAdmin: (Boolean) -> Unit, onCanContact: (Boolean) -> Unit,
                              onBanned: (Boolean) -> Unit,
@@ -665,11 +666,11 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
         t("توثيق بالعلامة الزرقا", "Blue-badge verification") +
           user.optString("verified_expires_at").takeIf { it.isNotBlank() && it != "null" }
             ?.let { " · " + t("ينتهي ", "expires ") + it.take(10) }.orEmpty(),
-        user.optBoolean("is_verified"), enabled = !busy && !isSelf,
+        user.optBoolean("is_verified"), enabled = !busy && (!isSelf || canSelfGrant),
         onChange = { v -> onVerified(v, badgeDays) })
       SwitchRow(R.drawable.ic_verified, t("حساب رسمي", "Official account"),
         t("دي المحادثة الرسمية والوحيدة من Cipher", "This is the official and only chat from Cipher"),
-        user.optBoolean("is_official_label"), enabled = !busy && !isSelf, onChange = onOfficialLabel)
+        user.optBoolean("is_official_label"), enabled = !busy && (!isSelf || canSelfGrant), onChange = onOfficialLabel)
       if (user.optBoolean("is_official_label")) {
         HorizontalDivider(Modifier.padding(start = 64.dp))
         SettingsRow(R.drawable.ic_verified,
@@ -688,7 +689,7 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
         t("منح من الأدمن: نص وكل الميديا لحد 100GB. من غير منح الخطة مجانية (ميديا 45 يوم)",
           "Admin grant: text + all media up to 100GB. Without a grant the plan is free (45 days of media)"),
         user.optString("backup_plan") == "paid_granted",
-        enabled = !busy && !isSelf, onChange = onBackupPaid)
+        enabled = !busy && (!isSelf || canSelfGrant), onChange = onBackupPaid)
       listOf(
         "boost" to t("شارة Boost", "Boost badge"),
         "star" to t("شارة Star", "Star badge"),
@@ -703,7 +704,7 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
                 ?.let { " · " + t("تنتهي ", "expires ") + it.take(10) }.orEmpty()
             } else "",
           user.optString("supporter_badge") == badgeId,
-          enabled = !busy && !isSelf,
+          enabled = !busy && (!isSelf || canSelfGrant),
           onChange = { v -> onSupporterBadge(if (v) badgeId else "", badgeDays) })
       }
       SwitchRow(R.drawable.ic_block, t("محظور", "Banned"),
