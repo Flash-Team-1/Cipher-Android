@@ -6361,20 +6361,17 @@ object CipherBackend {
           "boost" -> "Cipher Boost"; "planet" -> "Cipher Planet"
           "sun" -> "Cipher Sun"; else -> "Cipher Star"
         }
-        val badge = org.signal.core.models.badges.Badge(
-          id = "CIPHER_" + key.uppercase(),
-          category = org.signal.core.models.badges.Badge.Category.Donor,
+        // Exact original Boost/Star/Planet/Sun sprite artwork, cut by the
+        // original BadgeSpriteTransformation in BadgeImageView.
+        val badge = org.thoughtcrime.securesms.badges.Badges.cipherSupporterBadge(
+          key = key,
           name = name,
           description = "{short_name} supports Cipher with a monthly donation. " +
             "Cipher by Flash Team has no advertisers or investors.",
-          imageUrl = android.net.Uri.parse(
-            "android.resource://org.flash.cipher/drawable/cipher_badge_$key"),
-          imageDensity = "xhdpi",
           // Permanent badges must not read as expired (0 disabled the
           // Display toggle and Featured selector in the original UI).
           expirationTimestamp = expires ?: (System.currentTimeMillis() + 100L * 365 * 24 * 3600 * 1000),
-          visible = row.optBoolean("display_on_profile", true),
-          duration = 0L
+          visible = row.optBoolean("display_on_profile", true)
         )
         val list = byUser.getOrPut(userId) { mutableListOf() }
         if (row.optBoolean("featured")) list.add(0, badge) else list.add(badge)
