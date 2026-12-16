@@ -5376,7 +5376,7 @@ object CipherBackend {
       map.all.entries.filter { it.key.startsWith("s_") }.mapNotNull { entry ->
         val localId = (entry.value as? Long) ?: return@mapNotNull null
         val record = SignalDatabase.messages.getMessageRecordOrNull(localId)
-        if (record != null && record.isOutgoing && record.storyType.isStory) {
+        if (record is org.thoughtcrime.securesms.database.model.MmsMessageRecord && record.isOutgoing && record.storyType.isStory) {
           entry.key.removePrefix("s_")
         } else null
       }
