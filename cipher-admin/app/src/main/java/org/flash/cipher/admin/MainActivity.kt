@@ -59,9 +59,58 @@ private fun t(arText: String, enText: String): String = if (ar()) arText else en
 class Api(private val ctx: Context) {
   var accessToken: String? = null
   var userId: String? = null
+  private var expiresAtMillis: Long = 0L
+  private val refreshLock = Any()
   private val prefs get() = ctx.getSharedPreferences("cipher_admin", Context.MODE_PRIVATE)
 
+  private class AuthExpiredException(message: String) : IllegalStateException(message)
+
+  private fun sessionExpiredMessage(): String =
+    t("انتهت الجلسة، سجّل دخولك تاني", "Your session expired. Please sign in again.")
+
+  private fun refreshSessionLocked(): Boolean {
+    val refresh = prefs.getString("refresh", null)?.ifBlank { null } ?: return false
+    return runCatching {
+      applySession(JSONObject(callOnce("POST", "/auth/v1/token?grant_type=refresh_token",
+        JSONObject().put("refresh_token", refresh).toString(), auth = false)))
+      true
+    }.getOrDefault(false)
+  }
+
+  private fun refreshSession(): Boolean = synchronized(refreshLock) { refreshSessionLocked() }
+
+  private fun ensureFreshSession() {
+    if (accessToken != null && expiresAtMillis > 0 &&
+        System.currentTimeMillis() >= expiresAtMillis - 60_000L) {
+      if (!refreshSession()) {
+        accessToken = null; userId = null; expiresAtMillis = 0L
+        prefs.edit().clear().apply()
+        throw IllegalStateException(sessionExpiredMessage())
+      }
+    }
+  }
+
   private fun call(method: String, path: String, body: String?, auth: Boolean = true): String {
+    if (auth) ensureFreshSession()
+    return try {
+      callOnce(method, path, body, auth)
+    } catch (e: AuthExpiredException) {
+      if (!auth || !refreshSession()) {
+        accessToken = null; userId = null; expiresAtMillis = 0L
+        prefs.edit().clear().apply()
+        throw IllegalStateException(sessionExpiredMessage())
+      }
+      // A 401/JWT-expired response means the original request was rejected
+      // before it ran, so retrying it once cannot duplicate announcements.
+      try {
+        callOnce(method, path, body, auth)
+      } catch (e2: AuthExpiredException) {
+        throw IllegalStateException(sessionExpiredMessage())
+      }
+    }
+  }
+
+  private fun callOnce(method: String, path: String, body: String?, auth: Boolean = true): String {
     val conn = URL(BuildConfig.SUPABASE_URL + path).openConnection() as HttpURLConnection
     conn.requestMethod = method
     conn.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
@@ -79,6 +128,10 @@ class Api(private val ctx: Context) {
       val msg = runCatching { JSONObject(text).optString("message") }.getOrNull()
         ?.ifBlank { null } ?: runCatching { JSONObject(text).optString("msg") }.getOrNull()
         ?.ifBlank { null } ?: text.ifBlank { "HTTP $code" }
+      if (auth && (code == 401 || msg.contains("JWT expired", ignoreCase = true) ||
+          msg.contains("token is expired", ignoreCase = true))) {
+        throw AuthExpiredException(msg)
+      }
       throw IllegalStateException(msg)
     }
     return text
@@ -87,7 +140,15 @@ class Api(private val ctx: Context) {
   private fun applySession(json: JSONObject) {
     accessToken = json.getString("access_token")
     userId = json.getJSONObject("user").getString("id")
-    prefs.edit().putString("refresh", json.optString("refresh_token")).apply()
+    val expiresIn = json.optLong("expires_in", 0L)
+    val expiresAt = json.optLong("expires_at", 0L)
+    expiresAtMillis = when {
+      expiresAt > 0L -> expiresAt * 1000L
+      expiresIn > 0L -> System.currentTimeMillis() + expiresIn * 1000L
+      else -> 0L
+    }
+    val rotated = json.optString("refresh_token")
+    if (rotated.isNotBlank()) prefs.edit().putString("refresh", rotated).apply()
   }
 
   fun login(email: String, password: String) {
@@ -95,18 +156,11 @@ class Api(private val ctx: Context) {
     applySession(JSONObject(call("POST", "/auth/v1/token?grant_type=password", body, auth = false)))
   }
 
-  fun restore(): Boolean {
-    val refresh = prefs.getString("refresh", null)?.ifBlank { null } ?: return false
-    return runCatching {
-      applySession(JSONObject(call("POST", "/auth/v1/token?grant_type=refresh_token",
-        JSONObject().put("refresh_token", refresh).toString(), auth = false)))
-      true
-    }.getOrDefault(false)
-  }
+  fun restore(): Boolean = refreshSession()
 
   fun signOut() {
-    runCatching { call("POST", "/auth/v1/logout", "{}") }
-    accessToken = null; userId = null
+    runCatching { callOnce("POST", "/auth/v1/logout", "{}") }
+    accessToken = null; userId = null; expiresAtMillis = 0L
     prefs.edit().clear().apply()
   }
 
@@ -186,6 +240,21 @@ class Api(private val ctx: Context) {
     rpc("cipher_official_announce", JSONObject().put("p_text", text)).trim().toIntOrNull() ?: 0
 
   fun uploadAnnouncementPhoto(uri: Uri): JSONObject {
+    ensureFreshSession()
+    return try {
+      uploadAnnouncementPhotoOnce(uri)
+    } catch (e: AuthExpiredException) {
+      if (!refreshSession()) {
+        accessToken = null; userId = null; expiresAtMillis = 0L
+        prefs.edit().clear().apply()
+        throw IllegalStateException(sessionExpiredMessage())
+      }
+      try { uploadAnnouncementPhotoOnce(uri) }
+      catch (e2: AuthExpiredException) { throw IllegalStateException(sessionExpiredMessage()) }
+    }
+  }
+
+  private fun uploadAnnouncementPhotoOnce(uri: Uri): JSONObject {
     val resolver = ctx.contentResolver
     val mime = resolver.getType(uri) ?: "image/jpeg"
     require(mime in listOf("image/jpeg", "image/png", "image/webp", "image/gif")) { "الصورة لازم JPEG أو PNG أو WebP أو GIF" }
@@ -207,6 +276,9 @@ class Api(private val ctx: Context) {
     val code = conn.responseCode
     if (code !in 200..299) {
       val msg = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+      if (code == 401 || msg.contains("JWT expired", ignoreCase = true)) {
+        throw AuthExpiredException(msg)
+      }
       throw IllegalStateException(msg.ifBlank { "HTTP $code" })
     }
     return JSONObject().put("path", path).put("mime", mime).put("name", name).put("size", bytes.size)
