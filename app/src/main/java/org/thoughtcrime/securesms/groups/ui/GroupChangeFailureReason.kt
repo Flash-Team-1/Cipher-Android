@@ -20,6 +20,16 @@ enum class GroupChangeFailureReason {
   companion object {
     @JvmStatic
     fun fromException(e: Throwable): GroupChangeFailureReason {
+      // Cipher server rejections (HTTP status from our own backend) are
+      // not transport/network failures; do not mislabel them as such.
+      var cause: Throwable? = e
+      while (cause != null) {
+        if (cause is org.thoughtcrime.securesms.supabase.CipherSupabaseException) {
+          return if (cause.statusCode >= 500) GroupChangeFailureReason.NETWORK
+                 else GroupChangeFailureReason.OTHER
+        }
+        cause = cause.cause
+      }
       if (e is MembershipNotSuitableForV2Exception) return GroupChangeFailureReason.NOT_GV2_CAPABLE
       if (e is GroupTerminatedException) return GroupChangeFailureReason.GROUP_TERMINATED
       if (e is IOException) return GroupChangeFailureReason.NETWORK

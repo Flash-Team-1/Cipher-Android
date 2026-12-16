@@ -6,6 +6,10 @@
 package org.thoughtcrime.securesms.conversation.v2
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.text.format.DateFormat
+import android.text.format.DateUtils
 import android.text.method.LinkMovementMethod
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -53,6 +57,20 @@ class DisabledInputView @JvmOverloads constructor(
   private var terminatedGroup: View? = null
   private var requestingGroup: View? = null
   private var announcementGroupOnly: TextView? = null
+  private var suspendedGroup: TextView? = null
+  private var suspensionUntilMillis: Long = 0L
+  private var suspensionReason: String? = null
+  private val suspensionHandler = Handler(Looper.getMainLooper())
+  private val suspensionTicker = object : Runnable {
+    override fun run() {
+      if (suspensionUntilMillis <= System.currentTimeMillis()) {
+        listener?.onGroupSuspensionExpired()
+        return
+      }
+      suspendedGroup?.let { bindSuspensionText(it) }
+      suspensionHandler.postDelayed(this, 1000L)
+    }
+  }
   private var inviteToSignal: View? = null
   private var incognitoView: View? = null
 
@@ -201,6 +219,40 @@ class DisabledInputView @JvmOverloads constructor(
     )
   }
 
+  /** Whole group temporarily suspended by Cipher Admin: same bottom
+   *  banner design as announcement-groups, with remaining duration. */
+  fun showAsGroupSuspended(untilMillis: Long, reason: String?) {
+    suspensionUntilMillis = untilMillis
+    suspensionReason = reason
+    suspendedGroup = show(
+      existingView = suspendedGroup,
+      create = { inflater.inflate(R.layout.conversation_cannot_send_announcement_group, this, false) as TextView },
+      bind = { bindSuspensionText(this) }
+    )
+    suspensionHandler.removeCallbacks(suspensionTicker)
+    suspensionHandler.postDelayed(suspensionTicker, 1000L)
+  }
+
+  private fun bindSuspensionText(view: TextView) {
+    val remainingSeconds = ((suspensionUntilMillis - System.currentTimeMillis()) / 1000L)
+      .coerceAtLeast(0L)
+    val remaining = if (remainingSeconds >= 86400L) {
+      val days = remainingSeconds / 86400L
+      val hours = (remainingSeconds % 86400L) / 3600L
+      context.getString(R.string.ConversationActivity__group_suspended_remaining_days, days, hours)
+    } else {
+      DateUtils.formatElapsedTime(remainingSeconds)
+    }
+    val until = DateFormat.getDateFormat(context).format(suspensionUntilMillis) +
+      " " + DateFormat.getTimeFormat(context).format(suspensionUntilMillis)
+    val base = context.getString(
+      R.string.ConversationActivity__group_suspended_until, remaining, until)
+    view.text = if (!suspensionReason.isNullOrBlank()) {
+      base + "\n" + context.getString(
+        R.string.ConversationActivity__group_suspended_reason, suspensionReason)
+    } else base
+  }
+
   fun showAsInviteToSignal(context: Context, recipient: Recipient, threadContainsSms: Boolean) {
     inviteToSignal = show(
       existingView = inviteToSignal,
@@ -243,6 +295,9 @@ class DisabledInputView @JvmOverloads constructor(
   }
 
   fun clear() {
+    suspensionHandler.removeCallbacks(suspensionTicker)
+    suspensionUntilMillis = 0L
+    suspensionReason = null
     removeAllViews()
     currentView = null
     expiredOrUnauthorized = null
@@ -252,6 +307,7 @@ class DisabledInputView @JvmOverloads constructor(
     terminatedGroup = null
     requestingGroup = null
     announcementGroupOnly = null
+    suspendedGroup = null
     incognitoView = null
   }
 
@@ -297,5 +353,6 @@ class DisabledInputView @JvmOverloads constructor(
     fun onUnblockClicked()
     fun onInviteToSignal(recipient: Recipient)
     fun onReportSpamClicked()
+    fun onGroupSuspensionExpired()
   }
 }

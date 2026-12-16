@@ -1454,7 +1454,10 @@ object CipherBackend {
     val bannedIds: Set<String> = emptySet(),
     val requestingIds: Set<String> = emptySet(),
     val myJoinedAt: String = "",
-    val createdAtMillis: Long = 0L
+    val createdAtMillis: Long = 0L,
+    val suspendedUntilMillis: Long = 0L,
+    val suspensionReason: String? = null,
+    val invitePassword: String? = null
   )
 
   /** Hot-path conversation list: send/typing/reaction/pin/poll-vote must
@@ -1475,7 +1478,7 @@ object CipherBackend {
     val inList = convIds.joinToString(",")
     // Batched queries (no per-conversation N+1, official ids resolved once).
     val convRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,description_formatting,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval,created_at&limit=10000", null))
+      "/rest/v1/cipher_conversations?id=in.($inList)&select=id,kind,title,created_by,member_label_access,membership_access,attributes_access,announcement_only,description,description_formatting,avatar_path,terminated,disappearing_timer,invite_enabled,invite_approval,created_at,suspended_until,suspension_reason,invite_password&limit=10000", null))
     // Membership is authoritative: a partial conversation response must
     // fail the whole sync instead of looking like groups were removed.
     val returnedConvIds = (0 until convRows.length())
@@ -1648,12 +1651,16 @@ object CipherBackend {
           requestingIds = requestingByConv[cid].orEmpty(),
           myJoinedAt = myJoinedByConv[cid].orEmpty(),
           createdAtMillis = parseInstantMillis(row.optString("created_at")),
+          suspendedUntilMillis = parseInstantMillis(row.optString("suspended_until")),
+          suspensionReason = row.optStringOrNull("suspension_reason"),
+          invitePassword = row.optStringOrNull("invite_password"),
         )
       )
     }
     val sorted = result.sortedWith(compareByDescending<Conversation> { it.isOfficial }.thenByDescending { it.lastAtMillis })
     conversationCache = sorted.associateBy { it.id }
     cacheGroupOwnerInfo(context, sorted)
+    cacheGroupSuspensions(context, sorted)
     return sorted
   }
 
@@ -2223,6 +2230,7 @@ object CipherBackend {
     val invitePassword = context.getSharedPreferences("cipher_invite_link", Context.MODE_PRIVATE)
       .getString("pw_${conv.id}", null)
       ?.let { runCatching { unb64(it) }.getOrNull() }
+      ?: conv.invitePassword?.let { runCatching { unb64(it) }.getOrNull() }
     val state = DecryptedGroup(
       title = conv.title,
       description = conv.description ?: "",
@@ -3146,6 +3154,10 @@ object CipherBackend {
         throw IllegalStateException("الأدمن فقط يقدر يبعت في الجروب ده")
       }
     }
+    if (conv.kind == "group" && conv.suspendedUntilMillis > System.currentTimeMillis()) {
+      // Admin-suspended group: nobody writes (server enforces too).
+      throw IllegalStateException("الجروب ده متوقّف مؤقتًا ومحدش يقدر يكتب فيه دلوقتي")
+    }
     // Repair the thread map so future sends/syncs resolve directly.
     prefs.edit().putString("thread_${record.threadId}", conv.id)
       .putString("kind_${conv.id}", conv.kind).apply()
@@ -3908,8 +3920,9 @@ object CipherBackend {
   private suspend fun groupConversationOrNull(
     context: Context, groupId: GroupId.V2
   ): Conversation? {
-    val conversations = listConversations(context)
     val convId = cipherConversationIdForGroup(context, groupId)
+    val conversations = runCatching { listConversations(context) }
+      .getOrDefault(emptyList())
     if (convId != null) {
       conversations.firstOrNull { it.id == convId && it.kind == "group" }
         ?.let { return it }
@@ -3917,10 +3930,20 @@ object CipherBackend {
     // Cache missing/stale (fresh install, cleared prefs): resolve by the
     // deterministic group identity alone so leave/timer/admin actions
     // still reach the server instead of silently falling through.
-    return conversations.firstOrNull {
+    conversations.firstOrNull {
       it.kind == "group" && runCatching { cipherGroupId(it.id) == groupId }
         .getOrDefault(false)
+    }?.let { return it }
+    // Already left / list failed / membership row gone: the deterministic
+    // id alone still identifies the Cipher group, so id-only RPCs (leave
+    // is a server no-op when already out) succeed instead of falling
+    // through to the dead Signal network path ("network error" toast).
+    if (convId != null && client(context).session != null) {
+      val title = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+        .getString("title_$convId", null) ?: ""
+      return Conversation(id = convId, kind = "group", title = title, memberIds = emptyList())
     }
+    return null
   }
 
   private suspend fun remirrorGroup(context: Context, convId: String) {
@@ -3954,6 +3977,36 @@ object CipherBackend {
   fun isCipherGroupBlocking(context: Context, groupId: GroupId.V2): Boolean =
     runCatching { runBlocking { groupConversationOrNull(context, groupId) != null } }
       .getOrDefault(false)
+
+  private fun cacheGroupSuspensions(context: Context, conversations: List<Conversation>) {
+    val prefs = context.getSharedPreferences("cipher_group_suspension", Context.MODE_PRIVATE)
+    val editor = prefs.edit()
+    for (conv in conversations) {
+      if (conv.kind != "group") continue
+      if (conv.suspendedUntilMillis > System.currentTimeMillis()) {
+        editor.putLong("until_${conv.id}", conv.suspendedUntilMillis)
+        editor.putString("reason_${conv.id}", conv.suspensionReason)
+      } else {
+        editor.remove("until_${conv.id}")
+        editor.remove("reason_${conv.id}")
+      }
+    }
+    editor.apply()
+  }
+
+  data class GroupSuspension(val untilMillis: Long, val reason: String?)
+
+  /** Active admin suspension for a Cipher group, or null. Reads the local
+   *  cache refreshed by every sync/realtime pass; expiry is time-based so
+   *  the composer restores itself even before the next sync. */
+  @JvmStatic
+  fun groupSuspension(context: Context, groupId: GroupId.V2): GroupSuspension? {
+    val convId = cipherConversationIdForGroup(context, groupId) ?: return null
+    val prefs = context.getSharedPreferences("cipher_group_suspension", Context.MODE_PRIVATE)
+    val until = prefs.getLong("until_$convId", 0L)
+    if (until <= System.currentTimeMillis()) return null
+    return GroupSuspension(until, prefs.getString("reason_$convId", null))
+  }
 
   @JvmStatic
   fun cycleGroupInvitePasswordBlocking(context: Context, groupId: GroupId.V2): ByteArray? =
@@ -4085,7 +4138,8 @@ object CipherBackend {
   ): Boolean = runBlocking {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     for (recipientId in newAdmins) {
-      val userId = resolveCipherUserId(context, recipientId) ?: continue
+      val userId = resolveCipherUserId(context, recipientId)
+        ?: throw IllegalStateException("مش قادر أوصل لحساب الأدمن الجديد على سيرفر Cipher")
       rest(context, "POST", "/rest/v1/rpc/cipher_group_set_member_role",
         JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
           .put("p_admin", true).toString())
@@ -4130,14 +4184,15 @@ object CipherBackend {
     var password = prefs.getString("pw_${conv.id}", null)
       ?.let { runCatching { unb64(it) }.getOrNull() }
     if (password == null || resetPassword) {
-      password = ByteArray(16).also { SecureRandom().nextBytes(it) }
+      password = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
       prefs.edit().putString("pw_${conv.id}", b64(password)).apply()
     }
     rest(context, "POST", "/rest/v1/rpc/cipher_group_set_invite",
       JSONObject().put("p_conversation_id", conv.id)
         .put("p_enabled", enabled).put("p_approval", approval)
         .put("p_master_hash", sha256Hex(cipherGroupMasterKey(conv.id).serialize()))
-        .put("p_password_hash", sha256Hex(password)).toString())
+        .put("p_password_hash", sha256Hex(password))
+        .put("p_password", b64(password)).toString())
     remirrorGroup(context, conv.id)
     password
   }
@@ -4189,7 +4244,8 @@ object CipherBackend {
   ): Boolean = runBlocking {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     for (recipientId in recipientIds) {
-      val userId = resolveCipherUserId(context, recipientId) ?: continue
+      val userId = resolveCipherUserId(context, recipientId)
+        ?: throw IllegalStateException("مش قادر أوصل لحساب طالب الانضمام على سيرفر Cipher")
       rest(context, "POST", "/rest/v1/rpc/cipher_group_approve_join",
         JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
           .put("p_approve", approve).toString())
@@ -4197,6 +4253,15 @@ object CipherBackend {
     remirrorGroup(context, conv.id)
     true
   }
+
+  /** Report a Cipher group into the Cipher Admin reports inbox. */
+  @JvmStatic
+  fun reportGroupBlocking(context: Context, groupId: GroupId.V2, reason: String): Boolean =
+    runBlocking {
+      val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+      report(context, "group", conv.id, reason)
+      true
+    }
 
   @JvmStatic
   fun cancelJoinRequestBlocking(context: Context, groupId: GroupId.V2): Boolean = runBlocking {

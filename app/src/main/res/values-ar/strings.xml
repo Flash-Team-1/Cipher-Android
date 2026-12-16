@@ -433,6 +433,9 @@
   <!-- Removed by excludeNonTranslatables <string name="DisabledInputView__incognito_mode" translatable="false">Incognito mode (Labs)</string> -->
     <string name="ConversationActivity_you_cant_send_messages_because_group_ended">لا يمكنك إرسال رسائل لأن المجموعة أُغلِقت.</string>
     <string name="ConversationActivity_only_s_can_send_messages">يمكن فقط لـ %1$s إرسال الرسائل.</string>
+    <string name="ConversationActivity__group_suspended_until">الجروب ده متوقّف مؤقتًا ومحدش يقدر يكتب فيه. هتقدر تكتب تاني بعد %1$s (%2$s).</string>
+    <string name="ConversationActivity__group_suspended_remaining_days">%1$d يوم و%2$d ساعة</string>
+    <string name="ConversationActivity__group_suspended_reason">السبب: %1$s</string>
     <string name="ConversationActivity_admins">المُشرِفون</string>
     <string name="ConversationActivity_message_an_admin">مراسلة أحد المُشرِفين</string>
     <string name="ConversationActivity_cant_start_group_call">تعذر بدء المكالمة الجماعية</string>

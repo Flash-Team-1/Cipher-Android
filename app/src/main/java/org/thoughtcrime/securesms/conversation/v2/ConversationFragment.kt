@@ -2080,6 +2080,7 @@ class ConversationFragment :
       !inputReadyState.messageRequestState.isAccepted -> disabledInputView.showAsMessageRequest(inputReadyState.conversationRecipient, inputReadyState.messageRequestState)
       inputReadyState.isRequestingMember == true -> disabledInputView.showAsRequestingMember()
       inputReadyState.isActiveGroup == false -> disabledInputView.showAsNoLongerAMember()
+      inputReadyState.isSuspended -> disabledInputView.showAsGroupSuspended(inputReadyState.suspendedUntilMillis, inputReadyState.suspensionReason)
       inputReadyState.isAnnouncementGroup == true && inputReadyState.isAdmin == false -> disabledInputView.showAsAnnouncementGroupAdminsOnly()
       isReleaseNotes -> Unit
       inputReadyState.shouldShowInviteToSignal() -> disabledInputView.showAsInviteToSignal(requireContext(), inputReadyState.conversationRecipient, inputReadyState.threadContainsSms)
@@ -5480,6 +5481,14 @@ class ConversationFragment :
           }
         }
         .addTo(disposables)
+    }
+
+    override fun onGroupSuspensionExpired() {
+      // Duration elapsed: restore the composer and confirm with server.
+      viewModel.refreshInputReadyState()
+      runCatching {
+        org.thoughtcrime.securesms.supabase.CipherBackend.syncProfileAsync(requireContext())
+      }
     }
 
     override fun onShowAdminsBottomSheetDialog() {

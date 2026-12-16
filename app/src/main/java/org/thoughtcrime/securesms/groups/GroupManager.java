@@ -42,6 +42,18 @@ public final class GroupManager {
 
   private static final String TAG = Log.tag(GroupManager.class);
 
+  // Cipher groups live on the Cipher server only. When a Cipher
+  // session exists, a failed/unresolved Cipher action must surface
+  // as itself, never fall through to the dead Signal network path
+  // (that fallthrough produced the misleading network-error toast).
+  private static void failIfCipherSignedIn(@NonNull Context context)
+      throws GroupChangeFailedException
+  {
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
+      throw new GroupChangeFailedException("Group action could not be completed on the Cipher server");
+    }
+  }
+
   @WorkerThread
   public static @NonNull GroupActionResult createGroup(@NonNull Context context,
                                                        @NonNull Set<RecipientId> members,
@@ -77,6 +89,7 @@ public final class GroupManager {
           context, groupId.requireV2(), name, description, avatar, avatarChanged)) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.updateGroupTitleDescriptionAndAvatar(nameChanged ? name : null,
                                                 descriptionChanged ? description : null,
@@ -105,6 +118,7 @@ public final class GroupManager {
           context, groupId.requireV2(), name, description, avatar, avatarChanged, descriptionFormatting)) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.updateGroupTitleDescriptionAndAvatar(nameChanged ? name : null,
                                                 descriptionChanged ? description : null,
@@ -126,6 +140,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.terminateGroup();
       SignalDatabase.groups().setTerminatedBy(groupId, Recipient.self().getId());
@@ -158,6 +173,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.leaveGroup(sendToMembers);
       Log.i(TAG, "Left group " + groupId);
@@ -198,6 +214,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.addMemberAdminsAndLeaveGroup(newAdmins);
       Log.i(TAG, "Left group " + groupId);
@@ -216,6 +233,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor edit = new GroupManagerV2(context).edit(groupId.requireV2())) {
       edit.ejectMember(recipient.requireAci(), false, true, true);
       Log.i(TAG, "Member removed from group " + groupId);
@@ -291,6 +309,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.setMemberAdmin(recipientId, admin);
     }
@@ -309,6 +328,7 @@ public final class GroupManager {
       return;
     }
 
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateSelfProfileKeyInGroup();
     }
@@ -322,6 +342,7 @@ public final class GroupManager {
       SignalDatabase.groups().setMember(groupId, true);
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.acceptInvite();
       SignalDatabase.groups().setMember(groupId, true);
@@ -343,6 +364,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateGroupTimer(expirationTime);
     }
@@ -360,6 +382,7 @@ public final class GroupManager {
           context, groupId, labelString, labelEmoji)) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId)) {
       editor.updateMemberLabel(labelString, labelEmoji);
     }
@@ -375,6 +398,7 @@ public final class GroupManager {
     if (org.thoughtcrime.securesms.supabase.CipherBackend.isCipherGroupBlocking(context, groupId.requireV2())) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.revokeInvites(authServiceId, uuidCipherTexts, true);
     }
@@ -395,6 +419,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.ban(recipient.requireServiceId());
     }
@@ -410,6 +435,7 @@ public final class GroupManager {
           context, groupId.requireV2(), "membership", newRights.name())) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateMembershipRights(newRights);
     }
@@ -425,6 +451,7 @@ public final class GroupManager {
           context, groupId.requireV2(), "attributes", newRights.name())) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateAttributesRights(newRights);
     }
@@ -440,6 +467,7 @@ public final class GroupManager {
           context, groupId.requireV2(), newRights.name())) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateMemberLabelRights(newRights);
     }
@@ -455,6 +483,7 @@ public final class GroupManager {
           context, groupId.requireV2(), "announcement", Boolean.toString(isAnnouncementGroup))) {
       return;
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.updateAnnouncementGroup(isAnnouncementGroup);
     }
@@ -473,6 +502,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.cycleGroupLinkPassword();
     }
@@ -497,6 +527,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       return editor.setJoinByGroupLinkState(state);
     }
@@ -515,6 +546,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.approveRequests(recipientIds);
     }
@@ -533,6 +565,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       editor.denyRequests(recipientIds);
     }
@@ -558,6 +591,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupEditor editor = new GroupManagerV2(context).edit(groupId.requireV2())) {
       return editor.addMembers(newMembers);
     }
@@ -590,6 +624,9 @@ public final class GroupManager {
           .build();
       }
     }
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.isSignedIn(context)) {
+      throw new GroupLinkNotActiveException();
+    }
     return new GroupManagerV2(context).getGroupJoinInfoFromServer(groupMasterKey, groupLinkPassword);
   }
 
@@ -613,6 +650,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupJoiner join = new GroupManagerV2(context).join(groupMasterKey, groupLinkPassword)) {
       return join.joinGroup(decryptedGroupJoinInfo, avatar);
     }
@@ -630,6 +668,7 @@ public final class GroupManager {
     } catch (RuntimeException e) {
       throw new GroupChangeFailedException(e);
     }
+    failIfCipherSignedIn(context);
     try (GroupManagerV2.GroupJoiner editor = new GroupManagerV2(context).cancelRequest(groupId.requireV2())) {
       editor.cancelJoinRequest();
     }
