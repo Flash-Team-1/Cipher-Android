@@ -91,7 +91,18 @@ object CipherDeepLinks {
       else -> null
     } ?: return false
 
-    context.startActivity(intent)
+    // A deep link must never crash the app: any destination failure
+    // falls back to the original settings home, then to chats.
+    val started = runCatching { context.startActivity(intent) }.isSuccess
+    if (!started) {
+      runCatching { context.startActivity(AppSettingsActivity.home(context)) }
+        .onFailure {
+          runCatching {
+            context.startActivity(
+              MainActivity.clearTopAndOpenTab(context, MainListRoute.Chats))
+          }
+        }
+    }
     return true
   }
 

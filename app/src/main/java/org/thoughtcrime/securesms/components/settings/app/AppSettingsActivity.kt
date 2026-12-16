@@ -103,13 +103,27 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       AppSettingsRoute.PrivacyRoute.ExpiringMessages -> AppSettingsFragmentDirections.actionDirectToAppSettingsExpireTimer()
       is AppSettingsRoute.StoriesRoute.Privacy -> AppSettingsFragmentDirections.actionAppSettingsFragmentToStoryPrivacySettings(appSettingsRoute.titleId)
       AppSettingsRoute.Payments -> AppSettingsFragmentDirections.actionDirectToPaymentsActivity()
-      else -> error("Unsupported start location: ${appSettingsRoute.javaClass.name}")
+      else -> {
+        // Deep links / future routes must never crash settings.
+        Log.w(TAG, "Unsupported start location: ${appSettingsRoute.javaClass.name}")
+        null
+      }
     }
 
     intent = intent.putExtra(START_ROUTE, AppSettingsRoute.Empty)
 
-    startingAction?.let {
-      navController.safeNavigate(it)
+    startingAction?.let { action ->
+      // Direct-to-section navigation (e.g. cipher://badges/featured into
+      // the nested manage_badges graph) must never crash the app. On any
+      // failure fall back to the closest original parent screen.
+      val navigated = runCatching { navController.safeNavigate(action) }.isSuccess
+      if (!navigated) {
+        Log.w(TAG, "Direct settings navigation failed, falling back")
+        runCatching {
+          navController.safeNavigate(
+            AppSettingsFragmentDirections.actionDirectToManageBadges())
+        }
+      }
     }
 
     recreateOnThemeChange()
