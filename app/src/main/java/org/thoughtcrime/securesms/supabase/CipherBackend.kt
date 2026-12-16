@@ -6338,42 +6338,71 @@ object CipherBackend {
     backendPrefs(context).edit().remove("backup_last_at").remove("backup_size").apply()
   }
 
-  /** Admin-granted supporter/donor badge, shown through the original
+  /** Admin-granted supporter badges (collection: Boost/Star/Planet/Sun
+   *  can be owned together, one featured), shown through the original
    *  badge UI. Separate from verified/official/admin flags. */
   suspend fun syncSupporterBadges(context: Context) {
     val rows = runCatching {
       JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_supporter_badges?select=user_id,badge,expires_at", null))
+        "/rest/v1/cipher_supporter_badges?select=user_id,badge,expires_at,featured,display_on_profile",
+        null))
     }.getOrNull() ?: return
     withContext(Dispatchers.IO) {
+      val byUser = mutableMapOf<String, MutableList<org.signal.core.models.badges.Badge>>()
+      val seenUsers = mutableSetOf<String>()
       for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
         val userId = row.optString("user_id"); if (userId.isBlank()) continue
-        val expires = row.optStringOrNull("expires_at")?.let { parseInstantMillis(it) } ?: 0L
-        if (expires in 1..System.currentTimeMillis()) continue
-        val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(userId))
-        val name = when (row.optString("badge")) {
+        seenUsers += userId
+        val expires = row.optStringOrNull("expires_at")?.let { parseInstantMillis(it) }
+        if (expires != null && expires <= System.currentTimeMillis()) continue
+        val key = row.optString("badge")
+        val name = when (key) {
           "boost" -> "Cipher Boost"; "planet" -> "Cipher Planet"
           "sun" -> "Cipher Sun"; else -> "Cipher Star"
         }
         val badge = org.signal.core.models.badges.Badge(
-          id = "CIPHER_" + row.optString("badge").uppercase(),
+          id = "CIPHER_" + key.uppercase(),
           category = org.signal.core.models.badges.Badge.Category.Donor,
           name = name,
-          description = name,
+          description = "{short_name} supports Cipher with a monthly donation. " +
+            "Cipher by Flash Team has no advertisers or investors.",
           imageUrl = android.net.Uri.parse(
-            "android.resource://org.flash.cipher/drawable/" + when (row.optString("badge")) {
-              "sun" -> "ic_avatar_sunset"; "star" -> "symbol_star_24"
-              else -> "ic_sustainer_heart"
-            }),
+            "android.resource://org.flash.cipher/drawable/cipher_badge_$key"),
           imageDensity = "xhdpi",
-          expirationTimestamp = expires,
-          visible = true,
+          // Permanent badges must not read as expired (0 disabled the
+          // Display toggle and Featured selector in the original UI).
+          expirationTimestamp = expires ?: (System.currentTimeMillis() + 100L * 365 * 24 * 3600 * 1000),
+          visible = row.optBoolean("display_on_profile", true),
           duration = 0L
         )
-        runCatching { SignalDatabase.recipients.setBadges(recipient.id, listOf(badge)) }
+        val list = byUser.getOrPut(userId) { mutableListOf() }
+        if (row.optBoolean("featured")) list.add(0, badge) else list.add(badge)
+      }
+      for (userId in seenUsers) {
+        val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(userId))
+        val badges = byUser[userId] ?: emptyList()
+        runCatching { SignalDatabase.recipients.setBadges(recipient.id, badges) }
+        if (recipient.isSelf) {
+          runCatching {
+            SignalStore.inAppPayments.setDisplayBadgesOnProfile(
+              badges.any { it.visible })
+          }
+        }
         runCatching { recipient.live().refresh() }
       }
     }
+  }
+
+  /** Owner toggles whether their supporter badges show on their profile. */
+  suspend fun setBadgeDisplay(context: Context, display: Boolean) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_set_badge_display",
+      JSONObject().put("p_display", display).toString())
+  }
+
+  /** Owner picks which owned badge is featured on their profile. */
+  suspend fun setFeaturedBadge(context: Context, badgeKey: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_set_featured_badge",
+      JSONObject().put("p_badge", badgeKey).toString())
   }
 }

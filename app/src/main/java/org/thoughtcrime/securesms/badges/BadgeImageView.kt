@@ -73,7 +73,18 @@ class BadgeImageView @JvmOverloads constructor(
   }
 
   fun setBadge(badge: Badge?, requestManager: RequestManager) {
-    if (badge != null) {
+    val cipherBadgeRes = when (badge?.id) {
+      "CIPHER_BOOST" -> R.drawable.cipher_badge_boost
+      "CIPHER_STAR" -> R.drawable.cipher_badge_star
+      "CIPHER_PLANET" -> R.drawable.cipher_badge_planet
+      "CIPHER_SUN" -> R.drawable.cipher_badge_sun
+      else -> 0
+    }
+    if (badge != null && cipherBadgeRes != 0) {
+      requestManager.clear(this)
+      setImageResource(cipherBadgeRes)
+      isClickable = true
+    } else if (badge != null) {
       requestManager
         .load(badge)
         .downsample(DownsampleStrategy.NONE)
