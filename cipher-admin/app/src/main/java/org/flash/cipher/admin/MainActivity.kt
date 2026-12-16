@@ -689,24 +689,23 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
           "Admin grant: text + all media up to 100GB. Without a grant the plan is free (45 days of media)"),
         user.optString("backup_plan") == "paid_granted",
         enabled = !busy && !isSelf, onChange = onBackupPaid)
-      SwitchRow(R.drawable.ic_verified, t("شارة داعم", "Supporter badge"),
-        t("شارة داعم أصلية تظهر في البروفايل والشات. منفصلة عن التوثيق والرسمي والأدمن",
-          "Original supporter badge on profile and chat. Separate from verified/official/admin") +
-          user.optString("supporter_expires_at").takeIf { it.isNotBlank() && it != "null" }
-            ?.let { " · " + t("تنتهي ", "expires ") + it.take(10) }.orEmpty(),
-        user.optString("supporter_badge") == "supporter",
-        enabled = !busy && !isSelf,
-        onChange = { v -> onSupporterBadge(if (v) "supporter" else "", badgeDays) })
-      SwitchRow(R.drawable.ic_verified, t("شارة متبرع", "Donor badge"),
-        t("نوع تاني من شارات الداعم الأصلية", "Another original supporter badge variant"),
-        user.optString("supporter_badge") == "donor",
-        enabled = !busy && !isSelf,
-        onChange = { v -> onSupporterBadge(if (v) "donor" else "", badgeDays) })
-      SwitchRow(R.drawable.ic_verified, t("شارة راعي", "Patron badge"),
-        t("نوع تالت من شارات الداعم الأصلية", "A third original supporter badge variant"),
-        user.optString("supporter_badge") == "patron",
-        enabled = !busy && !isSelf,
-        onChange = { v -> onSupporterBadge(if (v) "patron" else "", badgeDays) })
+      listOf(
+        "boost" to t("شارة Boost", "Boost badge"),
+        "star" to t("شارة Star", "Star badge"),
+        "planet" to t("شارة Planet", "Planet badge"),
+        "sun" to t("شارة Sun", "Sun badge")
+      ).forEach { (badgeId, badgeTitle) ->
+        SwitchRow(R.drawable.ic_verified, badgeTitle,
+          t("شارة داعم أصلية تظهر في البروفايل والشات، واحدة بس فعالة. منفصلة عن التوثيق والرسمي والأدمن",
+            "Original supporter badge on profile and chat, one active at a time. Separate from verified/official/admin") +
+            if (user.optString("supporter_badge") == badgeId) {
+              user.optString("supporter_expires_at").takeIf { it.isNotBlank() && it != "null" }
+                ?.let { " · " + t("تنتهي ", "expires ") + it.take(10) }.orEmpty()
+            } else "",
+          user.optString("supporter_badge") == badgeId,
+          enabled = !busy && !isSelf,
+          onChange = { v -> onSupporterBadge(if (v) badgeId else "", badgeDays) })
+      }
       SwitchRow(R.drawable.ic_block, t("محظور", "Banned"),
         t("يمنعه من الإرسال", "Block from sending"),
         user.optBoolean("is_banned"), enabled = !busy && !isSelf, onChange = onBanned)
