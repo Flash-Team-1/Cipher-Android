@@ -1245,10 +1245,10 @@ class StoryViewerPageFragment :
       org.thoughtcrime.securesms.supabase.CipherBackend
         .storyRepostCount(requireContext(), post.id)
     } else 0
-    val reposted = when {
-      repostCount <= 0 -> null
-      repostCount == 1 -> "↻ " + getString(R.string.CipherStory__reposted_label)
-      else -> "↻ " + getString(R.string.CipherStory__reposted_count, repostCount)
+    val reposted = if (repostCount <= 0) {
+      null
+    } else {
+      resources.getQuantityString(R.plurals.CipherStory__d_reposts, repostCount, repostCount)
     }
 
     if (Recipient.self() == post.sender) {

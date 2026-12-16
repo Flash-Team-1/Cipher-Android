@@ -40,4 +40,8 @@
     <string name="CipherGroup__link_save">Save</string>
     <string name="CipherGroup__link_remove">Remove link</string>
     <string name="CipherGroup__link_close">Close</string>
+    <plurals name="CipherStory__d_reposts">
+        <item quantity="one">%1$d repost</item>
+        <item quantity="other">%1$d reposts</item>
+    </plurals>
 </resources>

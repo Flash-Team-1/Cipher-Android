@@ -75,32 +75,19 @@ class StoryViewsFragment :
   }
 
   private fun getConfiguration(state: StoryViewsState): DSLConfiguration {
+    val reposterIds = org.thoughtcrime.securesms.supabase.CipherBackend
+      .storyReposterIds(requireContext(), storyId)
     val reposterNames = org.thoughtcrime.securesms.supabase.CipherBackend
       .storyReposterNames(requireContext(), storyId)
+      .map { it.lowercase() }.toSet()
     return configure {
-      if (reposterNames.isNotEmpty()) {
-        sectionHeaderPref(
-          if (reposterNames.size == 1) {
-            DSLSettingsText.from("↻ " + getString(R.string.CipherStory__reposted_label))
-          } else {
-            DSLSettingsText.from(
-              "↻ " + getString(R.string.CipherStory__reposted_count, reposterNames.size)
-            )
-          }
-        )
-        textPref(
-          title = DSLSettingsText.from(
-            getString(
-              R.string.CipherStory__reposted_by, reposterNames.joinToString(", ")
-            )
-          )
-        )
-        dividerPref()
-      }
       state.views.sortedBy { it.recipient.getDisplayName(requireContext()).lowercase() }.forEach { storyViewItemData ->
         customPref(
           StoryViewItem.Model(
             storyViewItemData = storyViewItemData,
+            reposted = storyViewItemData.recipient.aci
+              .map { it.toString() in reposterIds }.orElse(false) ||
+              storyViewItemData.recipient.getDisplayName(requireContext()).lowercase() in reposterNames,
             canRemoveMember = state.storyRecipient?.isDistributionList == true,
             goToChat = { model ->
               lifecycleDisposable += ConversationIntents.createBuilder(requireContext(), model.storyViewItemData.recipient.id, -1L).subscribeBy {
