@@ -47,12 +47,12 @@ object BadgeRepository {
           org.thoughtcrime.securesms.dependencies.AppDependencies.application,
           displayBadgesOnProfile) }
       }.isSuccess
-      if (!saved) return NetworkResult.forApplicationError(
+      if (!saved) return NetworkResult.ApplicationError(
         IllegalStateException("Cipher badge display update failed"))
       SignalStore.inAppPayments.setDisplayBadgesOnProfile(displayBadgesOnProfile)
       recipientTable.setBadges(Recipient.self().id, badges)
       Recipient.self().live().refresh()
-      return NetworkResult.forSuccess(badges)
+      return NetworkResult.Success(badges)
     }
 
     Log.d(TAG, "[setVisibilityForAllBadgesSync] Uploading profile...", true)
@@ -87,7 +87,7 @@ object BadgeRepository {
         CipherBackend.setFeaturedBadge(
           org.thoughtcrime.securesms.dependencies.AppDependencies.application, badgeKey)
       }.isSuccess
-      if (!saved) return@withContext NetworkResult.forApplicationError(
+      if (!saved) return@withContext NetworkResult.ApplicationError(
         IllegalStateException("Cipher featured badge update failed"))
       val reordered = listOf(featuredBadge.copy(visible = true)) +
         Recipient.self().badges.filterNot { it.id == featuredBadge.id }
@@ -95,7 +95,7 @@ object BadgeRepository {
       SignalDatabase.recipients.setBadges(Recipient.self().id, reordered)
       SignalStore.inAppPayments.setDisplayBadgesOnProfile(true)
       Recipient.self().live().refresh()
-      return@withContext NetworkResult.forSuccess(Unit)
+      return@withContext NetworkResult.Success(Unit)
     }
     val badges = Recipient.self().badges
     val reOrderedBadges = listOf(featuredBadge.copy(visible = true)) + (badges.filterNot { it.id == featuredBadge.id })
