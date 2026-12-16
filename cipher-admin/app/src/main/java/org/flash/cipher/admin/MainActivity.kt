@@ -198,10 +198,10 @@ class Api(private val ctx: Context) {
     "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,target_label,context,reason,status,created_at&order=created_at.desc&limit=200", null))
 
   fun stickerReports(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_sticker_reports?select=id,pack_id,reporter_id,reason,created_at&order=created_at.desc&limit=200", null))
+    "/rest/v1/cipher_sticker_reports?select=id,pack_id,reporter_id,reason,status,created_at&order=created_at.desc&limit=200", null))
 
   fun packs(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_sticker_packs?select=id,slug,title,description,is_published,created_by,created_at&order=created_at.desc&limit=200", null))
+    "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,is_published,created_by,created_at,suspended_at,deleted_at&deleted_at=is.null&order=created_at.desc&limit=200", null))
 
   fun groups(): JSONArray = JSONArray(rpc("cipher_admin_list_groups",
     JSONObject().put("p_search", "")))
@@ -294,11 +294,13 @@ class Api(private val ctx: Context) {
     if (poll != null) body.put("p_poll", poll)
     return rpc("cipher_official_announce_v2", body).trim().toIntOrNull() ?: 0
   }
+  fun moderatePack(id: String, action: String) =
+    rpc("cipher_admin_moderate_sticker_pack", JSONObject()
+      .put("p_pack_id", id).put("p_action", action).put("p_reason", "Cipher Admin"))
   fun setPackPublished(id: String, v: Boolean) {
-    call("PATCH", "/rest/v1/cipher_sticker_packs?id=eq.$id",
-      JSONObject().put("is_published", v).toString())
+    moderatePack(id, if (v) "restore" else "unpublish")
   }
-  fun deletePack(id: String) { call("DELETE", "/rest/v1/cipher_sticker_packs?id=eq.$id", null) }
+  fun deletePack(id: String) { moderatePack(id, "delete") }
 }
 
 private fun fullUsername(p: JSONObject): String {
@@ -496,6 +498,7 @@ private fun AdminApp() {
           onOpenPack = { screen = Screen.Packs })
         Screen.Packs -> PacksScreen(packs, busy,
           onPublished = { pack, v -> act { withContext(Dispatchers.IO) { api.setPackPublished(pack.optString("id"), v) }; loadAll() } },
+          onModerate = { pack, action -> act { withContext(Dispatchers.IO) { api.moderatePack(pack.optString("id"), action) }; loadAll() } },
           onDelete = { pack -> act { withContext(Dispatchers.IO) { api.deletePack(pack.optString("id")) }; loadAll() } })
         Screen.Announce -> AnnounceScreen(busy) { draft ->
           act {
@@ -1108,6 +1111,7 @@ private fun StickerReportsScreen(reports: List<JSONObject>, packs: List<JSONObje
 @Composable
 private fun PacksScreen(packs: List<JSONObject>, busy: Boolean,
                         onPublished: (JSONObject, Boolean) -> Unit,
+                        onModerate: (JSONObject, String) -> Unit = { _, _ -> },
                         onDelete: (JSONObject) -> Unit) {
   var confirmDelete by remember { mutableStateOf<JSONObject?>(null) }
   LazyColumn(Modifier.fillMaxSize()) {
@@ -1119,16 +1123,24 @@ private fun PacksScreen(packs: List<JSONObject>, busy: Boolean,
           Spacer(Modifier.width(18.dp))
           Column(Modifier.weight(1f)) {
             Text(pack.optString("title").ifBlank { "Cipher" }, fontSize = 17.sp)
-            Text(pack.optString("slug") + " · " +
-              if (pack.optBoolean("is_published")) t("منشورة", "Published") else t("مش منشورة", "Unpublished"),
+            Text(pack.optString("author_name") + " · " +
+              if (!pack.isNull("suspended_at")) t("موقوفة", "Suspended")
+              else if (pack.optBoolean("is_published")) t("منشورة", "Published") else t("مش منشورة", "Unpublished"),
               color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
           }
           Switch(checked = pack.optBoolean("is_published"), enabled = !busy,
             onCheckedChange = { onPublished(pack, it) })
         }
-        TextButton(onClick = { confirmDelete = pack }, enabled = !busy,
-          modifier = Modifier.padding(start = 44.dp)) {
-          Text(t("حذف الحزمة", "Delete pack"), color = MaterialTheme.colorScheme.error)
+        Row(Modifier.padding(start = 44.dp)) {
+          TextButton(onClick = {
+            onModerate(pack, if (pack.isNull("suspended_at")) "suspend" else "restore")
+          }, enabled = !busy) {
+            Text(if (pack.isNull("suspended_at")) t("إيقاف الحزمة", "Suspend pack")
+                 else t("استعادة الحزمة", "Restore pack"))
+          }
+          TextButton(onClick = { confirmDelete = pack }, enabled = !busy) {
+            Text(t("حذف الحزمة", "Delete pack"), color = MaterialTheme.colorScheme.error)
+          }
         }
       }
       HorizontalDivider(Modifier.padding(start = 64.dp))
