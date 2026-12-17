@@ -38,7 +38,7 @@ class CipherStickerPackShareQrDialogFragment : DialogFragment() {
     private const val ARG_LINK = "link"
 
     @JvmStatic
-    fun show(manager: FragmentManager, link: String) {
+    fun showQr(manager: FragmentManager, link: String) {
       val fragment = CipherStickerPackShareQrDialogFragment()
       fragment.arguments = Bundle().apply { putString(ARG_LINK, link) }
       fragment.show(manager, BottomSheetUtil.STANDARD_BOTTOM_SHEET_FRAGMENT_TAG)

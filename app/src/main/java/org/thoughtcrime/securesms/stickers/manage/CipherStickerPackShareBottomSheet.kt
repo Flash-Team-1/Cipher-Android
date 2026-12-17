@@ -179,7 +179,7 @@ class CipherStickerPackShareBottomSheet : BottomSheetDialogFragment() {
     }
 
     view.findViewById<View>(R.id.cipher_sticker_share_qr_button).setOnClickListener {
-      CipherStickerPackShareQrDialogFragment.show(parentFragmentManager, currentLink)
+      CipherStickerPackShareQrDialogFragment.showQr(parentFragmentManager, currentLink)
       dismiss()
     }
 
