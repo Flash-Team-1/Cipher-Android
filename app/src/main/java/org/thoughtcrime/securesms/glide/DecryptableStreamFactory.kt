@@ -10,7 +10,6 @@ import org.signal.core.util.logging.Log
 import org.signal.glide.common.io.InputStreamFactory
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import java.io.IOException
-import java.io.IOException
 import java.io.InputStream
 
 /**
