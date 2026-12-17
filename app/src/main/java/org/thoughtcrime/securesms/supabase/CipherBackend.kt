@@ -2583,7 +2583,13 @@ object CipherBackend {
   private suspend fun materializeAttachments(
     context: Context, conv: Conversation, payloads: List<JSONObject>
   ): List<Attachment> {
-    if (payloads.size > 1) {
+    // Announcement albums (up to 10 posters) download one by one: holding
+    // every image's bytes in parallel can OOM low-memory phones. Order is
+    // preserved either way; ordinary multi-media keeps the parallel path.
+    val announcementAlbum = payloads.any {
+      it.optString("bucket") == "cipher-announcements" && it.optBoolean("public")
+    }
+    if (payloads.size > 1 && !announcementAlbum) {
       return coroutineScope {
         payloads.map { payload ->
           async(Dispatchers.IO) { materializeAttachments(context, conv, listOf(payload)) }
