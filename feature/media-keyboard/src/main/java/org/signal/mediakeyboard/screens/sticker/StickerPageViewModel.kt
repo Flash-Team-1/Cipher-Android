@@ -119,6 +119,10 @@ class StickerPageViewModel(
         emitAction(MediaKeyboardAction.ViewStickerPackClicked(event.packId, event.packKey))
       }
 
+      is StickerPageScreenEvents.EditStickerPackClicked -> {
+        emitAction(MediaKeyboardAction.EditStickerPackClicked(event.packId, event.packKey))
+      }
+
       is StickerPageScreenEvents.SendStickerPackClicked -> {
         emitAction(MediaKeyboardAction.SendStickerPackClicked(event.packId, event.packKey))
       }

@@ -85,7 +85,10 @@ data class KeyboardStickerPack(
   val packKey: String?,
   val title: String?,
   val cover: Any?,
-  val stickers: List<KeyboardSticker>
+  val stickers: List<KeyboardSticker>,
+  /** True only for a Cipher pack created by the signed-in user, so the
+   *  pack menu can offer Edit to its owner and nobody else. */
+  val isOwnPack: Boolean = false
 ) {
   val isEmptyFavorites: Boolean
     get() = id == FAVORITES_PACK_ID && stickers.isEmpty()

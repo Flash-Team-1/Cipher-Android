@@ -482,6 +482,17 @@ private fun StickerPackHeaderMenu(
       }
     )
 
+    if (pack.isOwnPack) {
+      DropdownMenus.ItemWithIcon(
+        menuController = menuController,
+        imageVector = SignalIcons.Edit.imageVector,
+        stringResId = R.string.MediaKeyboard__edit_pack,
+        onClick = {
+          onEvent(StickerPageScreenEvents.EditStickerPackClicked(pack.id, packKey))
+        }
+      )
+    }
+
     DropdownMenus.ItemWithIcon(
       menuController = menuController,
       imageVector = SignalIcons.MinusCircle.imageVector,

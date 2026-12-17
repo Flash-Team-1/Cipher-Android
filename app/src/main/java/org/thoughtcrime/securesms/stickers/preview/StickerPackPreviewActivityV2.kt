@@ -45,6 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -110,6 +112,8 @@ import org.signal.core.ui.R as CoreUiR
  */
 class StickerPackPreviewActivityV2 : PassphraseRequiredActivity() {
   companion object {
+    const val EXTRA_EDIT_PACK = "cipher_edit_pack"
+
     @JvmStatic
     fun createIntent(
       packId: StickerPackId,
@@ -143,6 +147,20 @@ class StickerPackPreviewActivityV2 : PassphraseRequiredActivity() {
             snackbarHostState.showSnackbar(message)
           }
         }
+      }
+
+      var showEditor by remember {
+        mutableStateOf(intent.getBooleanExtra(EXTRA_EDIT_PACK, false))
+      }
+      val manifestForEdit = (uiState.contentState as? ContentState.HasData)?.stickerManifest
+      if (showEditor && manifestForEdit != null &&
+        org.thoughtcrime.securesms.supabase.CipherBackend
+          .isOwnCipherStickerPack(this, manifestForEdit.packId)
+      ) {
+        org.thoughtcrime.securesms.stickers.manage.CipherStickerCreatorSheet(
+          onDismiss = { showEditor = false },
+          initialEditLocalPackId = manifestForEdit.packId
+        )
       }
 
       SignalTheme {
@@ -616,9 +634,24 @@ private fun StickerOptions(
 
     val context = LocalContext.current
     val manifest = contentState.stickerManifest
-    if (!org.thoughtcrime.securesms.supabase.CipherBackend
+    var showEditor by remember { mutableStateOf(false) }
+    if (showEditor) {
+      org.thoughtcrime.securesms.stickers.manage.CipherStickerCreatorSheet(
+        onDismiss = { showEditor = false },
+        initialEditLocalPackId = manifest.packId
+      )
+    }
+    if (org.thoughtcrime.securesms.supabase.CipherBackend
         .isOwnCipherStickerPack(context, manifest.packId)
     ) {
+      Spacer(modifier = Modifier.width(16.dp))
+
+      Buttons.ActionButton(
+        onClick = { showEditor = true },
+        imageVector = SignalIcons.Edit.imageVector,
+        label = stringResource(R.string.CipherStickers__edit)
+      )
+    } else {
       Spacer(modifier = Modifier.width(16.dp))
 
       Buttons.ActionButton(

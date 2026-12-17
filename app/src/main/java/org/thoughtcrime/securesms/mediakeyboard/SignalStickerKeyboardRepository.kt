@@ -155,7 +155,9 @@ class SignalStickerKeyboardRepository(
       packKey = packKey,
       title = title.nullIfBlank(),
       cover = DecryptableUri(cover.uri),
-      stickers = stickers
+      stickers = stickers,
+      isOwnPack = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+        .getBoolean("mine_$packId", false)
     )
   }
 

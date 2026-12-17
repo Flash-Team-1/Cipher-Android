@@ -855,6 +855,14 @@ class ConversationFragment :
         startActivity(StickerPackPreviewActivityV2.createIntent(StickerPackId(action.packId), StickerPackKey(action.packKey)))
       }
 
+      is MediaKeyboardAction.EditStickerPackClicked -> {
+        startActivity(
+          StickerPackPreviewActivityV2.createIntent(StickerPackId(action.packId), StickerPackKey(action.packKey))
+            .putExtra(StickerPackPreviewActivityV2.EXTRA_EDIT_PACK, true)
+        )
+        container.hideInput()
+      }
+
       // Sending a pack means sending its link, so it goes through the same forward sheet as a
       // message. A child of this fragment, as with sticker search.
       is MediaKeyboardAction.SendStickerPackClicked -> {

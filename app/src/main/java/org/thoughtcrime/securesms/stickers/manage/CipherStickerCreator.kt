@@ -118,7 +118,9 @@ fun CipherStickerCreatorSheet(
   onDismiss: () -> Unit,
   /** Media shared from the original media viewer's "Create sticker". */
   initialMediaUri: Uri? = null,
-  initialContentType: String? = null
+  initialContentType: String? = null,
+  /** Local pack id to open straight in Edit (panel ⋮ / View pack Edit). */
+  initialEditLocalPackId: String? = null
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -134,6 +136,36 @@ fun CipherStickerCreatorSheet(
   var refreshTick by remember { mutableStateOf(0) }
 
   fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+
+  fun loadEdit(pack: CipherBackend.CipherStickerPack) {
+    editing = pack; title = pack.title; author = pack.author
+    description = pack.description.orEmpty(); publish = pack.published
+    picked.clear()
+    scope.launch {
+      runCatching {
+        CipherBackend.listCipherStickers(context, pack.id).forEach { st ->
+          val bmp = runCatching {
+            val bytes = CipherBackend.downloadCipherSticker(context, st.objectPath)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 })
+          }.getOrNull()
+          picked.add(
+            PickedSticker(
+              remoteId = st.id, objectPath = st.objectPath,
+              emoji = st.emoji.orEmpty(), preview = bmp
+            )
+          )
+        }
+      }
+    }
+  }
+
+  LaunchedEffect(initialEditLocalPackId) {
+    val localId = initialEditLocalPackId ?: return@LaunchedEffect
+    val serverId = CipherBackend.cipherStickerPackServerId(context, localId)
+    val pack = runCatching { CipherBackend.listCipherStickerPacks(context) }
+      .getOrNull()?.firstOrNull { it.mine && (it.id == serverId || it.localPackId == localId) }
+    if (pack != null) loadEdit(pack)
+  }
 
   LaunchedEffect(refreshTick) {
     runCatching {
