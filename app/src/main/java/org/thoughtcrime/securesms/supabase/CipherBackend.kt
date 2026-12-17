@@ -4466,15 +4466,17 @@ object CipherBackend {
   /** Report a Cipher group into the Cipher Admin reports inbox. */
   @JvmStatic
   fun reportGroupBlocking(context: Context, groupId: GroupId.V2, reason: String): Boolean =
-    runBlocking {
-      val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
-      report(context, "group", conv.id, reason, JSONObject()
-        .put("group_id", conv.id)
-        .put("group_title", conv.title)
-        .put("member_count", conv.memberIds.size)
-        .put("source", "report_spam"))
-      true
-    }
+    runCatching {
+      runBlocking {
+        val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
+        report(context, "group", conv.id, reason, JSONObject()
+          .put("group_id", conv.id)
+          .put("group_title", conv.title)
+          .put("member_count", conv.memberIds.size)
+          .put("source", "report_spam"))
+        true
+      }
+    }.getOrDefault(false)
 
   @JvmStatic
   fun cancelJoinRequestBlocking(context: Context, groupId: GroupId.V2): Boolean = runBlocking {
@@ -7008,10 +7010,22 @@ object CipherBackend {
                      reportContext: JSONObject = JSONObject()) {
     client(context).session?.userId ?: throw IllegalStateException("Not signed in")
     // Server RPC validates the target, dedupes per reporter, rate-limits,
-    // and stores the group/user label + context for Cipher Admin.
-    rest(context, "POST", "/rest/v1/rpc/cipher_report",
-      JSONObject().put("p_target_type", targetType).put("p_target_id", targetId)
-        .put("p_reason", reason).put("p_context", reportContext).toString())
+    // and stores the group/user label + context for Cipher Admin. One
+    // retry on a transient failure is safe: the RPC upserts on
+    // (reporter, type, target), so a retry can never duplicate a report.
+    val payload = JSONObject().put("p_target_type", targetType)
+      .put("p_target_id", targetId)
+      .put("p_reason", reason.ifBlank { "Other" })
+      .put("p_context", reportContext).toString()
+    try {
+      rest(context, "POST", "/rest/v1/rpc/cipher_report", payload)
+    } catch (e: Exception) {
+      val transient = e is java.io.IOException ||
+        (e as? CipherSupabaseException)?.let { it.statusCode >= 500 || it.statusCode == 429 } == true
+      if (!transient) throw e
+      kotlinx.coroutines.delay(800)
+      rest(context, "POST", "/rest/v1/rpc/cipher_report", payload)
+    }
   }
 
   /**
@@ -7097,7 +7111,7 @@ object CipherBackend {
     context: Context, target: CipherReportTarget, reason: String, details: String?
   ) {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    if (target.targetUserId != null && target.targetUserId == uid) {
+    if (target.targetUserId != null && targetUserId == uid) {
       throw IllegalStateException("You cannot report your own content")
     }
     var type = when (target.type.lowercase()) {
@@ -7107,7 +7121,10 @@ object CipherBackend {
     require(type in setOf("message", "sticker", "pack", "group", "user", "story", "poll", "media")) {
       "Unknown report type: ${target.type}"
     }
-    val conversationId = target.conversationId ?: target.groupId
+    val conversationId = (target.conversationId ?: target.groupId)
+      ?.trim()?.takeIf { it.isNotEmpty() }
+    val targetUserId = target.targetUserId?.trim()?.takeIf { it.isNotEmpty() }
+    val messageId = target.messageId?.trim()?.takeIf { it.isNotEmpty() }
 
     // Blessed (built-in) packs live in the server catalog under their
     // 32-hex local id; they have no cipher_sticker_packs row to resolve.
@@ -7149,7 +7166,7 @@ object CipherBackend {
     val localMessageId = target.snapshot.optLong("local_message_id", -1L)
       .takeIf { it > 0 }?.let { "local:$it" }
     val targetId: String = when (type) {
-      "user" -> target.targetUserId
+      "user" -> targetUserId
         ?: throw IllegalStateException("Cannot report this user")
       "group" -> conversationId
         ?: throw IllegalStateException("Cannot report this group")
@@ -7161,24 +7178,25 @@ object CipherBackend {
           // Sticker from a pack the server does not know (not Cipher, not
           // blessed): report the carrying message instead when we have it,
           // so the report still reaches Admin with its snapshot.
-          if (target.messageId == null && (conversationId == null || target.targetUserId == null)) {
+          if (messageId == null && (conversationId == null || targetUserId == null)) {
             throw IllegalStateException("This sticker cannot be reported")
           }
           type = "message"
-          target.messageId ?: localMessageId
+          messageId ?: localMessageId
             ?: throw IllegalStateException("This sticker cannot be reported")
         }
-      "story" -> target.messageId
+      "story" -> messageId
         ?: throw IllegalStateException("This story has not synced yet")
-      "media" -> target.attachmentId ?: target.messageId ?: localMessageId
+      "media" -> target.attachmentId?.trim()?.takeIf { it.isNotEmpty() }
+        ?: messageId ?: localMessageId
         ?: throw IllegalStateException("Cannot report this media")
-      else -> target.messageId ?: localMessageId // message / poll
+      else -> messageId ?: localMessageId // message / poll
         ?: throw IllegalStateException("Cannot report this message")
     }
     // Message-tied types without a server message row need the shared
     // conversation + reported sender, or the server cannot validate them.
     if (type in setOf("message", "poll", "media") && target.attachmentId == null &&
-      target.messageId == null && (conversationId == null || target.targetUserId == null)
+      messageId == null && (conversationId == null || targetUserId == null)
     ) {
       throw IllegalStateException("Cannot report this message yet")
     }
@@ -7187,12 +7205,12 @@ object CipherBackend {
     details?.trim()?.takeIf { it.isNotEmpty() }
       ?.let { reportContext.put("details", it.take(1000)) }
     conversationId?.let { reportContext.put("conversation_id", it) }
-    target.targetUserId?.let { reportContext.put("reported_user_id", it) }
+    targetUserId?.let { reportContext.put("reported_user_id", it) }
     when (type) {
       // For story the target id already is the story id; pack/group/user
       // targets carry no message. Everything else names its message.
       "message", "poll", "media", "sticker" ->
-        (target.messageId ?: localMessageId)?.let { reportContext.put("message_id", it) }
+        (messageId ?: localMessageId)?.let { reportContext.put("message_id", it) }
     }
     blessedPackId?.let { reportContext.put("blessed_pack_id", it) }
     reportContext.put("snapshot", cipherReportSnapshot(target.snapshot))
@@ -7213,7 +7231,8 @@ object CipherBackend {
     isStory: Boolean = false,
     isMedia: Boolean = false
   ): CipherReportTarget? {
-    if (record.isOutgoing || record.fromRecipient.isSelf || record.isUpdate) return null
+    if (runCatching { record.isOutgoing || record.fromRecipient.isSelf || record.isUpdate }
+        .getOrDefault(true)) return null
     val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     // For stories this is the server story id (cipher_stories.id), for
     // messages the server message id; either is the report target id.
@@ -7230,11 +7249,11 @@ object CipherBackend {
       .put("kind", if (isStory) "story" else "message")
       .put("local_message_id", record.id)
       .put("date_sent", record.dateSent)
-      .put("body", record.body.orEmpty().take(4000))
+      .put("body", runCatching { record.body }.getOrNull().orEmpty().take(4000))
     var localPackId: String? = null
     var localStickerIndex: Int? = null
     val mms = record as? org.thoughtcrime.securesms.database.model.MmsMessageRecord
-    if (mms != null) {
+    if (mms != null) runCatching {
       val attachments = JSONArray()
       for (slide in mms.slideDeck.slides) {
         attachments.put(JSONObject()
@@ -7244,7 +7263,9 @@ object CipherBackend {
           .put("size", slide.asAttachment().size))
       }
       if (attachments.length() > 0) snapshot.put("attachments", attachments)
-      val locator = mms.slideDeck.stickerSlide?.asAttachment()?.stickerLocator
+      val locator = runCatching {
+        mms.slideDeck.stickerSlide?.asAttachment()?.stickerLocator
+      }.getOrNull()
       if (locator != null) {
         localPackId = locator.packId
         localStickerIndex = locator.stickerId
@@ -7253,10 +7274,11 @@ object CipherBackend {
           .put("sticker_id", locator.stickerId)
           .put("emoji", locator.emoji ?: ""))
       }
-      mms.linkPreviews.firstOrNull()?.let { preview ->
+      runCatching { mms.linkPreviews }.getOrNull()?.firstOrNull()?.let { preview ->
         snapshot.put("link_preview", JSONObject()
-          .put("url", preview.url).put("title", preview.title)
-          .put("description", preview.description))
+          .put("url", runCatching { preview.url }.getOrNull().orEmpty())
+          .put("title", runCatching { preview.title }.getOrNull().orEmpty())
+          .put("description", runCatching { preview.description }.getOrNull().orEmpty()))
       }
     }
     var hasPoll = false
@@ -7276,7 +7298,9 @@ object CipherBackend {
         localPackId != null -> "sticker"
         else -> "message"
       },
-      targetUserId = record.fromRecipient.aci.orElse(null)?.toString(),
+      targetUserId = runCatching {
+        record.fromRecipient.aci.orElse(null)?.toString()
+      }.getOrNull(),
       conversationId = conversationId,
       messageId = serverMessageId,
       localStickerPackId = localPackId,

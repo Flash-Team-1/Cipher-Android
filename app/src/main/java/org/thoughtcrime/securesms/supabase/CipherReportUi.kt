@@ -25,6 +25,14 @@ import org.thoughtcrime.securesms.R
 object CipherReportUi {
 
   fun show(context: Context, target: CipherBackend.CipherReportTarget) {
+    // A report tap must never crash the app: a finishing activity or a
+    // bad window token just drops the dialog.
+    runCatching { showInternal(context, target) }
+  }
+
+  private fun showInternal(context: Context, target: CipherBackend.CipherReportTarget) {
+    val activity = context as? android.app.Activity
+    if (activity != null && (activity.isFinishing || activity.isDestroyed)) return
     val reasons = listOf(
       R.string.CipherReport__reason_spam,
       R.string.CipherReport__reason_harassment,
@@ -58,16 +66,23 @@ object CipherReportUi {
       .setPositiveButton(R.string.CipherReport__send) { _, _ ->
         val reason = reasons[selected]
         val text = details.text?.toString()
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.Main).launch {
-          runCatching { CipherBackend.reportContent(context, target, reason, text) }
+          runCatching { CipherBackend.reportContent(appContext, target, reason, text) }
             .onSuccess {
-              Toast.makeText(context, R.string.CipherReport__sent, Toast.LENGTH_LONG).show()
+              runCatching {
+                Toast.makeText(appContext, R.string.CipherReport__sent, Toast.LENGTH_LONG).show()
+              }
             }
             .onFailure {
-              Toast.makeText(
-                context, it.message ?: context.getString(R.string.CipherReport__failed),
-                Toast.LENGTH_LONG
-              ).show()
+              runCatching {
+                Toast.makeText(
+                  appContext,
+                  it.message?.takeIf { m -> m.isNotBlank() }
+                    ?: appContext.getString(R.string.CipherReport__failed),
+                  Toast.LENGTH_LONG
+                ).show()
+              }
             }
         }
       }
@@ -82,9 +97,11 @@ object CipherReportUi {
     isStory: Boolean = false,
     isMedia: Boolean = false
   ) {
-    val target = CipherBackend.cipherReportTargetForMessage(
-      context, record, isGroup, isStory, isMedia
-    ) ?: return
+    val target = runCatching {
+      CipherBackend.cipherReportTargetForMessage(
+        context, record, isGroup, isStory, isMedia
+      )
+    }.getOrNull() ?: return
     show(context, target)
   }
 }
