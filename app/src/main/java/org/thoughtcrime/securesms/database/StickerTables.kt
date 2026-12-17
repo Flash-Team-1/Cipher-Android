@@ -859,7 +859,13 @@ class StickerTables(
       ).forEach { cursor ->
         val packId = cursor.getString(cursor.getColumnIndexOrThrow(Pack.PACK_ID))
 
-        if (!BlessedPacks.contains(packId)) {
+        // Cipher catalog packs (published user packs shown in Stickers >
+        // All) are available-but-not-installed by design; orphan cleanup
+        // must not delete them or the public catalog empties itself.
+        val catalogIds = org.thoughtcrime.securesms.dependencies.AppDependencies.application
+          .getSharedPreferences("cipher_sticker_sync", android.content.Context.MODE_PRIVATE)
+          .getStringSet("catalog_ids", emptySet()) ?: emptySet()
+        if (!BlessedPacks.contains(packId) && packId !in catalogIds) {
           deletePack(db, packId)
           performedDelete = true
         }
@@ -870,6 +876,14 @@ class StickerTables(
       notifyStickerPackListeners()
       notifyStickerListeners()
     }
+  }
+
+  /** Deletes a pack and its stickers (favorites kept), e.g. when a Cipher
+   *  catalog pack is unpublished, suspended or deleted on the server. */
+  fun deletePackById(packId: String) {
+    writableDatabase.withinTransaction { db -> deletePack(db, packId) }
+    notifyStickerPackListeners()
+    notifyStickerListeners()
   }
 
   fun uninstallPack(packId: String) {

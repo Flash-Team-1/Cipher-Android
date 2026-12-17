@@ -91,6 +91,27 @@ class StickerManagementActivity : PassphraseRequiredActivity() {
   }
 
   private fun openShareSheet(packId: StickerPackId, packKey: StickerPackKey) {
+    // Cipher user packs get the group-link style share sheet; built-in
+    // packs keep the original forward sheet.
+    val serverId = org.thoughtcrime.securesms.supabase.CipherBackend
+      .cipherStickerPackServerId(this, packId.value)
+    if (serverId != null) {
+      val record = org.thoughtcrime.securesms.database.SignalDatabase.stickers
+        .getStickerPack(packId.value)
+      CipherStickerPackShareBottomSheet.show(
+        supportFragmentManager,
+        localPackId = packId.value,
+        title = record?.title ?: "",
+        author = record?.author ?: "",
+        link = StickerUrl.createShareLink(packId.value, packKey.value),
+        isVerified = org.thoughtcrime.securesms.supabase.CipherBackend
+          .isCipherStickerPackVerified(this, packId.value),
+        isMine = org.thoughtcrime.securesms.supabase.CipherBackend
+          .isOwnCipherStickerPack(this, packId.value),
+        serverPackId = serverId
+      )
+      return
+    }
     MultiselectForwardFragment.showBottomSheet(
       supportFragmentManager = supportFragmentManager,
       multiselectForwardFragmentArgs = MultiselectForwardFragmentArgs(

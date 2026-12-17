@@ -47,4 +47,12 @@
         <item quantity="many">%1$d إعادة نشر</item>
         <item quantity="other">%1$d إعادة نشر</item>
     </plurals>
+    <string name="CipherStickers__published_packs_description">حزم استيكرات منشورة من مستخدمي Cipher</string>
+    <string name="CipherStickers__share_hint">أي حد معاه الرابط ده يقدر يشوف حزمة الاستيكرات ويثبتها. شاركه مع ناس تثق فيهم.</string>
+    <string name="CipherStickers__reset_link">إعادة توليد الرابط</string>
+    <string name="CipherStickers__link_reset_done">اتجدد الرابط. الرابط القديم ما بقاش شغال.</string>
+    <string name="CipherStickers__link_reset_failed">ما قدرناش نجدد الرابط. حاول تاني.</string>
+    <string name="CipherStickers__qr_explain">الناس اللي هتمسح الكود ده هتقدر تشوف حزمة الاستيكرات وتثبتها.</string>
+    <string name="CipherStickers__suspended">موقوفة</string>
+    <string name="CipherStickers__more_actions">إجراءات أكتر</string>
 </resources>

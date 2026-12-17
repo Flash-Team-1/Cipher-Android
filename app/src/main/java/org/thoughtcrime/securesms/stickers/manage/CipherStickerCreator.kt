@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -36,6 +37,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,6 +81,9 @@ import org.signal.mediasend.screens.edit.video.trim.VideoTrimBar
 import org.signal.mediasend.screens.edit.video.trim.VideoTrimBarAction
 import org.signal.mediasend.screens.edit.video.trim.VideoTrimBarEvents
 import org.signal.mediasend.screens.edit.video.trim.VideoTrimBarPresenter
+import org.signal.core.ui.compose.DropdownMenus
+import org.signal.core.ui.compose.SignalIcons
+import org.signal.core.ui.compose.theme.SignalTheme
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherReportUi
@@ -120,7 +128,7 @@ fun CipherStickerCreatorSheet(
   var editing by remember { mutableStateOf<CipherBackend.CipherStickerPack?>(null) }
   val picked = remember { mutableStateListOf<PickedSticker>() }
   var myPacks by remember { mutableStateOf<List<CipherBackend.CipherStickerPack>>(emptyList()) }
-  var otherPacks by remember { mutableStateOf<List<CipherBackend.CipherStickerPack>>(emptyList()) }
+  var coverBitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
   var refreshTick by remember { mutableStateOf(0) }
 
   fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -130,7 +138,16 @@ fun CipherStickerCreatorSheet(
       CipherBackend.syncCipherStickerPacks(context)
       val packs = CipherBackend.listCipherStickerPacks(context)
       myPacks = packs.filter { it.mine }
-      otherPacks = packs.filter { !it.mine && it.published }
+      // Published packs of everyone live in Stickers > All now; the
+      // creator sheet only manages the owner's own packs.
+      coverBitmaps = myPacks.mapNotNull { pack ->
+        val path = pack.coverPath ?: return@mapNotNull null
+        val bmp = runCatching {
+          val bytes = CipherBackend.downloadCipherSticker(context, path)
+          BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull() ?: return@mapNotNull null
+        pack.id to bmp
+      }.toMap()
     }
   }
 
@@ -363,156 +380,209 @@ fun CipherStickerCreatorSheet(
       }
 
       if (myPacks.isNotEmpty()) {
+        // My packs in the exact original Stickers list row design:
+        // 56dp cover, title + verified badge, author, status, and the
+        // original dropdown menu for actions. Theme colors only, so it
+        // follows Cipher light/dark like the management list.
         Text(
           text = stringResource(R.string.CipherStickers__my_packs),
-          style = MaterialTheme.typography.titleMedium
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.padding(top = 8.dp)
         )
         myPacks.forEach { pack ->
-          Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-              .background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)
-          ) {
-            PackTitleWithBadge(pack.title, pack.isVerified)
-            Text(
-              text = stringResource(
-                if (pack.published) R.string.CipherStickers__published
-                else R.string.CipherStickers__draft
-              ),
-              style = MaterialTheme.typography.bodySmall
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-              // WhatsApp-style: drop the new sticker(s) into an existing
-              // own pack without losing the prefilled media.
-              if (editing?.id != pack.id && picked.any { it.remoteId == null }) {
-                TextButton(onClick = {
-                  val fresh = picked.filter { it.remoteId == null }
-                  editing = pack; title = pack.title; author = pack.author
-                  description = pack.description.orEmpty(); publish = pack.published
-                  picked.clear(); picked.addAll(fresh)
-                  scope.launch {
-                    runCatching {
-                      val existing = CipherBackend.listCipherStickers(context, pack.id).map { s ->
-                        val bmp = runCatching {
-                          val bytes = CipherBackend.downloadCipherSticker(context, s.objectPath)
-                          BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        }.getOrNull()
-                        PickedSticker(
-                          remoteId = s.id, objectPath = s.objectPath,
-                          emoji = s.emoji.orEmpty(), preview = bmp
-                        )
+          key(pack.id) {
+            val menuController = remember { DropdownMenus.MenuController() }
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                  color = MaterialTheme.colorScheme.surface,
+                  shape = RoundedCornerShape(18.dp)
+                )
+                .padding(vertical = 10.dp)
+            ) {
+              val cover = coverBitmaps[pack.id]
+              if (cover != null) {
+                Image(
+                  bitmap = cover.asImageBitmap(),
+                  contentDescription = null,
+                  modifier = Modifier.padding(end = 16.dp).size(56.dp)
+                )
+              } else {
+                Spacer(
+                  Modifier.padding(end = 16.dp).size(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+              }
+              Column(Modifier.weight(1f)) {
+                PackTitleWithBadge(pack.title, pack.isVerified)
+                Text(
+                  text = pack.author,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                  text = stringResource(
+                    when {
+                      pack.suspended -> R.string.CipherStickers__suspended
+                      pack.published -> R.string.CipherStickers__published
+                      else -> R.string.CipherStickers__draft
+                    }
+                  ),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+              }
+              Box {
+                IconButton(onClick = { menuController.show() }) {
+                  Icon(
+                    imageVector = ImageVector.vectorResource(R.drawable.symbol_more_vertical),
+                    contentDescription = stringResource(R.string.CipherStickers__more_actions),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                  )
+                }
+                DropdownMenus.Menu(
+                  controller = menuController,
+                  offsetX = 0.dp,
+                  offsetY = 12.dp,
+                  modifier = Modifier.background(SignalTheme.colors.colorSurface2)
+                ) {
+                  if (editing?.id != pack.id && picked.any { it.remoteId == null }) {
+                    MyPackMenuItem(
+                      icon = ImageVector.vectorResource(R.drawable.symbol_plus_circle_24),
+                      text = stringResource(R.string.CipherStickers__add_to_pack)
+                    ) {
+                      menuController.hide()
+                      val fresh = picked.filter { it.remoteId == null }
+                      editing = pack; title = pack.title; author = pack.author
+                      description = pack.description.orEmpty(); publish = pack.published
+                      picked.clear(); picked.addAll(fresh)
+                      scope.launch {
+                        runCatching {
+                          val existing = CipherBackend.listCipherStickers(context, pack.id).map { st ->
+                            val bmp = runCatching {
+                              val bytes = CipherBackend.downloadCipherSticker(context, st.objectPath)
+                              BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            }.getOrNull()
+                            PickedSticker(
+                              remoteId = st.id, objectPath = st.objectPath,
+                              emoji = st.emoji.orEmpty(), preview = bmp
+                            )
+                          }
+                          picked.addAll(0, existing)
+                        }
                       }
-                      picked.addAll(0, existing)
                     }
                   }
-                }) { Text(stringResource(R.string.CipherStickers__add_to_pack)) }
-              }
-              TextButton(onClick = {
-                editing = pack; title = pack.title; author = pack.author
-                description = pack.description.orEmpty(); publish = pack.published
-                picked.clear()
-                scope.launch {
-                  runCatching {
-                    CipherBackend.listCipherStickers(context, pack.id).forEach { s ->
-                      val bmp = runCatching {
-                        val bytes = CipherBackend.downloadCipherSticker(context, s.objectPath)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                      }.getOrNull()
-                      picked.add(
-                        PickedSticker(
-                          remoteId = s.id, objectPath = s.objectPath,
-                          emoji = s.emoji.orEmpty(), preview = bmp
-                        )
+                  MyPackMenuItem(
+                    icon = ImageVector.vectorResource(
+                      org.signal.core.ui.R.drawable.symbol_edit_24
+                    ),
+                    text = stringResource(R.string.CipherStickers__edit)
+                  ) {
+                    menuController.hide()
+                    editing = pack; title = pack.title; author = pack.author
+                    description = pack.description.orEmpty(); publish = pack.published
+                    picked.clear()
+                    scope.launch {
+                      runCatching {
+                        CipherBackend.listCipherStickers(context, pack.id).forEach { st ->
+                          val bmp = runCatching {
+                            val bytes = CipherBackend.downloadCipherSticker(context, st.objectPath)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                          }.getOrNull()
+                          picked.add(
+                            PickedSticker(
+                              remoteId = st.id, objectPath = st.objectPath,
+                              emoji = st.emoji.orEmpty(), preview = bmp
+                            )
+                          )
+                        }
+                      }
+                    }
+                  }
+                  MyPackMenuItem(
+                    icon = SignalIcons.Link.imageVector,
+                    text = stringResource(R.string.CipherStickers__share)
+                  ) {
+                    menuController.hide()
+                    val activity = context as? androidx.fragment.app.FragmentActivity
+                    if (activity != null) {
+                      CipherStickerPackShareBottomSheet.show(
+                        activity.supportFragmentManager, pack
                       )
                     }
                   }
+                  MyPackMenuItem(
+                    icon = ImageVector.vectorResource(
+                      if (pack.published) {
+                        org.signal.core.ui.R.drawable.symbol_visible_slash_24
+                      } else {
+                        org.signal.core.ui.R.drawable.symbol_visible_24
+                      }
+                    ),
+                    text = stringResource(
+                      if (pack.published) R.string.CipherStickers__unpublish
+                      else R.string.CipherStickers__publish
+                    )
+                  ) {
+                    menuController.hide()
+                    scope.launch {
+                      runCatching {
+                        CipherBackend.setCipherStickerPackPublished(context, pack.id, !pack.published)
+                        CipherBackend.syncCipherStickerPacks(context)
+                      }.onSuccess { refreshTick++ }
+                        .onFailure { toast(it.message ?: "Error") }
+                    }
+                  }
+                  MyPackMenuItem(
+                    icon = SignalIcons.Trash.imageVector,
+                    text = stringResource(R.string.CipherStickers__delete)
+                  ) {
+                    menuController.hide()
+                    scope.launch {
+                      runCatching {
+                        CipherBackend.deleteCipherStickerPack(context, pack.id)
+                        CipherBackend.syncCipherStickerPacks(context)
+                      }.onSuccess { refreshTick++ }
+                        .onFailure { toast(it.message ?: "Error") }
+                    }
+                  }
                 }
-              }) { Text(stringResource(R.string.CipherStickers__edit)) }
-              TextButton(onClick = {
-                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(ClipData.newPlainText("Cipher sticker pack", pack.shareLink))
-                val share = Intent(Intent.ACTION_SEND).apply {
-                  type = "text/plain"
-                  putExtra(Intent.EXTRA_TEXT, pack.shareLink)
-                }
-                context.startActivity(Intent.createChooser(share, pack.title))
-              }) { Text(stringResource(R.string.CipherStickers__share)) }
-              TextButton(onClick = {
-                scope.launch {
-                  runCatching {
-                    CipherBackend.setCipherStickerPackPublished(context, pack.id, !pack.published)
-                  }.onSuccess { refreshTick++ }
-                    .onFailure { toast(it.message ?: "Error") }
-                }
-              }) {
-                Text(
-                  stringResource(
-                    if (pack.published) R.string.CipherStickers__unpublish
-                    else R.string.CipherStickers__publish
-                  )
-                )
               }
-              TextButton(onClick = {
-                scope.launch {
-                  runCatching { CipherBackend.deleteCipherStickerPack(context, pack.id) }
-                    .onSuccess { refreshTick++ }
-                    .onFailure { toast(it.message ?: "Error") }
-                }
-              }) { Text(stringResource(R.string.CipherStickers__delete)) }
             }
           }
         }
       }
 
-      if (otherPacks.isNotEmpty()) {
-        Text(
-          text = stringResource(R.string.CipherStickers__published_packs),
-          style = MaterialTheme.typography.titleMedium
-        )
-        otherPacks.forEach { pack ->
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-          ) {
-            Column(Modifier.weight(1f)) {
-              PackTitleWithBadge(pack.title, pack.isVerified)
-              Text(pack.author, style = MaterialTheme.typography.bodySmall)
-            }
-            TextButton(onClick = {
-              scope.launch {
-                runCatching {
-                  CipherBackend.installCipherStickerPack(context, pack.id)
-                  CipherBackend.materializeCipherStickerPack(context, pack, installed = true)
-                }.onSuccess { toast(context.getString(R.string.CipherStickers__installed)) }
-                  .onFailure { toast(it.message ?: "Error") }
-              }
-            }) { Text(stringResource(R.string.CipherStickers__install)) }
-            TextButton(onClick = {
-              CipherReportUi.show(
-                context,
-                CipherBackend.CipherReportTarget(
-                  type = "sticker_pack",
-                  stickerPackId = pack.id,
-                  localStickerPackId = pack.localPackId,
-                  snapshot = org.json.JSONObject()
-                    .put("kind", "sticker_pack")
-                    .put("title", pack.title)
-                    .put("author", pack.author)
-                    .put("description", pack.description ?: "")
-                )
-              )
-            }) { Text(stringResource(R.string.CipherStickers__report)) }
-          }
-        }
-      }
       Spacer(Modifier.height(24.dp))
     }
   }
 }
 
 @Composable
+private fun MyPackMenuItem(icon: ImageVector, text: String, onClick: () -> Unit) {
+  DropdownMenus.Item(
+    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+      horizontal = 16.dp, vertical = 12.dp
+    ),
+    text = {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        Text(text = text, modifier = Modifier.padding(horizontal = 16.dp))
+      }
+    },
+    onClick = onClick
+  )
+}
+
+@Composable
 private fun PackTitleWithBadge(title: String, isVerified: Boolean) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(title, style = MaterialTheme.typography.bodyLarge)
+    Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
     if (isVerified) {
       Image(
         painter = painterResource(R.drawable.ic_official_20),

@@ -102,6 +102,13 @@ public final class MessageRequestRepository {
 
   @WorkerThread
   public @NonNull MessageRequestState getMessageRequestState(@NonNull Recipient recipient, long threadId) {
+    // Cipher official / official-label accounts are never message
+    // requests: no Review requests bar, ever, unless blocked.
+    if (!recipient.isBlocked() && !recipient.isGroup()
+        && org.thoughtcrime.securesms.supabase.CipherBackend
+            .isCipherOfficialOrLabelRecipient(context, recipient.getId())) {
+      return MessageRequestState.NONE;
+    }
     if (recipient.isBlocked()) {
       boolean reportedAsSpam = reportedAsSpam(threadId);
       if (recipient.isGroup()) {
@@ -233,6 +240,12 @@ public final class MessageRequestRepository {
   }
 
   private void insertMessageRequestAccept(Recipient recipient, long threadId) {
+    // Idempotent: reopen / resync / retrying Continue must not stack
+    // duplicate "You accepted ... message request" system messages.
+    if (org.thoughtcrime.securesms.supabase.CipherBackend
+        .hasMessageRequestAccept(threadId)) {
+      return;
+    }
     try {
       SignalDatabase.messages().insertMessageOutbox(
           OutgoingMessage.messageRequestAcceptMessage(recipient, System.currentTimeMillis(), TimeUnit.SECONDS.toMillis(recipient.getExpiresInSeconds())),

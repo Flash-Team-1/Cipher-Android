@@ -171,7 +171,7 @@ class StickerPackPreviewViewModelV2(
     // first, then the original preview renders them.
     runCatching {
       org.thoughtcrime.securesms.supabase.CipherBackend
-        .resolveCipherStickerLink(AppDependencies.application, params!!.id.value)
+        .resolveCipherStickerLink(AppDependencies.application, params!!.id.value, params!!.key.value)
     }
     val loaded = fetchManifest(params)
 
