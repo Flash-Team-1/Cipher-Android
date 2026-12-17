@@ -148,7 +148,33 @@ class StickerPackPreviewActivityV2 : PassphraseRequiredActivity() {
       SignalTheme {
         StickerPackPreviewScreen(
           uiState = uiState,
-          onEvent = viewModel::onEvent,
+          onEvent = { event ->
+            if (event is StickerPackPreviewEvent.LinkPackClicked) {
+              val manifest = (uiState.contentState as? ContentState.HasData)?.stickerManifest
+              val serverId = manifest?.let {
+                org.thoughtcrime.securesms.supabase.CipherBackend
+                  .cipherStickerPackServerId(this, it.packId)
+              }
+              if (manifest != null && serverId != null) {
+                org.thoughtcrime.securesms.stickers.manage.CipherStickerPackShareBottomSheet.show(
+                  supportFragmentManager,
+                  localPackId = manifest.packId,
+                  title = manifest.title.orNull() ?: "",
+                  author = manifest.author.orNull() ?: "",
+                  link = StickerUrl.createShareLink(manifest.packId, manifest.packKey),
+                  isVerified = org.thoughtcrime.securesms.supabase.CipherBackend
+                    .isCipherStickerPackVerified(this, manifest.packId),
+                  isMine = org.thoughtcrime.securesms.supabase.CipherBackend
+                    .isOwnCipherStickerPack(this, manifest.packId),
+                  serverPackId = serverId
+                )
+              } else {
+                viewModel.onEvent(event)
+              }
+            } else {
+              viewModel.onEvent(event)
+            }
+          },
           onNavigationClick = { onBackPressedDispatcher.onBackPressed() },
           snackbarHostState = snackbarHostState
         )

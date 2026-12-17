@@ -758,6 +758,7 @@ object CipherBackend {
   }
   @Volatile private var realtimeSyncPending = false
   @Volatile private var realtimeStoriesPending = false
+  @Volatile private var realtimeStickersPending = false
   @Volatile private var realtimeSyncRunning = false
   @Volatile private var conversationCache: Map<String, Conversation> = emptyMap()
   private val realtimeTargetConvIds = mutableSetOf<String>()
@@ -883,15 +884,17 @@ object CipherBackend {
    *  arriving mid-sync mark a follow-up pass instead of racing it. */
   private fun scheduleRealtimeSync(
     context: Context, stories: Boolean,
-    conversationId: String? = null, resendOnly: Boolean = false
+    conversationId: String? = null, resendOnly: Boolean = false,
+    stickers: Boolean = false
   ) {
     val appContext = context.applicationContext
     synchronized(realtimeLock) {
       realtimeSyncPending = true
       if (stories) realtimeStoriesPending = true
+      if (stickers) realtimeStickersPending = true
       if (resendOnly) realtimeResendPending = true
       if (!conversationId.isNullOrBlank()) realtimeTargetConvIds.add(conversationId)
-      else if (!stories && !resendOnly) realtimeFullPending = true
+      else if (!stories && !resendOnly && !stickers) realtimeFullPending = true
       if (realtimeSyncRunning) return
       realtimeSyncRunning = true
     }
@@ -902,6 +905,7 @@ object CipherBackend {
       var done = false
       while (!done) {
         var doStories = false
+        var doStickers = false
         var doFull = false
         var doResend = false
         var targets: List<String> = emptyList()
@@ -913,6 +917,8 @@ object CipherBackend {
             realtimeSyncPending = false
             doStories = realtimeStoriesPending
             realtimeStoriesPending = false
+            doStickers = realtimeStickersPending
+            realtimeStickersPending = false
             doFull = realtimeFullPending
             realtimeFullPending = false
             doResend = realtimeResendPending
@@ -965,6 +971,9 @@ object CipherBackend {
               }
               if (doFull) runCatching { syncSupporterBadges(appContext) }
               if (doStories) runCatching { syncStories(appContext, force = true) }
+              // Publish / unpublish / suspend / delete / install changes
+              // update Stickers > All and My Stickers live, no reopen.
+              if (doStickers) runCatching { syncCipherStickerPacks(appContext) }
               lastSyncAt = System.currentTimeMillis()
             }
           }
@@ -1105,7 +1114,7 @@ object CipherBackend {
                   if (status == "ok" && json.optString("ref") == "1") {
                     realtimeConnected = true
                     // Catch up anything missed while disconnected.
-                    scheduleRealtimeSync(appContext, stories = true)
+                    scheduleRealtimeSync(appContext, stories = true, stickers = true)
                   } else if (status == "error") {
                     realtimeConnected = false
                     runCatching { webSocket.close(1011, "join error") }
@@ -1184,6 +1193,11 @@ object CipherBackend {
                       scheduleRealtimeSync(appContext, stories = false, resendOnly = true)
                     "cipher_stories", "cipher_story_views" ->
                       scheduleRealtimeSync(appContext, stories = true)
+                    "cipher_sticker_packs", "cipher_stickers",
+                    "cipher_sticker_installs" ->
+                      scheduleRealtimeSync(
+                        appContext, stories = false, stickers = true
+                      )
                     else -> scheduleRealtimeSync(appContext, stories = false)
                   }
                 }
@@ -1998,6 +2012,9 @@ object CipherBackend {
             return@runCatching
           }
           if (!claimedThreadIds.add(threadId)) return@runCatching
+          if (conv.kind == "direct" && (conv.isOfficial || conv.isOfficialLabel)) {
+            dedupeOfficialAcceptMessages(threadId)
+          }
           if (conv.kind == "group") {
             // Archive old pseudo-recipient and legacy V1 group threads;
             // history re-syncs into the V2 thread (thread-mismatch check).
@@ -4905,6 +4922,49 @@ object CipherBackend {
     return officialCache[id.serialize()] == true
   }
 
+  /** True for the configured Cipher account and official-label accounts.
+   *  Neither is ever a message request: they are visible to everyone and
+   *  their chat must never show Review requests / accept again. */
+  @JvmStatic
+  fun isCipherOfficialOrLabelRecipient(context: Context, id: RecipientId): Boolean {
+    if (isOfficialRecipient(context, id)) return true
+    return runCatching {
+      SignalStore.releaseChannel.releaseChannelRecipientId == id
+    }.getOrDefault(false)
+  }
+
+  /** Idempotent accept: an accept system message already in the thread
+   *  (with no later block) means Continue/Accept was already done. */
+  @JvmStatic
+  fun hasMessageRequestAccept(threadId: Long): Boolean = runCatching {
+    SignalDatabase.rawDatabase.rawQuery(
+      "SELECT " +
+        "(SELECT COALESCE(MAX(date_sent),0) FROM message WHERE thread_id = ? " +
+        "AND (type & 64424509440) = 25769803776), " +
+        "(SELECT COALESCE(MAX(date_sent),0) FROM message WHERE thread_id = ? " +
+        "AND (type & 64424509440) = 42949672960)",
+      arrayOf(threadId.toString(), threadId.toString())
+    ).use { cursor ->
+      cursor.moveToFirst() && cursor.getLong(0) > 0 &&
+        cursor.getLong(0) >= cursor.getLong(1)
+    }
+  }.getOrDefault(false)
+
+  /** Remove duplicate "You accepted ... message request" system rows in
+   *  an official chat, keeping the earliest one. Local only; the server
+   *  never stored these rows. */
+  fun dedupeOfficialAcceptMessages(threadId: Long) {
+    runCatching {
+      SignalDatabase.rawDatabase.execSQL(
+        "DELETE FROM message WHERE thread_id = ? " +
+          "AND (type & 64424509440) = 25769803776 " +
+          "AND _id NOT IN (SELECT MIN(_id) FROM message WHERE thread_id = ? " +
+          "AND (type & 64424509440) = 25769803776)",
+        arrayOf<Any>(threadId, threadId)
+      )
+    }
+  }
+
   fun markOfficial(context: Context, id: RecipientId, official: Boolean) {
     loadFlagCaches(context)
     officialCache[id.serialize()] = official
@@ -5031,6 +5091,9 @@ object CipherBackend {
       }
     }
     incoming.removeAll { it.getString("user_id") in blockedIds }
+    incoming.removeAll {
+      it.optBoolean("is_official") || it.optBoolean("is_official_label")
+    }
     contacts.removeAll { it.getString("user_id") in blockedIds }
 
     if (migrated) {
@@ -5038,6 +5101,11 @@ object CipherBackend {
       val accepted = mutableListOf<JSONObject>()
       for (profile in incoming) {
         val peerId = profile.getString("user_id")
+        // Official / official-label accounts are never message requests;
+        // their profile-sharing exception must not read as a fresh Accept
+        // on every sync (that repeated the accepted system message).
+        if (profile.optBoolean("is_official") ||
+          profile.optBoolean("is_official_label")) continue
         val localState = local[peerId] ?: continue
         if (localState.sharing && !localState.blocked) {
           runCatching {
@@ -6539,7 +6607,8 @@ object CipherBackend {
     val mine: Boolean, val localPackId: String, val shareKey: String,
     val version: Int, val suspended: Boolean,
     /** Server cipher_sticker_packs.is_verified (blue badge next to title). */
-    val isVerified: Boolean = false
+    val isVerified: Boolean = false,
+    val publishedAt: String? = null
   ) {
     val shareLink: String get() = "cipher://addstickers/#pack_id=$localPackId&pack_key=$shareKey"
   }
@@ -6557,7 +6626,8 @@ object CipherBackend {
     mine = uid != null && row.optString("created_by") == uid,
     localPackId = row.optString("local_pack_id"), shareKey = row.optString("share_key"),
     version = row.optInt("version", 1), suspended = !row.isNull("suspended_at"),
-    isVerified = row.optBoolean("is_verified")
+    isVerified = row.optBoolean("is_verified"),
+    publishedAt = row.optString("published_at").ifBlank { null }
   )
 
   // is_verified is selected when the column exists; fall back to the
@@ -6571,14 +6641,14 @@ object CipherBackend {
   suspend fun listCipherStickerPacks(context: Context): List<CipherStickerPack> {
     val uid = client(context).session?.userId
     val rows = stickerPackRows(context,
-      "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,is_verified,deleted_at&deleted_at=is.null&order=created_at.asc")
+      "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,is_verified,published_at,deleted_at&deleted_at=is.null&order=is_published.desc,published_at.desc.nullslast,created_at.desc&limit=500")
     return (0 until rows.length()).map { packFromJson(rows.getJSONObject(it), uid) }
   }
 
   suspend fun cipherStickerPackByLocalId(context: Context, localPackId: String): CipherStickerPack? {
     val uid = client(context).session?.userId
     val rows = stickerPackRows(context,
-      "/rest/v1/cipher_sticker_packs?local_pack_id=eq.$localPackId&deleted_at=is.null&select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,is_verified")
+      "/rest/v1/cipher_sticker_packs?local_pack_id=eq.$localPackId&deleted_at=is.null&select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,is_verified,published_at")
     return if (rows.length() == 0) null else packFromJson(rows.getJSONObject(0), uid)
   }
 
@@ -6626,6 +6696,19 @@ object CipherBackend {
 
   suspend fun deleteCipherStickerPack(context: Context, packId: String) {
     stickerRpc(context, "cipher_sticker_delete_pack", JSONObject().put("p_pack_id", packId))
+  }
+
+  /** Owner-only: regenerate share_key so previously shared links stop resolving. */
+  suspend fun resetCipherStickerPackShareLink(context: Context, packId: String): CipherStickerPack {
+    val uid = client(context).session?.userId
+    val out = stickerRpc(context, "cipher_sticker_reset_share_link", JSONObject().put("p_pack_id", packId))
+    val pack = packFromJson(JSONObject(out), uid)
+    cacheCipherStickerPackMeta(context, pack)
+    // Force the next sync to rewrite the local pack_key everywhere.
+    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE).edit()
+      .remove(pack.localPackId).apply()
+    runCatching { syncCipherStickerPacks(context) }
+    return pack
   }
 
   suspend fun installCipherStickerPack(context: Context, packId: String) {
@@ -6700,7 +6783,8 @@ object CipherBackend {
    * in Stickers management with the original install button.
    */
   suspend fun materializeCipherStickerPack(
-    context: Context, pack: CipherStickerPack, installed: Boolean
+    context: Context, pack: CipherStickerPack, installed: Boolean,
+    coverOnly: Boolean = false
   ) {
     cacheCipherStickerPackMeta(context, pack)
     val stickers = listCipherStickers(context, pack.id)
@@ -6720,6 +6804,7 @@ object CipherBackend {
         )
       }
     }
+    if (coverOnly && !installed) return
     stickers.forEachIndexed { index, sticker ->
       val bytes = runCatching { downloadCipherSticker(context, sticker.objectPath) }.getOrNull()
         ?: return@forEachIndexed
@@ -6750,10 +6835,20 @@ object CipherBackend {
    */
   private fun cacheCipherStickerPackMeta(context: Context, pack: CipherStickerPack) {
     if (pack.localPackId.isBlank()) return
-    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE).edit()
+    val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+    val catalogIds = prefs.getStringSet("catalog_ids", emptySet())!!.toMutableSet()
+    val knownIds = prefs.getStringSet("known_ids", emptySet())!!.toMutableSet()
+    knownIds.add(pack.localPackId)
+    if (pack.published && !pack.suspended) catalogIds.add(pack.localPackId)
+    else catalogIds.remove(pack.localPackId)
+    prefs.edit()
       .putBoolean("verified_${pack.localPackId}", pack.isVerified)
       .putBoolean("mine_${pack.localPackId}", pack.mine)
+      .putBoolean("catalog_${pack.localPackId}", pack.published && !pack.suspended)
+      .putString("published_at_${pack.localPackId}", pack.publishedAt ?: "")
       .putString("server_${pack.localPackId}", pack.id)
+      .putStringSet("catalog_ids", catalogIds)
+      .putStringSet("known_ids", knownIds)
       .apply()
   }
 
@@ -6794,34 +6889,115 @@ object CipherBackend {
     context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
       .getBoolean("mine_$localPackId", false)
 
+  fun isCipherStickerPackCatalog(context: Context, localPackId: String): Boolean =
+    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+      .getBoolean("catalog_$localPackId", false)
+
+  fun cipherStickerPackPublishedAt(context: Context, localPackId: String): String =
+    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+      .getString("published_at_$localPackId", "") ?: ""
+
   fun cipherStickerPackServerId(context: Context, localPackId: String): String? =
     context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
       .getString("server_$localPackId", null)
 
-  /** Sync published + own packs and install state into local tables. */
+  /** Sync published + own packs and install state into local tables.
+   *  Published, non-suspended user packs form the public catalog in the
+   *  original Stickers > All list for everyone (cover materialized;
+   *  full stickers on preview/install). Drafts stay owner-only.
+   *  Unpublished/suspended/deleted packs are removed locally so they
+   *  disappear from All, My Stickers and the chat panel. */
   suspend fun syncCipherStickerPacks(context: Context) {
     if (client(context).session?.userId == null) return
-    // Blessed catalog verification syncs independently: a user-pack fetch
-    // failure must not leave stale blessed badges (or vice versa).
     syncBlessedStickerPackVerification(context)
     val packs = runCatching { listCipherStickerPacks(context) }.getOrNull() ?: return
     val installedIds = runCatching { installedCipherPackIds(context) }.getOrDefault(emptySet())
     val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+    val visibleIds = packs.map { it.localPackId }.toSet()
+    // Seed known ids from earlier syncs so packs that vanished from the
+    // server list (deleted, or unpublished by someone else) are cleaned.
+    val knownIds = prefs.getStringSet("known_ids", emptySet())!!.toMutableSet()
+    prefs.all.keys.filter { it.startsWith("server_") }
+      .forEach { knownIds.add(it.removePrefix("server_")) }
+
     for (pack in packs) {
-      if (pack.suspended && !pack.mine) continue
-      val installed = pack.mine || pack.id in installedIds
-      val stamp = "${pack.version}:${installed}:${pack.published}:${pack.isVerified}:${pack.mine}"
-      if (prefs.getString(pack.localPackId, null) == stamp) continue
-      runCatching { materializeCipherStickerPack(context, pack, installed) }
+      val catalog = pack.published && !pack.suspended
+      val installed = !pack.suspended && (pack.mine || pack.id in installedIds)
+      if (!catalog && !pack.mine) {
+        // Someone else's draft/suspended pack must never be public.
+        removeLocalCipherStickerPack(context, pack.localPackId)
+        continue
+      }
+      if (pack.suspended) {
+        // Suspended (even own): out of All/My Stickers/panel until restored.
+        cacheCipherStickerPackMeta(context, pack)
+        withContext(Dispatchers.IO) {
+          runCatching { SignalDatabase.stickers.deletePackById(pack.localPackId) }
+        }
+        prefs.edit().remove(pack.localPackId).apply()
+        continue
+      }
+      val coverOnly = catalog && !installed
+      // v2 stamp: forces one rematerialization of packs an older build
+      // materialized and then lost to orphan cleanup.
+      val stamp = "v2:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
+        "${pack.mine}:${pack.shareKey}:${pack.title}:${pack.author}:${pack.coverPath}:$coverOnly"
+      cacheCipherStickerPackMeta(context, pack)
+      if (prefs.getString(pack.localPackId, null) == stamp &&
+        SignalDatabase.stickers.isPackAvailableAsReference(pack.localPackId)
+      ) continue
+      runCatching { materializeCipherStickerPack(context, pack, installed, coverOnly) }
         .onSuccess { prefs.edit().putString(pack.localPackId, stamp).apply() }
     }
+
+    // Packs no longer visible on the server: deleted, or unpublished /
+    // suspended by their owner. Remove every local copy + cached meta.
+    for (localId in knownIds - visibleIds) {
+      removeLocalCipherStickerPack(context, localId)
+    }
+    val catalogIds = packs.filter { it.published && !it.suspended }
+      .map { it.localPackId }.toSet()
+    prefs.edit()
+      .putStringSet("catalog_ids", catalogIds)
+      .putStringSet("known_ids", visibleIds)
+      .apply()
   }
 
-  /** Resolve a cipher://addstickers link to a Cipher pack, if it is one. */
-  suspend fun resolveCipherStickerLink(context: Context, localPackId: String): CipherStickerPack? {
+  private suspend fun removeLocalCipherStickerPack(context: Context, localPackId: String) {
+    if (localPackId.isBlank()) return
+    withContext(Dispatchers.IO) {
+      runCatching { SignalDatabase.stickers.deletePackById(localPackId) }
+    }
+    val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+    val catalogIds = prefs.getStringSet("catalog_ids", emptySet())!!.toMutableSet()
+    catalogIds.remove(localPackId)
+    prefs.edit()
+      .remove(localPackId)
+      .remove("verified_$localPackId")
+      .remove("mine_$localPackId")
+      .remove("catalog_$localPackId")
+      .remove("published_at_$localPackId")
+      .remove("server_$localPackId")
+      .putStringSet("catalog_ids", catalogIds)
+      .apply()
+  }
+
+  /** Resolve a cipher://addstickers link to a Cipher pack, if it is one.
+   *  The pack_key must match the current share_key, so a reset link
+   *  invalidates every previously shared copy. Drafts resolve only for
+   *  their owner; suspended packs do not resolve. */
+  suspend fun resolveCipherStickerLink(
+    context: Context, localPackId: String, packKey: String? = null
+  ): CipherStickerPack? {
     val pack = runCatching { cipherStickerPackByLocalId(context, localPackId) }.getOrNull() ?: return null
+    if (!packKey.isNullOrBlank() && packKey != pack.shareKey) return null
+    if (pack.suspended) return null
+    if (!pack.published && !pack.mine) return null
+    val installedIds = runCatching { installedCipherPackIds(context) }.getOrDefault(emptySet())
     runCatching {
-      materializeCipherStickerPack(context, pack, installed = false)
+      materializeCipherStickerPack(
+        context, pack, installed = pack.mine || pack.id in installedIds
+      )
     }
     return pack
   }

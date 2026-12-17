@@ -58,9 +58,14 @@ public final class StickerPackPreviewRepository {
   private Optional<StickerManifestResult> getManifestFromDatabase(@NonNull String packId) {
     StickerPackRecord record = stickerDatabase.getStickerPack(packId);
 
-    if (record != null && record.isInstalled) {
-      StickerManifest.Sticker       cover    = toSticker(record.cover);
+    // Available catalog packs are materialized locally without being
+    // installed; their preview must render from the local tables too.
+    if (record != null) {
       List<StickerManifest.Sticker> stickers = getStickersFromDatabase(packId);
+      if (stickers.isEmpty() && !record.isInstalled) {
+        return Optional.empty();
+      }
+      StickerManifest.Sticker       cover    = toSticker(record.cover);
 
       StickerManifest manifest = new StickerManifest(record.packId,
                                                      record.packKey,

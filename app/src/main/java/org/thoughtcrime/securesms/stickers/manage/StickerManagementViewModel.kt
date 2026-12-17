@@ -67,6 +67,12 @@ class StickerManagementViewModel : ViewModel() {
               isBlessed = BlessedPacks.contains(record.packId),
               isVerified = org.thoughtcrime.securesms.supabase.CipherBackend
                 .isCipherStickerPackVerified(AppDependencies.application, record.packId),
+              isCipherCatalog = org.thoughtcrime.securesms.supabase.CipherBackend
+                .isCipherStickerPackCatalog(AppDependencies.application, record.packId),
+              isCipherMine = org.thoughtcrime.securesms.supabase.CipherBackend
+                .isOwnCipherStickerPack(AppDependencies.application, record.packId),
+              publishedAt = org.thoughtcrime.securesms.supabase.CipherBackend
+                .cipherStickerPackPublishedAt(AppDependencies.application, record.packId),
               downloadStatus = if (record.isInstalled) {
                 DownloadStatus.Downloaded
               } else {
@@ -76,12 +82,21 @@ class StickerManagementViewModel : ViewModel() {
           }
           .sortedBy { stickerPacksResult.sortOrderByPackId.getValue(it.id) }
 
-        val (blessedPacks, notBlessedPacks) = allPacks.partition { it.isBlessed }
+        val blessedPacks = allPacks.filter { it.isBlessed }
+        // Public catalog: published, non-suspended user packs for everyone,
+        // newest first. Own drafts/suspended packs never appear in All.
+        val cipherCatalogPacks = allPacks
+          .filter { !it.isBlessed && it.isCipherCatalog }
+          .sortedByDescending { it.publishedAt }
+        val notBlessedPacks = allPacks.filter {
+          !it.isBlessed && !it.isCipherCatalog && !it.isCipherMine
+        }
         val installedPacks = allPacks.filter { it.isInstalled }
 
         internalUiState.update {
           it.copy(
             blessedPacks = blessedPacks,
+            cipherCatalogPacks = cipherCatalogPacks,
             notBlessedPacks = notBlessedPacks,
             installedPacks = installedPacks,
             multiSelectEnabled = if (installedPacks.isEmpty()) false else it.multiSelectEnabled
@@ -283,6 +298,7 @@ class StickerManagementViewModel : ViewModel() {
 
 data class StickerManagementUiState(
   val blessedPacks: List<StickerPack> = emptyList(),
+  val cipherCatalogPacks: List<StickerPack> = emptyList(),
   val notBlessedPacks: List<StickerPack> = emptyList(),
   val installedPacks: List<StickerPack> = emptyList(),
   val multiSelectEnabled: Boolean = false,
@@ -293,9 +309,15 @@ data class StickerManagementUiState(
   val searchQuery: String = ""
 ) {
   val searchActive: Boolean = searchQuery.isNotBlank()
-  val filteredBlessedPacks: List<StickerPack> = blessedPacks.filter { it.record.title.contains(searchQuery.trim(), ignoreCase = true) }
-  val filteredNotBlessedPacks: List<StickerPack> = notBlessedPacks.filter { it.record.title.contains(searchQuery.trim(), ignoreCase = true) }
-  val filteredInstalledPacks: List<StickerPack> = installedPacks.filter { it.record.title.contains(searchQuery.trim(), ignoreCase = true) }
+  private fun matches(pack: StickerPack): Boolean {
+    val q = searchQuery.trim()
+    return q.isEmpty() || pack.record.title.contains(q, ignoreCase = true) ||
+      pack.record.author.contains(q, ignoreCase = true)
+  }
+  val filteredBlessedPacks: List<StickerPack> = blessedPacks.filter { matches(it) }
+  val filteredCipherCatalogPacks: List<StickerPack> = cipherCatalogPacks.filter { matches(it) }
+  val filteredNotBlessedPacks: List<StickerPack> = notBlessedPacks.filter { matches(it) }
+  val filteredInstalledPacks: List<StickerPack> = installedPacks.filter { matches(it) }
 }
 
 sealed interface StickerManagementPrompt {
@@ -316,7 +338,11 @@ data class StickerPack(
   val isBlessed: Boolean,
   val downloadStatus: DownloadStatus,
   /** Server is_verified (Cipher pack or blessed catalog): blue badge. */
-  val isVerified: Boolean = false
+  val isVerified: Boolean = false,
+  /** Published user pack in the public Cipher catalog (Stickers > All). */
+  val isCipherCatalog: Boolean = false,
+  val isCipherMine: Boolean = false,
+  val publishedAt: String = ""
 ) {
   val id = StickerPackId(record.packId)
   val key = StickerPackKey(record.packKey)

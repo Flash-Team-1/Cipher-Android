@@ -44,4 +44,12 @@
         <item quantity="one">%1$d repost</item>
         <item quantity="other">%1$d reposts</item>
     </plurals>
+    <string name="CipherStickers__published_packs_description">Sticker packs published by Cipher users</string>
+    <string name="CipherStickers__share_hint">Anyone with this link can view and install this sticker pack. Share it with people you trust.</string>
+    <string name="CipherStickers__reset_link">Reset link</string>
+    <string name="CipherStickers__link_reset_done">Link reset. The old link no longer works.</string>
+    <string name="CipherStickers__link_reset_failed">Couldn\'t reset the link. Try again.</string>
+    <string name="CipherStickers__qr_explain">People who scan this code will be able to view and install this sticker pack.</string>
+    <string name="CipherStickers__suspended">Suspended</string>
+    <string name="CipherStickers__more_actions">More actions</string>
 </resources>

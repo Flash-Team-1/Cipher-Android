@@ -212,6 +212,7 @@ fun StickerManagementScreen(
       getContent = {
         AllStickersContent(
           blessedPacks = uiState.filteredBlessedPacks,
+          cipherCatalogPacks = uiState.filteredCipherCatalogPacks,
           notBlessedPacks = uiState.filteredNotBlessedPacks,
           searchQuery = if (uiState.searchActive) uiState.searchQuery else null,
           callbacks = callbacks
@@ -467,6 +468,7 @@ private fun SearchTopAppBar(
 @Composable
 private fun AllStickersContent(
   blessedPacks: List<StickerPack>,
+  cipherCatalogPacks: List<StickerPack> = emptyList(),
   notBlessedPacks: List<StickerPack>,
   searchQuery: String? = null,
   callbacks: StickerManagementContentCallbacks = StickerManagementContentCallbacks.Empty,
@@ -474,7 +476,7 @@ private fun AllStickersContent(
 ) {
   var expand by remember { mutableStateOf(false) }
 
-  if (blessedPacks.isEmpty() && notBlessedPacks.isEmpty()) {
+  if (blessedPacks.isEmpty() && cipherCatalogPacks.isEmpty() && notBlessedPacks.isEmpty()) {
     EmptyView(
       text = if (searchQuery != null) {
         stringResource(R.string.StickerManagement_search_no_results_s, searchQuery)
@@ -499,7 +501,7 @@ private fun AllStickersContent(
         }
 
         items(
-          items = if (expand || notBlessedPacks.isEmpty()) blessedPacks else blessedPacks.take(MAX_PREVIEW_STICKERS),
+          items = if (expand || (notBlessedPacks.isEmpty() && cipherCatalogPacks.isEmpty())) blessedPacks else blessedPacks.take(MAX_PREVIEW_STICKERS),
           key = { it.id.value }
         ) { pack ->
           val menuController = remember { DropdownMenus.MenuController() }
@@ -524,7 +526,7 @@ private fun AllStickersContent(
           )
         }
 
-        if (!expand && notBlessedPacks.isNotEmpty() && blessedPacks.size > MAX_PREVIEW_STICKERS) {
+        if (!expand && (notBlessedPacks.isNotEmpty() || cipherCatalogPacks.isNotEmpty()) && blessedPacks.size > MAX_PREVIEW_STICKERS) {
           item {
             Row(
               verticalAlignment = Alignment.CenterVertically,
@@ -552,7 +554,44 @@ private fun AllStickersContent(
         }
       }
 
-      if (blessedPacks.isNotEmpty() && notBlessedPacks.isNotEmpty()) {
+      if (cipherCatalogPacks.isNotEmpty()) {
+        if (blessedPacks.isNotEmpty()) {
+          item { Dividers.Default() }
+        }
+        item(key = "cipher_catalog_section_header") {
+          StickerPackSectionHeader(
+            text = stringResource(R.string.CipherStickers__published_packs),
+            modifier = Modifier.animateItem(),
+            description = stringResource(R.string.CipherStickers__published_packs_description)
+          )
+        }
+        items(
+          items = cipherCatalogPacks,
+          key = { "catalog_" + it.id.value }
+        ) { pack ->
+          val menuController = remember { DropdownMenus.MenuController() }
+          StickerPackRow(
+            pack = pack,
+            menuController = menuController,
+            onForwardClick = callbacks::onForwardClick,
+            onInstallClick = callbacks::onInstallClick,
+            onCopyClick = callbacks::onCopyClick,
+            onHideClick = callbacks::onHideClick,
+            onRemoveClick = { callbacks.onRemoveClick(setOf(it.id)) },
+            modifier = Modifier
+              .animateItem()
+              .combinedClickable(
+                onClick = { callbacks.onShowPreviewClick(pack) },
+                onLongClick = {
+                  haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                  menuController.show()
+                }
+              )
+          )
+        }
+      }
+
+      if ((blessedPacks.isNotEmpty() || cipherCatalogPacks.isNotEmpty()) && notBlessedPacks.isNotEmpty()) {
         item { Dividers.Default() }
       }
 
