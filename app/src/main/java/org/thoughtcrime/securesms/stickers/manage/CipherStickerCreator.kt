@@ -17,6 +17,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -98,6 +99,7 @@ private data class PickedSticker(
   val objectPath: String? = null,
   val isVideo: Boolean = false,
   val isGif: Boolean = false,
+  val isAnimatedWebP: Boolean = false,
   val durationMs: Long = 0,
   var trimStartMs: Long = 0,
   var trimEndMs: Long = 0,
@@ -163,8 +165,10 @@ fun CipherStickerCreatorSheet(
     }
   }
 
+  // Original media picker (visual media grid, multi-select images +
+  // videos incl. GIF/WebP) instead of the slow phone file manager.
   val picker = rememberLauncherForActivityResult(
-    ActivityResultContracts.OpenMultipleDocuments()
+    ActivityResultContracts.PickMultipleVisualMedia(30)
   ) { uris ->
     if (uris.isEmpty()) return@rememberLauncherForActivityResult
     scope.launch {
@@ -227,7 +231,7 @@ fun CipherStickerCreatorSheet(
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
               }
-              if (item.isVideo || item.isGif) {
+              if (item.isVideo || item.isGif || item.isAnimatedWebP) {
                 Text(
                   text = stringResource(R.string.CipherStickers__animated),
                   style = MaterialTheme.typography.labelSmall
@@ -307,7 +311,7 @@ fun CipherStickerCreatorSheet(
       }
 
       OutlinedButton(
-        onClick = { picker.launch(arrayOf("image/*", "video/*")) },
+        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         modifier = Modifier.fillMaxWidth()
       ) {
         Text(stringResource(R.string.CipherStickers__add_stickers))
@@ -336,6 +340,7 @@ fun CipherStickerCreatorSheet(
                 val uri = item.uri ?: return@forEachIndexed
                 val bytes = withContext(Dispatchers.IO) {
                   when {
+                    item.isAnimatedWebP -> CipherStickerMedia.animatedWebPPassthrough(context, uri)
                     item.isGif -> CipherStickerMedia.animatedWebPFromGif(context, uri, item.trimStartMs, item.trimEndMs)
                     item.isVideo -> CipherStickerMedia.animatedWebP(context, uri, item.trimStartMs, item.trimEndMs)
                     else -> CipherStickerMedia.staticWebP(context, uri)
@@ -760,6 +765,17 @@ private fun probePicked(
         runCatching { retriever.release() }
       }
     }
+    mime == "image/webp" -> {
+      val bytes = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+      }.getOrNull() ?: return null
+      val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+      if (CipherStickerMedia.isAnimatedWebP(bytes)) {
+        PickedSticker(uri = uri, isAnimatedWebP = true, preview = bmp)
+      } else {
+        PickedSticker(uri = uri, preview = bmp)
+      }
+    }
     mime.startsWith("image/") -> {
       val bmp = runCatching {
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
@@ -772,6 +788,33 @@ private fun probePicked(
 
 /** Static + animated (video, max 7s) sticker conversion to WebP. */
 object CipherStickerMedia {
+
+  /** True when the WebP carries an ANIM chunk (animated WebP). */
+  fun isAnimatedWebP(bytes: ByteArray): Boolean {
+    if (bytes.size < 21) return false
+    if (String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF") return false
+    if (String(bytes, 8, 4, Charsets.US_ASCII) != "WEBP") return false
+    var offset = 12
+    while (offset + 8 <= bytes.size) {
+      val type = String(bytes, offset, 4, Charsets.US_ASCII)
+      if (type == "ANIM" || type == "ANMF") return true
+      val size = (bytes[offset + 4].toInt() and 0xFF) or
+        ((bytes[offset + 5].toInt() and 0xFF) shl 8) or
+        ((bytes[offset + 6].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 7].toInt() and 0xFF) shl 24)
+      if (size < 0) return false
+      offset += 8 + size + (size % 2)
+    }
+    return false
+  }
+
+  /** Animated WebP is already a valid animated sticker: keep as-is. */
+  fun animatedWebPPassthrough(context: Context, uri: Uri): ByteArray {
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+      ?: throw IllegalStateException("Could not read image")
+    if (bytes.size > 1024 * 1024) throw IllegalStateException("Animated sticker is larger than 1 MB")
+    return bytes
+  }
 
   fun staticWebP(context: Context, uri: Uri): ByteArray {
     val source = context.contentResolver.openInputStream(uri)?.use {
