@@ -2596,7 +2596,18 @@ object CipherBackend {
   /** Pull Cipher server messages into the original local thread (direct/group/official). */
   private val lastConversationSyncAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+  private val conversationSyncMutexes =
+    java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
   suspend fun syncConversationMessages(context: Context, conv: Conversation, threadId: Long, fast: Boolean = false) {
+    // Serialize every sync of one conversation (realtime, polling, chat
+    // open, post-send): parallel passes both saw a message as unseen and
+    // inserted duplicate bubbles for text/media/polls/reactions alike.
+    val mutex = conversationSyncMutexes.getOrPut(conv.id) { Mutex() }
+    mutex.withLock { syncConversationMessagesLocked(context, conv, threadId, fast) }
+  }
+
+  private suspend fun syncConversationMessagesLocked(context: Context, conv: Conversation, threadId: Long, fast: Boolean = false) {
     if (!fast) {
       val last = lastConversationSyncAt[conv.id] ?: 0L
       if (System.currentTimeMillis() - last < 12_000) return
@@ -6320,7 +6331,14 @@ object CipherBackend {
     }
     val envelopes = JSONObject()
     for (member in currentMemberIds.filter { it != uid }) {
-      envelopes.put(member, encryptFor(context, member, plaintext))
+      val envelope = runCatching { encryptFor(context, member, plaintext) }
+        .getOrElse {
+          // One repair + retry: a stale session for one member must not
+          // make the whole group/direct message fail to send.
+          runCatching { repairSessionAfterDecryptFailure(context, member) }
+          encryptFor(context, member, plaintext)
+        }
+      envelopes.put(member, envelope)
     }
     // Sender copy: encrypt for our own device too, so own messages decrypt
     // after reinstall / account switch instead of showing as an encrypted
@@ -6365,7 +6383,7 @@ object CipherBackend {
     val uid = client(context).session?.userId ?: return emptyList()
     // Latest 200 (desc + reverse), not the oldest 200.
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc&limit=$limit", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc,id.desc&limit=$limit", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
     val out = mutableListOf<ChatMessage>()
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
