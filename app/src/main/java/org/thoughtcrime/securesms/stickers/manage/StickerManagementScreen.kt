@@ -492,6 +492,44 @@ private fun AllStickersContent(
       verticalArrangement = Arrangement.spacedBy(4.dp),
       modifier = modifier.fillMaxHeight()
     ) {
+      if (cipherCatalogPacks.isNotEmpty()) {
+        item(key = "cipher_catalog_section_header") {
+          StickerPackSectionHeader(
+            text = stringResource(R.string.CipherStickers__published_packs),
+            modifier = Modifier.animateItem(),
+            description = stringResource(R.string.CipherStickers__published_packs_description)
+          )
+        }
+        items(
+          items = cipherCatalogPacks,
+          key = { "catalog_" + it.id.value }
+        ) { pack ->
+          val menuController = remember { DropdownMenus.MenuController() }
+          StickerPackRow(
+            pack = pack,
+            menuController = menuController,
+            onForwardClick = callbacks::onForwardClick,
+            onInstallClick = callbacks::onInstallClick,
+            onCopyClick = callbacks::onCopyClick,
+            onHideClick = callbacks::onHideClick,
+            onRemoveClick = { callbacks.onRemoveClick(setOf(it.id)) },
+            modifier = Modifier
+              .animateItem()
+              .combinedClickable(
+                onClick = { callbacks.onShowPreviewClick(pack) },
+                onLongClick = {
+                  haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                  menuController.show()
+                }
+              )
+          )
+        }
+      }
+
+      if (cipherCatalogPacks.isNotEmpty() && blessedPacks.isNotEmpty()) {
+        item { Dividers.Default() }
+      }
+
       if (blessedPacks.isNotEmpty()) {
         item(key = "blessed_section_header") {
           StickerPackSectionHeader(
@@ -551,43 +589,6 @@ private fun AllStickersContent(
               )
             }
           }
-        }
-      }
-
-      if (cipherCatalogPacks.isNotEmpty()) {
-        if (blessedPacks.isNotEmpty()) {
-          item { Dividers.Default() }
-        }
-        item(key = "cipher_catalog_section_header") {
-          StickerPackSectionHeader(
-            text = stringResource(R.string.CipherStickers__published_packs),
-            modifier = Modifier.animateItem(),
-            description = stringResource(R.string.CipherStickers__published_packs_description)
-          )
-        }
-        items(
-          items = cipherCatalogPacks,
-          key = { "catalog_" + it.id.value }
-        ) { pack ->
-          val menuController = remember { DropdownMenus.MenuController() }
-          StickerPackRow(
-            pack = pack,
-            menuController = menuController,
-            onForwardClick = callbacks::onForwardClick,
-            onInstallClick = callbacks::onInstallClick,
-            onCopyClick = callbacks::onCopyClick,
-            onHideClick = callbacks::onHideClick,
-            onRemoveClick = { callbacks.onRemoveClick(setOf(it.id)) },
-            modifier = Modifier
-              .animateItem()
-              .combinedClickable(
-                onClick = { callbacks.onShowPreviewClick(pack) },
-                onLongClick = {
-                  haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                  menuController.show()
-                }
-              )
-          )
         }
       }
 
