@@ -1012,15 +1012,13 @@ object CipherBackend {
                 if (!ok) { targetedOk = false; break }
               }
               if (doFull || (targets.isNotEmpty() && !targetedOk)) {
-                val mirrored = runCatching {
-                  mirrorConversations(appContext, listConversations(appContext), authoritative = true)
-                }
-                if (mirrored.isFailure) {
-                  Thread.sleep(1_000)
-                  runCatching {
-                    mirrorConversations(appContext, listConversations(appContext), authoritative = true)
-                  }
-                }
+                // Full conversation mirror runs on its own lane: it is
+                // the slowest pass (list + mirror every chat) and used
+                // to hold realtimeSyncMutex while new targeted messages
+                // queued behind it. A message for a brand-new thread
+                // still lands via the mirror's own sync; messages for
+                // known threads no longer wait for it.
+                scheduleFullMirror(appContext)
               }
               if (doFull) {
                 Thread {
@@ -1038,6 +1036,49 @@ object CipherBackend {
         }
       }
     }.apply { isDaemon = true; name = "cipher-realtime-sync" }.start()
+  }
+
+  private val fullMirrorMutex = Mutex()
+  @Volatile private var fullMirrorPending = false
+  @Volatile private var fullMirrorRunning = false
+
+  private fun scheduleFullMirror(context: Context) {
+    val appContext = context.applicationContext
+    synchronized(realtimeLock) {
+      fullMirrorPending = true
+      if (fullMirrorRunning) return
+      fullMirrorRunning = true
+    }
+    Thread {
+      var done = false
+      while (!done) {
+        synchronized(realtimeLock) {
+          if (!fullMirrorPending) {
+            fullMirrorRunning = false
+            done = true
+          } else {
+            fullMirrorPending = false
+          }
+        }
+        if (done) break
+        runBlocking {
+          fullMirrorMutex.withLock {
+            if (client(appContext).session != null) {
+              val mirrored = runCatching {
+                mirrorConversations(appContext, listConversations(appContext), authoritative = true)
+              }
+              if (mirrored.isFailure) {
+                Thread.sleep(1_000)
+                runCatching {
+                  mirrorConversations(appContext, listConversations(appContext), authoritative = true)
+                }
+              }
+              lastSyncAt = System.currentTimeMillis()
+            }
+          }
+        }
+      }
+    }.apply { isDaemon = true; name = "cipher-full-mirror" }.start()
   }
 
   private fun stopRealtime() {
@@ -1232,6 +1273,10 @@ object CipherBackend {
                   }
                   val record = data?.optJSONObject("record")
                     ?: data?.optJSONObject("old_record")
+                  if (table == "cipher_conversation_members" ||
+                    table == "cipher_conversations") {
+                    synchronized(memberCacheLock) { memberCache.clear() }
+                  }
                   when (table) {
                     "cipher_messages", "cipher_message_receipts" ->
                       scheduleRealtimeSync(
@@ -1308,18 +1353,21 @@ object CipherBackend {
         runCatching {
           if (client(appContext).session != null) {
             touchPresenceAsync(appContext, online = true)
-            runBlocking {
-              runCatching { sweepPendingOutbox(appContext) }
-              runCatching { syncProfile(appContext) }
-              runCatching { syncStories(appContext) }
-            }
-            // Message fallback: if the websocket died silently or no sync
-            // landed recently, catch up now instead of waiting minutes
-            // for the next chat open.
+            // Message fallback FIRST: if the websocket died silently or
+            // no sync landed recently, catch up now. Profile/story sync
+            // used to run before this check, so a slow story pass could
+            // push message catch-up a whole loop (or more) later.
             if (!realtimeConnected ||
-              System.currentTimeMillis() - lastSyncAt > 30_000) {
+              System.currentTimeMillis() - lastSyncAt > 15_000) {
               scheduleRealtimeSync(appContext, stories = false)
             }
+            runBlocking {
+              runCatching { sweepPendingOutbox(appContext) }
+            }
+            scheduleBackgroundSync(appContext, stories = true, stickers = false)
+            Thread {
+              runCatching { runBlocking { syncProfile(appContext) } }
+            }.apply { isDaemon = true; name = "cipher-profile-loop" }.start()
           }
         }
         Thread.sleep(10_000)
@@ -2338,6 +2386,9 @@ object CipherBackend {
       if (selfThreadId != null) {
         for (messageId in SignalDatabase.messages.getPendingOutgoingMessageIds(selfThreadId)) {
           val outgoing = SignalDatabase.messages.getOutgoingMessageOrNull(messageId) ?: continue
+          runCatching {
+            org.thoughtcrime.securesms.jobs.PushSendJob.markAttachmentsUploaded(messageId, outgoing)
+          }
           SignalDatabase.messages.markAsSent(messageId)
           SignalDatabase.messages.incrementDeliveryReceiptCount(
             outgoing.sentTimeMillis, self.id, System.currentTimeMillis())
@@ -2345,6 +2396,36 @@ object CipherBackend {
             outgoing.sentTimeMillis, self.id, System.currentTimeMillis())
           SignalDatabase.messages.incrementViewedReceiptCount(
             outgoing.sentTimeMillis, self.id, System.currentTimeMillis())
+        }
+        // Heal voice/photo/file bubbles recorded before 8.38.4: self
+        // attachments never upload, so STARTED/PENDING in the self
+        // thread is always stuck, never legitimately in-flight. Mark
+        // DONE (notifies listeners) so the old spinner clears and the
+        // note plays without delete/resend/clearing data.
+        runCatching {
+          val stuck = mutableListOf<Pair<Long, Long>>()
+          SignalDatabase.rawDatabase.rawQuery(
+            "SELECT a.message_id, a._id FROM attachment a " +
+              "JOIN message m ON m._id = a.message_id " +
+              "WHERE m.thread_id = ? AND a.transfer_state IN (?, ?) " +
+              "AND a.data_file IS NOT NULL LIMIT 500",
+            arrayOf(
+              selfThreadId.toString(),
+              AttachmentTable.TRANSFER_PROGRESS_STARTED.toString(),
+              AttachmentTable.TRANSFER_PROGRESS_PENDING.toString()
+            )
+          ).use { c ->
+            while (c.moveToNext()) stuck.add(c.getLong(0) to c.getLong(1))
+          }
+          for ((mid, aid) in stuck) {
+            runCatching {
+              SignalDatabase.attachments.setTransferState(
+                mid,
+                org.signal.core.models.database.AttachmentId(aid),
+                AttachmentTable.TRANSFER_PROGRESS_DONE
+              )
+            }
+          }
         }
       }
       runCatching { self.live().refresh() }
@@ -2961,6 +3042,14 @@ object CipherBackend {
         if (msg.mine && seenRecord != null &&
           seenRecord.isPending) {
           withContext(Dispatchers.IO) {
+            // Server row exists: upload finished, clear the Processing
+            // spinner too, not only the message pending state.
+            runCatching {
+              SignalDatabase.messages.getOutgoingMessageOrNull(seenLocalId)?.let {
+                org.thoughtcrime.securesms.jobs.PushSendJob
+                  .markAttachmentsUploaded(seenLocalId, it)
+              }
+            }
             runCatching { SignalDatabase.messages.markAsSent(seenLocalId) }
           }
         }
@@ -3119,6 +3208,12 @@ object CipherBackend {
             .putString("l_$pendingLocalId", msg.id)
             .putLong("t_${msg.id}", sentAt).commit()
           withContext(Dispatchers.IO) {
+            runCatching {
+              SignalDatabase.messages.getOutgoingMessageOrNull(pendingLocalId)?.let {
+                org.thoughtcrime.securesms.jobs.PushSendJob
+                  .markAttachmentsUploaded(pendingLocalId, it)
+              }
+            }
             runCatching { SignalDatabase.messages.markAsSent(pendingLocalId) }
           }
           continue
@@ -3269,9 +3364,23 @@ object CipherBackend {
         )
       }
     }
-    syncReceipts(context, conv, fast)
-    markReadReceiptsForThread(context, conv, threadId)
+    // Receipts are tick bookkeeping: run them off this conversation's
+    // sync mutex so the next incoming message is never queued behind
+    // receipt REST calls. A try-lock keeps concurrent receipt passes
+    // from double-incrementing; the next sync reconciles anyway.
+    CoroutineScope(Dispatchers.IO).launch {
+      if (receiptSyncMutex.tryLock()) {
+        try {
+          runCatching { syncReceipts(context, conv, fast) }
+          runCatching { markReadReceiptsForThread(context, conv, threadId) }
+        } finally {
+          receiptSyncMutex.unlock()
+        }
+      }
+    }
   }
+
+  private val receiptSyncMutex = Mutex()
 
   /** Read tick only when the original UI has actually marked incoming
    *  messages read (chat opened), never on mere delivery/materialize.
@@ -3484,6 +3593,12 @@ object CipherBackend {
     }
     if (outgoing.threadRecipient.isSelf) {
       withContext(Dispatchers.IO) {
+        // Note to Self never uploads: without this the attachment row
+        // stays TRANSFER_PROGRESS_STARTED and the original voice/photo
+        // bubble spins forever even though ticks show delivered/read.
+        runCatching {
+          org.thoughtcrime.securesms.jobs.PushSendJob.markAttachmentsUploaded(messageId, outgoing)
+        }
         SignalDatabase.messages.markAsSent(messageId)
         SignalDatabase.messages.incrementDeliveryReceiptCount(
           outgoing.sentTimeMillis, Recipient.self().id, System.currentTimeMillis())
@@ -3673,7 +3788,11 @@ object CipherBackend {
       }
       SignalDatabase.messages.markAsSent(messageId)
     }
-    runCatching { syncConversationMessages(context, conv, record.threadId, fast = true) }
+    // Fire-and-forget catch-up: awaiting it held the send job (and
+    // every queued message behind it) behind a full sync pass.
+    CoroutineScope(Dispatchers.IO).launch {
+      runCatching { syncConversationMessages(context, conv, record.threadId, fast = true) }
+    }
     return true
   }
 
@@ -6490,11 +6609,26 @@ object CipherBackend {
     // member list: a member added after this conversation object was
     // built must receive an envelope, and a removed/banned member must
     // not. This also covers the official account inside groups.
-    val memberRows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_conversation_members?conversation_id=eq.${conversation.id}" +
-        "&select=user_id&limit=10000", null))
-    val currentMemberIds = (0 until memberRows.length())
-      .map { memberRows.getJSONObject(it).getString("user_id") }.distinct()
+    // Membership is re-read from the server, but burst sends (several
+    // messages in a row) reuse a 20s cache instead of paying a REST
+    // round trip before encryption of every single message. Any
+    // membership realtime event clears the cache immediately.
+    val cachedMembers = synchronized(memberCacheLock) {
+      memberCache[conversation.id]?.takeIf {
+        System.currentTimeMillis() - it.first < 20_000
+      }?.second
+    }
+    val currentMemberIds = cachedMembers ?: run {
+      val memberRows = JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_conversation_members?conversation_id=eq.${conversation.id}" +
+          "&select=user_id&limit=10000", null))
+      val ids = (0 until memberRows.length())
+        .map { memberRows.getJSONObject(it).getString("user_id") }.distinct()
+      synchronized(memberCacheLock) {
+        memberCache[conversation.id] = System.currentTimeMillis() to ids
+      }
+      ids
+    }
     if (uid !in currentMemberIds) {
       throw IllegalStateException("انت مش عضو في المحادثة دي")
     }
@@ -6594,9 +6728,11 @@ object CipherBackend {
         }
         continue
       }
-      val senderName = if (sender == uid) "" else runCatching { profileName(context, sender) }.getOrDefault("")
+      // No profile lookup here: senderName is not used by the sync
+      // loop (notifications resolve it once), and a REST round trip
+      // per uncached sender delayed the whole batch behind it.
       out.add(ChatMessage(
-        id, sender, text, sender == uid, row.optString("sent_at"), senderName,
+        id, sender, text, sender == uid, row.optString("sent_at"), "",
         conversation.id,
         expiresInSeconds = row.optInt("expires_in_seconds")
           .takeIf { it > 0 } ?: conversation.disappearingTimer,
@@ -6713,6 +6849,9 @@ object CipherBackend {
       }
     }
   }
+
+  private val memberCacheLock = Any()
+  private val memberCache = mutableMapOf<String, Pair<Long, List<String>>>()
 
   private val decryptLock = Any()
 
