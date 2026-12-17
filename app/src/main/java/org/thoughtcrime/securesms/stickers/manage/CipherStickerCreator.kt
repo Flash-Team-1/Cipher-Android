@@ -42,17 +42,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,11 +70,21 @@ import java.nio.ByteOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.signal.mediasend.EditorState
+import org.signal.mediasend.screens.edit.video.VideoTrimData
+import org.signal.mediasend.screens.edit.video.trim.VideoTrimBar
+import org.signal.mediasend.screens.edit.video.trim.VideoTrimBarAction
+import org.signal.mediasend.screens.edit.video.trim.VideoTrimBarEvents
+import org.signal.mediasend.screens.edit.video.trim.VideoTrimBarPresenter
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherReportUi
 
+private const val STICKER_MAX_TRIM_MS = 7000L
+private const val STICKER_MAX_TRIM_US = STICKER_MAX_TRIM_MS * 1000L
+
 private data class PickedSticker(
+  val localId: String = java.util.UUID.randomUUID().toString(),
   val uri: Uri? = null,
   val remoteId: String? = null,
   val objectPath: String? = null,
@@ -80,6 +92,7 @@ private data class PickedSticker(
   val isGif: Boolean = false,
   val durationMs: Long = 0,
   var trimStartMs: Long = 0,
+  var trimEndMs: Long = 0,
   var emoji: String = "",
   var preview: Bitmap? = null
 )
@@ -218,28 +231,57 @@ fun CipherStickerCreatorSheet(
         // Emoji + video trim for the first selected item needing it, and
         // per-item controls below keep the sheet in the original design.
         picked.forEachIndexed { index, item ->
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${index + 1}.", style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(
-              value = item.emoji,
-              onValueChange = { v ->
-                picked[index] = item.copy(emoji = v.take(8))
-              },
-              label = { Text(stringResource(R.string.CipherStickers__emoji)) },
-              singleLine = true,
-              modifier = Modifier.padding(start = 8.dp).size(width = 110.dp, height = 56.dp)
-            )
-            if ((item.isVideo || item.isGif) && item.durationMs > 7000) {
-              Column(Modifier.padding(start = 12.dp).weight(1f)) {
+          key(item.localId) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${index + 1}.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                  value = item.emoji,
+                  onValueChange = { v ->
+                    val current = picked.indexOfFirst { it.localId == item.localId }
+                    if (current >= 0) picked[current] = picked[current].copy(emoji = v.take(8))
+                  },
+                  label = { Text(stringResource(R.string.CipherStickers__emoji)) },
+                  singleLine = true,
+                  modifier = Modifier.padding(start = 8.dp).size(width = 110.dp, height = 56.dp)
+                )
+              }
+              val itemUri = item.uri
+              if ((item.isVideo || item.isGif) && item.durationMs > 0 && itemUri != null) {
                 Text(
                   text = stringResource(R.string.CipherStickers__trim_7s),
                   style = MaterialTheme.typography.labelMedium
                 )
-                var start by remember(item.uri) { mutableStateOf(item.trimStartMs.toFloat()) }
-                Slider(
-                  value = start,
-                  onValueChange = { start = it; item.trimStartMs = it.toLong() },
-                  valueRange = 0f..(item.durationMs - 7000).toFloat()
+                // The exact trim slider Story creation shows: the original
+                // media-send edit screen's VideoTrimBar + presenter (there is
+                // no separate Story trim component in the app), with the
+                // story window cap replaced by the 7 second sticker cap.
+                // Top padding leaves room for its floating handle timestamp.
+                StickerStoryTrimBar(
+                  localId = item.localId,
+                  uri = itemUri,
+                  durationMs = item.durationMs,
+                  initialStartMs = item.trimStartMs,
+                  initialEndMs = item.trimEndMs,
+                  modifier = Modifier.padding(top = 24.dp),
+                  onTrimChanged = { localId, startMs, endMs ->
+                    picked.firstOrNull { it.localId == localId }?.let { current ->
+                      current.trimStartMs = startMs
+                      current.trimEndMs = endMs
+                    }
+                  },
+                  onSeek = { localId, positionMs ->
+                    val current = picked.firstOrNull { it.localId == localId }
+                    if (current != null) {
+                      scope.launch {
+                        val frame = withContext(Dispatchers.IO) { frameAt(context, current, positionMs) }
+                        if (frame != null) {
+                          val at = picked.indexOfFirst { it.localId == localId }
+                          if (at >= 0) picked[at] = picked[at].copy(preview = frame)
+                        }
+                      }
+                    }
+                  }
                 )
               }
             }
@@ -277,8 +319,8 @@ fun CipherStickerCreatorSheet(
                 val uri = item.uri ?: return@forEachIndexed
                 val bytes = withContext(Dispatchers.IO) {
                   when {
-                    item.isGif -> CipherStickerMedia.animatedWebPFromGif(context, uri, item.trimStartMs)
-                    item.isVideo -> CipherStickerMedia.animatedWebP(context, uri, item.trimStartMs)
+                    item.isGif -> CipherStickerMedia.animatedWebPFromGif(context, uri, item.trimStartMs, item.trimEndMs)
+                    item.isVideo -> CipherStickerMedia.animatedWebP(context, uri, item.trimStartMs, item.trimEndMs)
                     else -> CipherStickerMedia.staticWebP(context, uri)
                   }
                 }
@@ -481,6 +523,123 @@ private fun PackTitleWithBadge(title: String, isVerified: Boolean) {
   }
 }
 
+/**
+ * Hosts the original Story trim slider ([VideoTrimBar] driven by
+ * [VideoTrimBarPresenter], exactly as the media-send edit screen hosts it for
+ * Story creation) for one picked video/GIF: thumbnail strip, trim handles
+ * with floating timestamps, and playhead drag/tap. The selection window is
+ * capped at 7 seconds (the presenter's own minimum range is 0.5 seconds);
+ * dragging one handle past the cap pulls the other along, as in Story.
+ */
+@Composable
+private fun StickerStoryTrimBar(
+  localId: String,
+  uri: Uri,
+  durationMs: Long,
+  initialStartMs: Long,
+  initialEndMs: Long,
+  modifier: Modifier = Modifier,
+  onTrimChanged: (localId: String, startMs: Long, endMs: Long) -> Unit,
+  onSeek: (localId: String, positionMs: Long) -> Unit
+) {
+  val scope = rememberCoroutineScope()
+  val presenter = remember(localId, uri) { VideoTrimBarPresenter(scope) }
+  val state by presenter.state.collectAsState()
+  val currentOnTrimChanged by rememberUpdatedState(onTrimChanged)
+  val currentOnSeek by rememberUpdatedState(onSeek)
+
+  LaunchedEffect(presenter, uri) {
+    // Same initial window Story gets from EditorState.VideoTrim.forVideo,
+    // with the 7 second sticker cap; a stored trim is clamped to it instead.
+    val editorState = if (initialEndMs > initialStartMs) {
+      EditorState.VideoTrim(
+        videoTrimData = VideoTrimData(
+          isDurationEdited = initialStartMs > 0 || initialEndMs < durationMs,
+          totalInputDurationUs = durationMs * 1000L,
+          startTimeUs = initialStartMs * 1000L,
+          endTimeUs = initialEndMs * 1000L
+        ),
+        maxDurationUs = STICKER_MAX_TRIM_US
+      ).clampToMaxDuration(STICKER_MAX_TRIM_US, preserveStartTime = true)
+    } else {
+      EditorState.VideoTrim.forVideo(durationMs * 1000L, STICKER_MAX_TRIM_US)
+    }
+    presenter.onEvent(VideoTrimBarEvents.SourceChanged(uri))
+    presenter.onEvent(
+      VideoTrimBarEvents.TrimDataChanged(uri, editorState.videoTrimData, STICKER_MAX_TRIM_US)
+    )
+    // Keep the picked item's stored window in sync with the clamped initial one.
+    currentOnTrimChanged(
+      localId,
+      editorState.videoTrimData.startTimeUs / 1000L,
+      editorState.videoTrimData.endTimeUs / 1000L
+    )
+  }
+
+  LaunchedEffect(presenter) {
+    presenter.actions.collect { action ->
+      when (action) {
+        is VideoTrimBarAction.TrimChanged -> {
+          if (action.uri == uri) {
+            currentOnTrimChanged(
+              localId,
+              action.videoTrimData.startTimeUs / 1000L,
+              action.videoTrimData.endTimeUs / 1000L
+            )
+            if (action.editingComplete) {
+              currentOnSeek(localId, action.videoTrimData.startTimeUs / 1000L)
+            }
+          }
+        }
+        is VideoTrimBarAction.Seek -> {
+          if (action.uri == uri && action.editingComplete) {
+            currentOnSeek(localId, action.positionUs / 1000L)
+          }
+        }
+      }
+    }
+  }
+
+  VideoTrimBar(
+    state = state,
+    onEvent = presenter::onEvent,
+    modifier = modifier
+  )
+}
+
+/** Preview frame at [positionMs] for a picked video/GIF, for playhead seeks. */
+private fun frameAt(context: Context, item: PickedSticker, positionMs: Long): Bitmap? {
+  val uri = item.uri ?: return null
+  return runCatching {
+    when {
+      item.isGif -> {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+          ?: return null
+        @Suppress("DEPRECATION")
+        val movie = android.graphics.Movie.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val frame = Bitmap.createBitmap(
+          maxOf(1, movie.width()), maxOf(1, movie.height()), Bitmap.Config.ARGB_8888
+        )
+        @Suppress("DEPRECATION")
+        movie.setTime(positionMs.toInt())
+        @Suppress("DEPRECATION")
+        movie.draw(Canvas(frame), 0f, 0f)
+        frame
+      }
+      item.isVideo -> {
+        val retriever = MediaMetadataRetriever()
+        try {
+          retriever.setDataSource(context, uri)
+          retriever.getFrameAtTime(positionMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
+        } finally {
+          runCatching { retriever.release() }
+        }
+      }
+      else -> null
+    }
+  }.getOrNull()
+}
+
 private fun probePicked(
   context: Context, uri: Uri, contentTypeHint: String? = null
 ): PickedSticker? {
@@ -507,7 +666,10 @@ private fun probePicked(
       movie.setTime(0)
       @Suppress("DEPRECATION")
       movie.draw(Canvas(frame), 0f, 0f)
-      PickedSticker(uri = uri, isGif = true, durationMs = duration, preview = frame)
+      PickedSticker(
+        uri = uri, isGif = true, durationMs = duration,
+        trimEndMs = minOf(duration, STICKER_MAX_TRIM_MS), preview = frame
+      )
     }
     mime.startsWith("video/") -> {
       val retriever = MediaMetadataRetriever()
@@ -518,7 +680,10 @@ private fun probePicked(
         )?.toLongOrNull() ?: 0L
         if (duration <= 0) return null
         val frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-        PickedSticker(uri = uri, isVideo = true, durationMs = duration, preview = frame)
+        PickedSticker(
+          uri = uri, isVideo = true, durationMs = duration,
+          trimEndMs = minOf(duration, STICKER_MAX_TRIM_MS), preview = frame
+        )
       } catch (e: Exception) {
         null
       } finally {
@@ -549,15 +714,14 @@ object CipherStickerMedia {
     throw IllegalStateException("Sticker is larger than 1 MB")
   }
 
-  fun animatedWebP(context: Context, uri: Uri, trimStartMs: Long): ByteArray {
+  fun animatedWebP(context: Context, uri: Uri, trimStartMs: Long, trimEndMs: Long): ByteArray {
     val retriever = MediaMetadataRetriever()
     try {
       retriever.setDataSource(context, uri)
       val durationMs = retriever.extractMetadata(
         MediaMetadataRetriever.METADATA_KEY_DURATION
       )?.toLongOrNull() ?: throw IllegalStateException("Could not read video")
-      val startMs = trimStartMs.coerceIn(0, maxOf(0, durationMs - 1000))
-      val clipMs = minOf(7000L, durationMs - startMs)
+      val (startMs, clipMs) = trimWindowMs(durationMs, trimStartMs, trimEndMs)
       if (clipMs < 300) throw IllegalStateException("Video is too short")
       // 10fps max, then lower fps/quality/size until under the 1MB cap.
       for ((fps, size, quality) in listOf(
@@ -582,7 +746,7 @@ object CipherStickerMedia {
   }
 
   /** Animated WebP from a GIF, trimmed to max 7 seconds like video. */
-  fun animatedWebPFromGif(context: Context, uri: Uri, trimStartMs: Long): ByteArray {
+  fun animatedWebPFromGif(context: Context, uri: Uri, trimStartMs: Long, trimEndMs: Long): ByteArray {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
       ?: throw IllegalStateException("Could not read GIF")
     @Suppress("DEPRECATION")
@@ -590,8 +754,8 @@ object CipherStickerMedia {
       ?: throw IllegalStateException("Could not read GIF")
     val durationMs = movie.duration().toLong()
     if (durationMs <= 0) throw IllegalStateException("GIF is too short")
-    val startMs = trimStartMs.coerceIn(0, maxOf(0, durationMs - 1000))
-    val clipMs = minOf(7000L, durationMs - startMs)
+    val (startMs, clipMs) = trimWindowMs(durationMs, trimStartMs, trimEndMs)
+    if (clipMs < 300) throw IllegalStateException("GIF is too short")
     for ((fps, size, quality) in listOf(
       Triple(10, 512, 70), Triple(8, 384, 60), Triple(6, 320, 50), Triple(5, 256, 45)
     )) {
@@ -612,6 +776,19 @@ object CipherStickerMedia {
       if (muxed.size <= 1024 * 1024) return muxed
     }
     throw IllegalStateException("Animated sticker is larger than 1 MB")
+  }
+
+  /**
+   * Normalizes a stored trim window to (start, clip length): inside the
+   * source, at most 7 seconds. An unset/invalid end means "7 seconds from
+   * the start" (or to the end of the source, whichever comes first).
+   */
+  private fun trimWindowMs(durationMs: Long, trimStartMs: Long, trimEndMs: Long): Pair<Long, Long> {
+    val startMs = trimStartMs.coerceIn(0, maxOf(0, durationMs - 1))
+    var endMs = if (trimEndMs > startMs) trimEndMs else minOf(durationMs, startMs + STICKER_MAX_TRIM_MS)
+    endMs = endMs.coerceIn(startMs + 1, durationMs)
+    if (endMs - startMs > STICKER_MAX_TRIM_MS) endMs = startMs + STICKER_MAX_TRIM_MS
+    return startMs to (endMs - startMs)
   }
 
   private fun fitOnCanvas(source: Bitmap, size: Int): Bitmap {
