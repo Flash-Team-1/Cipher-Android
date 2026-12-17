@@ -8486,4 +8486,19 @@
     <string name="CipherStickers__trim_7s">Trim (7 seconds)</string>
     <string name="CipherStickers__saved">Sticker pack saved</string>
     <string name="CipherStickers__unsupported">Unsupported file</string>
+    <string name="CipherStickers__create_sticker">Create sticker</string>
+    <string name="CipherStickers__add_to_pack">Add to this pack</string>
+    <string name="CipherStickers__verified">Verified pack</string>
+    <string name="CipherReport__title">Report</string>
+    <string name="CipherReport__message">Only this item will be shared with Cipher moderators. Your other messages stay private.</string>
+    <string name="CipherReport__details_hint">Details (optional)</string>
+    <string name="CipherReport__send">Send report</string>
+    <string name="CipherReport__sent">Report sent</string>
+    <string name="CipherReport__failed">Could not send report</string>
+    <string name="CipherReport__reason_spam">Spam</string>
+    <string name="CipherReport__reason_harassment">Harassment or bullying</string>
+    <string name="CipherReport__reason_sexual">Sexual content</string>
+    <string name="CipherReport__reason_violence">Violence or dangerous content</string>
+    <string name="CipherReport__reason_misinformation">Misinformation</string>
+    <string name="CipherReport__reason_other">Other</string>
 </resources>

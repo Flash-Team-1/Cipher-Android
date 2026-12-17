@@ -38,4 +38,10 @@ sealed interface MediaViewerAction {
   data object PauseVoiceNotes : MediaViewerAction
 
   data object OpenStorageSettings : MediaViewerAction
+
+  /** Open the sticker creator prefilled with the current media. */
+  data class CreateSticker(val uri: Uri, val contentType: String?) : MediaViewerAction
+
+  /** Report the current incoming media message. */
+  data class ReportMedia(val messageId: Long, val threadId: Long) : MediaViewerAction
 }

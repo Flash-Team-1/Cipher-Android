@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.ByteArrayOutputStream
@@ -69,12 +70,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherReportUi
 
 private data class PickedSticker(
   val uri: Uri? = null,
   val remoteId: String? = null,
   val objectPath: String? = null,
   val isVideo: Boolean = false,
+  val isGif: Boolean = false,
   val durationMs: Long = 0,
   var trimStartMs: Long = 0,
   var emoji: String = "",
@@ -88,7 +91,12 @@ private data class PickedSticker(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
+fun CipherStickerCreatorSheet(
+  onDismiss: () -> Unit,
+  /** Media shared from the original media viewer's "Create sticker". */
+  initialMediaUri: Uri? = null,
+  initialContentType: String? = null
+) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var title by remember { mutableStateOf("") }
@@ -110,6 +118,18 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
       val packs = CipherBackend.listCipherStickerPacks(context)
       myPacks = packs.filter { it.mine }
       otherPacks = packs.filter { !it.mine && it.published }
+    }
+  }
+
+  // Prefilled from the media viewer: same crop/adjust (transparent 512
+  // canvas / 7s animated trim) as picking the file here.
+  LaunchedEffect(initialMediaUri) {
+    val uri = initialMediaUri ?: return@LaunchedEffect
+    val item = withContext(Dispatchers.IO) { probePicked(context, uri, initialContentType) }
+    if (item != null) {
+      if (picked.none { it.uri == uri }) picked.add(0, item)
+    } else {
+      toast(context.getString(R.string.CipherStickers__unsupported))
     }
   }
 
@@ -177,7 +197,7 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
               }
-              if (item.isVideo) {
+              if (item.isVideo || item.isGif) {
                 Text(
                   text = stringResource(R.string.CipherStickers__animated),
                   style = MaterialTheme.typography.labelSmall
@@ -209,7 +229,7 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
               singleLine = true,
               modifier = Modifier.padding(start = 8.dp).size(width = 110.dp, height = 56.dp)
             )
-            if (item.isVideo && item.durationMs > 7000) {
+            if ((item.isVideo || item.isGif) && item.durationMs > 7000) {
               Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(
                   text = stringResource(R.string.CipherStickers__trim_7s),
@@ -256,8 +276,11 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
                 if (item.remoteId != null) return@forEachIndexed
                 val uri = item.uri ?: return@forEachIndexed
                 val bytes = withContext(Dispatchers.IO) {
-                  if (item.isVideo) CipherStickerMedia.animatedWebP(context, uri, item.trimStartMs)
-                  else CipherStickerMedia.staticWebP(context, uri)
+                  when {
+                    item.isGif -> CipherStickerMedia.animatedWebPFromGif(context, uri, item.trimStartMs)
+                    item.isVideo -> CipherStickerMedia.animatedWebP(context, uri, item.trimStartMs)
+                    else -> CipherStickerMedia.staticWebP(context, uri)
+                  }
                 }
                 val uploaded = CipherBackend.uploadCipherSticker(
                   context, pack.id, bytes, item.emoji.ifBlank { null }, index
@@ -307,7 +330,7 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
               .background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)
           ) {
-            Text(pack.title, style = MaterialTheme.typography.bodyLarge)
+            PackTitleWithBadge(pack.title, pack.isVerified)
             Text(
               text = stringResource(
                 if (pack.published) R.string.CipherStickers__published
@@ -316,6 +339,31 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
               style = MaterialTheme.typography.bodySmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              // WhatsApp-style: drop the new sticker(s) into an existing
+              // own pack without losing the prefilled media.
+              if (editing?.id != pack.id && picked.any { it.remoteId == null }) {
+                TextButton(onClick = {
+                  val fresh = picked.filter { it.remoteId == null }
+                  editing = pack; title = pack.title; author = pack.author
+                  description = pack.description.orEmpty(); publish = pack.published
+                  picked.clear(); picked.addAll(fresh)
+                  scope.launch {
+                    runCatching {
+                      val existing = CipherBackend.listCipherStickers(context, pack.id).map { s ->
+                        val bmp = runCatching {
+                          val bytes = CipherBackend.downloadCipherSticker(context, s.objectPath)
+                          BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        }.getOrNull()
+                        PickedSticker(
+                          remoteId = s.id, objectPath = s.objectPath,
+                          emoji = s.emoji.orEmpty(), preview = bmp
+                        )
+                      }
+                      picked.addAll(0, existing)
+                    }
+                  }
+                }) { Text(stringResource(R.string.CipherStickers__add_to_pack)) }
+              }
               TextButton(onClick = {
                 editing = pack; title = pack.title; author = pack.author
                 description = pack.description.orEmpty(); publish = pack.published
@@ -384,7 +432,7 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
           ) {
             Column(Modifier.weight(1f)) {
-              Text(pack.title, style = MaterialTheme.typography.bodyLarge)
+              PackTitleWithBadge(pack.title, pack.isVerified)
               Text(pack.author, style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = {
@@ -397,12 +445,19 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
               }
             }) { Text(stringResource(R.string.CipherStickers__install)) }
             TextButton(onClick = {
-              scope.launch {
-                runCatching {
-                  CipherBackend.reportCipherStickerPack(context, pack.id, "reported from app")
-                }.onSuccess { toast(context.getString(R.string.CipherStickers__reported)) }
-                  .onFailure { toast(it.message ?: "Error") }
-              }
+              CipherReportUi.show(
+                context,
+                CipherBackend.CipherReportTarget(
+                  type = "sticker_pack",
+                  stickerPackId = pack.id,
+                  localStickerPackId = pack.localPackId,
+                  snapshot = org.json.JSONObject()
+                    .put("kind", "sticker_pack")
+                    .put("title", pack.title)
+                    .put("author", pack.author)
+                    .put("description", pack.description ?: "")
+                )
+              )
             }) { Text(stringResource(R.string.CipherStickers__report)) }
           }
         }
@@ -412,9 +467,48 @@ fun CipherStickerCreatorSheet(onDismiss: () -> Unit) {
   }
 }
 
-private fun probePicked(context: Context, uri: Uri): PickedSticker? {
-  val mime = context.contentResolver.getType(uri).orEmpty()
+@Composable
+private fun PackTitleWithBadge(title: String, isVerified: Boolean) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(title, style = MaterialTheme.typography.bodyLarge)
+    if (isVerified) {
+      Image(
+        painter = painterResource(R.drawable.ic_official_20),
+        contentDescription = stringResource(R.string.CipherStickers__verified),
+        modifier = Modifier.padding(start = 4.dp).size(18.dp)
+      )
+    }
+  }
+}
+
+private fun probePicked(
+  context: Context, uri: Uri, contentTypeHint: String? = null
+): PickedSticker? {
+  val mime = contentTypeHint?.takeIf { it.isNotBlank() }
+    ?: context.contentResolver.getType(uri).orEmpty()
   return when {
+    mime == "image/gif" -> {
+      val bytes = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+      }.getOrNull() ?: return null
+      @Suppress("DEPRECATION")
+      val movie = android.graphics.Movie.decodeByteArray(bytes, 0, bytes.size)
+        ?: return null
+      val duration = movie.duration().toLong()
+      if (duration <= 0) {
+        // Single-frame GIF: treat as a still image.
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        return PickedSticker(uri = uri, preview = bmp)
+      }
+      val frame = Bitmap.createBitmap(
+        maxOf(1, movie.width()), maxOf(1, movie.height()), Bitmap.Config.ARGB_8888
+      )
+      @Suppress("DEPRECATION")
+      movie.setTime(0)
+      @Suppress("DEPRECATION")
+      movie.draw(Canvas(frame), 0f, 0f)
+      PickedSticker(uri = uri, isGif = true, durationMs = duration, preview = frame)
+    }
     mime.startsWith("video/") -> {
       val retriever = MediaMetadataRetriever()
       try {
@@ -485,6 +579,39 @@ object CipherStickerMedia {
     } finally {
       runCatching { retriever.release() }
     }
+  }
+
+  /** Animated WebP from a GIF, trimmed to max 7 seconds like video. */
+  fun animatedWebPFromGif(context: Context, uri: Uri, trimStartMs: Long): ByteArray {
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+      ?: throw IllegalStateException("Could not read GIF")
+    @Suppress("DEPRECATION")
+    val movie = android.graphics.Movie.decodeByteArray(bytes, 0, bytes.size)
+      ?: throw IllegalStateException("Could not read GIF")
+    val durationMs = movie.duration().toLong()
+    if (durationMs <= 0) throw IllegalStateException("GIF is too short")
+    val startMs = trimStartMs.coerceIn(0, maxOf(0, durationMs - 1000))
+    val clipMs = minOf(7000L, durationMs - startMs)
+    for ((fps, size, quality) in listOf(
+      Triple(10, 512, 70), Triple(8, 384, 60), Triple(6, 320, 50), Triple(5, 256, 45)
+    )) {
+      val frameCount = maxOf(2, (clipMs * fps / 1000).toInt())
+      val frames = mutableListOf<ByteArray>()
+      for (i in 0 until frameCount) {
+        val frame = Bitmap.createBitmap(
+          maxOf(1, movie.width()), maxOf(1, movie.height()), Bitmap.Config.ARGB_8888
+        )
+        @Suppress("DEPRECATION")
+        movie.setTime((startMs + clipMs * i / frameCount).toInt())
+        @Suppress("DEPRECATION")
+        movie.draw(Canvas(frame), 0f, 0f)
+        frames.add(encodeWebP(fitOnCanvas(frame, size), quality))
+      }
+      if (frames.size < 2) continue
+      val muxed = muxAnimatedWebP(frames, size, size, 1000 / fps)
+      if (muxed.size <= 1024 * 1024) return muxed
+    }
+    throw IllegalStateException("Animated sticker is larger than 1 MB")
   }
 
   private fun fitOnCanvas(source: Bitmap, size: Int): Bitmap {

@@ -65,6 +65,8 @@ class StickerManagementViewModel : ViewModel() {
             StickerPack(
               record = record,
               isBlessed = BlessedPacks.contains(record.packId),
+              isVerified = org.thoughtcrime.securesms.supabase.CipherBackend
+                .isCipherStickerPackVerified(AppDependencies.application, record.packId),
               downloadStatus = if (record.isInstalled) {
                 DownloadStatus.Downloaded
               } else {
@@ -312,7 +314,9 @@ sealed interface StickerManagementConfirmation {
 data class StickerPack(
   val record: StickerPackRecord,
   val isBlessed: Boolean,
-  val downloadStatus: DownloadStatus
+  val downloadStatus: DownloadStatus,
+  /** Server is_verified (Cipher pack or blessed catalog): blue badge. */
+  val isVerified: Boolean = false
 ) {
   val id = StickerPackId(record.packId)
   val key = StickerPackKey(record.packKey)

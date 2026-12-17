@@ -3687,6 +3687,14 @@ class ConversationFragment :
     }
   }
 
+  private fun handleReportMessage(conversationMessage: ConversationMessage) {
+    org.thoughtcrime.securesms.supabase.CipherReportUi.showForMessage(
+      requireContext(),
+      conversationMessage.messageRecord,
+      isGroup = viewModel.recipientSnapshot?.isGroup == true
+    )
+  }
+
   private fun handleViewStickerPack(conversationMessage: ConversationMessage) {
     val record: MmsMessageRecord = conversationMessage.messageRecord as? MmsMessageRecord ?: return
     val stickerLocator = record.slideDeck.stickerSlide?.asAttachment()?.stickerLocator ?: return
@@ -5229,6 +5237,7 @@ class ConversationFragment :
         ReactionAction.STAR_MESSAGE -> handleStarMessages(setOf(conversationMessage.messageRecord.id))
         ReactionAction.UNSTAR_MESSAGE -> handleUnstarMessages(setOf(conversationMessage.messageRecord.id))
         ReactionAction.VIEW_STICKER_PACK -> handleViewStickerPack(conversationMessage)
+        ReactionAction.REPORT -> handleReportMessage(conversationMessage)
       }
     }
   }

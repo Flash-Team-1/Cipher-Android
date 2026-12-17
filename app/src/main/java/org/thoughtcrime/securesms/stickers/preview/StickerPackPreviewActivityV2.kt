@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -586,6 +587,33 @@ private fun StickerOptions(
         label = stringResource(R.string.StickerManagement_menu_remove_pack)
       )
     }
+
+    val context = LocalContext.current
+    val manifest = contentState.stickerManifest
+    if (!org.thoughtcrime.securesms.supabase.CipherBackend
+        .isOwnCipherStickerPack(context, manifest.packId)
+    ) {
+      Spacer(modifier = Modifier.width(16.dp))
+
+      Buttons.ActionButton(
+        onClick = {
+          org.thoughtcrime.securesms.supabase.CipherReportUi.show(
+            context,
+            org.thoughtcrime.securesms.supabase.CipherBackend.CipherReportTarget(
+              type = "sticker_pack",
+              localStickerPackId = manifest.packId,
+              snapshot = org.json.JSONObject()
+                .put("kind", "sticker_pack")
+                .put("title", manifest.title.orNull() ?: "")
+                .put("author", manifest.author.orNull() ?: "")
+                .put("local_pack_id", manifest.packId)
+            )
+          )
+        },
+        imageVector = SignalIcons.Block.imageVector,
+        label = stringResource(R.string.CipherStickers__report)
+      )
+    }
   }
 }
 
@@ -679,11 +707,23 @@ private fun StickerPackShareSheetContent(
           .padding(start = 12.dp)
       ) {
         stickerManifest.title.orNull()?.let { title ->
-          Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            textAlign = TextAlign.Center
-          )
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+              text = title,
+              style = MaterialTheme.typography.titleSmall,
+              textAlign = TextAlign.Center
+            )
+            val shareContext = LocalContext.current
+            if (org.thoughtcrime.securesms.supabase.CipherBackend
+                .isCipherStickerPackVerified(shareContext, stickerManifest.packId)
+            ) {
+              Image(
+                imageVector = ImageVector.vectorResource(id = R.drawable.ic_official_20),
+                contentDescription = stringResource(R.string.CipherStickers__verified),
+                modifier = Modifier.padding(start = 4.dp).size(16.dp)
+              )
+            }
+          }
         }
 
         stickerManifest.author.orNull()?.let { author ->

@@ -154,6 +154,7 @@ object StoryContextMenu {
       anchorView = anchorView,
       isFromSelf = model.data.primaryStory.messageRecord.isOutgoing,
       isToGroup = model.data.storyRecipient.isGroup,
+      storyRecord = model.data.primaryStory.messageRecord,
       isFromReleaseChannel = model.data.storyRecipient.isReleaseNotes,
       canHide = !model.data.isHidden,
       callbacks = object : Callbacks {
@@ -193,6 +194,7 @@ object StoryContextMenu {
       anchorView = anchorView,
       isFromSelf = selectedStory.sender.isSelf,
       isToGroup = selectedStory.group != null,
+      storyRecord = selectedStory.conversationMessage.messageRecord,
       isFromReleaseChannel = selectedStory.sender.isReleaseNotes,
       canHide = !selectedStory.sender.shouldHideStory,
       callbacks = object : Callbacks {
@@ -218,7 +220,8 @@ object StoryContextMenu {
     isFromReleaseChannel: Boolean,
     rootView: ViewGroup = anchorView.rootView as ViewGroup,
     canHide: Boolean,
-    callbacks: Callbacks
+    callbacks: Callbacks,
+    storyRecord: MessageRecord? = null
   ) {
     val actions = mutableListOf<ActionItem>().apply {
       if (!isFromSelf || isToGroup) {
@@ -272,6 +275,16 @@ object StoryContextMenu {
         add(
           ActionItem(CoreUiR.drawable.symbol_forward_24, context.getString(R.string.CipherStory__repost)) {
             callbacks.onRepost()
+          }
+        )
+      }
+
+      if (!isFromSelf && storyRecord != null && !isFromReleaseChannel) {
+        add(
+          ActionItem(CoreUiR.drawable.symbol_block_24, context.getString(R.string.CipherStickers__report)) {
+            org.thoughtcrime.securesms.supabase.CipherReportUi.showForMessage(
+              context, storyRecord, isGroup = isToGroup, isStory = true
+            )
           }
         )
       }

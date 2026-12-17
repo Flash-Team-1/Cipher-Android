@@ -68,6 +68,10 @@ sealed interface MediaViewerEvent {
 
   data object DeleteClicked : MediaViewerEvent
 
+  data object CreateStickerClicked : MediaViewerEvent
+
+  data object ReportClicked : MediaViewerEvent
+
   data class RailItemClicked(val attachmentId: AttachmentId) : MediaViewerEvent
 
   data class DeleteConfirmed(val deleteForEveryone: Boolean) : MediaViewerEvent

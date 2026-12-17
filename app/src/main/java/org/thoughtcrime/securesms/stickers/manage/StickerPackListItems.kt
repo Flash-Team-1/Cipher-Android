@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -101,7 +102,9 @@ fun StickerPackRow(
       coverImageUri = DecryptableUri(pack.record.cover.uri),
       title = pack.record.title,
       author = pack.record.author.nullIfBlank(),
-      showOfficialBadge = pack.isBlessed,
+      // isVerified already covers blessed packs via the synced
+      // server catalog (default verified before first sync).
+      showOfficialBadge = pack.isVerified,
       modifier = Modifier.weight(1f)
     )
 
@@ -169,6 +172,8 @@ fun StickerPackRow(
         )
       }
 
+      ReportPackMenuItem(pack = pack, onClick = { menuController.hide() })
+
       if (!pack.isBlessed && pack.downloadStatus != DownloadStatus.InProgress && RemoteConfig.internalUser) {
         MenuItem(
           icon = ImageVector.vectorResource(CoreUiR.drawable.symbol_visible_slash_24),
@@ -233,7 +238,9 @@ fun InstalledStickerPackRow(
       coverImageUri = DecryptableUri(pack.record.cover.uri),
       title = pack.record.title,
       author = pack.record.author.nullIfBlank(),
-      showOfficialBadge = pack.isBlessed,
+      // isVerified already covers blessed packs via the synced
+      // server catalog (default verified before first sync).
+      showOfficialBadge = pack.isVerified,
       modifier = Modifier.weight(1f)
     )
 
@@ -272,6 +279,8 @@ fun InstalledStickerPackRow(
         }
       )
 
+      ReportPackMenuItem(pack = pack, onClick = { menuController.hide() })
+
       MenuItem(
         icon = SignalIcons.CheckCircle.imageVector,
         text = stringResource(R.string.StickerManagement_menu_select_pack),
@@ -291,6 +300,35 @@ fun InstalledStickerPackRow(
       )
     }
   }
+}
+
+@Composable
+private fun ReportPackMenuItem(pack: StickerPack, onClick: () -> Unit) {
+  val context = LocalContext.current
+  if (org.thoughtcrime.securesms.supabase.CipherBackend
+      .isOwnCipherStickerPack(context, pack.record.packId)
+  ) {
+    return
+  }
+  MenuItem(
+    icon = SignalIcons.Block.imageVector,
+    text = stringResource(R.string.CipherStickers__report),
+    onClick = {
+      onClick()
+      org.thoughtcrime.securesms.supabase.CipherReportUi.show(
+        context,
+        org.thoughtcrime.securesms.supabase.CipherBackend.CipherReportTarget(
+          type = "sticker_pack",
+          localStickerPackId = pack.record.packId,
+          snapshot = org.json.JSONObject()
+            .put("kind", "sticker_pack")
+            .put("title", pack.record.title)
+            .put("author", pack.record.author)
+            .put("local_pack_id", pack.record.packId)
+        )
+      )
+    }
+  )
 }
 
 @Composable

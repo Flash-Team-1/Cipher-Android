@@ -112,6 +112,7 @@ internal fun MediaViewerTopBar(
     }
 
     OverflowMenu(
+      item = item,
       isDraft = isDraft,
       onEvent = onEvent
     )
@@ -194,9 +195,15 @@ private fun titleText(item: MediaViewerItem, showThread: Boolean): String {
 
 @Composable
 private fun OverflowMenu(
+  item: MediaViewerItem?,
   isDraft: Boolean,
   onEvent: (MediaViewerEvent) -> Unit
 ) {
+  val contentType = item?.contentType.orEmpty()
+  val canCreateSticker = item != null && item.hasData && item.playbackUri != null &&
+    (contentType.startsWith("image/") || contentType.startsWith("video/"))
+  val canReport = item != null && !isDraft && !item.isOutgoing &&
+    !item.isNoteToSelf && item.messageId > 0
   Box {
     val controller = remember { DropdownMenus.MenuController() }
 
@@ -231,6 +238,28 @@ private fun OverflowMenu(
         },
         modifier = Modifier.testTag(MediaViewerScreenTestTags.MENU_SAVE)
       )
+
+      if (canCreateSticker) {
+        DropdownMenus.Item(
+          leadingIconResId = CoreUiR.drawable.symbol_sticker_24,
+          text = { Text(text = stringResource(R.string.MediaViewerScreen__create_sticker)) },
+          onClick = {
+            controller.hide()
+            onEvent(MediaViewerEvent.CreateStickerClicked)
+          }
+        )
+      }
+
+      if (canReport) {
+        DropdownMenus.Item(
+          leadingIconResId = CoreUiR.drawable.symbol_block_24,
+          text = { Text(text = stringResource(R.string.MediaViewerScreen__report)) },
+          onClick = {
+            controller.hide()
+            onEvent(MediaViewerEvent.ReportClicked)
+          }
+        )
+      }
 
       if (!isDraft) {
         DropdownMenus.Item(
