@@ -67,6 +67,9 @@ sealed interface MediaKeyboardAction {
    */
   data class ViewStickerPackClicked(val packId: String, val packKey: String) : MediaKeyboardAction
 
+  /** Edit a Cipher sticker pack the signed-in user created. */
+  data class EditStickerPackClicked(val packId: String, val packKey: String) : MediaKeyboardAction
+
   /**
    * Let the user send a sticker pack to someone, as a link.
    *

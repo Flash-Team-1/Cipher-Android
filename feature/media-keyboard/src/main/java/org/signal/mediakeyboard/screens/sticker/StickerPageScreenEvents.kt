@@ -21,6 +21,7 @@ sealed interface StickerPageScreenEvents {
   data class StickerSendClicked(val sticker: KeyboardSticker) : StickerPageScreenEvents
   data object SearchClicked : StickerPageScreenEvents
   data class ViewStickerPackClicked(val packId: String, val packKey: String) : StickerPageScreenEvents
+  data class EditStickerPackClicked(val packId: String, val packKey: String) : StickerPageScreenEvents
   data class SendStickerPackClicked(val packId: String, val packKey: String) : StickerPageScreenEvents
   data class RemoveStickerPackClicked(val packId: String, val packKey: String) : StickerPageScreenEvents
   data object RemoveStickerPackConfirmed : StickerPageScreenEvents

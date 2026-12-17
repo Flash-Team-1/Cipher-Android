@@ -619,16 +619,22 @@ object CipherBackend {
    *  Serialized with Realtime-triggered sync so a websocket event and the
    *  fallback poll can never insert the same server message twice. */
   suspend fun syncProfile(context: Context, force: Boolean = false) {
-    realtimeSyncMutex.withLock { syncProfileLocked(context, force) }
+    val mirrored = realtimeSyncMutex.withLock { syncProfileLocked(context, force) }
+    if (!mirrored) return
+    // Housekeeping after the mirror, outside the message lane lock, so a
+    // slow prekey/contact/resend pass cannot delay the next message.
+    runCatching { processResendRequests(context) }
+    runCatching { replenishPrekeysIfLow(context) }
+    runCatching { syncCipherContacts(context) }
   }
 
-  private suspend fun syncProfileLocked(context: Context, force: Boolean = false) {
-    if (!CipherMode.isCipherAccount() && client(context).session == null) return
+  private suspend fun syncProfileLocked(context: Context, force: Boolean = false): Boolean {
+    if (!CipherMode.isCipherAccount() && client(context).session == null) return false
     val now = System.currentTimeMillis()
     // The fallback loop runs every 30s; a 60s throttle silently halved it
     // and, because lastSyncAt was stamped before the work, one failed
     // mirror suppressed the next two polls as well. Stamp only on success.
-    if (!force && now - lastSyncAt < 25_000) return
+    if (!force && now - lastSyncAt < 25_000) return false
     val profile = syncProfileInternal(context)
     if (profile?.optBoolean("is_banned") == true) {
       throw IllegalStateException("الحساب ده محظور من إدارة Cipher")
@@ -636,10 +642,8 @@ object CipherBackend {
     // Messages first: prekey/contact/resend housekeeping must never sit
     // in front of the mirror that makes new bubbles visible.
     mirrorConversations(context, listConversations(context), authoritative = true)
-    runCatching { processResendRequests(context) }
-    runCatching { replenishPrekeysIfLow(context) }
-    runCatching { syncCipherContacts(context) }
     lastSyncAt = System.currentTimeMillis()
+    return true
   }
 
   @Volatile private var notificationLoopStarted = false
@@ -884,6 +888,51 @@ object CipherBackend {
     "cipher_contacts", "cipher_message_requests", "cipher_blocks"
   )
 
+  // Slow lanes (stories / sticker heal / badges) run on their own thread
+  // and mutex: a 13-sticker APNG heal must never sit in front of a new
+  // message in the serialized message lane (the delayed-arrival bug).
+  private val backgroundSyncMutex = Mutex()
+  @Volatile private var backgroundStoriesPending = false
+  @Volatile private var backgroundStickersPending = false
+  @Volatile private var backgroundSyncRunning = false
+
+  private fun scheduleBackgroundSync(context: Context, stories: Boolean, stickers: Boolean) {
+    val appContext = context.applicationContext
+    synchronized(realtimeLock) {
+      if (stories) backgroundStoriesPending = true
+      if (stickers) backgroundStickersPending = true
+      if (backgroundSyncRunning) return
+      backgroundSyncRunning = true
+    }
+    Thread {
+      var done = false
+      while (!done) {
+        var doStories = false
+        var doStickers = false
+        synchronized(realtimeLock) {
+          if (!backgroundStoriesPending && !backgroundStickersPending) {
+            backgroundSyncRunning = false
+            done = true
+          } else {
+            doStories = backgroundStoriesPending
+            backgroundStoriesPending = false
+            doStickers = backgroundStickersPending
+            backgroundStickersPending = false
+          }
+        }
+        if (done) break
+        runBlocking {
+          backgroundSyncMutex.withLock {
+            if (client(appContext).session != null) {
+              if (doStories) runCatching { syncStories(appContext, force = true) }
+              if (doStickers) runCatching { syncCipherStickerPacks(appContext) }
+            }
+          }
+        }
+      }
+    }.apply { isDaemon = true; name = "cipher-background-sync" }.start()
+  }
+
   /** Coalesce bursts of websocket events into one serialized sync; events
    *  arriving mid-sync mark a follow-up pass instead of racing it. */
   private fun scheduleRealtimeSync(
@@ -973,11 +1022,16 @@ object CipherBackend {
                   }
                 }
               }
-              if (doFull) runCatching { syncSupporterBadges(appContext) }
-              if (doStories) runCatching { syncStories(appContext, force = true) }
-              // Publish / unpublish / suspend / delete / install changes
-              // update Stickers > All and My Stickers live, no reopen.
-              if (doStickers) runCatching { syncCipherStickerPacks(appContext) }
+              if (doFull) {
+                Thread {
+                  runCatching { runBlocking { syncSupporterBadges(appContext) } }
+                }.apply { isDaemon = true; name = "cipher-badge-sync" }.start()
+              }
+              // Stories and sticker publish/heal work update live on the
+              // background lane, never blocking new-message visibility.
+              if (doStories || doStickers) {
+                scheduleBackgroundSync(appContext, doStories, doStickers)
+              }
               lastSyncAt = System.currentTimeMillis()
             }
           }
@@ -1263,12 +1317,12 @@ object CipherBackend {
             // landed recently, catch up now instead of waiting minutes
             // for the next chat open.
             if (!realtimeConnected ||
-              System.currentTimeMillis() - lastSyncAt > 45_000) {
+              System.currentTimeMillis() - lastSyncAt > 30_000) {
               scheduleRealtimeSync(appContext, stories = false)
             }
           }
         }
-        Thread.sleep(15_000)
+        Thread.sleep(10_000)
       }
     }.apply { isDaemon = true; name = "cipher-notification-sync" }.start()
   }
