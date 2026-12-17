@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -97,6 +98,18 @@ class StickerPreviewBottomSheet : ComposeBottomSheetDialogFragment() {
   @Composable
   override fun SheetContent() {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val sheetContext = LocalContext.current
+    // Suspended pack: no Send, no Add to Favorites, no View pack/install.
+    // Report stays. The send choke point + server trigger enforce this
+    // even if this sheet is reached from an old sent sticker.
+    val packSuspended by produceState(
+      initialValue = org.thoughtcrime.securesms.supabase.CipherBackend
+        .isCipherStickerPackSuspended(sheetContext, sticker.packId),
+      sticker.packId
+    ) {
+      value = org.thoughtcrime.securesms.supabase.CipherBackend
+        .refreshCipherStickerPackSuspended(sheetContext, sticker.packId)
+    }
 
     CollectActions(viewModel.actions, ::handleAction)
 
@@ -109,16 +122,18 @@ class StickerPreviewBottomSheet : ComposeBottomSheetDialogFragment() {
       StickerPreviewSheetContent(
         sticker = sticker,
         stickerManifest = state.stickerManifest,
-        canForward = true,
+        canForward = !packSuspended,
         onForwardClick = {
           openStickerShareSheet(sticker)
           dismissAllowingStateLoss()
         },
-        onViewPackClick = {
-          openPack(sticker)
-          dismissAllowingStateLoss()
+        onViewPackClick = if (packSuspended) null else {
+          {
+            openPack(sticker)
+            dismissAllowingStateLoss()
+          }
         },
-        isFavorite = state.isFavorite,
+        isFavorite = if (packSuspended) null else state.isFavorite,
         onFavoriteClick = { viewModel.onEvent(StickerPreviewEvent.FavoriteClicked) }
       )
     }
