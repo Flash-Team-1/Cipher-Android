@@ -215,7 +215,13 @@ public class ReactionSendJob extends BaseJob {
 
   @Override
   public long getNextRunAttemptBackoff(int pastAttemptCount, @NonNull Exception exception) {
-    return SendJobUtil.getBackoffMillisFromException(this, TAG, pastAttemptCount, exception, () -> super.getNextRunAttemptBackoff(pastAttemptCount, exception));
+    // Cipher reactions are idempotent; cap backoff like message sends.
+    if (pastAttemptCount <= 1) return 1_000L;
+    if (pastAttemptCount == 2) return 2_000L;
+    if (pastAttemptCount == 3) return 5_000L;
+    if (pastAttemptCount == 4) return 10_000L;
+    if (pastAttemptCount == 5) return 30_000L;
+    return 60_000L;
   }
 
   @Override

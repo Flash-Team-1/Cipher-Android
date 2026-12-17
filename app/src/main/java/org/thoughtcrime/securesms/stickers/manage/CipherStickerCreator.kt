@@ -340,9 +340,9 @@ fun CipherStickerCreatorSheet(
                 val uri = item.uri ?: return@forEachIndexed
                 val bytes = withContext(Dispatchers.IO) {
                   when {
-                    item.isAnimatedWebP -> CipherStickerMedia.animatedWebPPassthrough(context, uri)
-                    item.isGif -> CipherStickerMedia.animatedWebPFromGif(context, uri, item.trimStartMs, item.trimEndMs)
-                    item.isVideo -> CipherStickerMedia.animatedWebP(context, uri, item.trimStartMs, item.trimEndMs)
+                    item.isAnimatedWebP -> CipherStickerMedia.animatedWebPToApng(context, uri)
+                    item.isGif -> CipherStickerMedia.apngFromGif(context, uri, item.trimStartMs, item.trimEndMs)
+                    item.isVideo -> CipherStickerMedia.apngFromVideo(context, uri, item.trimStartMs, item.trimEndMs)
                     else -> CipherStickerMedia.staticWebP(context, uri)
                   }
                 }
@@ -777,16 +777,22 @@ private fun probePicked(
       }
     }
     mime.startsWith("image/") -> {
-      val bmp = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+      val bytes = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
       }.getOrNull() ?: return null
-      PickedSticker(uri = uri, preview = bmp)
+      val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+      if (CipherStickerMedia.isApng(bytes)) {
+        PickedSticker(uri = uri, isAnimatedWebP = true, preview = bmp)
+      } else {
+        PickedSticker(uri = uri, preview = bmp)
+      }
     }
     else -> null
   }
 }
 
-/** Static + animated (video, max 7s) sticker conversion to WebP. */
+/** Static stickers are WebP; animated stickers are APNG, the format
+ *  the original Cipher sticker renderer actually animates. */
 object CipherStickerMedia {
 
   /** True when the WebP carries an ANIM chunk (animated WebP). */
@@ -808,12 +814,40 @@ object CipherStickerMedia {
     return false
   }
 
-  /** Animated WebP is already a valid animated sticker: keep as-is. */
-  fun animatedWebPPassthrough(context: Context, uri: Uri): ByteArray {
+  fun isApng(bytes: ByteArray): Boolean {
+    if (bytes.size < 8) return false
+    val magic = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    if (!bytes.copyOfRange(0, 8).contentEquals(magic)) return false
+    var offset = 8
+    while (offset + 8 <= bytes.size) {
+      val size = ByteBuffer.wrap(bytes, offset, 4).order(ByteOrder.BIG_ENDIAN).int
+      val type = String(bytes, offset + 4, 4, Charsets.US_ASCII)
+      if (type == "acTL") return true
+      if (type == "IDAT" || size < 0) return false
+      offset += 12 + size
+    }
+    return false
+  }
+
+  /**
+   * Animated WebP (or APNG) import -> APNG. The original Cipher sticker
+   * renderer animates APNG only; animated WebP is rejected by the WebP
+   * sanitizer and rendered blank in the panel, pack view and chat.
+   */
+  fun animatedWebPToApng(context: Context, uri: Uri): ByteArray {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
       ?: throw IllegalStateException("Could not read image")
-    if (bytes.size > 1024 * 1024) throw IllegalStateException("Animated sticker is larger than 1 MB")
-    return bytes
+    return animatedBytesToApng(bytes)
+      ?: throw IllegalStateException("Animated sticker could not be converted")
+  }
+
+  /** Convert stored animated-WebP sticker bytes to APNG; null if not animated WebP. */
+  fun animatedBytesToApng(bytes: ByteArray): ByteArray? {
+    if (isApng(bytes)) return bytes.takeIf { it.size <= 1024 * 1024 }
+    if (!isAnimatedWebP(bytes)) return null
+    val (frames, durations) = decodeAnimatedWebPFrames(bytes) ?: return null
+    if (frames.size < 2) return null
+    return encodeApngLadder(frames, durations)
   }
 
   fun staticWebP(context: Context, uri: Uri): ByteArray {
@@ -827,7 +861,7 @@ object CipherStickerMedia {
     throw IllegalStateException("Sticker is larger than 1 MB")
   }
 
-  fun animatedWebP(context: Context, uri: Uri, trimStartMs: Long, trimEndMs: Long): ByteArray {
+  fun apngFromVideo(context: Context, uri: Uri, trimStartMs: Long, trimEndMs: Long): ByteArray {
     val retriever = MediaMetadataRetriever()
     try {
       retriever.setDataSource(context, uri)
@@ -836,21 +870,18 @@ object CipherStickerMedia {
       )?.toLongOrNull() ?: throw IllegalStateException("Could not read video")
       val (startMs, clipMs) = trimWindowMs(durationMs, trimStartMs, trimEndMs)
       if (clipMs < 300) throw IllegalStateException("Video is too short")
-      // 10fps max, then lower fps/quality/size until under the 1MB cap.
-      for ((fps, size, quality) in listOf(
-        Triple(10, 512, 70), Triple(8, 384, 60), Triple(6, 320, 50), Triple(5, 256, 45)
-      )) {
+      for (fps in listOf(10, 8, 6, 5)) {
         val frameCount = maxOf(2, (clipMs * fps / 1000).toInt())
-        val frames = mutableListOf<ByteArray>()
+        val frames = mutableListOf<Bitmap>()
         for (i in 0 until frameCount) {
           val atUs = (startMs + clipMs * i / frameCount) * 1000
           val frame = retriever.getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST)
             ?: continue
-          frames.add(encodeWebP(fitOnCanvas(frame, size), quality))
+          frames.add(frame)
         }
         if (frames.size < 2) continue
-        val muxed = muxAnimatedWebP(frames, size, size, 1000 / fps)
-        if (muxed.size <= 1024 * 1024) return muxed
+        val durations = List(frames.size) { (1000 / fps).coerceAtLeast(20) }
+        encodeApngLadder(frames, durations)?.let { return it }
       }
       throw IllegalStateException("Animated sticker is larger than 1 MB")
     } finally {
@@ -858,8 +889,8 @@ object CipherStickerMedia {
     }
   }
 
-  /** Animated WebP from a GIF, trimmed to max 7 seconds like video. */
-  fun animatedWebPFromGif(context: Context, uri: Uri, trimStartMs: Long, trimEndMs: Long): ByteArray {
+  /** APNG from a GIF, trimmed to max 7 seconds like video. */
+  fun apngFromGif(context: Context, uri: Uri, trimStartMs: Long, trimEndMs: Long): ByteArray {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
       ?: throw IllegalStateException("Could not read GIF")
     @Suppress("DEPRECATION")
@@ -869,11 +900,9 @@ object CipherStickerMedia {
     if (durationMs <= 0) throw IllegalStateException("GIF is too short")
     val (startMs, clipMs) = trimWindowMs(durationMs, trimStartMs, trimEndMs)
     if (clipMs < 300) throw IllegalStateException("GIF is too short")
-    for ((fps, size, quality) in listOf(
-      Triple(10, 512, 70), Triple(8, 384, 60), Triple(6, 320, 50), Triple(5, 256, 45)
-    )) {
+    for (fps in listOf(10, 8, 6, 5)) {
       val frameCount = maxOf(2, (clipMs * fps / 1000).toInt())
-      val frames = mutableListOf<ByteArray>()
+      val frames = mutableListOf<Bitmap>()
       for (i in 0 until frameCount) {
         val frame = Bitmap.createBitmap(
           maxOf(1, movie.width()), maxOf(1, movie.height()), Bitmap.Config.ARGB_8888
@@ -882,11 +911,11 @@ object CipherStickerMedia {
         movie.setTime((startMs + clipMs * i / frameCount).toInt())
         @Suppress("DEPRECATION")
         movie.draw(Canvas(frame), 0f, 0f)
-        frames.add(encodeWebP(fitOnCanvas(frame, size), quality))
+        frames.add(frame)
       }
       if (frames.size < 2) continue
-      val muxed = muxAnimatedWebP(frames, size, size, 1000 / fps)
-      if (muxed.size <= 1024 * 1024) return muxed
+      val durations = List(frames.size) { (1000 / fps).coerceAtLeast(20) }
+      encodeApngLadder(frames, durations)?.let { return it }
     }
     throw IllegalStateException("Animated sticker is larger than 1 MB")
   }
@@ -927,60 +956,187 @@ object CipherStickerMedia {
     return out.toByteArray()
   }
 
-  /** Wrap static WebP frames (VP8/VP8L chunks) into an animated WebP. */
-  private fun muxAnimatedWebP(
-    frames: List<ByteArray>, width: Int, height: Int, frameDurationMs: Int
-  ): ByteArray {
-    fun chunk(tag: String, payload: ByteArray): ByteArray {
+  /** APNG at 512, stepping down until under the 1 MB sticker cap. */
+  private fun encodeApngLadder(frames: List<Bitmap>, durationsMs: List<Int>): ByteArray? {
+    // Cap frame count (7s at 10fps) by subsampling, keeping total time.
+    var useFrames = frames
+    var useDurations = durationsMs
+    if (frames.size > 70) {
+      val step = frames.size / 70 + 1
+      useFrames = frames.filterIndexed { i, _ -> i % step == 0 }
+      useDurations = durationsMs.filterIndexed { i, _ -> i % step == 0 }
+        .map { it * step }
+    }
+    for (size in listOf(512, 384, 320, 256)) {
+      val fitted = useFrames.map { fitOnCanvas(it, size) }
+      val bytes = muxApng(fitted, useDurations)
+      if (bytes.size <= 1024 * 1024) return bytes
+    }
+    return null
+  }
+
+  /** Assemble full-frame APNG from Bitmaps (original sticker format). */
+  private fun muxApng(frames: List<Bitmap>, durationsMs: List<Int>): ByteArray {
+    fun chunk(type: String, data: ByteArray): ByteArray {
       val out = ByteArrayOutputStream()
-      out.write(tag.toByteArray(Charsets.US_ASCII))
-      out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(payload.size).array())
-      out.write(payload)
-      if (payload.size % 2 == 1) out.write(0)
+      out.write(ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(data.size).array())
+      val typeBytes = type.toByteArray(Charsets.US_ASCII)
+      out.write(typeBytes)
+      out.write(data)
+      val crc = java.util.zip.CRC32()
+      crc.update(typeBytes)
+      crc.update(data)
+      out.write(ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN)
+        .putInt(crc.value.toInt()).array())
       return out.toByteArray()
     }
-    fun frameChunk(webp: ByteArray): ByteArray {
-      // RIFF header is 12 bytes; first chunk tag+size follows.
-      val tag = String(webp, 12, 4, Charsets.US_ASCII)
-      val size = ByteBuffer.wrap(webp, 16, 4).order(ByteOrder.LITTLE_ENDIAN).int
-      require(tag == "VP8 " || tag == "VP8L") { "Unsupported WebP frame $tag" }
-      return webp.copyOfRange(12, 20 + size + (size % 2))
-    }
-    val body = ByteArrayOutputStream()
-    body.write("WEBP".toByteArray(Charsets.US_ASCII))
-    // VP8X: animation + alpha flags, canvas size-1 (24-bit LE each).
-    val vp8x = ByteArray(10)
-    vp8x[0] = 0x12 // alpha (0x10) | animation (0x02)
-    fun put24(offset: Int, value: Int) {
-      vp8x[offset] = (value and 0xFF).toByte()
-      vp8x[offset + 1] = ((value shr 8) and 0xFF).toByte()
-      vp8x[offset + 2] = ((value shr 16) and 0xFF).toByte()
-    }
-    put24(4, width - 1); put24(7, height - 1)
-    body.write(chunk("VP8X", vp8x))
-    // ANIM: background color (BGRA) + loop count 0 = forever.
-    body.write(chunk("ANIM", ByteArray(6)))
-    for (frame in frames) {
-      val anmf = ByteArrayOutputStream()
-      val header = ByteArray(16)
-      fun put24h(offset: Int, value: Int) {
-        header[offset] = (value and 0xFF).toByte()
-        header[offset + 1] = ((value shr 8) and 0xFF).toByte()
-        header[offset + 2] = ((value shr 16) and 0xFF).toByte()
+    fun pngChunks(bitmap: Bitmap): List<Pair<String, ByteArray>> {
+      val raw = ByteArrayOutputStream()
+      bitmap.compress(Bitmap.CompressFormat.PNG, 100, raw)
+      val bytes = raw.toByteArray()
+      val chunks = mutableListOf<Pair<String, ByteArray>>()
+      var offset = 8
+      while (offset + 8 <= bytes.size) {
+        val size = ByteBuffer.wrap(bytes, offset, 4).order(ByteOrder.BIG_ENDIAN).int
+        if (size < 0 || offset + 12 + size > bytes.size) break
+        val type = String(bytes, offset + 4, 4, Charsets.US_ASCII)
+        chunks.add(type to bytes.copyOfRange(offset + 8, offset + 8 + size))
+        offset += 12 + size
       }
-      put24h(0, 0); put24h(3, 0) // x, y (in 2px units)
-      put24h(6, width - 1); put24h(9, height - 1)
-      put24h(12, frameDurationMs)
-      header[15] = 0 // dispose/blend flags
-      anmf.write(header)
-      anmf.write(frameChunk(frame))
-      body.write(chunk("ANMF", anmf.toByteArray()))
+      return chunks
     }
-    val bodyBytes = body.toByteArray()
+    val width = frames.first().width
+    val height = frames.first().height
     val out = ByteArrayOutputStream()
-    out.write("RIFF".toByteArray(Charsets.US_ASCII))
-    out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(bodyBytes.size).array())
-    out.write(bodyBytes)
+    out.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+    var sequence = 0
+    frames.forEachIndexed { index, frame ->
+      val chunks = pngChunks(frame)
+      if (index == 0) {
+        val ihdr = chunks.first { it.first == "IHDR" }.second
+        out.write(chunk("IHDR", ihdr))
+        val actl = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
+          .putInt(frames.size).putInt(0).array()
+        out.write(chunk("acTL", actl))
+      }
+      val duration = durationsMs.getOrElse(index) { 100 }.coerceIn(20, 7000)
+      val fctl = ByteBuffer.allocate(26).order(ByteOrder.BIG_ENDIAN)
+        .putInt(sequence++).putInt(width).putInt(height).putInt(0).putInt(0)
+        .putShort(duration.toShort()).putShort(1000.toShort())
+        .put(0).put(0).array()
+      out.write(chunk("fcTL", fctl))
+      for ((type, data) in chunks) {
+        if (type != "IDAT") continue
+        if (index == 0) {
+          out.write(chunk("IDAT", data))
+        } else {
+          val fdat = ByteBuffer.allocate(4 + data.size).order(ByteOrder.BIG_ENDIAN)
+            .putInt(sequence++).put(data).array()
+          out.write(chunk("fdAT", fdat))
+        }
+      }
+    }
+    out.write(chunk("IEND", ByteArray(0)))
     return out.toByteArray()
+  }
+
+  /**
+   * Decode animated WebP frames by parsing ANMF chunks and compositing
+   * each sub-image (wrapped back into a static WebP for BitmapFactory).
+   * Android has no frame-extraction API for animated WebP below the
+   * drawable level, and the sticker renderer cannot show it at all.
+   */
+  private fun decodeAnimatedWebPFrames(bytes: ByteArray): Pair<List<Bitmap>, List<Int>>? {
+    fun le24(offset: Int): Int =
+      (bytes[offset].toInt() and 0xFF) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+        ((bytes[offset + 2].toInt() and 0xFF) shl 16)
+    fun le32(offset: Int): Int =
+      ByteBuffer.wrap(bytes, offset, 4).order(ByteOrder.LITTLE_ENDIAN).int
+    var canvasWidth = 0
+    var canvasHeight = 0
+    val rawFrames = mutableListOf<Triple<Bitmap, IntArray, Int>>() // bitmap, x/y/w/h/flags, duration
+    var offset = 12
+    while (offset + 8 <= bytes.size) {
+      val type = String(bytes, offset, 4, Charsets.US_ASCII)
+      val size = le32(offset + 4)
+      if (size < 0 || offset + 8 + size > bytes.size) return null
+      val data = offset + 8
+      when (type) {
+        "VP8X" -> {
+          canvasWidth = le24(data + 4) + 1
+          canvasHeight = le24(data + 7) + 1
+        }
+        "ANMF" -> {
+          if (size < 16) return null
+          val x = le24(data) * 2
+          val y = le24(data + 3) * 2
+          val w = le24(data + 6) + 1
+          val h = le24(data + 9) + 1
+          val duration = le24(data + 12).coerceIn(20, 7000)
+          val flags = bytes[data + 15].toInt() and 0xFF
+          // Sub-chunks (optional ALPH, then VP8 /VP8L) form a static WebP.
+          val sub = bytes.copyOfRange(data + 16, data + size)
+          val hasAlpha = sub.size >= 4 &&
+            (String(sub, 0, 4, Charsets.US_ASCII) == "ALPH" ||
+              String(sub, 0, 4, Charsets.US_ASCII) == "VP8L")
+          val body = ByteArrayOutputStream()
+          body.write("WEBP".toByteArray(Charsets.US_ASCII))
+          val vp8x = ByteArray(10)
+          if (hasAlpha) vp8x[0] = 0x10
+          fun put24(o: Int, v: Int) {
+            vp8x[o] = (v and 0xFF).toByte()
+            vp8x[o + 1] = ((v shr 8) and 0xFF).toByte()
+            vp8x[o + 2] = ((v shr 16) and 0xFF).toByte()
+          }
+          put24(4, w - 1); put24(7, h - 1)
+          body.write("VP8X".toByteArray(Charsets.US_ASCII))
+          body.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(10).array())
+          body.write(vp8x)
+          body.write(sub)
+          val bodyBytes = body.toByteArray()
+          val wrapped = ByteArrayOutputStream()
+          wrapped.write("RIFF".toByteArray(Charsets.US_ASCII))
+          wrapped.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(bodyBytes.size).array())
+          wrapped.write(bodyBytes)
+          val wrappedBytes = wrapped.toByteArray()
+          val bitmap = BitmapFactory.decodeByteArray(wrappedBytes, 0, wrappedBytes.size)
+            ?: return null
+          rawFrames.add(Triple(bitmap, intArrayOf(x, y, w, h, flags), duration))
+        }
+      }
+      offset += 8 + size + (size % 2)
+    }
+    if (canvasWidth <= 0 || canvasHeight <= 0 || rawFrames.isEmpty()) return null
+    val frames = mutableListOf<Bitmap>()
+    val durations = mutableListOf<Int>()
+    var canvas = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+    for ((bitmap, rect, duration) in rawFrames) {
+      val (x, y, w, h, flags) = rect
+      val next = canvas.copy(Bitmap.Config.ARGB_8888, true)
+      val draw = Canvas(next)
+      val blend = flags and 0x02 == 0 // 0 = alpha-blend, 1 = no blend
+      if (!blend) {
+        draw.save()
+        draw.clipRect(x, y, x + w, y + h)
+        draw.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+        draw.restore()
+      }
+      draw.drawBitmap(bitmap, null, Rect(x, y, x + w, y + h), null)
+      frames.add(next)
+      durations.add(duration)
+      canvas = if (flags and 0x01 != 0) {
+        // Dispose to background: clear this frame's rect for the next.
+        val cleared = next.copy(Bitmap.Config.ARGB_8888, true)
+        val clearCanvas = Canvas(cleared)
+        clearCanvas.save()
+        clearCanvas.clipRect(x, y, x + w, y + h)
+        clearCanvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+        clearCanvas.restore()
+        cleared
+      } else next
+    }
+    return frames to durations
   }
 }
