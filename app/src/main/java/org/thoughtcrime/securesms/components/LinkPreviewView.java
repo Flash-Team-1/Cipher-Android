@@ -272,6 +272,29 @@ public class LinkPreviewView extends FrameLayout {
     if (!Util.isEmpty(linkPreview.getTitle())) {
       title.setText(linkPreview.getTitle());
       title.setVisibility(VISIBLE);
+      // Blue verified badge next to a verified sticker pack's title.
+      String packId = null;
+      String previewUrl = linkPreview.getUrl() == null ? "" : linkPreview.getUrl();
+      int packIdIndex = previewUrl.indexOf("pack_id=");
+      if (packIdIndex >= 0 && previewUrl.contains("addstickers")) {
+        String rest = previewUrl.substring(packIdIndex + "pack_id=".length());
+        int end = rest.indexOf('&');
+        packId = end >= 0 ? rest.substring(0, end) : rest;
+      }
+      if (packId != null && !packId.isEmpty() &&
+          org.thoughtcrime.securesms.supabase.CipherBackend.INSTANCE
+              .isCipherStickerPackVerified(getContext(), packId)) {
+        android.graphics.drawable.Drawable badge =
+            androidx.core.content.ContextCompat.getDrawable(getContext(), R.drawable.ic_official_20);
+        if (badge != null) {
+          int size = (int) (16 * getResources().getDisplayMetrics().density);
+          badge.setBounds(0, 0, size, size);
+          title.setCompoundDrawablePadding((int) (4 * getResources().getDisplayMetrics().density));
+          title.setCompoundDrawablesRelative(null, null, badge, null);
+        }
+      } else {
+        title.setCompoundDrawablesRelative(null, null, null, null);
+      }
     } else if (callLinkRootKey != null) {
       title.setText(R.string.Recipient_signal_call);
       title.setVisibility(VISIBLE);

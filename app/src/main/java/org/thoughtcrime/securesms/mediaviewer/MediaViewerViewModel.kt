@@ -148,6 +148,8 @@ class MediaViewerViewModel(
       is MediaViewerEvent.SaveClicked -> applySaveClicked()
       is MediaViewerEvent.EditClicked -> applyEditClicked()
       is MediaViewerEvent.DeleteClicked -> applyDeleteClicked()
+      is MediaViewerEvent.CreateStickerClicked -> applyCreateStickerClicked()
+      is MediaViewerEvent.ReportClicked -> applyReportClicked()
       is MediaViewerEvent.DeleteForEveryoneValidityResolved -> applyDeleteForEveryoneValidityResolved(event)
       is MediaViewerEvent.DeleteConfirmed -> applyDeleteConfirmed(event)
       is MediaViewerEvent.ViewStorageSettingsClicked -> applyViewStorageSettingsClicked()
@@ -328,6 +330,18 @@ class MediaViewerViewModel(
         _actions.send(MediaViewerAction.ShowToast(R.string.MediaPreviewFragment_edit_media_error))
       }
     }
+  }
+
+  private suspend fun applyCreateStickerClicked() {
+    val item = _state.value.currentItem ?: return
+    val uri = item.playbackUri ?: return
+    _actions.send(MediaViewerAction.CreateSticker(uri, item.contentType))
+  }
+
+  private suspend fun applyReportClicked() {
+    val item = _state.value.currentItem ?: return
+    if (item.isOutgoing || item.isNoteToSelf || item.messageId <= 0) return
+    _actions.send(MediaViewerAction.ReportMedia(item.messageId, item.threadId))
   }
 
   private fun applyDeleteClicked() {

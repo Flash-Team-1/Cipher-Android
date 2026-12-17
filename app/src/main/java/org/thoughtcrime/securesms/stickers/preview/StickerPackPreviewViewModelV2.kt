@@ -23,7 +23,6 @@ import org.signal.core.util.logging.Log
 import org.signal.core.util.orNull
 import org.thoughtcrime.securesms.database.model.StickerPackParams
 import org.thoughtcrime.securesms.dependencies.AppDependencies
-import org.thoughtcrime.securesms.stickers.BlessedPacks
 import org.thoughtcrime.securesms.stickers.StickerManifest
 import org.thoughtcrime.securesms.stickers.StickerUrl
 import org.thoughtcrime.securesms.stickers.manage.StickerManagementRepository
@@ -192,7 +191,11 @@ class StickerPackPreviewViewModelV2(
             ContentState.HasData(
               stickerManifest = pack.manifest,
               isPackInstalled = pack.isInstalled,
-              isBlessed = BlessedPacks.contains(params!!.id.value)
+              // Blue verified badge: server is_verified as synced —
+              // Cipher packs from cipher_sticker_packs, blessed packs
+              // from the blessed catalog (default verified pre-sync).
+              isBlessed = org.thoughtcrime.securesms.supabase.CipherBackend
+                .isCipherStickerPackVerified(AppDependencies.application, params!!.id.value)
             )
           }.orNull()
         )

@@ -108,6 +108,15 @@ object ReactionMenu {
       add(R.drawable.symbol_star_outline_24, R.string.conversation_selection__menu_unstar, ReactionAction.UNSTAR_MESSAGE)
     }
 
+    // Report someone else's message (text/media/poll/sticker). Never own,
+    // system/update, or Note to Self content.
+    val record = conversationMessage.messageRecord
+    if (!record.isOutgoing && !record.fromRecipient.isSelf && !record.isUpdate &&
+      !conversationRecipient.isSelf
+    ) {
+      add(CoreUiR.drawable.symbol_block_24, R.string.CipherStickers__report, ReactionAction.REPORT)
+    }
+
     add(CoreUiR.drawable.symbol_trash_24, R.string.conversation_selection__menu_delete, ReactionAction.DELETE)
 
     return Menu(items = items, canReact = menuState.shouldShowReactions())

@@ -7,7 +7,9 @@ package org.thoughtcrime.securesms.stickers.preview
 
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -191,21 +195,37 @@ fun StickerPreviewSheetContent(
         .size(240.dp)
     )
 
-    val packDetails = if (stickerManifest != null) {
+    val sheetContext = LocalContext.current
+    if (stickerManifest != null) {
       val title = stickerManifest.title.orNull() ?: stringResource(R.string.StickerPackPreviewActivity_untitled)
       val author = stickerManifest.author.orNull() ?: stringResource(R.string.StickerManagement_author_unknown)
-      stringResource(R.string.StickerPreviewBottomSheet__title_author, title, author)
-    } else {
-      ""
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(bottom = 16.dp)
+      ) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.bodyMedium,
+          textAlign = TextAlign.Center,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (org.thoughtcrime.securesms.supabase.CipherBackend
+            .isCipherStickerPackVerified(sheetContext, sticker.packId)
+        ) {
+          Image(
+            painter = painterResource(R.drawable.ic_official_20),
+            contentDescription = stringResource(R.string.CipherStickers__verified),
+            modifier = Modifier.padding(start = 4.dp).size(16.dp)
+          )
+        }
+        Text(
+          text = " · $author",
+          style = MaterialTheme.typography.bodyMedium,
+          textAlign = TextAlign.Center,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+      }
     }
-
-    Text(
-      text = packDetails,
-      style = MaterialTheme.typography.bodyMedium,
-      textAlign = TextAlign.Center,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(bottom = 16.dp)
-    )
 
     val showForward = canForward && sticker.uri.isPresent
     if (showForward || onViewPackClick != null || isFavorite != null) {
@@ -233,6 +253,32 @@ fun StickerPreviewSheetContent(
         text = stringResource(R.string.StickerPreviewBottomSheet__view_pack),
         icon = SignalIcons.StickerPack.imageVector,
         onClick = onViewPackClick
+      )
+    }
+
+    if (!org.thoughtcrime.securesms.supabase.CipherBackend
+        .isOwnCipherStickerPack(sheetContext, sticker.packId)
+    ) {
+      Rows.TextRow(
+        text = stringResource(R.string.CipherStickers__report),
+        icon = SignalIcons.Block.imageVector,
+        onClick = {
+          org.thoughtcrime.securesms.supabase.CipherReportUi.show(
+            sheetContext,
+            org.thoughtcrime.securesms.supabase.CipherBackend.CipherReportTarget(
+              type = "sticker",
+              localStickerPackId = sticker.packId,
+              localStickerIndex = sticker.id,
+              snapshot = org.json.JSONObject()
+                .put("kind", "sticker")
+                .put("local_pack_id", sticker.packId)
+                .put("sticker_id", sticker.id)
+                .put("emoji", sticker.emoji ?: "")
+                .put("pack_title", stickerManifest?.title?.orNull() ?: "")
+                .put("pack_author", stickerManifest?.author?.orNull() ?: "")
+            )
+          )
+        }
       )
     }
   }

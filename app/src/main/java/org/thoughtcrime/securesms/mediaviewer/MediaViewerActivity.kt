@@ -23,6 +23,8 @@ import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.ComposeView
@@ -85,6 +87,9 @@ class MediaViewerActivity : PassphraseRequiredActivity(), VoiceNoteMediaControll
   private var hasSharedElementTransition = false
 
   private var hdrHeadroomAnimator: ValueAnimator? = null
+
+  /** (uri, contentType) while the create-sticker sheet is showing. */
+  private var createStickerMedia by mutableStateOf<Pair<Uri, String?>?>(null)
   private var currentHdrHeadroom: Float = SDR_HDR_HEADROOM
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
@@ -158,6 +163,16 @@ class MediaViewerActivity : PassphraseRequiredActivity(), VoiceNoteMediaControll
           onEvent = viewModel::onEvent,
           dismissState = dismissState
         )
+
+        // Existing Cipher sticker creator, prefilled with this media.
+        val stickerMedia = createStickerMedia
+        if (stickerMedia != null) {
+          org.thoughtcrime.securesms.stickers.manage.CipherStickerCreatorSheet(
+            onDismiss = { createStickerMedia = null },
+            initialMediaUri = stickerMedia.first,
+            initialContentType = stickerMedia.second
+          )
+        }
       }
     }
   }
@@ -332,6 +347,25 @@ class MediaViewerActivity : PassphraseRequiredActivity(), VoiceNoteMediaControll
       }
       MediaViewerAction.OpenStorageSettings -> {
         startActivity(AppSettingsActivity.manageStorage(this))
+      }
+      is MediaViewerAction.CreateSticker -> {
+        createStickerMedia = PartAuthority.getAttachmentPublicUri(action.uri) to action.contentType
+      }
+      is MediaViewerAction.ReportMedia -> {
+        lifecycleScope.launch {
+          val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            org.thoughtcrime.securesms.database.SignalDatabase.messages
+              .getMessageRecordOrNull(action.messageId)
+          }
+          if (record != null) {
+            val isGroup = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+              org.thoughtcrime.securesms.database.SignalDatabase.threads
+                .getRecipientForThreadId(action.threadId)?.isGroup == true
+            }
+            org.thoughtcrime.securesms.supabase.CipherReportUi
+              .showForMessage(this@MediaViewerActivity, record, isGroup, isMedia = true)
+          }
+        }
       }
     }
   }

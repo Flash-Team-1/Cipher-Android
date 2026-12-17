@@ -9253,4 +9253,19 @@
     <string name="CipherStickers__trim_7s">قص (7 ثواني)</string>
     <string name="CipherStickers__saved">اتحفظت حزمة الاستيكرات</string>
     <string name="CipherStickers__unsupported">ملف غير مدعوم</string>
+    <string name="CipherStickers__create_sticker">إنشاء استيكر</string>
+    <string name="CipherStickers__add_to_pack">إضافة للحزمة دي</string>
+    <string name="CipherStickers__verified">حزمة موثقة</string>
+    <string name="CipherReport__title">بلاغ</string>
+    <string name="CipherReport__message">هيتشارك العنصر ده بس مع مشرفين Cipher. باقي رسايلك هتفضل خاصة.</string>
+    <string name="CipherReport__details_hint">تفاصيل (اختياري)</string>
+    <string name="CipherReport__send">إرسال البلاغ</string>
+    <string name="CipherReport__sent">وصل البلاغ</string>
+    <string name="CipherReport__failed">معرفناش نبعت البلاغ</string>
+    <string name="CipherReport__reason_spam">سبام</string>
+    <string name="CipherReport__reason_harassment">تحرش أو تنمر</string>
+    <string name="CipherReport__reason_sexual">محتوى جنسي</string>
+    <string name="CipherReport__reason_violence">عنف أو محتوى خطير</string>
+    <string name="CipherReport__reason_misinformation">معلومات مضللة</string>
+    <string name="CipherReport__reason_other">أخرى</string>
 </resources>

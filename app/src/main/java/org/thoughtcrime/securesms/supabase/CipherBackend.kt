@@ -6326,7 +6326,9 @@ object CipherBackend {
     val id: String, val slug: String, val title: String, val author: String,
     val description: String?, val coverPath: String?, val published: Boolean,
     val mine: Boolean, val localPackId: String, val shareKey: String,
-    val version: Int, val suspended: Boolean
+    val version: Int, val suspended: Boolean,
+    /** Server cipher_sticker_packs.is_verified (blue badge next to title). */
+    val isVerified: Boolean = false
   ) {
     val shareLink: String get() = "cipher://addstickers/#pack_id=$localPackId&pack_key=$shareKey"
   }
@@ -6343,20 +6345,29 @@ object CipherBackend {
     published = row.optBoolean("is_published"),
     mine = uid != null && row.optString("created_by") == uid,
     localPackId = row.optString("local_pack_id"), shareKey = row.optString("share_key"),
-    version = row.optInt("version", 1), suspended = !row.isNull("suspended_at")
+    version = row.optInt("version", 1), suspended = !row.isNull("suspended_at"),
+    isVerified = row.optBoolean("is_verified")
   )
+
+  // is_verified is selected when the column exists; fall back to the
+  // pre-verified select so pack sync never breaks on an older schema.
+  private suspend fun stickerPackRows(context: Context, path: String): JSONArray =
+    runCatching { JSONArray(rest(context, "GET", path, null)) }
+      .getOrElse {
+        JSONArray(rest(context, "GET", path.replace(",is_verified", ""), null))
+      }
 
   suspend fun listCipherStickerPacks(context: Context): List<CipherStickerPack> {
     val uid = client(context).session?.userId
-    val rows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,deleted_at&deleted_at=is.null&order=created_at.asc", null))
+    val rows = stickerPackRows(context,
+      "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,is_verified,deleted_at&deleted_at=is.null&order=created_at.asc")
     return (0 until rows.length()).map { packFromJson(rows.getJSONObject(it), uid) }
   }
 
   suspend fun cipherStickerPackByLocalId(context: Context, localPackId: String): CipherStickerPack? {
     val uid = client(context).session?.userId
-    val rows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_sticker_packs?local_pack_id=eq.$localPackId&deleted_at=is.null&select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at", null))
+    val rows = stickerPackRows(context,
+      "/rest/v1/cipher_sticker_packs?local_pack_id=eq.$localPackId&deleted_at=is.null&select=id,slug,title,author_name,description,cover_path,is_published,created_by,local_pack_id,share_key,version,suspended_at,is_verified")
     return if (rows.length() == 0) null else packFromJson(rows.getJSONObject(0), uid)
   }
 
@@ -6480,6 +6491,7 @@ object CipherBackend {
   suspend fun materializeCipherStickerPack(
     context: Context, pack: CipherStickerPack, installed: Boolean
   ) {
+    cacheCipherStickerPackMeta(context, pack)
     val stickers = listCipherStickers(context, pack.id)
     if (stickers.isEmpty()) return
     val coverPath = pack.coverPath ?: stickers.first().objectPath
@@ -6520,16 +6532,74 @@ object CipherBackend {
     }
   }
 
+  /**
+   * Local materialization of server pack meta (is_verified / owner / server
+   * id), so original title surfaces can render the blue verified badge and
+   * hide Report for own packs synchronously, without a network call.
+   */
+  private fun cacheCipherStickerPackMeta(context: Context, pack: CipherStickerPack) {
+    if (pack.localPackId.isBlank()) return
+    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE).edit()
+      .putBoolean("verified_${pack.localPackId}", pack.isVerified)
+      .putBoolean("mine_${pack.localPackId}", pack.mine)
+      .putString("server_${pack.localPackId}", pack.id)
+      .apply()
+  }
+
+  /** Blue badge next to a pack title: Cipher packs follow server
+   *  cipher_sticker_packs.is_verified as synced; built-in blessed packs
+   *  follow the server catalog (cipher_blessed_sticker_packs.is_verified,
+   *  admin-toggleable) as synced into prefs, defaulting to verified until
+   *  the first catalog sync lands. */
+  fun isCipherStickerPackVerified(context: Context, localPackId: String): Boolean {
+    val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+    if (org.thoughtcrime.securesms.stickers.BlessedPacks.contains(localPackId) ||
+      org.thoughtcrime.securesms.stickers.BlessedPacks.contains(localPackId.lowercase())
+    ) {
+      return prefs.getBoolean("blessed_verified_${localPackId.lowercase()}", true)
+    }
+    return prefs.getBoolean("verified_$localPackId", false)
+  }
+
+  /** Mirror blessed catalog verification into prefs so badge surfaces can
+   *  read it synchronously. Failure (offline/older schema) keeps the last
+   *  synced values, or the verified default before any sync. */
+  private suspend fun syncBlessedStickerPackVerification(context: Context) {
+    val rows = runCatching {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_blessed_sticker_packs?select=pack_id,is_verified", null))
+    }.getOrNull() ?: return
+    val editor = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE).edit()
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      val packId = row.optString("pack_id").lowercase()
+      if (packId.isBlank()) continue
+      editor.putBoolean("blessed_verified_$packId", row.optBoolean("is_verified", true))
+    }
+    editor.apply()
+  }
+
+  fun isOwnCipherStickerPack(context: Context, localPackId: String): Boolean =
+    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+      .getBoolean("mine_$localPackId", false)
+
+  fun cipherStickerPackServerId(context: Context, localPackId: String): String? =
+    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+      .getString("server_$localPackId", null)
+
   /** Sync published + own packs and install state into local tables. */
   suspend fun syncCipherStickerPacks(context: Context) {
     if (client(context).session?.userId == null) return
+    // Blessed catalog verification syncs independently: a user-pack fetch
+    // failure must not leave stale blessed badges (or vice versa).
+    syncBlessedStickerPackVerification(context)
     val packs = runCatching { listCipherStickerPacks(context) }.getOrNull() ?: return
     val installedIds = runCatching { installedCipherPackIds(context) }.getOrDefault(emptySet())
     val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
     for (pack in packs) {
       if (pack.suspended && !pack.mine) continue
       val installed = pack.mine || pack.id in installedIds
-      val stamp = "${pack.version}:${installed}:${pack.published}"
+      val stamp = "${pack.version}:${installed}:${pack.published}:${pack.isVerified}:${pack.mine}"
       if (prefs.getString(pack.localPackId, null) == stamp) continue
       runCatching { materializeCipherStickerPack(context, pack, installed) }
         .onSuccess { prefs.edit().putString(pack.localPackId, stamp).apply() }
@@ -6555,6 +6625,277 @@ object CipherBackend {
     rest(context, "POST", "/rest/v1/rpc/cipher_report",
       JSONObject().put("p_target_type", targetType).put("p_target_id", targetId)
         .put("p_reason", reason).put("p_context", reportContext).toString())
+  }
+
+  /**
+   * Unified content report. Live server contract (authenticated RPC):
+   *   cipher_report(p_target_type text, p_target_id text, p_reason text,
+   *                 p_context jsonb) returns jsonb
+   *   p_target_type: 'message' | 'sticker' | 'pack' | 'group' | 'user' |
+   *                  'story' | 'poll' | 'media'
+   *   p_target_id:   server id of the target — message/story/poll/media
+   *                  message uuid, cipher_stickers.id, cipher_sticker_packs.id
+   *                  or blessed pack id (32 hex) for 'pack',
+   *                  "<blessed_pack_id>:<sticker index>" for a blessed
+   *                  'sticker', conversation uuid for 'group', user uuid
+   *                  for 'user'. Local-only messages use "local:<id>" and
+   *                  must carry conversation_id + reported_user_id context.
+   *   p_context:     { details, conversation_id, reported_user_id,
+   *                    message_id, blessed_pack_id, snapshot } — snapshot
+   *                    keys are allowlisted server-side (text, caption,
+   *                    sticker_object_path, media_object_path, cover_path,
+   *                    pack_title, pack_author, emoji, mime_type, file_name,
+   *                    poll_question); anything else is dropped there, so
+   *                    legacy local snapshot keys are mapped onto the
+   *                    allowlist here (body -> text, title -> pack_title...).
+   * E2E: nothing is sent until the reporter confirms; the snapshot carries
+   * only that one item's text/metadata (no media bytes, no other messages).
+   * Server rejects reporting own content and rate-limits/dedupes.
+   */
+  data class CipherReportTarget(
+    val type: String,
+    val targetUserId: String? = null,
+    /** cipher_conversations.id the content belongs to (direct or group). */
+    val conversationId: String? = null,
+    /** Legacy alias for conversationId (group content only). */
+    val groupId: String? = null,
+    /** Server message uuid; for 'story' the server story uuid. */
+    val messageId: String? = null,
+    /** cipher_sticker_packs.id when a Cipher pack, else null. */
+    val stickerPackId: String? = null,
+    /** cipher_stickers.id when resolved, else null. */
+    val stickerId: String? = null,
+    /** cipher_attachments.id for 'media' when known, else null. */
+    val attachmentId: String? = null,
+    /** Blessed catalog pack id (32 hex) when a built-in pack, else null. */
+    val blessedPackId: String? = null,
+    /** Local sticker pack id, resolved to server/blessed id before sending. */
+    val localStickerPackId: String? = null,
+    /** Local sticker index inside the pack, resolved when possible. */
+    val localStickerIndex: Int? = null,
+    val snapshot: JSONObject = JSONObject()
+  )
+
+  /** Map a local snapshot onto the server allowlist; drop everything else
+   *  (local ids, link previews, attachment arrays, poll options...). */
+  private fun cipherReportSnapshot(local: JSONObject): JSONObject {
+    val attachment = local.optJSONArray("attachments")?.optJSONObject(0)
+    val sticker = local.optJSONObject("sticker")
+    fun pick(vararg values: String?): String? =
+      values.firstOrNull { !it.isNullOrBlank() }?.trim()?.take(2000)
+    val mapped = linkedMapOf<String, String?>(
+      "text" to pick(local.optString("text"), local.optString("body"),
+        local.optString("description")),
+      "caption" to pick(local.optString("caption"), attachment?.optString("caption")),
+      "sticker_object_path" to pick(local.optString("sticker_object_path")),
+      "media_object_path" to pick(local.optString("media_object_path")),
+      "cover_path" to pick(local.optString("cover_path")),
+      "pack_title" to pick(local.optString("pack_title"), local.optString("title"),
+        sticker?.optString("pack_title")),
+      "pack_author" to pick(local.optString("pack_author"), local.optString("author"),
+        sticker?.optString("pack_author")),
+      "emoji" to pick(local.optString("emoji"), sticker?.optString("emoji")),
+      "mime_type" to pick(local.optString("mime_type"), local.optString("content_type"),
+        attachment?.optString("content_type")),
+      "file_name" to pick(local.optString("file_name"), attachment?.optString("file_name")),
+      "poll_question" to pick(local.optString("poll_question"),
+        local.optJSONObject("poll")?.optString("question"))
+    )
+    val out = JSONObject()
+    for ((key, value) in mapped) if (!value.isNullOrBlank()) out.put(key, value)
+    return out
+  }
+
+  suspend fun reportContent(
+    context: Context, target: CipherReportTarget, reason: String, details: String?
+  ) {
+    val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    if (target.targetUserId != null && target.targetUserId == uid) {
+      throw IllegalStateException("You cannot report your own content")
+    }
+    var type = when (target.type.lowercase()) {
+      "sticker_pack" -> "pack"
+      else -> target.type.lowercase()
+    }
+    require(type in setOf("message", "sticker", "pack", "group", "user", "story", "poll", "media")) {
+      "Unknown report type: ${target.type}"
+    }
+    val conversationId = target.conversationId ?: target.groupId
+
+    // Blessed (built-in) packs live in the server catalog under their
+    // 32-hex local id; they have no cipher_sticker_packs row to resolve.
+    val blessedPackId = target.blessedPackId?.lowercase()
+      ?: target.localStickerPackId?.lowercase()?.takeIf {
+        org.thoughtcrime.securesms.stickers.BlessedPacks.contains(it)
+      }
+      ?: target.stickerPackId?.lowercase()?.takeIf {
+        org.thoughtcrime.securesms.stickers.BlessedPacks.contains(it)
+      }
+
+    var packId = if (blessedPackId != null) null else target.stickerPackId
+    var stickerId = target.stickerId
+    if (blessedPackId == null && packId == null && target.localStickerPackId != null) {
+      packId = cipherStickerPackServerId(context, target.localStickerPackId)
+      if (packId == null) {
+        val pack = runCatching {
+          cipherStickerPackByLocalId(context, target.localStickerPackId)
+        }.getOrNull()
+        if (pack != null) {
+          if (pack.mine) throw IllegalStateException("You cannot report your own content")
+          cacheCipherStickerPackMeta(context, pack)
+          packId = pack.id
+        }
+      } else if (isOwnCipherStickerPack(context, target.localStickerPackId)) {
+        throw IllegalStateException("You cannot report your own content")
+      }
+    }
+    if (stickerId == null && packId != null && target.localStickerIndex != null) {
+      stickerId = runCatching {
+        val stickers = listCipherStickers(context, packId)
+        // Local sticker ids are the materialization index (sort_order
+        // order); match sort_order first, then position as a fallback.
+        stickers.firstOrNull { it.sortOrder == target.localStickerIndex }?.id
+          ?: stickers.getOrNull(target.localStickerIndex)?.id
+      }.getOrNull()
+    }
+
+    val localMessageId = target.snapshot.optLong("local_message_id", -1L)
+      .takeIf { it > 0 }?.let { "local:$it" }
+    val targetId: String = when (type) {
+      "user" -> target.targetUserId
+        ?: throw IllegalStateException("Cannot report this user")
+      "group" -> conversationId
+        ?: throw IllegalStateException("Cannot report this group")
+      "pack" -> blessedPackId ?: packId
+        ?: throw IllegalStateException("This sticker pack cannot be reported")
+      "sticker" -> stickerId
+        ?: blessedPackId?.let { "$it:${target.localStickerIndex ?: 0}" }
+        ?: run {
+          // Sticker from a pack the server does not know (not Cipher, not
+          // blessed): report the carrying message instead when we have it,
+          // so the report still reaches Admin with its snapshot.
+          if (target.messageId == null && (conversationId == null || target.targetUserId == null)) {
+            throw IllegalStateException("This sticker cannot be reported")
+          }
+          type = "message"
+          target.messageId ?: localMessageId
+            ?: throw IllegalStateException("This sticker cannot be reported")
+        }
+      "story" -> target.messageId
+        ?: throw IllegalStateException("This story has not synced yet")
+      "media" -> target.attachmentId ?: target.messageId ?: localMessageId
+        ?: throw IllegalStateException("Cannot report this media")
+      else -> target.messageId ?: localMessageId // message / poll
+        ?: throw IllegalStateException("Cannot report this message")
+    }
+    // Message-tied types without a server message row need the shared
+    // conversation + reported sender, or the server cannot validate them.
+    if (type in setOf("message", "poll", "media") && target.attachmentId == null &&
+      target.messageId == null && (conversationId == null || target.targetUserId == null)
+    ) {
+      throw IllegalStateException("Cannot report this message yet")
+    }
+
+    val reportContext = JSONObject()
+    details?.trim()?.takeIf { it.isNotEmpty() }
+      ?.let { reportContext.put("details", it.take(1000)) }
+    conversationId?.let { reportContext.put("conversation_id", it) }
+    target.targetUserId?.let { reportContext.put("reported_user_id", it) }
+    when (type) {
+      // For story the target id already is the story id; pack/group/user
+      // targets carry no message. Everything else names its message.
+      "message", "poll", "media", "sticker" ->
+        (target.messageId ?: localMessageId)?.let { reportContext.put("message_id", it) }
+    }
+    blessedPackId?.let { reportContext.put("blessed_pack_id", it) }
+    reportContext.put("snapshot", cipherReportSnapshot(target.snapshot))
+
+    report(context, type, targetId, reason.trim().ifBlank { "Other" }, reportContext)
+  }
+
+  /**
+   * Build a report target for one local message/story record. Returns null
+   * for own/system content (not reportable). Snapshot = that item only:
+   * body/caption text (capped), poll question, attachment + sticker
+   * metadata. No media bytes leave the device.
+   */
+  fun cipherReportTargetForMessage(
+    context: Context,
+    record: org.thoughtcrime.securesms.database.model.MessageRecord,
+    isGroup: Boolean,
+    isStory: Boolean = false,
+    isMedia: Boolean = false
+  ): CipherReportTarget? {
+    if (record.isOutgoing || record.fromRecipient.isSelf || record.isUpdate) return null
+    val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    // For stories this is the server story id (cipher_stories.id), for
+    // messages the server message id; either is the report target id.
+    val serverMessageId = seen.getString("l_${record.id}", null)
+      ?: context.getSharedPreferences("cipher_story_map", Context.MODE_PRIVATE)
+        .getString("l_${record.id}", null)
+    // Conversation context is required server-side for local-only
+    // messages (direct chats too, not just groups); fall back to the
+    // thread map when the message itself has no server row yet.
+    val conversationId = serverMessageId?.let { seen.getString("c_$it", null) }
+      ?: context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+        .getString("thread_${record.threadId}", null)
+    val snapshot = JSONObject()
+      .put("kind", if (isStory) "story" else "message")
+      .put("local_message_id", record.id)
+      .put("date_sent", record.dateSent)
+      .put("body", record.body.orEmpty().take(4000))
+    var localPackId: String? = null
+    var localStickerIndex: Int? = null
+    val mms = record as? org.thoughtcrime.securesms.database.model.MmsMessageRecord
+    if (mms != null) {
+      val attachments = JSONArray()
+      for (slide in mms.slideDeck.slides) {
+        attachments.put(JSONObject()
+          .put("content_type", slide.contentType ?: "")
+          .put("file_name", slide.fileName.orElse(""))
+          .put("caption", slide.caption.orElse("").take(1000))
+          .put("size", slide.asAttachment().size))
+      }
+      if (attachments.length() > 0) snapshot.put("attachments", attachments)
+      val locator = mms.slideDeck.stickerSlide?.asAttachment()?.stickerLocator
+      if (locator != null) {
+        localPackId = locator.packId
+        localStickerIndex = locator.stickerId
+        snapshot.put("sticker", JSONObject()
+          .put("pack_id", locator.packId)
+          .put("sticker_id", locator.stickerId)
+          .put("emoji", locator.emoji ?: ""))
+      }
+      mms.linkPreviews.firstOrNull()?.let { preview ->
+        snapshot.put("link_preview", JSONObject()
+          .put("url", preview.url).put("title", preview.title)
+          .put("description", preview.description))
+      }
+    }
+    var hasPoll = false
+    runCatching {
+      SignalDatabase.polls.getPoll(record.id)?.let { poll ->
+        hasPoll = true
+        snapshot.put("poll", JSONObject()
+          .put("question", poll.question)
+          .put("options", JSONArray(poll.pollOptions.map { it.text })))
+      }
+    }
+    return CipherReportTarget(
+      type = when {
+        isStory -> "story"
+        hasPoll -> "poll"
+        isMedia -> "media"
+        localPackId != null -> "sticker"
+        else -> "message"
+      },
+      targetUserId = record.fromRecipient.aci.orElse(null)?.toString(),
+      conversationId = conversationId,
+      messageId = serverMessageId,
+      localStickerPackId = localPackId,
+      localStickerIndex = localStickerIndex,
+      snapshot = snapshot
+    )
   }
 
   suspend fun downloadAttachment(context: Context, conversationId: String, payload: JSONObject): ByteArray {

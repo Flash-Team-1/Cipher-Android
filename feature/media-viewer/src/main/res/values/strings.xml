@@ -19,6 +19,8 @@
   <string name="MediaViewerScreen__save">Save</string>
   <!-- Overflow menu item that deletes the media -->
   <string name="MediaViewerScreen__delete">Delete</string>
+  <string name="MediaViewerScreen__create_sticker">Create sticker</string>
+  <string name="MediaViewerScreen__report">Report</string>
   <!-- Button in the note-to-self delete confirmation dialog that deletes the media -->
   <string name="MediaViewerScreen__delete_dialog_delete">Delete</string>
   <!-- Title of the dialog confirming deletion of a media message -->
