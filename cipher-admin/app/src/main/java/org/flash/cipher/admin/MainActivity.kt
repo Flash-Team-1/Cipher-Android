@@ -211,7 +211,7 @@ class Api(private val ctx: Context) {
   // Built-in/original packs: catalog identity + verification state only.
   // No pack keys on the server or in Admin; app installs are untouched.
   fun blessedPacks(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_blessed_sticker_packs?select=pack_id,title,author_name,description,install_mode,is_verified,verified_at,cover_path,sticker_paths,sort_order&order=sort_order.asc", null))
+    "/rest/v1/cipher_blessed_sticker_packs?select=pack_id,title,author_name,description,install_mode,is_verified,verified_at,cover_path,sticker_paths,sticker_count,sort_order&order=sort_order.asc", null))
 
   fun packStickers(packId: String): JSONArray = JSONArray(call("GET",
     "/rest/v1/cipher_stickers?pack_id=eq.$packId&select=id,emoji,object_path,sort_order&order=sort_order.asc,created_at.asc", null))
@@ -425,7 +425,7 @@ private fun AdminApp() {
       .onEach { row ->
         row.put("kind", "blessed")
         row.put("id", row.optString("pack_id"))
-        if (row.optString("author_name").isBlank()) row.put("author_name", "Cipher")
+        if (jsonStringOrNull(row, "author_name") == null) row.put("author_name", "Cipher")
         row.put("is_published", true)
       }
     // Keep an open pack/report detail in sync after an action reloads data.
@@ -691,8 +691,7 @@ private fun SettingsRow(icon: Int, title: String, subtitle: String? = null,
       .padding(horizontal = 20.dp, vertical = 16.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
-    Icon(painterResource(icon), contentDescription = null, Modifier.size(26.dp),
-      tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    RowIcon(icon)
     Spacer(Modifier.width(18.dp))
     Column(Modifier.weight(1f)) {
       Text(title, fontSize = 17.sp)
@@ -727,7 +726,7 @@ private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
             Text(me?.optString("display_name")?.ifBlank { "Cipher" } ?: "Cipher",
               fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(6.dp))
-            Icon(painterResource(R.drawable.ic_verified), contentDescription = null, Modifier.size(22.dp))
+            VerifiedBadge(22)
           }
           Text("@" + (me?.let { fullUsername(it) } ?: "cipher"),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -800,7 +799,7 @@ private fun UsersScreen(users: List<JSONObject>, onOpen: (JSONObject) -> Unit) {
               Text(user.optString("display_name").ifBlank { "Cipher" }, fontSize = 17.sp)
               if (user.optBoolean("is_verified") || user.optBoolean("is_official")) {
                 Spacer(Modifier.width(5.dp))
-                Icon(painterResource(R.drawable.ic_verified), contentDescription = null, Modifier.size(18.dp))
+                VerifiedBadge(18)
               }
             }
             val sub = buildString {
@@ -979,8 +978,7 @@ private fun SwitchRow(icon: Int, title: String, subtitle: String, checked: Boole
                       enabled: Boolean, onChange: (Boolean) -> Unit) {
   Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically) {
-    Icon(painterResource(icon), contentDescription = null, Modifier.size(26.dp),
-      tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    RowIcon(icon)
     Spacer(Modifier.width(18.dp))
     Column(Modifier.weight(1f)) {
       Text(title, fontSize = 17.sp)
@@ -1014,7 +1012,7 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
             fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
           if (user.optBoolean("is_verified") || user.optBoolean("is_official")) {
             Spacer(Modifier.width(6.dp))
-            Icon(painterResource(R.drawable.ic_verified), contentDescription = null, Modifier.size(22.dp))
+            VerifiedBadge(22)
           }
         }
         Text("@" + fullUsername(user), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1165,6 +1163,32 @@ private fun personLabel(person: JSONObject?): String {
 private fun jsonStringOrNull(obj: JSONObject?, key: String): String? =
   obj?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
 
+/** Pack author for display; never the literal "null" from a JSON null. */
+private fun packAuthor(pack: JSONObject?): String =
+  jsonStringOrNull(pack, "author_name") ?: "Cipher"
+
+/**
+ * Original blue verified badge (ic_official blue #2C6BED, #6191F3 at night,
+ * white check). Rendered with Image, not Icon: Material3 Icon tints the whole
+ * vector with the content color, which turned the badge black.
+ */
+@Composable
+private fun VerifiedBadge(size: Int, contentDescription: String? = null) {
+  Image(painterResource(R.drawable.ic_verified), contentDescription,
+    Modifier.size(size.dp))
+}
+
+/** Settings/switch row icon; the verified badge keeps its original blue. */
+@Composable
+private fun RowIcon(icon: Int) {
+  if (icon == R.drawable.ic_verified) {
+    VerifiedBadge(26)
+  } else {
+    Icon(painterResource(icon), contentDescription = null, Modifier.size(26.dp),
+      tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
 /** Cover/sticker image from the private bucket, with tap-to-enlarge. */
 @Composable
 private fun StickerImage(api: Api, path: String?, size: Int, corner: Int = 12,
@@ -1290,12 +1314,11 @@ private fun ReportDetailScreen(api: Api, report: JSONObject, users: List<JSONObj
               Text(packInfo.optString("title").ifBlank { "Cipher" }, fontSize = 17.sp)
               if (packInfo.optBoolean("is_verified")) {
                 Spacer(Modifier.width(5.dp))
-                Icon(painterResource(R.drawable.ic_verified),
-                  contentDescription = t("موثقة", "Verified"), Modifier.size(18.dp))
+                VerifiedBadge(18, t("موثقة", "Verified"))
               }
             }
             Text(buildString {
-                append(packInfo.optString("author_name")); append(" · ")
+                append(packAuthor(packInfo)); append(" · ")
                 append(if (packInfo.optString("kind") == "blessed")
                   t("مدمجة أصلية", "Built-in") else t("حزمة مستخدم", "User pack"))
                 if (!packInfo.isNull("suspended_at")) {
@@ -1477,8 +1500,7 @@ private fun StickerReportsScreen(api: Api, reports: List<JSONObject>,
               fontSize = 17.sp)
             if (packInfo?.optBoolean("is_verified") == true) {
               Spacer(Modifier.width(5.dp))
-              Icon(painterResource(R.drawable.ic_verified), contentDescription = null,
-                Modifier.size(18.dp))
+              VerifiedBadge(18)
             }
           }
           Text(reportTypeLabel(report.optString("target_type")) + " · " +
@@ -1500,7 +1522,9 @@ private fun StickerReportsScreen(api: Api, reports: List<JSONObject>,
 @Composable
 private fun PackRow(api: Api, pack: JSONObject, onOpen: (JSONObject) -> Unit) {
   var cover by remember(pack.optString("id")) {
-    mutableStateOf(jsonStringOrNull(pack, "cover_path")) }
+    mutableStateOf(jsonStringOrNull(pack, "cover_path")
+      ?: pack.optJSONArray("sticker_paths")?.optString(0)
+        ?.takeIf { it.isNotBlank() && it != "null" }) }
   LaunchedEffect(pack.optString("id")) {
     // Audit fix: packs without an explicit cover use their first sticker,
     // matching how the main app materializes them. Previously Admin showed
@@ -1523,14 +1547,17 @@ private fun PackRow(api: Api, pack: JSONObject, onOpen: (JSONObject) -> Unit) {
         Text(pack.optString("title").ifBlank { "Cipher" }, fontSize = 17.sp)
         if (pack.optBoolean("is_verified")) {
           Spacer(Modifier.width(5.dp))
-          Icon(painterResource(R.drawable.ic_verified),
-            contentDescription = t("موثقة", "Verified"), Modifier.size(18.dp))
+          VerifiedBadge(18, t("موثقة", "Verified"))
         }
       }
       Text(buildString {
-          append(pack.optString("author_name")); append(" · ")
+          append(packAuthor(pack)); append(" · ")
           if (pack.optString("kind") == "blessed") {
             append(t("مدمجة أصلية", "Built-in"))
+            val stickerCount = pack.optInt("sticker_count",
+              pack.optJSONArray("sticker_paths")?.length() ?: 0)
+            if (stickerCount > 0) {
+              append(" · "); append(t("$stickerCount ملصق", "$stickerCount stickers")) }
             if (pack.optString("install_mode") == "install_by_default") {
               append(" · "); append(t("مثبتة افتراضيًا", "Installed by default")) }
           } else {
@@ -1554,10 +1581,11 @@ private fun PacksScreen(api: Api, packs: List<JSONObject>,
                         onOpen: (JSONObject) -> Unit) {
   var query by remember { mutableStateOf("") }
   val blessed = blessedPacks.filter {
-    query.isBlank() || it.optString("title").contains(query, true) }
+    query.isBlank() || it.optString("title").contains(query, true) ||
+      packAuthor(it).contains(query, true) }
   val user = packs.filter {
     query.isBlank() || it.optString("title").contains(query, true) ||
-      it.optString("author_name").contains(query, true) }
+      packAuthor(it).contains(query, true) }
   LazyColumn(Modifier.fillMaxSize()) {
     item { SearchField(query, t("ابحث في الحزم", "Search packs")) { query = it } }
     if (blessed.isNotEmpty()) {
@@ -1620,11 +1648,10 @@ private fun PackDetailScreen(api: Api, pack: JSONObject, busy: Boolean,
             fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
           if (pack.optBoolean("is_verified")) {
             Spacer(Modifier.width(6.dp))
-            Icon(painterResource(R.drawable.ic_verified),
-              contentDescription = t("موثقة", "Verified"), Modifier.size(22.dp))
+            VerifiedBadge(22, t("موثقة", "Verified"))
           }
         }
-        Text(pack.optString("author_name") + " · " +
+        Text(packAuthor(pack) + " · " +
           if (blessed) t("حزمة مدمجة أصلية", "Built-in pack")
           else t("حزمة مستخدم", "User pack"),
           color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1764,7 +1791,7 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Text("Cipher", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
           Spacer(Modifier.width(5.dp))
-          Icon(painterResource(R.drawable.ic_verified), contentDescription = null, Modifier.size(18.dp))
+          VerifiedBadge(18)
         }
         Text(t("هيتبعت في الشات الرسمي لكل المستخدمين", "Sent in the official chat to all users"),
           color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
