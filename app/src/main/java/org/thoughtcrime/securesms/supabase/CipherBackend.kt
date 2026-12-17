@@ -875,7 +875,8 @@ object CipherBackend {
     "cipher_message_resend_requests", "cipher_profiles",
     "cipher_group_bans", "cipher_group_join_requests", "cipher_typing",
     "cipher_supporter_badges", "cipher_sticker_packs", "cipher_stickers", "cipher_sticker_installs",
-    "cipher_deleted_items", "cipher_presence"
+    "cipher_deleted_items", "cipher_presence",
+    "cipher_contacts", "cipher_message_requests", "cipher_blocks"
   )
 
   /** Coalesce bursts of websocket events into one serialized sync; events
@@ -1138,7 +1139,16 @@ object CipherBackend {
                       peerId != client(appContext).session?.userId) {
                       nameCache.remove(peerId)
                       Thread {
-                        runCatching { materializeProfileRecipient(appContext, rec) }
+                        runCatching {
+                          val known = runCatching {
+                            SignalDatabase.recipients
+                              .getByAci(ServiceId.ACI.parseOrThrow(peerId)).isPresent
+                          }.getOrDefault(false)
+                          if (known || rec.optBoolean("is_official") ||
+                            rec.optBoolean("is_official_label")) {
+                            materializeProfileRecipient(appContext, rec)
+                          }
+                        }
                       }.apply { isDaemon = true; name = "cipher-profile-event" }.start()
                     }
                     Thread {
@@ -1471,7 +1481,12 @@ object CipherBackend {
     val suspendedPermanent: Boolean = false,
     val invitePassword: String? = null,
     val pendingJoin: Boolean = false,
-    val memberProfiles: Map<String, JSONObject> = emptyMap()
+    val memberProfiles: Map<String, JSONObject> = emptyMap(),
+    // Contacts privacy: peer is in my saved contacts / has a pending
+    // incoming message request / is blocked by me (server state).
+    val peerIsContact: Boolean = false,
+    val peerRequestIncoming: Boolean = false,
+    val peerBlockedByMe: Boolean = false
   )
 
   /** Hot-path conversation list: send/typing/reaction/pin/poll-vote must
@@ -1582,6 +1597,22 @@ object CipherBackend {
         profiles[row.getString("user_id")] = row
       }
     }
+    // Contact relationships (never the whole directory): who is my saved
+    // contact, who has a pending request to me, who I blocked.
+    val contactState = runCatching {
+      JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_my_contact_state", "{}"))
+    }.getOrNull()
+    fun stateIds(key: String): Set<String> {
+      val arr = contactState?.optJSONArray(key) ?: return emptySet()
+      return (0 until arr.length()).mapNotNull {
+        arr.optJSONObject(it)?.optString("user_id")?.ifBlank { null }
+      }.toSet()
+    }
+    val myContactIds = stateIds("contacts")
+    val incomingRequestIds = stateIds("incoming_requests")
+    val blockedIds = contactState?.optJSONArray("blocked_ids")?.let { arr ->
+      (0 until arr.length()).mapNotNull { arr.optString(it).ifBlank { null } }.toSet()
+    } ?: emptySet()
     // Latest messages + unread estimate in two batched queries.
     runCatching { tombstoneDeferred.await() }
     val lastByConv = mutableMapOf<String, JSONObject>()
@@ -1673,7 +1704,10 @@ object CipherBackend {
           suspensionReason = row.optStringOrNull("suspension_reason"),
           suspendedPermanent = row.optBoolean("suspended_permanent"),
           invitePassword = row.optStringOrNull("invite_password"),
-          memberProfiles = if (kind == "group") ids.mapNotNull { id -> profiles[id]?.let { id to it } }.toMap() else emptyMap()
+          memberProfiles = if (kind == "group") ids.mapNotNull { id -> profiles[id]?.let { id to it } }.toMap() else emptyMap(),
+          peerIsContact = peerId != null && peerId in myContactIds,
+          peerRequestIncoming = peerId != null && peerId in incomingRequestIds,
+          peerBlockedByMe = peerId != null && peerId in blockedIds
         )
       )
     }
@@ -1899,7 +1933,12 @@ object CipherBackend {
           } else {
             Recipient.externalPush(ServiceId.ACI.parseOrThrow(conv.peerId ?: conv.id))
           }
-          runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
+          if (conv.kind == "group" || conv.isOfficial || conv.isOfficialLabel ||
+            conv.peerIsContact) {
+            runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
+          } else if (!recipient.isSystemContact) {
+            runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, false) }
+          }
           SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(cleanCipherText(conv.title) ?: conv.peerUsername ?: conv.peerId?.take(8) ?: "Cipher", ""))
           if (conv.peerUsername != null) {
             runCatching { SignalDatabase.recipients.setUsername(recipient.id, conv.peerUsername) }
@@ -1943,6 +1982,16 @@ object CipherBackend {
           // pass (that overwrite is how groups cross-contaminate).
           if (!recipientMatchesConversation(recipient, conv)) return@runCatching
           val existingThreadId = SignalDatabase.threads.getThreadIdFor(recipient.id)
+          // No message yet + not my contact + I did not create it: an
+          // unsolicited empty direct conversation must not appear in my
+          // chat list. It surfaces as a message request on first message.
+          if (conv.kind == "direct" && existingThreadId == null &&
+            conv.lastAtMillis == 0L && !conv.isOfficial && !conv.isOfficialLabel &&
+            !conv.peerIsContact &&
+            conv.createdBy != null &&
+            conv.createdBy != client(context).session?.userId) {
+            return@runCatching
+          }
           val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
           val threadRecipient = SignalDatabase.threads.getRecipientForThreadId(threadId)
           if (threadRecipient == null || !recipientMatchesConversation(threadRecipient, conv)) {
@@ -4867,10 +4916,14 @@ object CipherBackend {
   fun officialLabel(context: Context): String =
     context.getString(R.string.CipherPreview__official_account)
 
-  /** Materialize a Cipher profile as a fully-formed original contact:
-   *  registered + profile-sharing + full username, so the original
-   *  NewConversation/CreateGroup picker search and selection keep it. */
-  private fun materializeProfileRecipient(context: Context, profile: JSONObject): Recipient {
+  /** Materialize a Cipher profile as a local recipient with full username.
+   *  [asContact] is the original profile-sharing flag that puts someone in
+   *  the NewConversation/CreateGroup contact picker: true only for saved
+   *  contacts and the official exception, false for message-request /
+   *  shared-group identities, null to leave the current state untouched. */
+  private fun materializeProfileRecipient(
+    context: Context, profile: JSONObject, asContact: Boolean? = null
+  ): Recipient {
     val peerId = profile.getString("user_id")
     val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(peerId))
     // User-chosen display name is authoritative for every ordinary user.
@@ -4884,7 +4937,11 @@ object CipherBackend {
     runCatching { SignalDatabase.recipients.setUsername(recipient.id, fullUsername(profile)) }
     val about = profile.optStringOrNull("about")
     if (!about.isNullOrBlank()) runCatching { SignalDatabase.recipients.setAbout(recipient.id, about, null) }
-    runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
+    val contact = asContact ?: if (profile.optBoolean("is_official") ||
+      profile.optBoolean("is_official_label")) true else null
+    if (contact != null && !recipient.isSystemContact) {
+      runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, contact) }
+    }
     if (profile.optBoolean("is_official")) {
       runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
     }
@@ -4897,22 +4954,167 @@ object CipherBackend {
     return recipient
   }
 
-  /** Sync Cipher profiles into original contacts so picker search/selection
-   *  in NewConversation and CreateGroup finds Cipher users (and keeps the
-   *  selection through to group details). */
+  /** Explicit save/add: exact username search, QR, link, or tapping a
+   *  shared-group member. One-way for me; adding back someone with a
+   *  pending request to me accepts it server-side (mutual). */
+  suspend fun addContactExplicit(context: Context, peerId: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_add_contact",
+      JSONObject().put("p_peer_id", peerId).toString())
+  }
+
+  /** Sync MY contact relationships into the original contacts picker.
+   *  Never the whole directory: a new registration appears for nobody
+   *  until they are explicitly added or their message request is
+   *  accepted. Official / official-label accounts stay as before.
+   *  Also reconciles the original Accept/Block message-request UI
+   *  (profile-sharing / blocked flags) to the server, and removes the
+   *  old auto-created global contacts locally without touching chats. */
   suspend fun syncCipherContacts(context: Context) {
     runCatching { syncSupporterBadges(context) }
     val uid = client(context).session?.userId ?: return
     nameCache.clear()
-    val rows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_profiles?select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned" +
-        "&is_banned=eq.false&order=is_official.desc,username.asc&limit=500", null))
-    withContext(Dispatchers.IO) {
-      for (i in 0 until rows.length()) {
-        val profile = rows.getJSONObject(i)
-        if (profile.optString("user_id") == uid) continue
-        runCatching { materializeProfileRecipient(context, profile) }
+    val state = JSONObject(rest(context, "POST",
+      "/rest/v1/rpc/cipher_my_contact_state", "{}"))
+    fun profiles(key: String): List<JSONObject> {
+      val arr = state.optJSONArray(key) ?: return emptyList()
+      return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+        .filter { it.optString("user_id").isNotBlank() &&
+          it.optString("user_id") != uid && !it.optBoolean("is_banned") }
+    }
+    val contacts = profiles("contacts").toMutableList()
+    val incoming = profiles("incoming_requests").toMutableList()
+    val outgoing = profiles("outgoing_requests")
+    val blockedIds = state.optJSONArray("blocked_ids")?.let { arr ->
+      (0 until arr.length()).mapNotNull { arr.optString(it).ifBlank { null } }
+        .toMutableSet()
+    } ?: mutableSetOf()
+    val contactIds = contacts.map { it.getString("user_id") }.toMutableSet()
+
+    // Local original-UI state per known Cipher recipient.
+    data class LocalState(val id: RecipientId, val sharing: Boolean,
+                          val blocked: Boolean, val systemContact: Boolean)
+    val local = withContext(Dispatchers.IO) {
+      val map = mutableMapOf<String, LocalState>()
+      runCatching {
+        SignalDatabase.recipients.getAll().use { iterator ->
+          while (iterator.hasNext()) {
+            val record = iterator.next()
+            val aci = record.aci?.toString() ?: continue
+            if (record.groupId != null) continue
+            map[aci] = LocalState(record.id, record.profileSharing,
+              record.isBlocked, record.systemContactUri != null)
+          }
+        }
       }
+      map
+    }
+
+    val prefs = context.getSharedPreferences("cipher_contacts_privacy", Context.MODE_PRIVATE)
+    // First run after the fix: every profile-sharing flag was set by the
+    // old global sync, so it must not be read as an Accept. Cleanup below
+    // runs first; from the next sync on, sharing=true on a pending
+    // request can only come from the original Accept action.
+    val migrated = prefs.getBoolean("v1_cleanup_done", false)
+
+    // Original Block is always an explicit user action: mirror it even
+    // on the first run (pending requester or saved contact alike).
+    for (profile in incoming + contacts) {
+      val peerId = profile.getString("user_id")
+      if (local[peerId]?.blocked == true && peerId !in blockedIds) {
+        runCatching {
+          rest(context, "POST", "/rest/v1/rpc/cipher_set_blocked",
+            JSONObject().put("p_peer_id", peerId).put("p_blocked", true).toString())
+        }.onSuccess {
+          blockedIds.add(peerId)
+          contactIds.remove(peerId)
+        }
+      }
+    }
+    incoming.removeAll { it.getString("user_id") in blockedIds }
+    contacts.removeAll { it.getString("user_id") in blockedIds }
+
+    if (migrated) {
+      // Original Accept (or unblock-and-accept) on a pending request.
+      val accepted = mutableListOf<JSONObject>()
+      for (profile in incoming) {
+        val peerId = profile.getString("user_id")
+        val localState = local[peerId] ?: continue
+        if (localState.sharing && !localState.blocked) {
+          runCatching {
+            rest(context, "POST", "/rest/v1/rpc/cipher_accept_message_request",
+              JSONObject().put("p_peer_id", peerId).toString())
+          }.onSuccess { accepted.add(profile) }
+        }
+      }
+      incoming.removeAll(accepted)
+      contacts.addAll(accepted)
+      contactIds.addAll(accepted.map { it.getString("user_id") })
+      // Original Unblock without accept / with accept, from chat settings.
+      for (peerId in blockedIds.toList()) {
+        val localState = local[peerId] ?: continue
+        if (localState.blocked) continue
+        if (localState.sharing) {
+          runCatching {
+            rest(context, "POST", "/rest/v1/rpc/cipher_accept_message_request",
+              JSONObject().put("p_peer_id", peerId).toString())
+          }.onSuccess {
+            blockedIds.remove(peerId)
+            runCatching {
+              JSONArray(rest(context, "GET",
+                "/rest/v1/cipher_profiles?user_id=eq.$peerId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned",
+                null)).optJSONObject(0)
+            }.getOrNull()?.let { profile ->
+              contacts.add(profile)
+              contactIds.add(peerId)
+            }
+          }
+        } else {
+          runCatching {
+            rest(context, "POST", "/rest/v1/rpc/cipher_set_blocked",
+              JSONObject().put("p_peer_id", peerId).put("p_blocked", false).toString())
+          }.onSuccess { blockedIds.remove(peerId) }
+        }
+      }
+    }
+
+    withContext(Dispatchers.IO) {
+      for (profile in contacts) {
+        runCatching { materializeProfileRecipient(context, profile, asContact = true) }
+      }
+      // Requesters / outgoing peers get a named local identity for the
+      // original request UI and chat header, never a contacts-picker row.
+      for (profile in incoming + outgoing) {
+        if (profile.getString("user_id") in contactIds) continue
+        runCatching { materializeProfileRecipient(context, profile, asContact = false) }
+      }
+      // Cleanup of auto-created global contacts: anyone profile-sharing
+      // who is not my saved contact (and not a phone system contact)
+      // leaves the picker. Recipient row, thread and history stay.
+      runCatching {
+        SignalDatabase.recipients.getAll().use { iterator ->
+          while (iterator.hasNext()) {
+            val record = iterator.next()
+            val aci = record.aci?.toString() ?: continue
+            if (aci == uid || record.groupId != null) continue
+            if (aci in blockedIds && !record.isBlocked) {
+              runCatching {
+                SignalDatabase.recipients.setBlocked(
+                  record.id, true, System.currentTimeMillis())
+              }
+            }
+            if (record.profileSharing && aci !in contactIds &&
+              record.systemContactUri == null) {
+              runCatching {
+                SignalDatabase.recipients.setProfileSharing(record.id, false)
+              }
+              runCatching { Recipient.resolved(record.id).live().refresh() }
+            }
+          }
+        }
+      }
+    }
+    if (!migrated) {
+      prefs.edit().putBoolean("v1_cleanup_done", true).apply()
     }
   }
 
@@ -4940,7 +5142,10 @@ object CipherBackend {
         self.id
       }
     }
-    val recipient = withContext(Dispatchers.IO) { materializeProfileRecipient(context, profile) }
+    runCatching { addContactExplicit(context, peerId) }
+    val recipient = withContext(Dispatchers.IO) {
+      materializeProfileRecipient(context, profile, asContact = true)
+    }
     return recipient.id
   }
 
@@ -4982,7 +5187,10 @@ object CipherBackend {
       }.getOrNull()
       if (profile != null && !profile.optBoolean("is_banned")) {
         peerId = aci
-        peerRecipient = withContext(Dispatchers.IO) { materializeProfileRecipient(context, profile) }
+        runCatching { addContactExplicit(context, aci) }
+        peerRecipient = withContext(Dispatchers.IO) {
+          materializeProfileRecipient(context, profile, asContact = true)
+        }
       }
     }
     if (peerId == null && !recipientUsername.isNullOrBlank()) {
@@ -4990,7 +5198,10 @@ object CipherBackend {
       val foundId = profile?.optString("user_id")?.ifBlank { null }
       if (profile != null && foundId != null && foundId != selfId && !profile.optBoolean("is_banned")) {
         peerId = foundId
-        peerRecipient = withContext(Dispatchers.IO) { materializeProfileRecipient(context, profile) }
+        runCatching { addContactExplicit(context, foundId) }
+        peerRecipient = withContext(Dispatchers.IO) {
+          materializeProfileRecipient(context, profile, asContact = true)
+        }
       }
     }
     val resolvedPeerId = peerId ?: return false
