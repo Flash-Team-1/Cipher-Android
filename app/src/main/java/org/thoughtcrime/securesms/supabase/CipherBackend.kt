@@ -7111,7 +7111,8 @@ object CipherBackend {
     context: Context, target: CipherReportTarget, reason: String, details: String?
   ) {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    if (target.targetUserId != null && targetUserId == uid) {
+    val targetUserId = target.targetUserId?.trim()?.takeIf { it.isNotEmpty() }
+    if (targetUserId != null && targetUserId == uid) {
       throw IllegalStateException("You cannot report your own content")
     }
     var type = when (target.type.lowercase()) {
@@ -7123,7 +7124,6 @@ object CipherBackend {
     }
     val conversationId = (target.conversationId ?: target.groupId)
       ?.trim()?.takeIf { it.isNotEmpty() }
-    val targetUserId = target.targetUserId?.trim()?.takeIf { it.isNotEmpty() }
     val messageId = target.messageId?.trim()?.takeIf { it.isNotEmpty() }
 
     // Blessed (built-in) packs live in the server catalog under their

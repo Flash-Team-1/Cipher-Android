@@ -21,7 +21,7 @@ import androidx.core.app.ShareCompat
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import org.signal.core.ui.BottomSheetUtil
-import org.signal.core.ui.WindowExtensionsKt
+import org.signal.core.ui.enableEdgeToEdge
 import org.signal.core.ui.util.ThemeUtil
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.qr.QrView
@@ -57,7 +57,7 @@ class CipherStickerPackShareQrDialogFragment : DialogFragment() {
   override fun onGetLayoutInflater(savedInstanceState: Bundle?): LayoutInflater {
     val inflater = super.onGetLayoutInflater(savedInstanceState)
     val dialog: Dialog? = dialog
-    dialog?.window?.let { WindowExtensionsKt.enableEdgeToEdge(it) }
+    dialog?.window?.enableEdgeToEdge()
     return inflater
   }
 
@@ -105,7 +105,7 @@ class CipherStickerPackShareQrDialogFragment : DialogFragment() {
       val stream = ByteArrayOutputStream()
       bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
       stream.flush()
-      return AppDependencies.getBlobs()
+      return AppDependencies.blobs
         .forData(stream.toByteArray())
         .withMimeType("image/png")
         .withFileName("CipherStickerPackQr.png")
