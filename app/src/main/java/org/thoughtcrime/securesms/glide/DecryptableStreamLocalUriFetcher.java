@@ -81,13 +81,21 @@ class DecryptableStreamLocalUriFetcher extends StreamLocalUriFetcher {
     }
 
     try {
+      InputStream stream;
       if (PartAuthority.isBlobUri(uri) && BlobProvider.isSingleUseMemoryBlob(uri)) {
-        return PartAuthority.getAttachmentThumbnailStream(context, uri);
+        stream = PartAuthority.getAttachmentThumbnailStream(context, uri);
       } else if (isSafeSizeMemoized(uri)) {
-        return PartAuthority.getAttachmentThumbnailStream(context, uri);
+        stream = PartAuthority.getAttachmentThumbnailStream(context, uri);
       } else {
         throw new IOException("File dimensions are too large!");
       }
+      if (stream == null) {
+        // Sticker/attachment row exists but its file is missing or was
+        // replaced mid-heal. Fail as not-found, never return null into
+        // Glide/APNG draw paths.
+        throw new FileNotFoundException("PartAuthority returned no stream for Uri.");
+      }
+      return stream;
     } catch (IOException ioe) {
       Log.w(TAG, ioe);
       throw new FileNotFoundException("PartAuthority couldn't load Uri resource.");
@@ -130,6 +138,9 @@ class DecryptableStreamLocalUriFetcher extends StreamLocalUriFetcher {
   private boolean isSafeSize(Context context, Uri uri) throws IOException {
     try {
       InputStream            stream      = PartAuthority.getAttachmentThumbnailStream(context, uri);
+      if (stream == null) {
+        throw new FileNotFoundException("PartAuthority returned no stream for Uri.");
+      }
       Pair<Integer, Integer> dimensions  = BitmapUtil.getDimensions(stream);
       long                   totalPixels = (long) dimensions.getFirst() * dimensions.getSecond();
       boolean                safe        = totalPixels < TOTAL_PIXEL_SIZE_LIMIT;

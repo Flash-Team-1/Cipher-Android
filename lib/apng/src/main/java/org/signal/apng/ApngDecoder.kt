@@ -89,7 +89,8 @@ class ApngDecoder private constructor(
      */
     @Throws(IOException::class)
     fun create(contentLength: Long? = null, streamFactory: () -> InputStream): ApngDecoder {
-      val inputStream = streamFactory()
+      @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
+      val inputStream = streamFactory() ?: throw IOException("APNG stream factory returned no stream")
       try {
         return scanMetadata(inputStream, streamFactory, contentLength)
       } finally {
@@ -358,11 +359,14 @@ class ApngDecoder private constructor(
 
     if (currentStream == null || currentStreamPos > targetOffset) {
       currentStream?.close()
-      currentStream = streamFactory()
+      currentStream = null
       currentStreamPos = 0
+      @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
+      currentStream = streamFactory()
+        ?: throw IOException("APNG stream factory returned no stream")
     }
 
-    val stream = currentStream!!
+    val stream = currentStream ?: throw IOException("APNG stream is unavailable")
 
     // Skip forward to the first data region
     val toSkip = targetOffset - currentStreamPos

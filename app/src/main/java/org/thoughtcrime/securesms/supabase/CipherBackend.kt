@@ -7036,7 +7036,7 @@ object CipherBackend {
     // Already healed/materialized for this exact pack version: opening the
     // pack must be instant, never a re-download + re-convert of every
     // sticker (that was the endless preview spinner on Pikachu).
-    val doneKey = "materialized_v5_${pack.localPackId}"
+    val doneKey = "materialized_v6_${pack.localPackId}"
     val doneStamp = "${pack.version}:$installed:${pack.shareKey}:${stickers.size}:$coverOnly"
     val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
     if (prefs.getString(doneKey, null) == doneStamp &&
@@ -7221,9 +7221,10 @@ object CipherBackend {
         continue
       }
       val coverOnly = catalog && !installed
-      // v5 stamp: forces one rematerialization (small APNG heal, 8.38.2)
+      // v6 stamp: forces one rematerialization after the APNG null-stream
+      // crash fix, healing missing/replaced sticker files from 8.38.2
       // materialized and then lost to orphan cleanup.
-      val stamp = "v5:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
+      val stamp = "v6:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
         "${pack.mine}:${pack.shareKey}:${pack.title}:${pack.author}:${pack.coverPath}:$coverOnly"
       cacheCipherStickerPackMeta(context, pack)
       if (prefs.getString(pack.localPackId, null) == stamp &&

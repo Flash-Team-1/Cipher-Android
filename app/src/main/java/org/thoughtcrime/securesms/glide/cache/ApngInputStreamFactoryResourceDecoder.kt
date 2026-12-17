@@ -16,16 +16,27 @@ import java.io.IOException
 class ApngInputStreamFactoryResourceDecoder : ResourceDecoder<InputStreamFactory, ApngDecoder> {
 
   override fun handles(source: InputStreamFactory, options: Options): Boolean {
-    return if (options.get(ApngOptions.ANIMATE) == true) {
+    if (options.get(ApngOptions.ANIMATE) != true) {
+      return false
+    }
+    return try {
       source.create().use { ApngDecoder.isApng(it) }
-    } else {
+    } catch (e: Exception) {
+      // Missing/replaced/corrupt file: let the bitmap decoder render the
+      // static frame or placeholder instead of crashing the load.
       false
     }
   }
 
   @Throws(IOException::class)
   override fun decode(source: InputStreamFactory, width: Int, height: Int, options: Options): Resource<ApngDecoder>? {
-    val decoder = ApngDecoder.create(contentLength = source.length()) { source.create() }
+    val decoder = try {
+      ApngDecoder.create(contentLength = source.length()) { source.create() }
+    } catch (e: IOException) {
+      throw e
+    } catch (e: Exception) {
+      throw IOException("Failed to create APNG decoder", e)
+    }
     return ApngResource(decoder)
   }
 }
