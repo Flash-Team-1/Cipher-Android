@@ -1,6 +1,9 @@
 package org.flash.cipher.admin
 
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -194,14 +200,56 @@ class Api(private val ctx: Context) {
     return arr
   }
 
-  fun reports(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_reports?select=id,reporter_id,target_type,target_id,target_label,context,reason,status,created_at&order=created_at.desc&limit=200", null))
-
-  fun stickerReports(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_sticker_reports?select=id,pack_id,reporter_id,reason,status,created_at&order=created_at.desc&limit=200", null))
+  // Enriched server-side: reporter/reported/group/pack/sticker joined,
+  // legacy sticker-pack reports unioned in. Admin-only RPC.
+  fun reports(): JSONArray = JSONArray(rpc("cipher_admin_list_reports",
+    JSONObject().put("p_limit", 200)))
 
   fun packs(): JSONArray = JSONArray(call("GET",
-    "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,is_published,created_by,created_at,suspended_at,deleted_at&deleted_at=is.null&order=created_at.desc&limit=200", null))
+    "/rest/v1/cipher_sticker_packs?select=id,slug,title,author_name,description,cover_path,is_published,is_verified,verified_at,created_by,local_pack_id,version,created_at,suspended_at,deleted_at&deleted_at=is.null&order=created_at.desc&limit=200", null))
+
+  // Built-in/original packs: catalog identity + verification state only.
+  // No pack keys on the server or in Admin; app installs are untouched.
+  fun blessedPacks(): JSONArray = JSONArray(call("GET",
+    "/rest/v1/cipher_blessed_sticker_packs?select=pack_id,title,author_name,description,install_mode,is_verified,verified_at,cover_path,sticker_paths,sort_order&order=sort_order.asc", null))
+
+  fun packStickers(packId: String): JSONArray = JSONArray(call("GET",
+    "/rest/v1/cipher_stickers?pack_id=eq.$packId&select=id,emoji,object_path,sort_order&order=sort_order.asc,created_at.asc", null))
+
+  fun setPackVerified(id: String, v: Boolean, blessed: Boolean) =
+    if (blessed) rpc("cipher_admin_set_blessed_sticker_pack_verified",
+      JSONObject().put("p_pack_id", id).put("p_verified", v))
+    else rpc("cipher_admin_set_sticker_pack_verified",
+      JSONObject().put("p_pack_id", id).put("p_verified", v))
+
+  /** Sticker/cover image from the private cipher-stickers bucket. */
+  fun downloadStickerImage(path: String): Bitmap? {
+    ensureFreshSession()
+    return try {
+      downloadStickerImageOnce(path)
+    } catch (e: AuthExpiredException) {
+      if (!refreshSession()) throw IllegalStateException(sessionExpiredMessage())
+      downloadStickerImageOnce(path)
+    }
+  }
+
+  private fun downloadStickerImageOnce(path: String): Bitmap? {
+    val safe = path.split("/").joinToString("/") {
+      java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+    val conn = URL(BuildConfig.SUPABASE_URL + "/storage/v1/object/cipher-stickers/$safe")
+      .openConnection() as HttpURLConnection
+    conn.requestMethod = "GET"
+    conn.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+    if (accessToken != null) conn.setRequestProperty("Authorization", "Bearer $accessToken")
+    conn.connectTimeout = 20000; conn.readTimeout = 30000
+    val code = conn.responseCode
+    if (code == 401) throw AuthExpiredException("JWT expired")
+    if (code !in 200..299) return null
+    val bytes = conn.inputStream.use { it.readBytes() }
+    if (bytes.isEmpty()) return null
+    // Animated WebP decodes to its first frame, which is fine for preview.
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+  }
 
   fun groups(): JSONArray = JSONArray(rpc("cipher_admin_list_groups",
     JSONObject().put("p_search", "")))
@@ -298,7 +346,7 @@ class Api(private val ctx: Context) {
     rpc("cipher_admin_moderate_sticker_pack", JSONObject()
       .put("p_pack_id", id).put("p_action", action).put("p_reason", "Cipher Admin"))
   fun setPackPublished(id: String, v: Boolean) {
-    moderatePack(id, if (v) "restore" else "unpublish")
+    moderatePack(id, if (v) "publish" else "unpublish")
   }
   fun deletePack(id: String) { moderatePack(id, "delete") }
 }
@@ -338,7 +386,7 @@ private fun CipherAdminTheme(content: @Composable () -> Unit) {
   MaterialTheme(colorScheme = colors, content = content)
 }
 
-private enum class Screen { Loading, Login, Home, Users, UserDetail, Groups, GroupDetail, Reports, ReportDetail, StickerReports, Packs, Announce }
+private enum class Screen { Loading, Login, Home, Users, UserDetail, Groups, GroupDetail, Reports, ReportDetail, StickerReports, Packs, PackDetail, Announce }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -352,6 +400,10 @@ private fun AdminApp() {
   var reports by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
   var stickerReports by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
   var packs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var blessedPacks by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var selectedPack by remember { mutableStateOf<JSONObject?>(null) }
+  var packFromReport by remember { mutableStateOf(false) }
+  var reportFromStickerReports by remember { mutableStateOf(false) }
   var groups by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
   var selectedUser by remember { mutableStateOf<JSONObject?>(null) }
   var selectedReport by remember { mutableStateOf<JSONObject?>(null) }
@@ -366,8 +418,26 @@ private fun AdminApp() {
     val freshUsers = api.users().objects()
     users = freshUsers
     reports = api.reports().objects()
-    stickerReports = api.stickerReports().objects()
-    packs = api.packs().objects()
+    stickerReports = reports.filter {
+      it.optString("target_type") in listOf("pack", "sticker") }
+    packs = api.packs().objects().onEach { it.put("kind", "user") }
+    blessedPacks = runCatching { api.blessedPacks().objects() }.getOrDefault(emptyList())
+      .onEach { row ->
+        row.put("kind", "blessed")
+        row.put("id", row.optString("pack_id"))
+        if (row.optString("author_name").isBlank()) row.put("author_name", "Cipher")
+        row.put("is_published", true)
+      }
+    // Keep an open pack/report detail in sync after an action reloads data.
+    selectedPack?.let { sel ->
+      selectedPack = (packs + blessedPacks).firstOrNull {
+        it.optString("id") == sel.optString("id") &&
+          it.optString("kind") == sel.optString("kind") } ?: sel
+    }
+    selectedReport?.let { sel ->
+      selectedReport = reports.firstOrNull {
+        it.optString("id") == sel.optString("id") } ?: sel
+    }
     groups = runCatching { api.groups().objects() }.getOrDefault(emptyList())
     freshUsers
   }
@@ -417,6 +487,7 @@ private fun AdminApp() {
     Screen.ReportDetail -> t("بلاغ", "Report")
     Screen.StickerReports -> t("بلاغات الملصقات", "Sticker reports")
     Screen.Packs -> t("حزم الملصقات", "Sticker packs")
+    Screen.PackDetail -> selectedPack?.optString("title")?.ifBlank { "Cipher" } ?: t("حزمة ملصقات", "Sticker pack")
     Screen.Announce -> t("إعلان", "Announcement")
     else -> "Cipher Admin"
   }
@@ -431,7 +502,9 @@ private fun AdminApp() {
             if (showBack) IconButton(onClick = {
               screen = when (screen) {
                 Screen.UserDetail -> Screen.Users
-                Screen.ReportDetail -> Screen.Reports
+                Screen.ReportDetail ->
+                  if (reportFromStickerReports) Screen.StickerReports else Screen.Reports
+                Screen.PackDetail -> if (packFromReport) Screen.ReportDetail else Screen.Packs
                 Screen.GroupDetail -> Screen.Groups
                 else -> Screen.Home
               }
@@ -458,7 +531,7 @@ private fun AdminApp() {
           }
         }
         Screen.Home -> HomeScreen(me, users.size, reports.count { it.optString("status") == "open" },
-          stickerReports.size, packs.size, groups.size,
+          stickerReports.size, packs.size + blessedPacks.size, groups.size,
           onOpen = { screen = it },
           onSignOut = { act { withContext(Dispatchers.IO) { api.signOut() }; me = null; screen = Screen.Login } })
         Screen.Users -> UsersScreen(users) { selectedUser = it; screen = Screen.UserDetail }
@@ -488,18 +561,48 @@ private fun AdminApp() {
                        else t("الجروب اتبنّد مؤقتًا", "Group suspended")
             } })
         }
-        Screen.Reports -> ReportsScreen(reports, users) { selectedReport = it; screen = Screen.ReportDetail }
+        Screen.Reports -> ReportsScreen(reports, users) {
+          selectedReport = it; reportFromStickerReports = false; screen = Screen.ReportDetail }
         Screen.ReportDetail -> selectedReport?.let { report ->
-          ReportDetailScreen(report, users, busy,
-            onStatus = { status -> act { withContext(Dispatchers.IO) { api.setReportStatus(report.optString("id"), status) }; loadAll(); screen = Screen.Reports } },
-            onOpenUser = { user -> selectedUser = user; screen = Screen.UserDetail })
+          ReportDetailScreen(api, report, users, packs + blessedPacks, groups, busy,
+            onStatus = { status -> act {
+              withContext(Dispatchers.IO) { api.setReportStatus(report.optString("id"), status) }
+              loadAll() } },
+            onOpenUser = { user -> selectedUser = user; screen = Screen.UserDetail },
+            onOpenPack = { pack -> selectedPack = pack; packFromReport = true; screen = Screen.PackDetail },
+            onOpenGroup = { group -> selectedGroup = group; screen = Screen.GroupDetail },
+            onBanUser = { userId -> act {
+              withContext(Dispatchers.IO) { api.setBanned(userId, true) }; loadAll()
+              notice = t("الحساب اتحظر", "Account banned") } },
+            onPackAction = { pack, action -> act {
+              withContext(Dispatchers.IO) {
+                when (action) {
+                  "unverify" -> api.setPackVerified(pack.optString("id"), false,
+                    pack.optString("kind") == "blessed")
+                  "verify" -> api.setPackVerified(pack.optString("id"), true,
+                    pack.optString("kind") == "blessed")
+                  else -> api.moderatePack(pack.optString("id"), action)
+                } }
+              loadAll() } },
+            onNotice = { notice = it })
         }
-        Screen.StickerReports -> StickerReportsScreen(stickerReports, packs, users,
-          onOpenPack = { screen = Screen.Packs })
-        Screen.Packs -> PacksScreen(packs, busy,
-          onPublished = { pack, v -> act { withContext(Dispatchers.IO) { api.setPackPublished(pack.optString("id"), v) }; loadAll() } },
-          onModerate = { pack, action -> act { withContext(Dispatchers.IO) { api.moderatePack(pack.optString("id"), action) }; loadAll() } },
-          onDelete = { pack -> act { withContext(Dispatchers.IO) { api.deletePack(pack.optString("id")) }; loadAll() } })
+        Screen.StickerReports -> StickerReportsScreen(api, stickerReports) {
+          selectedReport = it; reportFromStickerReports = true; screen = Screen.ReportDetail }
+        Screen.Packs -> PacksScreen(api, packs, blessedPacks, busy) { pack ->
+          selectedPack = pack; packFromReport = false; screen = Screen.PackDetail }
+        Screen.PackDetail -> selectedPack?.let { pack ->
+          PackDetailScreen(api, pack, busy,
+            onVerified = { v -> act {
+              withContext(Dispatchers.IO) { api.setPackVerified(pack.optString("id"), v,
+                pack.optString("kind") == "blessed") }; loadAll() } },
+            onPublished = { v -> act {
+              withContext(Dispatchers.IO) { api.setPackPublished(pack.optString("id"), v) }; loadAll() } },
+            onModerate = { action -> act {
+              withContext(Dispatchers.IO) { api.moderatePack(pack.optString("id"), action) }; loadAll() } },
+            onDelete = { act {
+              withContext(Dispatchers.IO) { api.deletePack(pack.optString("id")) }
+              loadAll(); screen = Screen.Packs } })
+        }
         Screen.Announce -> AnnounceScreen(busy) { draft ->
           act {
             val count = withContext(Dispatchers.IO) {
@@ -979,13 +1082,6 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
   }
 }
 
-private fun userLabel(users: List<JSONObject>, id: String): String {
-  val u = users.firstOrNull { it.optString("user_id") == id } ?: return id.take(8)
-  val name = u.optString("display_name").ifBlank { "Cipher" }
-  val username = fullUsername(u)
-  return if (username.isBlank()) name else "$name (@$username)"
-}
-
 @Composable
 private fun ReportsScreen(reports: List<JSONObject>, users: List<JSONObject>,
                           onOpen: (JSONObject) -> Unit) {
@@ -993,18 +1089,15 @@ private fun ReportsScreen(reports: List<JSONObject>, users: List<JSONObject>,
   val filtered = reports.filter {
     query.isBlank() || it.optString("reason").contains(query, true) ||
       it.optString("status").contains(query, true) ||
-      userLabel(users, it.optString("reporter_id")).contains(query, true) ||
-      it.optString("target_label").contains(query, true) ||
-      it.optString("target_id").contains(query, true)
+      it.optString("target_type").contains(query, true) ||
+      it.optString("target_label").contains(query, true)
   }
   Column(Modifier.fillMaxSize()) {
     SearchField(query, t("بحث في البلاغات", "Search reports")) { query = it }
     LazyColumn(Modifier.fillMaxSize()) {
       items(filtered, key = { it.optString("id") }) { report ->
-        val status = when (report.optString("status")) {
-          "open" -> t("مفتوح", "Open"); "dismissed" -> t("مرفوض", "Dismissed")
-          "actioned" -> t("اتخذ إجراء", "Actioned"); else -> report.optString("status")
-        }
+        val reporter = report.optJSONObject("reporter")
+        val reported = report.optJSONObject("reported")
         Row(Modifier.fillMaxWidth().clickable { onOpen(report) }
           .padding(horizontal = 20.dp, vertical = 14.dp),
           verticalAlignment = Alignment.CenterVertically) {
@@ -1013,8 +1106,13 @@ private fun ReportsScreen(reports: List<JSONObject>, users: List<JSONObject>,
                    else MaterialTheme.colorScheme.onSurfaceVariant)
           Spacer(Modifier.width(18.dp))
           Column(Modifier.weight(1f)) {
-            Text(report.optString("target_label").ifBlank { report.optString("reason") }.ifBlank { t("بلاغ", "Report") }, fontSize = 17.sp)
-            Text("${userLabel(users, report.optString("reporter_id"))} · $status",
+            Text(report.optString("target_label").ifBlank { report.optString("reason") }
+              .ifBlank { t("بلاغ", "Report") }, fontSize = 17.sp)
+            Text(reportTypeLabel(report.optString("target_type")) + " · " +
+              reportStatusLabel(report.optString("status")) + " · " +
+              report.optString("created_at").take(16).replace("T", " "),
+              color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(personLabel(reporter) + " ← " + personLabel(reported),
               color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
           }
           Icon(painterResource(R.drawable.ic_chevron), contentDescription = null,
@@ -1029,72 +1127,363 @@ private fun ReportsScreen(reports: List<JSONObject>, users: List<JSONObject>,
   }
 }
 
+private fun reportTypeLabel(type: String): String = when (type) {
+  "message" -> t("رسالة", "Message")
+  "sticker" -> t("ملصق", "Sticker")
+  "pack", "sticker_pack" -> t("حزمة ملصقات", "Sticker pack")
+  "group" -> t("جروب", "Group")
+  "user" -> t("مستخدم", "User")
+  "story" -> t("ستوري", "Story")
+  "poll" -> t("استطلاع", "Poll")
+  "media" -> t("ميديا", "Media")
+  else -> type
+}
+
+private fun reportStatusLabel(status: String): String = when (status) {
+  "open" -> t("مفتوح", "Open")
+  "reviewed" -> t("اتراچع", "Reviewed")
+  "dismissed" -> t("مرفوض", "Dismissed")
+  "actioned" -> t("اتخذ إجراء", "Actioned")
+  else -> status
+}
+
+private fun personUsername(person: JSONObject?): String {
+  if (person == null) return ""
+  val name = person.optString("username")
+  if (name.isBlank()) return ""
+  val d = person.optString("discriminator")
+  return if (d.isBlank()) name else "$name.$d"
+}
+
+private fun personLabel(person: JSONObject?): String {
+  if (person == null) return "—"
+  val name = person.optString("display_name").ifBlank { "Cipher" }
+  val username = personUsername(person)
+  return if (username.isBlank()) name else "$name (@$username)"
+}
+
+private fun jsonStringOrNull(obj: JSONObject?, key: String): String? =
+  obj?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
+
+/** Cover/sticker image from the private bucket, with tap-to-enlarge. */
 @Composable
-private fun ReportDetailScreen(report: JSONObject, users: List<JSONObject>, busy: Boolean,
-                               onStatus: (String) -> Unit, onOpenUser: (JSONObject) -> Unit) {
-  val target = users.firstOrNull { it.optString("user_id") == report.optString("target_id") }
-  LazyColumn(Modifier.fillMaxSize()) {
-    item {
-      SectionLabel(t("البلاغ", "Report"))
-      SettingsRow(R.drawable.ic_flag, report.optString("reason").ifBlank { t("بلاغ", "Report") },
-        "${report.optString("target_type")} · ${report.optString("created_at").take(16).replace("T", " ")}")
-      SettingsRow(R.drawable.ic_person, t("المُبلِّغ", "Reporter"),
-        userLabel(users, report.optString("reporter_id")))
-      if (report.optString("target_label").isNotBlank()) {
-        SettingsRow(R.drawable.ic_flag,
-          if (report.optString("target_type") == "group") t("الجروب المُبلَّغ عنه", "Reported group")
-          else t("المُبلَّغ عنه", "Reported"),
-          report.optString("target_label"))
-      }
-      SettingsRow(R.drawable.ic_flag, t("السبب", "Reason"),
-        report.optString("reason").ifBlank { "Spam" })
-      SettingsRow(R.drawable.ic_flag, "ID", report.optString("target_id"))
-      report.optJSONObject("context")?.let { ctx ->
-        if (ctx.length() > 0) {
-          SettingsRow(R.drawable.ic_flag, t("السياق", "Context"), ctx.toString())
-        }
-      }
-      target?.let { user ->
-        SettingsRow(R.drawable.ic_person, t("الحساب المُبلَّغ عنه", "Reported account"),
-          userLabel(users, user.optString("user_id"))) { onOpenUser(user) }
-      }
-      HorizontalDivider(Modifier.padding(top = 10.dp))
-      SectionLabel(t("الإجراء", "Action"))
-      Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = { onStatus("actioned") }, enabled = !busy,
-          modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(25.dp)) {
-          Text(t("اتخذ إجراء", "Mark actioned"))
-        }
-        OutlinedButton(onClick = { onStatus("dismissed") }, enabled = !busy,
-          modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(25.dp)) {
-          Text(t("رفض البلاغ", "Dismiss report"))
-        }
-        if (report.optString("status") != "open") {
-          TextButton(onClick = { onStatus("open") }, enabled = !busy,
-            modifier = Modifier.fillMaxWidth()) { Text(t("إعادة فتح", "Reopen")) }
-        }
+private fun StickerImage(api: Api, path: String?, size: Int, corner: Int = 12,
+                         onClick: (() -> Unit)? = null) {
+  var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+  LaunchedEffect(path) {
+    bitmap = null
+    if (!path.isNullOrBlank()) {
+      bitmap = withContext(Dispatchers.IO) {
+        runCatching { api.downloadStickerImage(path) }.getOrNull() }
+    }
+  }
+  Box(Modifier.size(size.dp).clip(RoundedCornerShape(corner.dp))
+      .background(MaterialTheme.colorScheme.surfaceVariant)
+      .then(if (onClick != null && bitmap != null) Modifier.clickable { onClick() } else Modifier),
+    contentAlignment = Alignment.Center) {
+    val bmp = bitmap
+    if (bmp != null) {
+      Image(bmp.asImageBitmap(), contentDescription = null,
+        Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    } else {
+      Icon(painterResource(R.drawable.ic_sticker), contentDescription = null,
+        Modifier.size((size / 2).dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}
+
+@Composable
+private fun LargeStickerDialog(api: Api, path: String?, onDismiss: () -> Unit) {
+  if (path.isNullOrBlank()) return
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+      Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        StickerImage(api, path, 280, corner = 16)
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onDismiss) { Text(t("قفل", "Close")) }
       }
     }
   }
 }
 
 @Composable
-private fun StickerReportsScreen(reports: List<JSONObject>, packs: List<JSONObject>,
-                                 users: List<JSONObject>, onOpenPack: () -> Unit) {
+private fun ReportDetailScreen(api: Api, report: JSONObject, users: List<JSONObject>,
+                               allPacks: List<JSONObject>, groups: List<JSONObject>,
+                               busy: Boolean,
+                               onStatus: (String) -> Unit,
+                               onOpenUser: (JSONObject) -> Unit,
+                               onOpenPack: (JSONObject) -> Unit,
+                               onOpenGroup: (JSONObject) -> Unit,
+                               onBanUser: (String) -> Unit,
+                               onPackAction: (JSONObject, String) -> Unit,
+                               onNotice: (String) -> Unit) {
+  val ctx = LocalContext.current
+  val reporter = report.optJSONObject("reporter")
+  val reported = report.optJSONObject("reported")
+  val conversation = report.optJSONObject("conversation")
+  val packInfo = report.optJSONObject("pack")
+  val stickerInfo = report.optJSONObject("sticker")
+  val snapshot = report.optJSONObject("snapshot")
+  val reportedUser = users.firstOrNull {
+    it.optString("user_id") == jsonStringOrNull(reported, "id") }
+  val pack = allPacks.firstOrNull {
+    it.optString("id") == jsonStringOrNull(packInfo, "id") }
+  val group = groups.firstOrNull {
+    it.optString("conversation_id") == jsonStringOrNull(conversation, "id") }
+  var largeImage by remember { mutableStateOf<String?>(null) }
+  var confirmBan by remember { mutableStateOf(false) }
+  var confirmDeletePack by remember { mutableStateOf(false) }
+
+  val snapshotImage = listOf("sticker_object_path", "cover_path", "media_object_path")
+    .firstNotNullOfOrNull { jsonStringOrNull(snapshot, it) }
+  val stickerImage = jsonStringOrNull(stickerInfo, "object_path") ?: snapshotImage
+  val packCover = jsonStringOrNull(packInfo, "cover_path")
+
+  LazyColumn(Modifier.fillMaxSize()) {
+    item {
+      SectionLabel(t("البلاغ", "Report"))
+      SettingsRow(R.drawable.ic_flag,
+        reportTypeLabel(report.optString("target_type")) + " · " +
+          reportStatusLabel(report.optString("status")),
+        report.optString("created_at").take(19).replace("T", " "))
+      SettingsRow(R.drawable.ic_flag, t("السبب", "Reason"),
+        report.optString("reason").ifBlank { "Spam" })
+      jsonStringOrNull(report, "details")?.let {
+        SettingsRow(R.drawable.ic_flag, t("التفاصيل", "Details"), it)
+      }
+      SettingsRow(R.drawable.ic_flag, t("معرّف الهدف", "Target ID"),
+        report.optString("target_id"))
+      jsonStringOrNull(report, "message_id")?.let {
+        SettingsRow(R.drawable.ic_chat, t("معرّف الرسالة", "Message ID"), it)
+      }
+      SectionLabel(t("المُبلِّغ", "Reporter"))
+      SettingsRow(R.drawable.ic_person, personLabel(reporter),
+        jsonStringOrNull(reporter, "id") ?: "—")
+      SectionLabel(t("المُبلَّغ عنه", "Reported"))
+      if (reported != null) {
+        SettingsRow(R.drawable.ic_person, personLabel(reported),
+          (jsonStringOrNull(reported, "id") ?: "—") +
+            if (reported.optBoolean("is_banned")) " · " + t("محظور", "Banned") else "")
+      } else {
+        SettingsRow(R.drawable.ic_person,
+          report.optString("target_label").ifBlank { t("غير معروف", "Unknown") })
+      }
+      if (conversation != null) {
+        SectionLabel(t("المحادثة", "Conversation"))
+        SettingsRow(R.drawable.ic_chat,
+          jsonStringOrNull(conversation, "title")
+            ?: if (report.optString("conversation_kind") == "group")
+              t("جروب", "Group") else t("محادثة مباشرة", "Direct chat"),
+          (jsonStringOrNull(conversation, "id") ?: "") + " · " +
+            report.optString("conversation_kind"))
+      }
+      if (packInfo != null) {
+        SectionLabel(t("حزمة الملصقات", "Sticker pack"))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically) {
+          StickerImage(api, packCover ?: stickerImage, 64) {
+            largeImage = packCover ?: stickerImage }
+          Spacer(Modifier.width(14.dp))
+          Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(packInfo.optString("title").ifBlank { "Cipher" }, fontSize = 17.sp)
+              if (packInfo.optBoolean("is_verified")) {
+                Spacer(Modifier.width(5.dp))
+                Icon(painterResource(R.drawable.ic_verified),
+                  contentDescription = t("موثقة", "Verified"), Modifier.size(18.dp))
+              }
+            }
+            Text(buildString {
+                append(packInfo.optString("author_name")); append(" · ")
+                append(if (packInfo.optString("kind") == "blessed")
+                  t("مدمجة أصلية", "Built-in") else t("حزمة مستخدم", "User pack"))
+                if (!packInfo.isNull("suspended_at")) {
+                  append(" · "); append(t("موقوفة", "Suspended")) }
+              }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(jsonStringOrNull(packInfo, "id") ?: "",
+              color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+          }
+        }
+      }
+      if (stickerInfo != null || snapshotImage != null) {
+        SectionLabel(t("الملصق", "Sticker"))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically) {
+          StickerImage(api, stickerImage, 88) { largeImage = stickerImage }
+          Spacer(Modifier.width(14.dp))
+          Column {
+            jsonStringOrNull(stickerInfo, "id")?.let {
+              Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
+            jsonStringOrNull(stickerInfo, "emoji")?.let { Text(it, fontSize = 18.sp) }
+            Text(t("دوس على الملصق عشان تشوفه كبير", "Tap the sticker to view it larger"),
+              color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+          }
+        }
+      }
+      val snapshotText = jsonStringOrNull(snapshot, "text")
+        ?: jsonStringOrNull(snapshot, "caption")
+        ?: jsonStringOrNull(snapshot, "poll_question")
+      if (snapshotText != null) {
+        SectionLabel(t("نسخة المُبلِّغ (اختيارية)", "Reporter snapshot (voluntary)"))
+        SettingsRow(R.drawable.ic_chat, snapshotText)
+      }
+      HorizontalDivider(Modifier.padding(top = 10.dp))
+      SectionLabel(t("الإجراء", "Action"))
+      Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val username = personUsername(reported)
+        if (username.isNotBlank()) {
+          Button(onClick = {
+            val opened = runCatching {
+              ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("cipher://u/$username")))
+              true
+            }.getOrDefault(false)
+            if (!opened) {
+              if (reportedUser != null) onOpenUser(reportedUser)
+              else onNotice(t("مش قادر أفتح Cipher، الحساب مش موجود في قائمة الأدمن",
+                "Could not open Cipher; account is not in the Admin list"))
+            }
+          }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(25.dp)) {
+            Text(t("افتح الحساب في Cipher", "Open account in Cipher"))
+          }
+        }
+        if (reportedUser != null) {
+          OutlinedButton(onClick = { onOpenUser(reportedUser) }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(25.dp)) {
+            Text(t("افتح الحساب في الأدمن", "Open account in Admin"))
+          }
+          if (!reportedUser.optBoolean("is_banned") &&
+              !reportedUser.optBoolean("is_official")) {
+            OutlinedButton(onClick = { confirmBan = true }, enabled = !busy,
+              modifier = Modifier.fillMaxWidth().height(50.dp),
+              shape = RoundedCornerShape(25.dp)) {
+              Text(t("حظر الحساب المُبلَّغ عنه", "Ban reported account"),
+                color = MaterialTheme.colorScheme.error)
+            }
+          }
+        }
+        if (pack != null) {
+          OutlinedButton(onClick = { onOpenPack(pack) }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(25.dp)) {
+            Text(t("افتح الحزمة", "Open pack"))
+          }
+          if (packInfo?.optBoolean("is_verified") == true) {
+            OutlinedButton(onClick = { onPackAction(pack, "unverify") }, enabled = !busy,
+              modifier = Modifier.fillMaxWidth().height(50.dp),
+              shape = RoundedCornerShape(25.dp)) {
+              Text(t("إلغاء توثيق الحزمة", "Unverify pack"))
+            }
+          }
+          if (pack.optString("kind") != "blessed") {
+            OutlinedButton(onClick = { onPackAction(pack, "suspend") }, enabled = !busy,
+              modifier = Modifier.fillMaxWidth().height(50.dp),
+              shape = RoundedCornerShape(25.dp)) {
+              Text(t("إيقاف الحزمة", "Suspend pack"))
+            }
+            OutlinedButton(onClick = { confirmDeletePack = true }, enabled = !busy,
+              modifier = Modifier.fillMaxWidth().height(50.dp),
+              shape = RoundedCornerShape(25.dp)) {
+              Text(t("حذف الحزمة", "Delete pack"),
+                color = MaterialTheme.colorScheme.error)
+            }
+          }
+        }
+        if (group != null) {
+          OutlinedButton(onClick = { onOpenGroup(group) }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(25.dp)) {
+            Text(t("افتح الجروب في الأدمن", "Open group in Admin"))
+          }
+        }
+        HorizontalDivider()
+        Button(onClick = { onStatus("reviewed") }, enabled = !busy,
+          modifier = Modifier.fillMaxWidth().height(50.dp),
+          shape = RoundedCornerShape(25.dp)) {
+          Text(t("اتراچع", "Mark reviewed"))
+        }
+        OutlinedButton(onClick = { onStatus("actioned") }, enabled = !busy,
+          modifier = Modifier.fillMaxWidth().height(50.dp),
+          shape = RoundedCornerShape(25.dp)) {
+          Text(t("اتخذ إجراء", "Mark actioned"))
+        }
+        OutlinedButton(onClick = { onStatus("dismissed") }, enabled = !busy,
+          modifier = Modifier.fillMaxWidth().height(50.dp),
+          shape = RoundedCornerShape(25.dp)) {
+          Text(t("رفض البلاغ", "Dismiss report"))
+        }
+        if (report.optString("status") != "open") {
+          TextButton(onClick = { onStatus("open") }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth()) { Text(t("إعادة فتح", "Reopen")) }
+        }
+        Spacer(Modifier.height(16.dp))
+      }
+    }
+  }
+  LargeStickerDialog(api, largeImage) { largeImage = null }
+  if (confirmBan && reportedUser != null) {
+    AlertDialog(onDismissRequest = { confirmBan = false },
+      title = { Text(t("حظر الحساب؟", "Ban account?")) },
+      text = { Text(personLabel(reported)) },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmBan = false
+          onBanUser(reportedUser.optString("user_id"))
+        }) { Text(t("حظر", "Ban"), color = MaterialTheme.colorScheme.error) }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmBan = false }) { Text(t("إلغاء", "Cancel")) }
+      })
+  }
+  if (confirmDeletePack && pack != null) {
+    AlertDialog(onDismissRequest = { confirmDeletePack = false },
+      title = { Text(t("حذف الحزمة؟", "Delete pack?")) },
+      text = { Text(pack.optString("title")) },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmDeletePack = false
+          onPackAction(pack, "delete")
+        }) { Text(t("حذف", "Delete"), color = MaterialTheme.colorScheme.error) }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmDeletePack = false }) {
+          Text(t("إلغاء", "Cancel")) }
+      })
+  }
+}
+
+@Composable
+private fun StickerReportsScreen(api: Api, reports: List<JSONObject>,
+                                 onOpen: (JSONObject) -> Unit) {
   LazyColumn(Modifier.fillMaxSize()) {
     items(reports, key = { it.optString("id") }) { report ->
-      val pack = packs.firstOrNull { it.optString("id") == report.optString("pack_id") }
-      Row(Modifier.fillMaxWidth().clickable { onOpenPack() }
-        .padding(horizontal = 20.dp, vertical = 14.dp),
+      val packInfo = report.optJSONObject("pack")
+      val stickerInfo = report.optJSONObject("sticker")
+      val thumb = jsonStringOrNull(packInfo, "cover_path")
+        ?: jsonStringOrNull(stickerInfo, "object_path")
+        ?: jsonStringOrNull(report.optJSONObject("snapshot"), "sticker_object_path")
+      Row(Modifier.fillMaxWidth().clickable { onOpen(report) }
+        .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_sticker), contentDescription = null, Modifier.size(26.dp),
-          tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(18.dp))
+        StickerImage(api, thumb, 52)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-          Text(pack?.optString("title")?.ifBlank { "Cipher" } ?: t("حزمة ملصقات", "Sticker pack"),
-            fontSize = 17.sp)
-          Text("${report.optString("reason")} · ${userLabel(users, report.optString("reporter_id"))}",
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(packInfo?.optString("title")?.ifBlank { "Cipher" }
+              ?: report.optString("target_label").ifBlank { t("حزمة ملصقات", "Sticker pack") },
+              fontSize = 17.sp)
+            if (packInfo?.optBoolean("is_verified") == true) {
+              Spacer(Modifier.width(5.dp))
+              Icon(painterResource(R.drawable.ic_verified), contentDescription = null,
+                Modifier.size(18.dp))
+            }
+          }
+          Text(reportTypeLabel(report.optString("target_type")) + " · " +
+            report.optString("reason") + " · " +
+            personLabel(report.optJSONObject("reporter")),
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
         Icon(painterResource(R.drawable.ic_chevron), contentDescription = null,
@@ -1109,58 +1498,219 @@ private fun StickerReportsScreen(reports: List<JSONObject>, packs: List<JSONObje
 }
 
 @Composable
-private fun PacksScreen(packs: List<JSONObject>, busy: Boolean,
-                        onPublished: (JSONObject, Boolean) -> Unit,
-                        onModerate: (JSONObject, String) -> Unit = { _, _ -> },
-                        onDelete: (JSONObject) -> Unit) {
-  var confirmDelete by remember { mutableStateOf<JSONObject?>(null) }
-  LazyColumn(Modifier.fillMaxSize()) {
-    items(packs, key = { it.optString("id") }) { pack ->
-      Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(painterResource(R.drawable.ic_sticker), contentDescription = null, Modifier.size(26.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          Spacer(Modifier.width(18.dp))
-          Column(Modifier.weight(1f)) {
-            Text(pack.optString("title").ifBlank { "Cipher" }, fontSize = 17.sp)
-            Text(pack.optString("author_name") + " · " +
-              if (!pack.isNull("suspended_at")) t("موقوفة", "Suspended")
-              else if (pack.optBoolean("is_published")) t("منشورة", "Published") else t("مش منشورة", "Unpublished"),
-              color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-          }
-          Switch(checked = pack.optBoolean("is_published"), enabled = !busy,
-            onCheckedChange = { onPublished(pack, it) })
-        }
-        Row(Modifier.padding(start = 44.dp)) {
-          TextButton(onClick = {
-            onModerate(pack, if (pack.isNull("suspended_at")) "suspend" else "restore")
-          }, enabled = !busy) {
-            Text(if (pack.isNull("suspended_at")) t("إيقاف الحزمة", "Suspend pack")
-                 else t("استعادة الحزمة", "Restore pack"))
-          }
-          TextButton(onClick = { confirmDelete = pack }, enabled = !busy) {
-            Text(t("حذف الحزمة", "Delete pack"), color = MaterialTheme.colorScheme.error)
-          }
+private fun PackRow(api: Api, pack: JSONObject, onOpen: (JSONObject) -> Unit) {
+  var cover by remember(pack.optString("id")) {
+    mutableStateOf(jsonStringOrNull(pack, "cover_path")) }
+  LaunchedEffect(pack.optString("id")) {
+    // Audit fix: packs without an explicit cover use their first sticker,
+    // matching how the main app materializes them. Previously Admin showed
+    // only a generic icon and never fetched cover/stickers at all.
+    if (cover == null && pack.optString("kind") == "user") {
+      cover = withContext(Dispatchers.IO) {
+        runCatching { api.packStickers(pack.optString("id")) }.getOrNull()
+          ?.takeIf { it.length() > 0 }
+          ?.getJSONObject(0)?.optString("object_path")?.ifBlank { null }
+      }
+    }
+  }
+  Row(Modifier.fillMaxWidth().clickable { onOpen(pack) }
+    .padding(horizontal = 20.dp, vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically) {
+    StickerImage(api, cover, 56)
+    Spacer(Modifier.width(14.dp))
+    Column(Modifier.weight(1f)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(pack.optString("title").ifBlank { "Cipher" }, fontSize = 17.sp)
+        if (pack.optBoolean("is_verified")) {
+          Spacer(Modifier.width(5.dp))
+          Icon(painterResource(R.drawable.ic_verified),
+            contentDescription = t("موثقة", "Verified"), Modifier.size(18.dp))
         }
       }
-      HorizontalDivider(Modifier.padding(start = 64.dp))
+      Text(buildString {
+          append(pack.optString("author_name")); append(" · ")
+          if (pack.optString("kind") == "blessed") {
+            append(t("مدمجة أصلية", "Built-in"))
+            if (pack.optString("install_mode") == "install_by_default") {
+              append(" · "); append(t("مثبتة افتراضيًا", "Installed by default")) }
+          } else {
+            append(t("حزمة مستخدم", "User pack")); append(" · ")
+            append(when {
+              !pack.isNull("suspended_at") -> t("موقوفة", "Suspended")
+              pack.optBoolean("is_published") -> t("منشورة", "Published")
+              else -> t("مش منشورة", "Unpublished") })
+          }
+        }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
-    if (packs.isEmpty()) item {
+    Icon(painterResource(R.drawable.ic_chevron), contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+  HorizontalDivider(Modifier.padding(start = 90.dp))
+}
+
+@Composable
+private fun PacksScreen(api: Api, packs: List<JSONObject>,
+                        blessedPacks: List<JSONObject>, busy: Boolean,
+                        onOpen: (JSONObject) -> Unit) {
+  var query by remember { mutableStateOf("") }
+  val blessed = blessedPacks.filter {
+    query.isBlank() || it.optString("title").contains(query, true) }
+  val user = packs.filter {
+    query.isBlank() || it.optString("title").contains(query, true) ||
+      it.optString("author_name").contains(query, true) }
+  LazyColumn(Modifier.fillMaxSize()) {
+    item { SearchField(query, t("ابحث في الحزم", "Search packs")) { query = it } }
+    if (blessed.isNotEmpty()) {
+      item { SectionLabel(t("حزم مدمجة أصلية", "Built-in packs")) }
+      items(blessed, key = { "blessed-" + it.optString("id") }) { pack ->
+        PackRow(api, pack, onOpen)
+      }
+    }
+    if (user.isNotEmpty()) {
+      item { SectionLabel(t("حزم المستخدمين", "User packs")) }
+      items(user, key = { "user-" + it.optString("id") }) { pack ->
+        PackRow(api, pack, onOpen)
+      }
+    }
+    if (blessed.isEmpty() && user.isEmpty()) item {
       Text(t("مفيش حزم ملصقات", "No sticker packs"), Modifier.padding(24.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
-  confirmDelete?.let { pack ->
-    AlertDialog(onDismissRequest = { confirmDelete = null },
+}
+
+@Composable
+private fun PackDetailScreen(api: Api, pack: JSONObject, busy: Boolean,
+                             onVerified: (Boolean) -> Unit,
+                             onPublished: (Boolean) -> Unit,
+                             onModerate: (String) -> Unit,
+                             onDelete: () -> Unit) {
+  val blessed = pack.optString("kind") == "blessed"
+  var stickers by remember(pack.optString("id"), pack.optString("kind")) {
+    mutableStateOf<List<JSONObject>>(emptyList()) }
+  var stickersLoaded by remember(pack.optString("id"), pack.optString("kind")) {
+    mutableStateOf(false) }
+  var largeImage by remember { mutableStateOf<String?>(null) }
+  var confirmDelete by remember { mutableStateOf(false) }
+
+  LaunchedEffect(pack.optString("id"), pack.optString("kind")) {
+    stickers = if (blessed) {
+      val paths = pack.optJSONArray("sticker_paths")
+      if (paths == null) emptyList()
+      else (0 until paths.length()).map {
+        JSONObject().put("object_path", paths.optString(it)) }
+    } else {
+      withContext(Dispatchers.IO) {
+        runCatching { api.packStickers(pack.optString("id")).objects() }
+          .getOrDefault(emptyList()) }
+    }
+    stickersLoaded = true
+  }
+  val cover = jsonStringOrNull(pack, "cover_path")
+    ?: stickers.firstOrNull()?.let { jsonStringOrNull(it, "object_path") }
+
+  LazyColumn(Modifier.fillMaxSize()) {
+    item {
+      Column(Modifier.fillMaxWidth().padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        StickerImage(api, cover, 132, corner = 20) { largeImage = cover }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(pack.optString("title").ifBlank { "Cipher" },
+            fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+          if (pack.optBoolean("is_verified")) {
+            Spacer(Modifier.width(6.dp))
+            Icon(painterResource(R.drawable.ic_verified),
+              contentDescription = t("موثقة", "Verified"), Modifier.size(22.dp))
+          }
+        }
+        Text(pack.optString("author_name") + " · " +
+          if (blessed) t("حزمة مدمجة أصلية", "Built-in pack")
+          else t("حزمة مستخدم", "User pack"),
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+        jsonStringOrNull(pack, "description")?.let {
+          Spacer(Modifier.height(6.dp)); Text(it) }
+        Spacer(Modifier.height(6.dp))
+        Text(pack.optString("id"),
+          color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        if (!blessed && !pack.isNull("suspended_at")) {
+          Text(t("موقوفة", "Suspended"), color = MaterialTheme.colorScheme.error)
+        }
+      }
+      HorizontalDivider()
+      SwitchRow(R.drawable.ic_verified, t("حزمة موثقة", "Verified pack"),
+        t("علامة التوثيق تظهر على الحزمة في التطبيق. تعديل صاحب الحزمة لمحتواها يلغي التوثيق تلقائيًا",
+          "Verification badge shows on the pack in the app. Owner edits to its content clear verification automatically"),
+        pack.optBoolean("is_verified"), enabled = !busy, onChange = onVerified)
+      if (!blessed) {
+        SwitchRow(R.drawable.ic_sticker, t("منشورة", "Published"),
+          t("ظاهرة للمستخدمين في التطبيق", "Visible to users in the app"),
+          pack.optBoolean("is_published"), enabled = !busy, onChange = onPublished)
+        Row(Modifier.padding(horizontal = 20.dp)) {
+          TextButton(onClick = {
+            onModerate(if (pack.isNull("suspended_at")) "suspend" else "restore")
+          }, enabled = !busy) {
+            Text(if (pack.isNull("suspended_at")) t("إيقاف الحزمة", "Suspend pack")
+                 else t("استعادة الحزمة", "Restore pack"))
+          }
+          TextButton(onClick = { confirmDelete = true }, enabled = !busy) {
+            Text(t("حذف الحزمة", "Delete pack"),
+              color = MaterialTheme.colorScheme.error)
+          }
+        }
+      } else {
+        SettingsRow(R.drawable.ic_sticker,
+          if (pack.optString("install_mode") == "install_by_default")
+            t("مثبتة افتراضيًا في التطبيق", "Installed by default in the app")
+          else t("متاحة في مدير الملصقات", "Available in the sticker manager"),
+          t("حالة التوثيق بس بتتزامن من السيرفر؛ التثبيت المحلي مش بيتأثر",
+            "Only verification state syncs from the server; local installs are untouched"))
+      }
+      HorizontalDivider(Modifier.padding(top = 10.dp))
+      SectionLabel(t("الملصقات", "Stickers") +
+        if (stickersLoaded) " (${stickers.size})" else "")
+      if (stickersLoaded && stickers.isEmpty()) {
+        Text(
+          if (blessed) t("معاينة الملصقات لسه مش متزامنة للسيرفر للحزمة المدمجة دي",
+              "Sticker preview is not synced to the server yet for this built-in pack")
+          else t("مفيش ملصقات في الحزمة دي", "No stickers in this pack"),
+          Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    if (stickers.isNotEmpty()) {
+      item {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          stickers.chunked(4).forEach { rowStickers ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              rowStickers.forEach { sticker ->
+                val path = jsonStringOrNull(sticker, "object_path")
+                StickerImage(api, path, 76) { largeImage = path }
+              }
+            }
+          }
+        }
+        Text(t("دوس على أي ملصق عشان تشوفه كبير", "Tap any sticker to view it larger"),
+          Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+          color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        Spacer(Modifier.height(20.dp))
+      }
+    }
+  }
+  LargeStickerDialog(api, largeImage) { largeImage = null }
+  if (confirmDelete) {
+    AlertDialog(onDismissRequest = { confirmDelete = false },
       title = { Text(t("حذف الحزمة؟", "Delete pack?")) },
       text = { Text(pack.optString("title")) },
       confirmButton = {
-        TextButton(onClick = { confirmDelete = null; onDelete(pack) }) {
+        TextButton(onClick = { confirmDelete = false; onDelete() }) {
           Text(t("حذف", "Delete"), color = MaterialTheme.colorScheme.error)
         }
       },
       dismissButton = {
-        TextButton(onClick = { confirmDelete = null }) { Text(t("إلغاء", "Cancel")) }
+        TextButton(onClick = { confirmDelete = false }) {
+          Text(t("إلغاء", "Cancel")) }
       })
   }
 }
