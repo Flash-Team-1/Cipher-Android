@@ -5,6 +5,7 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
+import kotlinx.coroutines.launch
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.Result
 import org.thoughtcrime.securesms.dependencies.AppDependencies
@@ -45,8 +46,16 @@ class MessageRequestViewModel(
             .filter { it.shouldBlurAvatar && it.hasAvatar }
             .map { RetrieveProfileAvatarJob(it, it.profileAvatar, true, true) }
           AppDependencies.jobManager.addAll(jobs)
-        } else if (recipient.shouldBlurAvatar && recipient.hasAvatar) {
-          RetrieveProfileAvatarJob.enqueueUnblurredAvatar(recipient)
+        } else {
+          // Cipher avatars live on the Cipher server: refresh identity
+          // there instead of the Signal avatar job, which leaves the
+          // header/profile card stuck on the loading placeholder.
+          kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching {
+              org.thoughtcrime.securesms.supabase.CipherBackend
+                .refreshRecipientIdentity(AppDependencies.application, recipientId)
+            }
+          }
         }
 
         messageRequestRepository.acceptMessageRequest(recipientId, threadId)

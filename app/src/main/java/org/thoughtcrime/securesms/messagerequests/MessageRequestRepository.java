@@ -104,9 +104,17 @@ public final class MessageRequestRepository {
   public @NonNull MessageRequestState getMessageRequestState(@NonNull Recipient recipient, long threadId) {
     // Cipher official / official-label accounts are never message
     // requests: no Review requests bar, ever, unless blocked.
-    if (!recipient.isBlocked() && !recipient.isGroup()
+    // Official / official-label accounts auto-welcome new users: never a
+    // message request, never an accepted bar, never Block/Report here.
+    if (!recipient.isGroup()
         && org.thoughtcrime.securesms.supabase.CipherBackend
             .isCipherOfficialOrLabelRecipient(context, recipient.getId())) {
+      return MessageRequestState.NONE;
+    }
+    // Already accepted once (any account): never show the bar again.
+    if (threadId > 0 && !recipient.isGroup() && !recipient.isBlocked()
+        && org.thoughtcrime.securesms.supabase.CipherBackend
+            .hasMessageRequestAccept(threadId)) {
       return MessageRequestState.NONE;
     }
     if (recipient.isBlocked()) {
