@@ -310,11 +310,13 @@ class CipherSupabaseClient(context: Context) {
   suspend fun markReceipt(messageId: String, delivered: Boolean, read: Boolean): JSONArray {
     val userId = session?.userId ?: throw CipherSupabaseException(401, "Sign in first")
     val now = java.time.Instant.now().toString()
+    // Omit unset fields: merge-duplicates with explicit nulls would
+    // erase an earlier read_at when only delivery is reported later.
     val row = JSONObject()
       .put("message_id", messageId)
       .put("user_id", userId)
-      .put("delivered_at", if (delivered) now else JSONObject.NULL)
-      .put("read_at", if (read) now else JSONObject.NULL)
+    if (delivered) row.put("delivered_at", now)
+    if (read) row.put("read_at", now)
     return restArray(
       method = "POST",
       path = "/rest/v1/cipher_message_receipts?on_conflict=message_id,user_id",
