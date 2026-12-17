@@ -100,7 +100,7 @@ class ApngDrawable(val decoder: ApngDecoder) : Drawable(), Animatable {
     val frame = decoder.frames[position]
     try {
       drawFrame(frame, position)
-    } catch (e: IOException) {
+    } catch (e: Exception) {
       Log.w(TAG, "Failed to decode frame $position. Stopping the animation.", e)
       playing = false
       canvas.drawActiveFrame()
@@ -207,7 +207,12 @@ class ApngDrawable(val decoder: ApngDecoder) : Drawable(), Animatable {
     if (position == 0) {
       playCount++
     }
-    drawFrame(decoder.frames[position], position)
+    try {
+      drawFrame(decoder.frames[position], position)
+    } catch (e: Exception) {
+      Log.w(TAG, "Failed to decode frame $position. Stopping the animation.", e)
+      playing = false
+    }
   }
 
   fun prevFrame() {
@@ -221,7 +226,12 @@ class ApngDrawable(val decoder: ApngDecoder) : Drawable(), Animatable {
     } else {
       position--
     }
-    drawFrame(decoder.frames[position], position)
+    try {
+      drawFrame(decoder.frames[position], position)
+    } catch (e: Exception) {
+      Log.w(TAG, "Failed to decode frame $position. Stopping the animation.", e)
+      playing = false
+    }
   }
 
   fun recycle() {
@@ -246,8 +256,9 @@ class ApngDrawable(val decoder: ApngDecoder) : Drawable(), Animatable {
   private fun drawRestFrame() {
     try {
       drawFrame(decoder.frames[0], 0)
-    } catch (e: IOException) {
+    } catch (e: Exception) {
       Log.w(TAG, "Failed to decode the first frame.", e)
+      playing = false
     }
   }
 

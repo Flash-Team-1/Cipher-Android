@@ -9,6 +9,7 @@ import android.net.Uri
 import org.signal.core.util.logging.Log
 import org.signal.glide.common.io.InputStreamFactory
 import org.thoughtcrime.securesms.dependencies.AppDependencies
+import java.io.IOException
 import java.io.InputStream
 
 /**
@@ -28,6 +29,7 @@ class DecryptableStreamFactory(
   override fun create(): InputStream {
     return try {
       fetcher.loadResource(uri, AppDependencies.application.contentResolver)
+        ?: throw IOException("No stream available for URI (missing or replaced file).")
     } catch (e: Exception) {
       Log.w(TAG, "Error creating input stream for URI.", e)
       throw e

@@ -18,6 +18,7 @@ import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,6 +28,7 @@ import org.thoughtcrime.securesms.mms.PartAuthority
 import org.thoughtcrime.securesms.testutil.MockAppDependenciesRule
 import org.thoughtcrime.securesms.util.MediaUtil
 import java.io.ByteArrayInputStream
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, application = Application::class)
@@ -101,6 +103,17 @@ class DecryptableStreamFactoryTest {
 
     verify(exactly = 0) { MediaUtil.hasVideoThumbnail(any(), any()) }
     verify(exactly = 0) { MediaUtil.getVideoThumbnail(any(), any(), any()) }
+  }
+
+  @Test
+  fun `missing sticker file yields IOException instead of null stream`() {
+    every { MediaUtil.hasVideoThumbnail(any(), any()) } returns false
+    every { PartAuthority.isBlobUri(any()) } returns false
+    every { PartAuthority.getAttachmentThumbnailStream(any(), any()) } returns null
+    every { BitmapUtil.getDimensions(any()) } returns (100 to 100)
+
+    val factory = DecryptableStreamFactory(uri, contentType = "image/png")
+    assertThrows(IOException::class.java) { factory.create() }
   }
 
   @Test
