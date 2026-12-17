@@ -219,7 +219,7 @@ class CipherStickerPackShareBottomSheet : BottomSheetDialogFragment() {
 
   override fun onResume() {
     super.onResume()
-    WindowUtil.initializeScreenshotSecurity(requireContext(), requireDialog().window)
+    requireDialog().window?.let { WindowUtil.initializeScreenshotSecurity(requireContext(), it) }
   }
 
   override fun show(manager: FragmentManager, tag: String?) {
