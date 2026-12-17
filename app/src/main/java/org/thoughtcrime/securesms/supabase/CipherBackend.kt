@@ -3472,6 +3472,7 @@ object CipherBackend {
     val outgoing = withContext(Dispatchers.IO) {
       SignalDatabase.messages.getOutgoingMessageOrNull(messageId)
     } ?: return false
+    guardSuspendedStickers(context, outgoing)
     // Group stories arrive here via PushGroupSendJob: publish as a story
     // on the Cipher server, never as a group attachment message.
     if (outgoing.storyType.isStory) {
@@ -3646,7 +3647,8 @@ object CipherBackend {
       serverIds.add(sendMessage(context, conv, bundle.toString(), kind = "attachment",
         expiresInSeconds = (outgoing.expiresIn / 1000).toInt()
           .takeIf { it > 0 } ?: conv.disappearingTimer,
-        clientMessageId = clientMessageId))
+        clientMessageId = clientMessageId,
+        stickerPackIds = outgoing.attachments.mapNotNull { it.stickerLocator?.packId }))
     } else {
       serverIds.add(sendMessage(
         context, conv, wrapStoryReply(mentionPayload(context, outgoing)),
@@ -6478,7 +6480,8 @@ object CipherBackend {
   suspend fun sendMessage(
     context: Context, conversation: Conversation, plaintext: String,
     kind: String = "text", expiresInSeconds: Int = 0,
-    clientMessageId: String = UUID.randomUUID().toString()
+    clientMessageId: String = UUID.randomUUID().toString(),
+    stickerPackIds: List<String> = emptyList()
   ): String {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
     runCatching { UUID.fromString(conversation.id) }
@@ -6516,6 +6519,11 @@ object CipherBackend {
       .put("ciphertext", b64(envelopes.toString().toByteArray(Charsets.UTF_8)))
       .put("protocol_version", 2).put("kind", kind)
       .put("expires_in_seconds", expiresInSeconds.coerceAtLeast(0))
+    // Plain pack-id metadata (body stays E2E) so the server trigger can
+    // reject sends from suspended packs even if a client UI is bypassed.
+    if (stickerPackIds.isNotEmpty()) {
+      row.put("sticker_pack_ids", JSONArray(stickerPackIds.distinct()))
+    }
     // Idempotent insert on (sender, device, client_message_id): a send
     // job retry after the server row landed must return that same row,
     // not create a duplicate message the other side sees twice.
@@ -7128,6 +7136,7 @@ object CipherBackend {
       .putBoolean("verified_${pack.localPackId}", pack.isVerified)
       .putBoolean("mine_${pack.localPackId}", pack.mine)
       .putBoolean("catalog_${pack.localPackId}", pack.published && !pack.suspended)
+      .putBoolean("suspended_${pack.localPackId}", pack.suspended)
       .putString("published_at_${pack.localPackId}", pack.publishedAt ?: "")
       .putString("server_${pack.localPackId}", pack.id)
       .putStringSet("catalog_ids", catalogIds)
@@ -7183,6 +7192,56 @@ object CipherBackend {
   fun cipherStickerPackServerId(context: Context, localPackId: String): String? =
     context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
       .getString("server_$localPackId", null)
+
+  /** Cached suspension state for a Cipher sticker pack (sync-refreshed). */
+  fun isCipherStickerPackSuspended(context: Context, localPackId: String): Boolean =
+    context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+      .getBoolean("suspended_$localPackId", false)
+
+  /**
+   * Fresh suspension check for one pack. RLS hides a suspended pack from
+   * non-owners, so a known Cipher pack that suddenly has no readable row
+   * (and is not ours) is treated as unavailable; the server trigger on
+   * sticker_pack_ids is the final authority either way.
+   */
+  suspend fun refreshCipherStickerPackSuspended(
+    context: Context, localPackId: String
+  ): Boolean {
+    if (localPackId.isBlank()) return false
+    val pack = runCatching { cipherStickerPackByLocalId(context, localPackId) }
+      .getOrNull()
+    val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+    val suspended = when {
+      pack != null -> pack.suspended
+      prefs.getBoolean("mine_$localPackId", false) -> false
+      prefs.getStringSet("known_ids", emptySet())!!.contains(localPackId) -> true
+      else -> isCipherStickerPackSuspended(context, localPackId)
+    }
+    prefs.edit().putBoolean("suspended_$localPackId", suspended).apply()
+    return suspended
+  }
+
+  /**
+   * Single choke point for every sticker send path (panel, sticker sheet
+   * Send, forward/multi-forward, favorites, recents, search, scheduled,
+   * offline outbox retry, Note to Self, direct, group, story): a sticker
+   * from a suspended pack must not be sent by any method until restored.
+   * Already-sent stickers in old chats stay visible; only new sends stop.
+   */
+  private suspend fun guardSuspendedStickers(
+    context: Context, outgoing: OutgoingMessage
+  ) {
+    val packIds = outgoing.attachments.mapNotNull { it.stickerLocator?.packId }
+      .filter { it.isNotBlank() }.distinct()
+    for (packId in packIds) {
+      if (isCipherStickerPackSuspended(context, packId) ||
+        refreshCipherStickerPackSuspended(context, packId)
+      ) {
+        throw IllegalStateException(
+          "حزمة الاستيكرات دي موقوفة ومينفعش تتبعت لحد ما الأدمن يفعّلها")
+      }
+    }
+  }
 
   /** Sync published + own packs and install state into local tables.
    *  Published, non-suspended user packs form the public catalog in the
