@@ -6619,17 +6619,24 @@ object CipherBackend {
     val id: String, val emoji: String?, val objectPath: String, val sortOrder: Int
   )
 
+  // JSONObject.optString returns the literal text "null" for JSON null,
+  // which once stored cover_path='null' and made published packs fail to
+  // materialize (cover download of object "null"). Read nulls safely and
+  // also heal rows an older build already poisoned with the text "null".
+  private fun JSONObject.nullableString(key: String): String? =
+    if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() && it != "null" }
+
   private fun packFromJson(row: JSONObject, uid: String?): CipherStickerPack = CipherStickerPack(
-    id = row.optString("id"), slug = row.optString("slug"),
-    title = row.optString("title"), author = row.optString("author_name").ifBlank { "Cipher" },
-    description = row.optString("description").ifBlank { null },
-    coverPath = row.optString("cover_path").ifBlank { null },
+    id = row.optString("id"), slug = row.nullableString("slug") ?: "",
+    title = row.optString("title"), author = row.nullableString("author_name") ?: "Cipher",
+    description = row.nullableString("description"),
+    coverPath = row.nullableString("cover_path"),
     published = row.optBoolean("is_published"),
     mine = uid != null && row.optString("created_by") == uid,
     localPackId = row.optString("local_pack_id"), shareKey = row.optString("share_key"),
     version = row.optInt("version", 1), suspended = !row.isNull("suspended_at"),
     isVerified = row.optBoolean("is_verified"),
-    publishedAt = row.optString("published_at").ifBlank { null }
+    publishedAt = row.nullableString("published_at")
   )
 
   // is_verified is selected when the column exists; fall back to the
@@ -6791,8 +6798,14 @@ object CipherBackend {
     cacheCipherStickerPackMeta(context, pack)
     val stickers = listCipherStickers(context, pack.id)
     if (stickers.isEmpty()) return
-    val coverPath = pack.coverPath ?: stickers.first().objectPath
-    val coverBytes = runCatching { downloadCipherSticker(context, coverPath) }.getOrNull()
+    val coverPath = pack.coverPath?.takeIf { it.isNotBlank() && it != "null" }
+      ?: stickers.first().objectPath
+    var coverBytes = runCatching { downloadCipherSticker(context, coverPath) }.getOrNull()
+    if ((coverBytes == null || coverBytes.isEmpty()) && coverPath != stickers.first().objectPath) {
+      // A broken/missing cover must never hide the whole pack from All:
+      // fall back to the first sticker as the cover.
+      coverBytes = runCatching { downloadCipherSticker(context, stickers.first().objectPath) }.getOrNull()
+    }
     withContext(Dispatchers.IO) {
       if (coverBytes != null && coverBytes.isNotEmpty()) {
         SignalDatabase.stickers.insertSticker(
@@ -6940,9 +6953,9 @@ object CipherBackend {
         continue
       }
       val coverOnly = catalog && !installed
-      // v2 stamp: forces one rematerialization of packs an older build
+      // v3 stamp: forces one rematerialization of packs an older build
       // materialized and then lost to orphan cleanup.
-      val stamp = "v2:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
+      val stamp = "v3:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
         "${pack.mine}:${pack.shareKey}:${pack.title}:${pack.author}:${pack.coverPath}:$coverOnly"
       cacheCipherStickerPackMeta(context, pack)
       if (prefs.getString(pack.localPackId, null) == stamp &&
