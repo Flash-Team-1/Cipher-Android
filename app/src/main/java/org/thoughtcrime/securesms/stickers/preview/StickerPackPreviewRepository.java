@@ -42,14 +42,21 @@ public final class StickerPackPreviewRepository {
                                  @NonNull Callback<Optional<StickerManifestResult>> callback)
   {
     SignalExecutors.UNBOUNDED.execute(() -> {
-      Optional<StickerManifestResult> localManifest = getManifestFromDatabase(packId);
+      // The callback must always fire: an exception here used to leave the
+      // preview on its loading spinner forever.
+      try {
+        Optional<StickerManifestResult> localManifest = getManifestFromDatabase(packId);
 
-      if (localManifest.isPresent()) {
-        Log.d(TAG, "Found manifest locally.");
-        callback.onComplete(localManifest);
-      } else {
-        Log.d(TAG, "Looking for manifest remotely.");
-        callback.onComplete(getManifestRemote(packId, packKey));
+        if (localManifest.isPresent()) {
+          Log.d(TAG, "Found manifest locally.");
+          callback.onComplete(localManifest);
+        } else {
+          Log.d(TAG, "Looking for manifest remotely.");
+          callback.onComplete(getManifestRemote(packId, packKey));
+        }
+      } catch (Exception e) {
+        Log.w(TAG, "Failed to load sticker manifest.", e);
+        callback.onComplete(Optional.empty());
       }
     });
   }
@@ -62,7 +69,9 @@ public final class StickerPackPreviewRepository {
     // installed; their preview must render from the local tables too.
     if (record != null) {
       List<StickerManifest.Sticker> stickers = getStickersFromDatabase(packId);
-      if (stickers.isEmpty() && !record.isInstalled) {
+      if (stickers.isEmpty()) {
+        // Cover-only / not-yet-materialized pack: let the caller fetch the
+        // full pack instead of rendering an empty grid.
         return Optional.empty();
       }
       StickerManifest.Sticker       cover    = toSticker(record.cover);
@@ -95,7 +104,7 @@ public final class StickerPackPreviewRepository {
                                                                                       .map(s -> toSticker(packId, packKey, s)).collect(Collectors.toList()));
 
       return Optional.of(new StickerManifestResult(localManifest, false));
-    } catch (IOException | InvalidMessageException e) {
+    } catch (IOException | InvalidMessageException | RuntimeException e) {
       Log.w(TAG, "Failed to retrieve pack manifest.", e);
     }
 

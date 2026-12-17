@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.signal.core.ui.compose.EventDrivenViewModel
 import org.signal.core.util.Util
 import org.signal.core.util.concurrent.SignalDispatchers
@@ -167,15 +168,39 @@ class StickerPackPreviewViewModelV2(
   }
 
   private suspend fun loadManifest(params: StickerPackParams) {
-    // Cipher user packs: materialize from Cipher server into local tables
-    // first, then the original preview renders them.
+    // Local first: a pack already on the device renders immediately.
+    // Materializing (download + APNG heal) happens in the background and
+    // refreshes the grid when done, instead of holding the whole screen
+    // on a spinner. Every wait is bounded: loading always resolves to
+    // content or the original unavailable state, never spins forever.
+    val local = fetchManifest(params)
+    if (local != null && local.stickerManifest.stickers.isNotEmpty()) {
+      internalUiState.update { it.copy(contentState = local) }
+      viewModelScope.launch {
+        runCatching {
+          withTimeoutOrNull(60_000) {
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .resolveCipherStickerLink(AppDependencies.application, params.id.value, params.key.value)
+          }
+        }
+        fetchManifest(params)?.let { refreshed ->
+          if (refreshed.stickerManifest.stickers.isNotEmpty()) {
+            internalUiState.update { it.copy(contentState = refreshed) }
+          }
+        }
+      }
+      return
+    }
+
     runCatching {
-      org.thoughtcrime.securesms.supabase.CipherBackend
-        .resolveCipherStickerLink(AppDependencies.application, params!!.id.value, params!!.key.value)
+      withTimeoutOrNull(60_000) {
+        org.thoughtcrime.securesms.supabase.CipherBackend
+          .resolveCipherStickerLink(AppDependencies.application, params.id.value, params.key.value)
+      }
     }
     val loaded = fetchManifest(params)
 
-    if (loaded == null) {
+    if (loaded == null || loaded.stickerManifest.stickers.isEmpty()) {
       showDataUnavailable()
       return
     }
@@ -184,7 +209,8 @@ class StickerPackPreviewViewModelV2(
   }
 
   private suspend fun fetchManifest(params: StickerPackParams): ContentState.HasData? {
-    return suspendCancellableCoroutine { continuation ->
+    return withTimeoutOrNull(15_000) {
+      suspendCancellableCoroutine { continuation ->
       stickerPreviewRepo.getStickerManifest(params!!.id.value, params.key.value) { result ->
         continuation.resume(
           result.map { pack ->
@@ -199,6 +225,7 @@ class StickerPackPreviewViewModelV2(
             )
           }.orNull()
         )
+      }
       }
     }
   }
