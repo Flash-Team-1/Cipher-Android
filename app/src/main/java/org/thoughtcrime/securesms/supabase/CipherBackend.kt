@@ -1163,7 +1163,7 @@ object CipherBackend {
         }.getOrNull()
         if (token == null) {
           Thread.sleep(realtimeBackoffMs)
-          realtimeBackoffMs = (realtimeBackoffMs * 2).coerceAtMost(15_000L)
+          realtimeBackoffMs = (realtimeBackoffMs * 2).coerceAtMost(5_000L)
           continue
         }
         val wsUrl = CipherSupabaseConfig.url.replaceFirst("https://", "wss://") +
@@ -1262,7 +1262,10 @@ object CipherBackend {
                     Thread {
                       runCatching { runBlocking { syncSupporterBadges(appContext) } }
                     }.apply { isDaemon = true; name = "cipher-badge-event" }.start()
-                    scheduleRealtimeSync(appContext, stories = false)
+                    // No full mirror for a profile row: the recipient
+                    // materialization above updates name/avatar/badge
+                    // in place; a full list+mirror here used to stall
+                    // targeted message sync behind housekeeping.
                     return
                   }
                   if (table == "cipher_supporter_badges") {
@@ -1315,6 +1318,10 @@ object CipherBackend {
               if (realtimeSocket === webSocket) {
                 realtimeSocket = null
                 realtimeConnected = false
+                realtimeBackoffMs = 1_000L
+                // Catch up over REST now instead of waiting for the
+                // reconnect + next poll to surface missed messages.
+                scheduleRealtimeSync(appContext, stories = false)
               }
             }
 
@@ -1322,12 +1329,14 @@ object CipherBackend {
               if (realtimeSocket === webSocket) {
                 realtimeSocket = null
                 realtimeConnected = false
+                realtimeBackoffMs = 1_000L
+                scheduleRealtimeSync(appContext, stories = false)
               }
             }
           }
         )
         Thread.sleep(realtimeBackoffMs)
-        realtimeBackoffMs = (realtimeBackoffMs * 2).coerceAtMost(15_000L)
+        realtimeBackoffMs = (realtimeBackoffMs * 2).coerceAtMost(5_000L)
       }
     }.apply { isDaemon = true; name = "cipher-realtime" }.start()
   }
@@ -5165,12 +5174,16 @@ object CipherBackend {
     // fast sync only, never a 200-message mirror competing with the
     // conversation's first frame (official chat with a photo stalled).
     Thread {
-      Thread.sleep(700)
+      Thread.sleep(150)
       runCatching {
         runBlocking {
           val appContext = context.applicationContext
-          val conv = listConversations(appContext)
-            .firstOrNull { it.id == convId } ?: return@runBlocking
+          // Cached conversation first: opening a known chat used to
+          // pay a full listConversations (~7 round trips) before the
+          // fast sync that actually shows new messages.
+          val conv = conversationCache[convId]
+            ?: listConversations(appContext)
+              .firstOrNull { it.id == convId } ?: return@runBlocking
           mirrorConversations(appContext, listOf(conv))
           val expectedRecipient = if (conv.kind == "group") {
             Recipient.externalGroupExact(cipherGroupId(conv.id))
@@ -6631,6 +6644,14 @@ object CipherBackend {
     }
     if (uid !in currentMemberIds) {
       throw IllegalStateException("انت مش عضو في المحادثة دي")
+    }
+    // Cold group send used to pay one serial device-check round trip
+    // per member before encryption. Session checks are per-peer
+    // independent: run them in parallel, encrypt serially after.
+    coroutineScope {
+      (currentMemberIds.filter { it != uid } + uid).map { member ->
+        async(Dispatchers.IO) { runCatching { ensureSession(context, member) } }
+      }.forEach { it.await() }
     }
     val envelopes = JSONObject()
     for (member in currentMemberIds.filter { it != uid }) {
