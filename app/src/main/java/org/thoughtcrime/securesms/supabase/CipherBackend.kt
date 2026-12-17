@@ -1950,10 +1950,27 @@ object CipherBackend {
           if (conv.kind == "group" || conv.isOfficial || conv.isOfficialLabel ||
             conv.peerIsContact) {
             runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, true) }
-          } else if (!recipient.isSystemContact) {
+          } else if (!recipient.isSystemContact && !recipient.isProfileSharing) {
+            // Never un-share someone already accepted/saved: that re-blurs
+            // their avatar and restarts the stuck loading placeholder.
             runCatching { SignalDatabase.recipients.setProfileSharing(recipient.id, false) }
           }
-          SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(cleanCipherText(conv.title) ?: conv.peerUsername ?: conv.peerId?.take(8) ?: "Cipher", ""))
+          run {
+            // Never overwrite a real name with a fallback ("Cipher" for a
+            // non-official peer, an id prefix, or the username) when the
+            // peer profile was not readable this pass: that is the name
+            // flicker users saw. Keep the last real name instead.
+            val candidate = cleanCipherText(conv.title)
+            val isFallback = candidate == null ||
+              (candidate == "Cipher" && !conv.isOfficial && !conv.isOfficialLabel) ||
+              candidate == conv.peerId?.take(8) ||
+              (conv.kind == "direct" && candidate == conv.peerUsername &&
+                cleanCipherText(recipient.getDisplayName(context)) != null &&
+                recipient.getDisplayName(context) != candidate)
+            if (!isFallback && candidate != null) {
+              SignalDatabase.recipients.setProfileName(recipient.id, ProfileName.fromParts(candidate, ""))
+            }
+          }
           if (conv.peerUsername != null) {
             runCatching { SignalDatabase.recipients.setUsername(recipient.id, conv.peerUsername) }
           }
@@ -1964,7 +1981,7 @@ object CipherBackend {
             runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
           }
           markVerified(context, recipient.id, conv.isVerified)
-          markOfficial(context, recipient.id, conv.isOfficialLabel)
+          markOfficial(context, recipient.id, conv.isOfficial || conv.isOfficialLabel)
           if (conv.kind == "group") {
             // Real member identities for the original member list (also
             // while our join request is still pending approval).
@@ -4931,8 +4948,30 @@ object CipherBackend {
   fun isCipherOfficialOrLabelRecipient(context: Context, id: RecipientId): Boolean {
     if (isOfficialRecipient(context, id)) return true
     return runCatching {
-      SignalStore.releaseChannel.releaseChannelRecipientId == id
+      SignalStore.releaseChannel.releaseChannelRecipientId == id ||
+        Recipient.resolved(id).username.orElse(null) == "cipher.81"
     }.getOrDefault(false)
+  }
+
+  /** Refresh one peer's identity (name/avatar/flags) from Cipher after a
+   *  message request is accepted, instead of the Signal profile-avatar
+   *  job which can never load a Cipher avatar and leaves the header /
+   *  profile card stuck on the loading placeholder. */
+  suspend fun refreshRecipientIdentity(context: Context, recipientId: RecipientId) {
+    val peerId = runCatching {
+      Recipient.resolved(recipientId).aci.orElse(null)?.toString()
+    }.getOrNull() ?: return
+    val rows = runCatching {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_profiles?user_id=eq.$peerId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned",
+        null))
+    }.getOrNull() ?: return
+    if (rows.length() == 0) return
+    withContext(Dispatchers.IO) {
+      materializeProfileRecipient(context, rows.getJSONObject(0), asContact = true)
+      runCatching { SignalDatabase.recipients.setProfileSharing(recipientId, true) }
+      runCatching { Recipient.resolved(recipientId).live().refresh() }
+    }
   }
 
   /** Idempotent accept: an accept system message already in the thread
@@ -5008,7 +5047,7 @@ object CipherBackend {
       runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(recipient.id) }
     }
     markVerified(context, recipient.id, isVerifiedProfile(profile))
-    markOfficial(context, recipient.id, profile.optBoolean("is_official_label"))
+    markOfficial(context, recipient.id, profile.optBoolean("is_official") || profile.optBoolean("is_official_label"))
     if (profile.optBoolean("is_official_label")) {
       runCatching { SignalDatabase.recipients.setAbout(recipient.id, officialLabel(context), null) }
     }
@@ -5932,7 +5971,7 @@ object CipherBackend {
               runCatching { SignalStore.releaseChannel.setReleaseChannelRecipientId(author.id) }
             }
             markVerified(context, author.id, isVerifiedProfile(authorProfile))
-            markOfficial(context, author.id, authorProfile.optBoolean("is_official_label"))
+            markOfficial(context, author.id, authorProfile.optBoolean("is_official") || authorProfile.optBoolean("is_official_label"))
             syncRecipientAvatar(context, author.id, authorProfile)
           }
           // Group stories land in that group's original thread; My Story
@@ -6082,7 +6121,7 @@ object CipherBackend {
           }
           runCatching { SignalDatabase.recipients.setUsername(viewer.id, fullUsername(profile)) }
           markVerified(context, viewer.id, isVerifiedProfile(profile))
-          markOfficial(context, viewer.id, profile.optBoolean("is_official_label"))
+          markOfficial(context, viewer.id, profile.optBoolean("is_official") || profile.optBoolean("is_official_label"))
         }
         // Keep count and viewers list consistent for every audience type:
         // distribution-list stories filter the list by story_sends rows.

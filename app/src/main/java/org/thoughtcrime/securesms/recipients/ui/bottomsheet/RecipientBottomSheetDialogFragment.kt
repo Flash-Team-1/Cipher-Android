@@ -190,7 +190,21 @@ class RecipientBottomSheetDialogFragment : FixedRoundedCornerBottomSheetDialogFr
 
     viewModel.recipient.observe(viewLifecycleOwner) { recipient ->
       interactionsContainer.visible = !recipient.isSelf
-      if (AvatarDownloadStateCache.getDownloadState(recipient) != AvatarDownloadStateCache.DownloadState.IN_PROGRESS) {
+      // Cipher: a stuck Signal avatar-download state must never leave the
+      // profile card on the loading placeholder overlapping the name.
+      // Clear it, show the local avatar, and refresh from Cipher.
+      if (AvatarDownloadStateCache.getDownloadState(recipient) == AvatarDownloadStateCache.DownloadState.IN_PROGRESS) {
+        AvatarDownloadStateCache.set(recipient, AvatarDownloadStateCache.DownloadState.NONE)
+        progressBar.visible = false
+        avatar.displayChatAvatar(recipient)
+        lifecycleScope.launch {
+          runCatching {
+            org.thoughtcrime.securesms.supabase.CipherBackend
+              .refreshRecipientIdentity(requireContext(), recipient.id)
+          }
+          avatar.displayChatAvatar(recipient)
+        }
+      } else {
         avatar.displayChatAvatar(recipient)
       }
 
