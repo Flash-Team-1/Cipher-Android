@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -287,22 +288,22 @@ class Api(private val ctx: Context) {
   fun announce(text: String): Int =
     rpc("cipher_official_announce", JSONObject().put("p_text", text)).trim().toIntOrNull() ?: 0
 
-  fun uploadAnnouncementPhoto(uri: Uri): JSONObject {
+  fun uploadAnnouncementPhoto(uri: Uri, clientId: String, index: Int): JSONObject {
     ensureFreshSession()
     return try {
-      uploadAnnouncementPhotoOnce(uri)
+      uploadAnnouncementPhotoOnce(uri, clientId, index)
     } catch (e: AuthExpiredException) {
       if (!refreshSession()) {
         accessToken = null; userId = null; expiresAtMillis = 0L
         prefs.edit().clear().apply()
         throw IllegalStateException(sessionExpiredMessage())
       }
-      try { uploadAnnouncementPhotoOnce(uri) }
+      try { uploadAnnouncementPhotoOnce(uri, clientId, index) }
       catch (e2: AuthExpiredException) { throw IllegalStateException(sessionExpiredMessage()) }
     }
   }
 
-  private fun uploadAnnouncementPhotoOnce(uri: Uri): JSONObject {
+  private fun uploadAnnouncementPhotoOnce(uri: Uri, clientId: String, index: Int): JSONObject {
     val resolver = ctx.contentResolver
     val mime = resolver.getType(uri) ?: "image/jpeg"
     require(mime in listOf("image/jpeg", "image/png", "image/webp", "image/gif")) { "الصورة لازم JPEG أو PNG أو WebP أو GIF" }
@@ -310,15 +311,17 @@ class Api(private val ctx: Context) {
       ?: throw IllegalStateException("مش قادر أقرأ الصورة")
     require(bytes.isNotEmpty() && bytes.size <= 15 * 1024 * 1024) { "الصورة أكبر من 15 ميجا" }
     val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"; else -> "jpg" }
-    val name = "announcement.$ext"
-    val path = "$userId/${java.util.UUID.randomUUID()}-$name"
+    val name = "announcement-${index + 1}.$ext"
+    // Deterministic per announcement + position: retrying after a partial
+    // upload overwrites the same objects instead of orphaning/duplicating.
+    val path = "$userId/announce-$clientId-$index.$ext"
     val conn = URL(BuildConfig.SUPABASE_URL + "/storage/v1/object/cipher-announcements/$path")
       .openConnection() as HttpURLConnection
     conn.requestMethod = "POST"
     conn.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     conn.setRequestProperty("Authorization", "Bearer $accessToken")
     conn.setRequestProperty("Content-Type", mime)
-    conn.setRequestProperty("x-upsert", "false")
+    conn.setRequestProperty("x-upsert", "true")
     conn.doOutput = true
     conn.outputStream.use { it.write(bytes) }
     val code = conn.responseCode
@@ -332,15 +335,14 @@ class Api(private val ctx: Context) {
     return JSONObject().put("path", path).put("mime", mime).put("name", name).put("size", bytes.size)
   }
 
-  fun announceV2(text: String, ranges: JSONArray, photo: JSONObject?, poll: JSONObject?,
-                 buttonLabel: String, buttonAction: String): Int {
+  fun announceV3(text: String, ranges: JSONArray, photos: List<JSONObject>, poll: JSONObject?,
+                 buttonLabel: String, buttonAction: String, clientId: String): Int {
     val body = JSONObject().put("p_text", text).put("p_ranges", ranges)
+      .put("p_client_id", clientId)
     if (buttonLabel.isNotBlank()) body.put("p_button_label", buttonLabel).put("p_button_action", buttonAction)
-    if (photo != null) body.put("p_photo_path", photo.getString("path"))
-      .put("p_photo_mime", photo.getString("mime")).put("p_photo_name", photo.getString("name"))
-      .put("p_photo_size", photo.getInt("size"))
+    if (photos.isNotEmpty()) body.put("p_photos", JSONArray(photos))
     if (poll != null) body.put("p_poll", poll)
-    return rpc("cipher_official_announce_v2", body).trim().toIntOrNull() ?: 0
+    return rpc("cipher_official_announce_v3", body).trim().toIntOrNull() ?: 0
   }
   fun moderatePack(id: String, action: String) =
     rpc("cipher_admin_moderate_sticker_pack", JSONObject()
@@ -360,8 +362,9 @@ private fun fullUsername(p: JSONObject): String {
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 
 data class AnnounceDraft(
-  val text: String, val ranges: JSONArray, val photoUri: Uri?,
-  val poll: JSONObject?, val buttonLabel: String, val buttonAction: String
+  val text: String, val ranges: JSONArray, val photoUris: List<Uri>,
+  val poll: JSONObject?, val buttonLabel: String, val buttonAction: String,
+  val clientId: String
 )
 
 class MainActivity : ComponentActivity() {
@@ -606,8 +609,13 @@ private fun AdminApp() {
         Screen.Announce -> AnnounceScreen(busy) { draft ->
           act {
             val count = withContext(Dispatchers.IO) {
-              val photo = draft.photoUri?.let { api.uploadAnnouncementPhoto(it) }
-              api.announceV2(draft.text, draft.ranges, photo, draft.poll, draft.buttonLabel, draft.buttonAction)
+              // Upload every photo first, in order; any failure aborts
+              // before the announcement RPC, so a partial set is never sent.
+              val photos = draft.photoUris.mapIndexed { index, uri ->
+                api.uploadAnnouncementPhoto(uri, draft.clientId, index)
+              }
+              api.announceV3(draft.text, draft.ranges, photos, draft.poll,
+                draft.buttonLabel, draft.buttonAction, draft.clientId)
             }
             notice = t("الإعلان اتبعت لـ $count محادثة", "Announcement sent to $count chats")
             screen = Screen.Home
@@ -1742,17 +1750,41 @@ private fun PackDetailScreen(api: Api, pack: JSONObject, busy: Boolean,
   }
 }
 
+private fun loadThumb(ctx: Context, uri: Uri): Bitmap? = runCatching {
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  ctx.contentResolver.openInputStream(uri)?.use {
+    BitmapFactory.decodeStream(it, null, bounds)
+  }
+  var sample = 1
+  while (bounds.outWidth / sample > 336 || bounds.outHeight / sample > 336) sample *= 2
+  val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+  ctx.contentResolver.openInputStream(uri)?.use {
+    BitmapFactory.decodeStream(it, null, opts)
+  }
+}.getOrNull()
+
 @Composable
 private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
+  val ctx = LocalContext.current
   var mode by remember { mutableStateOf(0) } // 0 text, 1 photo, 2 poll
   var text by remember { mutableStateOf(TextFieldValue("")) }
   val ranges = remember { mutableStateListOf<Triple<Int, Int, String>>() }
-  var photoUri by remember { mutableStateOf<Uri?>(null) }
+  val photoUris = remember { mutableStateListOf<Uri>() }
+  // One idempotency id per draft content: retrying the same announcement
+  // reuses it (no duplicates); editing anything mints a fresh one.
+  var clientId by remember { mutableStateOf(java.util.UUID.randomUUID().toString()) }
+  var sentFingerprint by remember { mutableStateOf("") }
   val options = remember { mutableStateListOf("", "") }
   var multiple by remember { mutableStateOf(false) }
   var buttonLabel by remember { mutableStateOf("") }
   var buttonAction by remember { mutableStateOf("") }
-  val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photoUri = it }
+  val picker = rememberLauncherForActivityResult(
+    ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+    for (uri in uris) {
+      if (photoUris.size >= 10) break
+      if (uri !in photoUris) photoUris.add(uri)
+    }
+  }
 
   fun applyStyle(style: String) {
     val sel = text.selection
@@ -1781,7 +1813,7 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
     it.size in 2..10 && it.map { o -> o.lowercase() }.distinct().size == it.size
   })
   val canSend = !busy && text.text.isNotBlank() && buttonValid && pollValid &&
-    (mode != 1 || photoUri != null)
+    (mode != 1 || photoUris.isNotEmpty())
 
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1802,22 +1834,70 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
       FilterChip(selected = mode == 0, onClick = { mode = 0 },
         label = { Text(t("نص", "Text")) })
       FilterChip(selected = mode == 1, onClick = { mode = 1 },
-        label = { Text(t("صورة", "Photo")) })
+        label = { Text(t("صور", "Photos")) })
       FilterChip(selected = mode == 2, onClick = { mode = 2 },
         label = { Text(t("استطلاع", "Poll")) })
     }
     Spacer(Modifier.height(12.dp))
     if (mode == 1) {
-      OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !busy,
+      OutlinedButton(
+        onClick = {
+          picker.launch(ActivityResultContracts.PickVisualMediaRequest(
+            ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        enabled = !busy && photoUris.size < 10,
         modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(24.dp)) {
-        Text(if (photoUri == null) t("اختيار صورة", "Choose photo")
-             else t("تم اختيار صورة — تغييرها", "Photo selected — change"))
+        Text(when {
+          photoUris.isEmpty() -> t("اختيار صور (لحد 10)", "Choose photos (up to 10)")
+          photoUris.size >= 10 -> t("وصلت لحد 10 صور", "10 photos selected (max)")
+          else -> t("إضافة صور تانية", "Add more photos")
+        })
+      }
+      if (photoUris.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(t("تم اختيار ${photoUris.size} من 10 صور — بالترتيب ده هيوصلوا",
+                 "${photoUris.size} of 10 photos selected — sent in this order"),
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+          TextButton(onClick = { photoUris.clear() }, enabled = !busy) {
+            Text(t("مسح الكل", "Clear all"))
+          }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          photoUris.forEachIndexed { index, uri ->
+            Box(Modifier.size(84.dp)) {
+              val thumb = remember(uri) { loadThumb(ctx, uri) }
+              if (thumb != null) {
+                Image(thumb.asImageBitmap(), contentDescription = null,
+                  Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                  contentScale = ContentScale.Crop)
+              } else {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                  .background(MaterialTheme.colorScheme.surfaceVariant))
+              }
+              Box(Modifier.align(Alignment.TopStart).padding(4.dp).size(22.dp)
+                  .clip(CircleShape).background(SignalBlue),
+                  contentAlignment = Alignment.Center) {
+                Text("${index + 1}", color = Color.White, fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold)
+              }
+              Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(26.dp)
+                  .clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                  .clickable(enabled = !busy) { photoUris.removeAt(index) },
+                  contentAlignment = Alignment.Center) {
+                Text("✕", color = Color.White, fontSize = 13.sp)
+              }
+            }
+          }
+        }
       }
       Spacer(Modifier.height(12.dp))
     }
     OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp),
       placeholder = { Text(when (mode) {
-        1 -> t("كابشن الصورة", "Photo caption")
+        1 -> t("كابشن الصور", "Photos caption")
         2 -> t("سؤال الاستطلاع", "Poll question")
         else -> t("اكتب الإعلان", "Write the announcement")
       }) },
@@ -1880,8 +1960,17 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
       val poll = if (mode == 2) JSONObject()
         .put("options", JSONArray(options.map { it.trim() }.filter { it.isNotEmpty() }))
         .put("allow_multiple", multiple) else null
+      val fingerprint = listOf(mode.toString(), text.text.trim(),
+        photoUris.joinToString(",") { it.toString() },
+        poll?.toString().orEmpty(), buttonLabel.trim(), buttonAction.trim())
+        .joinToString("|")
+      if (fingerprint != sentFingerprint) {
+        clientId = java.util.UUID.randomUUID().toString()
+        sentFingerprint = fingerprint
+      }
       onSend(AnnounceDraft(text.text.trim(), rangesJson,
-        if (mode == 1) photoUri else null, poll, buttonLabel.trim(), buttonAction.trim()))
+        if (mode == 1) photoUris.toList() else emptyList(), poll,
+        buttonLabel.trim(), buttonAction.trim(), clientId))
     }, enabled = canSend,
       modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
       Text(t("نشر الإعلان", "Post announcement"), fontSize = 16.sp)
