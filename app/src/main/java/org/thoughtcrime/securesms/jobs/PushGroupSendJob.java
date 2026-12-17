@@ -195,7 +195,9 @@ public final class PushGroupSendJob extends PushSendJob {
     if (pastAttemptCount <= 1) return 1_000L;
     if (pastAttemptCount == 2) return 2_000L;
     if (pastAttemptCount == 3) return 5_000L;
-    return super.getNextRunAttemptBackoff(pastAttemptCount, exception);
+    if (pastAttemptCount == 4) return 10_000L;
+    if (pastAttemptCount == 5) return 30_000L;
+    return 60_000L;
   }
 
   @Override

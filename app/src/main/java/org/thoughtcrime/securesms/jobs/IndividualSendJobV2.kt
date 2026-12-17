@@ -157,7 +157,19 @@ class IndividualSendJobV2 private constructor(parameters: Parameters, private va
         SignalDatabase.messages.markAsSentFailed(messageId)
         return Result.failure()
       }
-      return Result.retry(if (runAttempt <= 1) 1_000L else if (runAttempt == 2) 2_000L else defaultBackoff())
+      // Cap Cipher retry backoff at 60s: the default exponential
+      // backoff stranded direct messages in "sending" for hours and
+      // blocked the whole per-recipient queue behind them.
+      return Result.retry(
+        when {
+          runAttempt <= 1 -> 1_000L
+          runAttempt == 2 -> 2_000L
+          runAttempt == 3 -> 5_000L
+          runAttempt == 4 -> 10_000L
+          runAttempt == 5 -> 30_000L
+          else -> 60_000L
+        }
+      )
     }
     if (cipherHandled) return Result.success()
 

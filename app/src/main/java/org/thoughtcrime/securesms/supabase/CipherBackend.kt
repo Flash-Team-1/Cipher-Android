@@ -1251,6 +1251,7 @@ object CipherBackend {
           if (client(appContext).session != null) {
             touchPresenceAsync(appContext, online = true)
             runBlocking {
+              runCatching { sweepPendingOutbox(appContext) }
               runCatching { syncProfile(appContext) }
               runCatching { syncStories(appContext) }
             }
@@ -3278,10 +3279,70 @@ object CipherBackend {
       }
       if (!row.isNull("read_at") && !seen.getBoolean("r_${serverId}_$authorId", false)) {
         withContext(Dispatchers.IO) {
+          // Colored ticks imply delivered: never show read without the
+          // second tick if the delivery receipt was missed/reordered.
+          if (!seen.getBoolean("d_${serverId}_$authorId", false)) {
+            SignalDatabase.messages.incrementDeliveryReceiptCount(sentAt, author.id, System.currentTimeMillis())
+          }
           SignalDatabase.messages.incrementReadReceiptCount(sentAt, author.id, System.currentTimeMillis())
         }
-        seen.edit().putBoolean("r_${serverId}_$authorId", true).apply()
+        seen.edit().putBoolean("r_${serverId}_$authorId", true)
+          .putBoolean("d_${serverId}_$authorId", true).apply()
       }
+    }
+  }
+
+  private val outboxMutex = Mutex()
+  @Volatile private var lastOutboxSweepAt = 0L
+
+  /**
+   * Recover outgoing messages stranded in the local outbox (send job
+   * died, lifespan expired, queue blocked behind a long backoff, or the
+   * process was killed mid-send). Idempotent: the server insert keys on
+   * (sender, device, client_message_id), so a message that actually
+   * landed is adopted, never duplicated. Runs on the sync loop and on
+   * realtime reconnect; per-thread order is preserved by stopping that
+   * thread at its first failure.
+   */
+  suspend fun sweepPendingOutbox(context: Context) {
+    if (client(context).session?.userId == null) return
+    val now = System.currentTimeMillis()
+    if (now - lastOutboxSweepAt < 10_000) return
+    lastOutboxSweepAt = now
+    if (!outboxMutex.tryLock()) return
+    try {
+      val pending = withContext(Dispatchers.IO) {
+        runCatching {
+          SignalDatabase.rawDatabase.rawQuery(
+            "SELECT _id, thread_id FROM message " +
+              "WHERE (type & 31) IN (21, 22) AND date_sent < ? " +
+              "AND COALESCE(scheduled_date, -1) <= 0 " +
+              "ORDER BY date_sent ASC, _id ASC LIMIT 50",
+            arrayOf((now - 15_000).toString())
+          ).use { cursor ->
+            val rows = mutableListOf<Pair<Long, Long>>()
+            while (cursor.moveToNext()) rows.add(cursor.getLong(0) to cursor.getLong(1))
+            rows
+          }
+        }.getOrDefault(emptyList())
+      }
+      if (pending.isEmpty()) return
+      val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+      val failedThreads = mutableSetOf<Long>()
+      for ((messageId, threadId) in pending) {
+        if (threadId in failedThreads) continue
+        if (seen.getString("l_$messageId", null) != null) {
+          withContext(Dispatchers.IO) {
+            runCatching { SignalDatabase.messages.markAsSent(messageId) }
+          }
+          continue
+        }
+        val ok = runCatching { handleOriginalSend(context, messageId) }
+          .getOrDefault(false)
+        if (!ok) failedThreads.add(threadId)
+      }
+    } finally {
+      outboxMutex.unlock()
     }
   }
 
@@ -3378,13 +3439,19 @@ object CipherBackend {
     val threadRecipient = withContext(Dispatchers.IO) {
       SignalDatabase.threads.getRecipientForThreadId(record.threadId)
     }
-    val conv = threadRecipient?.let {
-      resolveConversationStrict(context, record.threadId, it, conversations)
-    } ?: resolveConversationStrict(
-      context, record.threadId, outgoing.threadRecipient, conversations
-    ) ?: throw IllegalStateException(
-      "مش قادر أحدد المحادثة الصح للإرسال، اقفل الشات وافتحه تاني"
-    )
+    fun resolveFrom(list: List<Conversation>): Conversation? =
+      threadRecipient?.let {
+        resolveConversationStrict(context, record.threadId, it, list)
+      } ?: resolveConversationStrict(
+        context, record.threadId, outgoing.threadRecipient, list
+      )
+    // A stale conversation cache must never strand the outbox: refresh
+    // the authoritative list once and resolve again before failing.
+    val conv = resolveFrom(conversations)
+      ?: resolveFrom(runCatching { listConversations(context) }.getOrDefault(emptyList()))
+      ?: throw IllegalStateException(
+        "مش قادر أحدد المحادثة الصح للإرسال، اقفل الشات وافتحه تاني"
+      )
     if (threadRecipient != null && !recipientMatchesConversation(threadRecipient, conv)) {
       throw IllegalStateException("مش قادر أحدد المحادثة الصح للإرسال، اقفل الشات وافتحه تاني")
     }
@@ -6485,7 +6552,7 @@ object CipherBackend {
     // sender's ratchet, so their next messages fail too. The sender's
     // resend arrives as a fresh prekey message, which establishes a new
     // session on decrypt without destroying the current one first.
-    runCatching { provision(context, null, null, forceRepublish = true) }
+    runCatching { provision(context, null, null, forceRepublish = false) }
     runCatching { replenishPrekeysIfLow(context) }
   }
 
@@ -6835,21 +6902,25 @@ object CipherBackend {
       .put("p_pack_id", packId).put("p_sticker_ids", JSONArray(stickerIds)))
   }
 
-  /** Upload processed WebP bytes (static or animated) + register the row. */
+  /** Upload processed sticker bytes (static WebP / animated APNG). */
   suspend fun uploadCipherSticker(
     context: Context, packId: String, bytes: ByteArray, emoji: String?, sortOrder: Int
   ): CipherStickerItem {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
     val token = client(context).session?.accessToken ?: throw IllegalStateException("Not signed in")
     if (bytes.size > 1024 * 1024) throw IllegalStateException("Sticker is larger than 1 MB")
-    val objectPath = "$uid/$packId/${java.util.UUID.randomUUID()}.webp"
+    // Animated stickers are APNG (image/png); static stickers are WebP.
+    val isPng = bytes.size >= 4 && bytes[0] == 0x89.toByte() &&
+      bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
+    val mime = if (isPng) "image/png" else "image/webp"
+    val objectPath = "$uid/$packId/${java.util.UUID.randomUUID()}.${if (isPng) "png" else "webp"}"
     withContext(Dispatchers.IO) {
       val request = Request.Builder()
         .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
         .header("apikey", CipherSupabaseConfig.publishableKey)
         .header("Authorization", "Bearer $token")
-        .header("Content-Type", "image/webp")
-        .post(bytes.toRequestBody("image/webp".toMediaType()))
+        .header("Content-Type", mime)
+        .post(bytes.toRequestBody(mime.toMediaType()))
         .build()
       http.newCall(request).execute().use { response ->
         if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
@@ -6898,16 +6969,30 @@ object CipherBackend {
       // fall back to the first sticker as the cover.
       coverBytes = runCatching { downloadCipherSticker(context, stickers.first().objectPath) }.getOrNull()
     }
+    // Heal packs uploaded as animated WebP (blank in the original
+    // renderer) by converting to APNG locally; the server pack, link
+    // and identity stay exactly as they are.
+    fun healed(bytes: ByteArray): Pair<ByteArray, String> {
+      val converted = runCatching {
+        org.thoughtcrime.securesms.stickers.manage.CipherStickerMedia
+          .animatedBytesToApng(bytes)
+      }.getOrNull()
+      val out = converted ?: bytes
+      val isPng = out.size >= 4 && out[0] == 0x89.toByte() &&
+        out[1] == 0x50.toByte() && out[2] == 0x4E.toByte() && out[3] == 0x47.toByte()
+      return out to if (isPng) "image/png" else "image/webp"
+    }
     withContext(Dispatchers.IO) {
       if (coverBytes != null && coverBytes.isNotEmpty()) {
+        val (healedCover, coverType) = healed(coverBytes)
         SignalDatabase.stickers.insertSticker(
           org.thoughtcrime.securesms.database.model.IncomingSticker(
             packId = pack.localPackId, packKey = pack.shareKey,
             packTitle = pack.title, packAuthor = pack.author,
             stickerId = 0, emoji = stickers.first().emoji,
-            contentType = "image/webp", isCover = true, isInstalled = installed
+            contentType = coverType, isCover = true, isInstalled = installed
           ),
-          java.io.ByteArrayInputStream(coverBytes), notify = false
+          java.io.ByteArrayInputStream(healedCover), notify = false
         )
       }
     }
@@ -6916,15 +7001,16 @@ object CipherBackend {
       val bytes = runCatching { downloadCipherSticker(context, sticker.objectPath) }.getOrNull()
         ?: return@forEachIndexed
       if (bytes.isEmpty()) return@forEachIndexed
+      val (healedBytes, healedType) = healed(bytes)
       withContext(Dispatchers.IO) {
         SignalDatabase.stickers.insertSticker(
           org.thoughtcrime.securesms.database.model.IncomingSticker(
             packId = pack.localPackId, packKey = pack.shareKey,
             packTitle = pack.title, packAuthor = pack.author,
             stickerId = index, emoji = sticker.emoji,
-            contentType = "image/webp", isCover = false, isInstalled = installed
+            contentType = healedType, isCover = false, isInstalled = installed
           ),
-          java.io.ByteArrayInputStream(bytes), notify = false
+          java.io.ByteArrayInputStream(healedBytes), notify = false
         )
       }
     }
@@ -7045,9 +7131,9 @@ object CipherBackend {
         continue
       }
       val coverOnly = catalog && !installed
-      // v3 stamp: forces one rematerialization of packs an older build
+      // v4 stamp: forces one rematerialization (animated-WebP -> APNG heal)
       // materialized and then lost to orphan cleanup.
-      val stamp = "v3:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
+      val stamp = "v4:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
         "${pack.mine}:${pack.shareKey}:${pack.title}:${pack.author}:${pack.coverPath}:$coverOnly"
       cacheCipherStickerPackMeta(context, pack)
       if (prefs.getString(pack.localPackId, null) == stamp &&
