@@ -109,6 +109,10 @@ object CipherBackend {
   fun client(context: Context) = CipherSupabaseClient(context)
 
   private val storySyncMutex = Mutex()
+  // One sticker-pack materialization at a time: preview, catalog sync and
+  // install used to download+convert the same pack concurrently, which
+  // OOM-crashed low-memory phones and raced insertSticker file deletes.
+  private val stickerMaterializeMutex = Mutex()
   private val storyPostMutex = Mutex()
   private val messageSyncMutex = Mutex()
 
@@ -6942,10 +6946,11 @@ object CipherBackend {
         .header("apikey", CipherSupabaseConfig.publishableKey)
         .header("Authorization", "Bearer $token")
         .build()
-      http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
-        response.body?.bytes() ?: ByteArray(0)
-      }
+      http.newBuilder().callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
+        .newCall(request).execute().use { response ->
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+          response.body?.bytes() ?: ByteArray(0)
+        }
     }
   }
 
@@ -6957,10 +6962,27 @@ object CipherBackend {
   suspend fun materializeCipherStickerPack(
     context: Context, pack: CipherStickerPack, installed: Boolean,
     coverOnly: Boolean = false
+  ) = stickerMaterializeMutex.withLock {
+    materializeCipherStickerPackLocked(context, pack, installed, coverOnly)
+  }
+
+  private suspend fun materializeCipherStickerPackLocked(
+    context: Context, pack: CipherStickerPack, installed: Boolean,
+    coverOnly: Boolean = false
   ) {
     cacheCipherStickerPackMeta(context, pack)
     val stickers = listCipherStickers(context, pack.id)
     if (stickers.isEmpty()) return
+    // Already healed/materialized for this exact pack version: opening the
+    // pack must be instant, never a re-download + re-convert of every
+    // sticker (that was the endless preview spinner on Pikachu).
+    val doneKey = "materialized_v5_${pack.localPackId}"
+    val doneStamp = "${pack.version}:$installed:${pack.shareKey}:${stickers.size}:$coverOnly"
+    val prefs = context.getSharedPreferences("cipher_sticker_sync", Context.MODE_PRIVATE)
+    if (prefs.getString(doneKey, null) == doneStamp &&
+      SignalDatabase.stickers.isPackAvailableAsReference(pack.localPackId) &&
+      (coverOnly || SignalDatabase.stickers.getDownloadedStickerIds(pack.localPackId).size >= stickers.size)
+    ) return
     val coverPath = pack.coverPath?.takeIf { it.isNotBlank() && it != "null" }
       ?: stickers.first().objectPath
     var coverBytes = runCatching { downloadCipherSticker(context, coverPath) }.getOrNull()
@@ -6977,7 +6999,10 @@ object CipherBackend {
         org.thoughtcrime.securesms.stickers.manage.CipherStickerMedia
           .animatedBytesToApng(bytes)
       }.getOrNull()
-      val out = converted ?: bytes
+      val out = converted
+        ?: org.thoughtcrime.securesms.stickers.manage.CipherStickerMedia
+          .staticFirstFrameWebP(bytes)
+        ?: bytes
       val isPng = out.size >= 4 && out[0] == 0x89.toByte() &&
         out[1] == 0x50.toByte() && out[2] == 0x4E.toByte() && out[3] == 0x47.toByte()
       return out to if (isPng) "image/png" else "image/webp"
@@ -6997,6 +7022,7 @@ object CipherBackend {
       }
     }
     if (coverOnly && !installed) return
+    var inserted = 0
     stickers.forEachIndexed { index, sticker ->
       val bytes = runCatching { downloadCipherSticker(context, sticker.objectPath) }.getOrNull()
         ?: return@forEachIndexed
@@ -7013,12 +7039,16 @@ object CipherBackend {
           java.io.ByteArrayInputStream(healedBytes), notify = false
         )
       }
+      inserted++
     }
     if (installed) {
       withContext(Dispatchers.IO) {
         runCatching { SignalDatabase.stickers.markPackAsInstalled(pack.localPackId, false) }
       }
     }
+    // Only stamp done when every sticker landed; a partial download
+    // must retry on the next open/sync instead of sticking forever.
+    if (inserted >= stickers.size) prefs.edit().putString(doneKey, doneStamp).apply()
   }
 
   /**
@@ -7131,9 +7161,9 @@ object CipherBackend {
         continue
       }
       val coverOnly = catalog && !installed
-      // v4 stamp: forces one rematerialization (animated-WebP -> APNG heal)
+      // v5 stamp: forces one rematerialization (small APNG heal, 8.38.2)
       // materialized and then lost to orphan cleanup.
-      val stamp = "v4:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
+      val stamp = "v5:${pack.version}:$installed:${pack.published}:${pack.isVerified}:" +
         "${pack.mine}:${pack.shareKey}:${pack.title}:${pack.author}:${pack.coverPath}:$coverOnly"
       cacheCipherStickerPackMeta(context, pack)
       if (prefs.getString(pack.localPackId, null) == stamp &&

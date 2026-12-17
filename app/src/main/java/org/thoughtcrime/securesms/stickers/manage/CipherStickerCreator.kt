@@ -850,6 +850,16 @@ object CipherStickerMedia {
     return encodeApngLadder(frames, durations)
   }
 
+  /** Static WebP of the first frame; last-resort heal so a sticker whose
+   *  animation cannot be converted still renders instead of blank. */
+  fun staticFirstFrameWebP(bytes: ByteArray): ByteArray? {
+    if (!isAnimatedWebP(bytes)) return null
+    val bitmap = runCatching {
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }.getOrNull() ?: return null
+    return runCatching { encodeWebP(fitOnCanvas(bitmap, 320), 80) }.getOrNull()
+  }
+
   fun staticWebP(context: Context, uri: Uri): ByteArray {
     val source = context.contentResolver.openInputStream(uri)?.use {
       BitmapFactory.decodeStream(it)
@@ -956,21 +966,30 @@ object CipherStickerMedia {
     return out.toByteArray()
   }
 
-  /** APNG at 512, stepping down until under the 1 MB sticker cap. */
+  /**
+   * APNG sized for the original sticker renderer on low-memory phones.
+   * 512px full-color APNGs (~900 KB, 1 MB per decoded frame) OOM-crashed
+   * the pack grid/panel/send on a Redmi 9T; stickers display at panel /
+   * chat sizes, so 320px stepping down under a 512 KB cap keeps the
+   * animation smooth and light. Frame count is capped by subsampling.
+   */
   private fun encodeApngLadder(frames: List<Bitmap>, durationsMs: List<Int>): ByteArray? {
-    // Cap frame count (7s at 10fps) by subsampling, keeping total time.
     var useFrames = frames
     var useDurations = durationsMs
-    if (frames.size > 70) {
-      val step = frames.size / 70 + 1
+    if (frames.size > 48) {
+      val step = frames.size / 48 + 1
       useFrames = frames.filterIndexed { i, _ -> i % step == 0 }
       useDurations = durationsMs.filterIndexed { i, _ -> i % step == 0 }
         .map { it * step }
     }
-    for (size in listOf(512, 384, 320, 256)) {
+    for (size in listOf(320, 256, 192, 160)) {
       val fitted = useFrames.map { fitOnCanvas(it, size) }
-      val bytes = muxApng(fitted, useDurations)
-      if (bytes.size <= 1024 * 1024) return bytes
+      try {
+        val bytes = muxApng(fitted, useDurations)
+        if (bytes.size <= 512 * 1024) return bytes
+      } finally {
+        fitted.forEach { if (!it.isRecycled) it.recycle() }
+      }
     }
     return null
   }
@@ -1126,6 +1145,7 @@ object CipherStickerMedia {
       draw.drawBitmap(bitmap, null, Rect(x, y, x + w, y + h), null)
       frames.add(next)
       durations.add(duration)
+      if (!bitmap.isRecycled) bitmap.recycle()
       canvas = if (flags and 0x01 != 0) {
         // Dispose to background: clear this frame's rect for the next.
         val cleared = next.copy(Bitmap.Config.ARGB_8888, true)
