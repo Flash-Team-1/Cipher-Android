@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -1842,7 +1843,7 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
     if (mode == 1) {
       OutlinedButton(
         onClick = {
-          picker.launch(ActivityResultContracts.PickVisualMediaRequest(
+          picker.launch(PickVisualMediaRequest(
             ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         enabled = !busy && photoUris.size < 10,
