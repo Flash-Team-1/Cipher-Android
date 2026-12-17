@@ -2904,10 +2904,10 @@ object CipherBackend {
         // never saw delivery even though the message was visible here.
         if (!msg.mine) {
           val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
-          if (!receipted.getBoolean(msg.id, false)) {
+          if (!receipted.getBoolean("d_" + msg.id, false)) {
             CoroutineScope(Dispatchers.IO).launch {
-              runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
-                .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+              runCatching { client(context).markReceipt(msg.id, delivered = true, read = false) }
+                .onSuccess { receipted.edit().putBoolean("d_" + msg.id, true).commit() }
             }
           }
         }
@@ -3175,10 +3175,10 @@ object CipherBackend {
       // appeared inside the chat.
       if (!msg.mine) {
         val receipted = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
-        if (!receipted.getBoolean(msg.id, false)) {
+        if (!receipted.getBoolean("d_" + msg.id, false)) {
           CoroutineScope(Dispatchers.IO).launch {
-            runCatching { client(context).markReceipt(msg.id, delivered = true, read = true) }
-              .onSuccess { receipted.edit().putBoolean(msg.id, true).commit() }
+            runCatching { client(context).markReceipt(msg.id, delivered = true, read = false) }
+              .onSuccess { receipted.edit().putBoolean("d_" + msg.id, true).commit() }
           }
         }
       }
@@ -3205,6 +3205,41 @@ object CipherBackend {
       }
     }
     syncReceipts(context, conv, fast)
+    markReadReceiptsForThread(context, conv, threadId)
+  }
+
+  /** Read tick only when the original UI has actually marked incoming
+   *  messages read (chat opened), never on mere delivery/materialize.
+   *  Groups aggregate per member on the sender side via syncReceipts. */
+  private suspend fun markReadReceiptsForThread(context: Context, conv: Conversation, threadId: Long) {
+    val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val done = context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE)
+    val serverIds = seen.all.keys.filter { it.startsWith("s_") }
+      .map { it.removePrefix("s_") }
+      .filter { seen.getString("c_$it", null) == conv.id && !done.getBoolean("r_$it", false) }
+    if (serverIds.isEmpty()) return
+    val uid = client(context).session?.userId ?: return
+    for (serverId in serverIds) {
+      val localId = seen.getLong("s_$serverId", -1L)
+      if (localId <= 0) continue
+      val isReadIncoming = withContext(Dispatchers.IO) {
+        runCatching {
+          SignalDatabase.rawDatabase.rawQuery(
+            "SELECT read, from_recipient_id FROM message WHERE _id = ? AND thread_id = ?",
+            arrayOf(localId.toString(), threadId.toString())
+          ).use { cursor ->
+            cursor.moveToFirst() && cursor.getInt(0) == 1 &&
+              Recipient.resolved(
+                org.signal.core.models.recipients.RecipientId.from(cursor.getLong(1))
+              ).aci.orElse(null)?.toString() != uid
+          }
+        }.getOrDefault(false)
+      }
+      if (!isReadIncoming) continue
+      runCatching { client(context).markReceipt(serverId, delivered = true, read = true) }
+        .onSuccess { done.edit().putBoolean("r_$serverId", true)
+          .putBoolean("d_$serverId", true).commit() }
+    }
   }
 
   /** Apply server delivery/read receipts to original outgoing messages. */
