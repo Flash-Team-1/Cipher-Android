@@ -336,8 +336,10 @@ class MessageBackupsFlowViewModel(
       }
 
       MessageBackupTier.PAID -> {
-        // Cipher paid backup is activated by admin grant only; there is
-        // no payment flow to fake. If not granted, stay on selection.
+        // Cipher paid backup: admin grant, or Kashier checkout whose
+        // verified webhook activates the plan server-side. If neither,
+        // open Kashier (when configured) and stay on selection; the
+        // user re-selects Paid after paying. Nothing is faked.
         val plan = org.thoughtcrime.securesms.supabase.CipherBackend
           .backupPlanBlocking(AppDependencies.application)
         if (plan == "paid_granted") {
@@ -348,7 +350,9 @@ class MessageBackupsFlowViewModel(
           ) { _, _ -> }
           state.copy(stage = MessageBackupsStage.COMPLETED)
         } else {
-          state.copy(stage = MessageBackupsStage.FAILURE)
+          org.thoughtcrime.securesms.supabase.CipherBackend
+            .startPaidBackupCheckoutAsync(AppDependencies.application) { }
+          state.copy(stage = MessageBackupsStage.TYPE_SELECTION)
         }
       }
     }

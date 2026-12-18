@@ -8582,4 +8582,52 @@ object CipherBackend {
    *  remains admin-granted until a real provider is connected). */
   suspend fun billingStatus(context: Context): JSONObject =
     JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_billing_status", "{}"))
+
+  /** 10 Kashier/PayPal: create a payment order (server-priced, idempotent). */
+  suspend fun createPaymentOrder(context: Context, sku: String, provider: String): JSONObject =
+    JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_create_payment_order",
+      JSONObject().put("p_sku", sku).put("p_provider", provider)
+        .put("p_idempotency_key", java.util.UUID.randomUUID().toString()).toString()))
+
+  /** 10 Kashier/PayPal: ask the cipher-payments Edge Function for a
+   *  hosted checkout URL. Throws provider_not_configured until the
+   *  owner's Kashier/PayPal secrets are set on the function; activation
+   *  only ever happens server-side after verified webhook/capture. */
+  suspend fun startPaymentCheckout(context: Context, sku: String, provider: String = "kashier"): String {
+    val order = createPaymentOrder(context, sku, provider)
+    val token = client(context).validAccessToken()
+    return withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/functions/v1/cipher-payments/checkout")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token")
+        .header("Content-Type", "application/json")
+        .post(JSONObject().put("order_id", order.getString("id")).toString()
+          .toRequestBody(jsonType))
+        .build()
+      http.newCall(request).execute().use { response ->
+        val text = response.body?.string().orEmpty()
+        if (!response.isSuccessful) throw CipherSupabaseException(response.code, text)
+        JSONObject(text).getString("checkout_url")
+      }
+    }
+  }
+
+  /** Original Paid-backup entry point: opens Kashier hosted checkout in
+   *  the browser. onDone(false) when Kashier/prices are not configured
+   *  yet (nothing is faked, admin grants keep working). */
+  @JvmStatic
+  fun startPaidBackupCheckoutAsync(context: Context, onDone: (Boolean) -> Unit) {
+    Thread {
+      val ok = runCatching {
+        val url = runBlocking { startPaymentCheckout(context, "paid_backup_30d", "kashier") }
+        val intent = android.content.Intent(
+          android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+          .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+      }.getOrDefault(false)
+      onDone(ok)
+    }.start()
+  }
 }
