@@ -27,6 +27,8 @@ sealed interface StickerPageScreenEvents {
   data object RemoveStickerPackConfirmed : StickerPageScreenEvents
   data object RemoveStickerPackCanceled : StickerPageScreenEvents
   data object ClearRecentStickersClicked : StickerPageScreenEvents
+  data object ClearRecentStickersConfirmed : StickerPageScreenEvents
+  data object ClearRecentStickersCanceled : StickerPageScreenEvents
   data class AddStickerToFavoritesClicked(val sticker: KeyboardSticker) : StickerPageScreenEvents
   data class RemoveStickerFromFavoritesClicked(val sticker: KeyboardSticker) : StickerPageScreenEvents
   data object RemoveStickerFromFavoritesConfirmed : StickerPageScreenEvents

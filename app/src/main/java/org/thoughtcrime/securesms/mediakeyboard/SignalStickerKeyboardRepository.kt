@@ -168,7 +168,8 @@ class SignalStickerKeyboardRepository(
       stickerId = stickerId.toLong(),
       emoji = emoji.nullIfBlank(),
       image = DecryptableUri(uri),
-      isFavorite = isFavorite
+      isFavorite = isFavorite,
+      isPackInstalled = isPackInstalled
     )
   }
 }
