@@ -1458,7 +1458,7 @@ object CipherBackend {
    * the new message. Also refreshes the token registration.
    */
   @JvmStatic
-  fun handleFcmPushAsync(context: Context, conversationId: String?) {
+  fun handleFcmPushAsync(context: Context, conversationId: String?, kind: String? = null) {
     val appContext = context.applicationContext
     Thread {
       runCatching {
@@ -1466,7 +1466,7 @@ object CipherBackend {
         registerFcmTokenAsync(appContext)
         startNotificationSync(appContext)
         scheduleRealtimeSync(
-          appContext, stories = false,
+          appContext, stories = kind == "story",
           conversationId = conversationId?.ifBlank { null })
       }
     }.apply { isDaemon = true; name = "cipher-fcm-push" }.start()
