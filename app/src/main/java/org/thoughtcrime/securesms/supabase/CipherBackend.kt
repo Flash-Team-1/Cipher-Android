@@ -308,8 +308,17 @@ object CipherBackend {
   suspend fun myProfile(context: Context): JSONObject? {
     val uid = client(context).session?.userId ?: return null
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_profiles?user_id=eq.$uid&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned,can_contact_official", null))
+      "/rest/v1/cipher_profiles_visible?user_id=eq.$uid&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned,can_contact_official", null))
     return if (arr.length() > 0) arr.getJSONObject(0) else null
+  }
+
+  /** Profile photo privacy: everyone / contacts / nobody (server-enforced). */
+  suspend fun myAvatarVisibility(context: Context): String =
+    myProfile(context)?.optStringOrNull("avatar_visibility") ?: "everyone"
+
+  suspend fun setMyAvatarVisibility(context: Context, value: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_set_avatar_visibility",
+      JSONObject().put("p_value", value).toString())
   }
 
   /** Update own Cipher profile (display name + about). Username/badges are server-controlled. */
@@ -459,7 +468,20 @@ object CipherBackend {
   fun syncRecipientAvatar(context: Context, recipientId: RecipientId, profile: JSONObject) {
     val avatarPath = profile.optStringOrNull("avatar_path")
     val isOfficial = profile.optBoolean("is_official")
-    if (avatarPath == null && !isOfficial) return
+    if (avatarPath == null && !isOfficial) {
+      // Photo hidden by owner privacy (or removed): clear any cached copy
+      // so chat list/header/profile/group/story stop showing it.
+      if (profile.has("avatar_path")) {
+        runCatching {
+          AvatarHelper.delete(context, recipientId)
+          SignalDatabase.recipients.setProfileAvatar(recipientId, null, true)
+          context.getSharedPreferences("cipher_avatar_sync", Context.MODE_PRIVATE)
+            .edit().remove(recipientId.serialize()).apply()
+          Recipient.resolved(recipientId).live().refresh()
+        }
+      }
+      return
+    }
     val cacheKey = avatarPath ?: "bundled-cipher-logo-v1"
     val prefs = context.getSharedPreferences("cipher_avatar_sync", Context.MODE_PRIVATE)
     if (prefs.getString(recipientId.serialize(), null) == cacheKey &&
@@ -1254,7 +1276,17 @@ object CipherBackend {
                           }.getOrDefault(false)
                           if (known || rec.optBoolean("is_official") ||
                             rec.optBoolean("is_official_label")) {
-                            materializeProfileRecipient(appContext, rec)
+                            // Refetch through the masked view: the realtime
+                            // record carries raw avatar_path and must not
+                            // bypass profile-photo privacy.
+                            val masked = runBlocking {
+                              runCatching {
+                                val arr = JSONArray(rest(appContext, "GET",
+                                  "/rest/v1/cipher_profiles_visible?user_id=eq.$peerId&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
+                                if (arr.length() > 0) arr.getJSONObject(0) else null
+                              }.getOrNull()
+                            }
+                            materializeProfileRecipient(appContext, masked ?: rec.apply { remove("avatar_path") })
                           }
                         }
                       }.apply { isDaemon = true; name = "cipher-profile-event" }.start()
@@ -1721,7 +1753,7 @@ object CipherBackend {
     val profiles = mutableMapOf<String, JSONObject>()
     if (allUserIds.isNotEmpty()) {
       val rows = JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_profiles?user_id=in.(${allUserIds.joinToString(",")})&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
+        "/rest/v1/cipher_profiles_visible?user_id=in.(${allUserIds.joinToString(",")})&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
       for (i in 0 until rows.length()) {
         val row = rows.getJSONObject(i)
         profiles[row.getString("user_id")] = row
@@ -5274,7 +5306,7 @@ object CipherBackend {
     }.getOrNull() ?: return
     val rows = runCatching {
       JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_profiles?user_id=eq.$peerId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned",
+        "/rest/v1/cipher_profiles_visible?user_id=eq.$peerId&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned",
         null))
     }.getOrNull() ?: return
     if (rows.length() == 0) return
@@ -5481,7 +5513,7 @@ object CipherBackend {
             blockedIds.remove(peerId)
             runCatching {
               JSONArray(rest(context, "GET",
-                "/rest/v1/cipher_profiles?user_id=eq.$peerId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned",
+                "/rest/v1/cipher_profiles_visible?user_id=eq.$peerId&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned",
                 null)).optJSONObject(0)
             }.getOrNull()?.let { profile ->
               contacts.add(profile)
@@ -5602,7 +5634,7 @@ object CipherBackend {
     if (aci != null && aci != selfId) {
       val profile = runCatching {
         JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
+          "/rest/v1/cipher_profiles_visible?user_id=eq.$aci&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
           .optJSONObject(0)
       }.getOrNull()
       if (profile != null && !profile.optBoolean("is_banned")) {
@@ -6237,7 +6269,7 @@ object CipherBackend {
       }
       val authorProfile = if (isMine) null else runCatching {
         JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_profiles?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
+          "/rest/v1/cipher_profiles_visible?user_id=eq.$authorId&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
           .optJSONObject(0)
       }.getOrNull()
       val storyConversationId = row.optStringOrNull("conversation_id")
@@ -6410,7 +6442,7 @@ object CipherBackend {
         .filter { it.isNotBlank() && it != uid }.distinct()
       if (viewerIds.isEmpty()) emptyMap() else {
         val arr = JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_profiles?user_id=in.(${viewerIds.joinToString(",")})" +
+          "/rest/v1/cipher_profiles_visible?user_id=in.(${viewerIds.joinToString(",")})" +
             "&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
         (0 until arr.length()).associate {
           val p = arr.getJSONObject(it); p.optString("user_id") to p

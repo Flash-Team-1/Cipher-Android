@@ -24,6 +24,9 @@ sealed interface PrivacySettingsEvent {
   /** The user tapped the phone number row. */
   data object PhoneNumberClicked : PrivacySettingsEvent
 
+  /** The user picked who can see their profile photo: everyone, contacts, or nobody. */
+  data class ProfilePhotoVisibilitySelected(val value: String) : PrivacySettingsEvent
+
   /** The user tapped the blocked row. */
   data object BlockedClicked : PrivacySettingsEvent
 

@@ -12,6 +12,7 @@ import org.thoughtcrime.securesms.jobs.MultiDeviceConfigurationUpdateJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.service.KeyCachingService
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.storage.StorageSyncHelper
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -34,6 +35,13 @@ object PrivacySettingsRepository {
     return withContext(SignalDispatchers.Default) {
       SignalDatabase.recipients.getHiddenCount()
     }
+  }
+
+  suspend fun getProfilePhotoVisibility(): String =
+    runCatching { CipherBackend.myAvatarVisibility(AppDependencies.application) }.getOrDefault("everyone")
+
+  suspend fun setProfilePhotoVisibility(value: String) {
+    CipherBackend.setMyAvatarVisibility(AppDependencies.application, value)
   }
 
   fun hasPhoneNumber(): Boolean = !SignalStore.account.isPhoneNumberless

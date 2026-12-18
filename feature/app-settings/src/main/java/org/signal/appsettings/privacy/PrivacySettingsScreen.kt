@@ -61,6 +61,7 @@ import org.signal.core.ui.R as CoreUiR
 object PrivacySettingsTestTags {
   const val SCROLLER = "scroller"
   const val ROW_PHONE_NUMBER = "row-phone-number"
+  const val ROW_PROFILE_PHOTO = "row-profile-photo"
   const val ROW_BLOCKED = "row-blocked"
   const val ROW_HIDDEN = "row-hidden"
   const val ROW_READ_RECEIPTS = "row-read-receipts"
@@ -136,6 +137,25 @@ fun PrivacySettingsScreen(
         item {
           Dividers.Default()
         }
+      }
+
+      item {
+        Rows.RadioListRow(
+          text = stringResource(R.string.PrivacySettingsScreen__profile_photo),
+          labels = arrayOf(
+            stringResource(R.string.PrivacySettingsScreen__profile_photo_everyone),
+            stringResource(R.string.PrivacySettingsScreen__profile_photo_contacts),
+            stringResource(R.string.PrivacySettingsScreen__profile_photo_nobody)
+          ),
+          values = arrayOf("everyone", "contacts", "nobody"),
+          selectedValue = state.profilePhotoVisibility,
+          onSelected = { onEvent(PrivacySettingsEvent.ProfilePhotoVisibilitySelected(it)) },
+          modifier = Modifier.testTag(PrivacySettingsTestTags.ROW_PROFILE_PHOTO)
+        )
+      }
+
+      item {
+        Dividers.Default()
       }
 
       if (state.showHiddenContacts) {
