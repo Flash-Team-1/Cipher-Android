@@ -8704,6 +8704,10 @@ object CipherBackend {
   suspend fun callIceServers(context: Context): JSONObject =
     JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_call_ice_servers", "{}"))
 
+  @JvmStatic
+  fun callIceServersBlocking(context: Context): JSONObject =
+    runBlocking { callIceServers(context) }
+
   /** 6 Calls: send one 1:1 WebRTC signaling message (ring/offer/answer/
    *  ice/accept/decline/busy/hangup) through Cipher's Supabase. Server
    *  enforces participants-only visibility, blocks and bans. Media still
