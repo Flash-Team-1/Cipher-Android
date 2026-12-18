@@ -3296,7 +3296,7 @@ class ConversationFragment :
     }
 
     // Reply directly: single other-member group message -> 1:1 chat.
-    val selectedRecord = selectedParts.singleOrNull()?.messageRecord
+    val selectedRecord = selectedParts.singleOrNull()?.conversationMessage?.messageRecord
     val conversationRecipient = viewModel.recipientSnapshot
     if (selectedRecord != null && conversationRecipient != null &&
       conversationRecipient.isGroup && conversationRecipient.isActiveGroup &&
