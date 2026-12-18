@@ -96,11 +96,13 @@ object LinkDeviceRepository {
         (0 until rows.length()).map { i ->
           val row = rows.getJSONObject(i)
           Device(
+            // legacy_id keys the rename/revoke RPCs; device_id is the
+            // Signal-protocol device id of this linked device's sessions.
             id = row.optInt("legacy_id"),
             name = row.optString("name").ifBlank { null },
             createdMillis = cipherMillis(row.optString("created_at")),
             lastSeenMillis = cipherMillis(row.optString("last_seen_at")) ?: System.currentTimeMillis(),
-            registrationId = 0
+            registrationId = row.optInt("device_id", 0)
           )
         }.sortedBy { it.createdMillis ?: 0L }
       }.getOrElse {
@@ -265,9 +267,9 @@ object LinkDeviceRepository {
   fun addDevice(uri: Uri, ephemeralMessageBackupKey: MessageBackupKey?): LinkDeviceResult {
     if (uri.scheme == "cipher") {
       if (!isValidQr(uri)) return LinkDeviceResult.BadCode
-      // Approve on Cipher's server; message sync for the linked Android
-      // device then happens from the same account's cipher_messages.
-      // Per-device Signal-protocol sessions are not claimed here.
+      // Approve on Cipher's server: this allocates the new device's
+      // device_id and publishes its identity/prekeys, so senders encrypt
+      // per device for it and history syncs via per-device resends.
       return runCatching {
         val approved = runBlocking {
           CipherBackend.approveLinkPairing(
@@ -281,7 +283,7 @@ object LinkDeviceRepository {
           name = approved.optString("name").ifBlank { null },
           createdMillis = cipherMillis(approved.optString("created_at")),
           lastSeenMillis = cipherMillis(approved.optString("last_seen_at")) ?: System.currentTimeMillis(),
-          registrationId = 0
+          registrationId = approved.optInt("device_id", 0)
         )
         LinkDeviceResult.Success(uri.getQueryParameter("pairing_id")!!)
       }.getOrElse { LinkDeviceResult.NetworkError(it) }

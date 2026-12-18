@@ -75,6 +75,9 @@ import org.thoughtcrime.securesms.service.webrtc.links.CallLinkRoomId;
 import org.thoughtcrime.securesms.service.webrtc.links.SignalCallLinkManager;
 import org.thoughtcrime.securesms.service.webrtc.state.WebRtcEphemeralState;
 import org.thoughtcrime.securesms.service.webrtc.state.WebRtcServiceState;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
+import org.thoughtcrime.securesms.supabase.CipherCallSignaling;
+import org.thoughtcrime.securesms.supabase.CipherMode;
 import org.thoughtcrime.securesms.util.RecipientAccessList;
 import org.thoughtcrime.securesms.util.rx.RxStore;
 import org.thoughtcrime.securesms.webrtc.CallNotificationBuilder;
@@ -903,6 +906,14 @@ public final class SignalCallManager implements CallManager.Observer, GroupCall.
   public void onSendCallMessage(@NonNull UUID aciUuid, @NonNull byte[] message, @NonNull CallManager.CallMessageUrgency urgency) {
     Log.i(TAG, "onSendCallMessage():");
 
+    if (CipherMode.isCipherAccount()) {
+      // Cipher accounts never talk to Signal servers: opaque RingRTC
+      // control messages ride cipher_call_signals like offer/answer/ICE.
+      CipherCallSignaling.sendOpaqueAsync(context, aciUuid.toString(), message,
+                                          urgency == CallManager.CallMessageUrgency.HANDLE_IMMEDIATELY);
+      return;
+    }
+
     OpaqueMessage            opaqueMessage = new OpaqueMessage(message, getUrgencyFromCallUrgency(urgency));
     SignalServiceCallMessage callMessage   = SignalServiceCallMessage.forOpaque(opaqueMessage, null);
 
@@ -1174,6 +1185,10 @@ public final class SignalCallManager implements CallManager.Observer, GroupCall.
   }
 
   public void retrieveTurnServers(@NonNull RemotePeer remotePeer) {
+    if (CipherMode.isCipherAccount()) {
+      retrieveCipherIceServers(remotePeer);
+      return;
+    }
     SignalExecutors.BOUNDED_IO.execute(() -> {
       try {
         List<PeerConnection.IceServer> cachedServers = TurnServerCache.getCachedServers();
@@ -1200,6 +1215,79 @@ public final class SignalCallManager implements CallManager.Observer, GroupCall.
         Log.w(TAG, "Unable to retrieve turn servers: ", e);
         process((s, p) -> p.handleSetupFailure(s, remotePeer.getCallId()));
       }
+    });
+  }
+
+  /**
+   * Cipher ICE config from cipher_call_ice_servers on Cipher's own
+   * server: STUN today; TURN urls/username/credential are picked up
+   * automatically once configured server-side, no app update needed.
+   * Runs on a background thread; on any failure it falls back to
+   * public STUN so a direct peer-to-peer call can still connect
+   * instead of failing setup outright. Turn-only (hide IP) is only
+   * honored when a real TURN server is present, otherwise media
+   * could never flow.
+   */
+  private void retrieveCipherIceServers(@NonNull RemotePeer remotePeer) {
+    SignalExecutors.BOUNDED_IO.execute(() -> {
+      List<PeerConnection.IceServer> cachedServers = TurnServerCache.getCachedServers();
+      if (cachedServers != null) {
+        processCipherIceServers(remotePeer, cachedServers);
+        return;
+      }
+      List<PeerConnection.IceServer> iceServers = new ArrayList<>();
+      long ttlSeconds = 3600;
+      try {
+        org.json.JSONObject config = CipherBackend.callIceServersBlocking(context);
+        org.json.JSONArray servers = config.optJSONArray("ice_servers");
+        ttlSeconds = config.optLong("ttl_seconds", 3600);
+        if (servers != null) {
+          for (int i = 0; i < servers.length(); i++) {
+            org.json.JSONObject server = servers.optJSONObject(i);
+            if (server == null) continue;
+            org.json.JSONArray urls = server.optJSONArray("urls");
+            String username = server.optString("username", null);
+            String credential = server.optString("credential", server.optString("password", null));
+            if (urls == null) {
+              String single = server.optString("urls", null);
+              if (single != null) {
+                urls = new org.json.JSONArray().put(single);
+              }
+            }
+            if (urls == null) continue;
+            for (int j = 0; j < urls.length(); j++) {
+              String url = urls.optString(j, null);
+              if (url == null || url.isEmpty()) continue;
+              PeerConnection.IceServer.Builder builder = PeerConnection.IceServer.builder(url);
+              if (username != null && !username.isEmpty()) builder.setUsername(username);
+              if (credential != null && !credential.isEmpty()) builder.setPassword(credential);
+              iceServers.add(builder.createIceServer());
+            }
+          }
+        }
+      } catch (Exception e) {
+        Log.w(TAG, "Unable to retrieve Cipher ICE servers, falling back to STUN", e);
+      }
+      if (iceServers.isEmpty()) {
+        iceServers.add(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer());
+        iceServers.add(PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer());
+        ttlSeconds = 300;
+      }
+      TurnServerCache.updateCache(iceServers, ttlSeconds);
+      processCipherIceServers(remotePeer, iceServers);
+    });
+  }
+
+  private void processCipherIceServers(RemotePeer remotePeer, List<PeerConnection.IceServer> servers) {
+    boolean hasTurn = servers.stream().anyMatch(server ->
+        server.urls.stream().anyMatch(url -> url.startsWith("turn:") || url.startsWith("turns:")));
+    process((s, p) -> {
+      RemotePeer activePeer = s.getCallInfoState().getActivePeer();
+      if (activePeer != null && activePeer.getCallId().equals(remotePeer.getCallId())) {
+        return p.handleTurnServerUpdate(s, servers, hasTurn && SignalStore.settings().isTurnOnly());
+      }
+      Log.w(TAG, "Ignoring Cipher ICE servers for incorrect call id");
+      return s;
     });
   }
 
@@ -1323,6 +1411,21 @@ public final class SignalCallManager implements CallManager.Observer, GroupCall.
   public void sendCallMessage(@NonNull final RemotePeer remotePeer,
                               @NonNull final SignalServiceCallMessage callMessage)
   {
+    if (CipherMode.isCipherAccount()) {
+      // 1:1 offer/answer/ICE/hangup/busy through Cipher signaling.
+      // The recipient ACI is the Supabase user id; the original
+      // RingRTC state machine and call UI are unchanged.
+      Recipient recipient = Recipient.resolved(remotePeer.getId());
+      if (recipient.isBlocked() || !recipient.getHasServiceId()) {
+        process((s, p) -> p.handleMessageSentError(s, remotePeer.getCallId(), NETWORK_FAILURE, Optional.empty()));
+        return;
+      }
+      String toUserId = recipient.requireServiceId().getRawUuid().toString();
+      CipherCallSignaling.sendCallMessageAsync(context, toUserId, callMessage,
+          () -> process((s, p) -> p.handleMessageSentSuccess(s, remotePeer.getCallId())),
+          () -> process((s, p) -> p.handleMessageSentError(s, remotePeer.getCallId(), NETWORK_FAILURE, Optional.empty())));
+      return;
+    }
     SignalExecutors.BOUNDED_IO.execute(() -> {
       Recipient recipient = Recipient.resolved(remotePeer.getId());
       if (recipient.isBlocked()) {
