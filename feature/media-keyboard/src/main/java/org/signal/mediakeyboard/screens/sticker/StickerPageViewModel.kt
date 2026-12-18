@@ -145,7 +145,20 @@ class StickerPageViewModel(
       }
 
       is StickerPageScreenEvents.ClearRecentStickersClicked -> {
-        repository.clearRecentStickers()
+        stateEmitter(state.copy(confirmClearRecents = true))
+      }
+
+      is StickerPageScreenEvents.ClearRecentStickersConfirmed -> {
+        val wasConfirming = state.confirmClearRecents
+        stateEmitter(state.copy(confirmClearRecents = false))
+
+        if (wasConfirming) {
+          repository.clearRecentStickers()
+        }
+      }
+
+      is StickerPageScreenEvents.ClearRecentStickersCanceled -> {
+        stateEmitter(state.copy(confirmClearRecents = false))
       }
 
       is StickerPageScreenEvents.AddStickerToFavoritesClicked -> {
@@ -153,7 +166,11 @@ class StickerPageViewModel(
       }
 
       is StickerPageScreenEvents.RemoveStickerFromFavoritesClicked -> {
-        stateEmitter(state.copy(confirmRemoveFavorite = event.sticker))
+        if (event.sticker.isPackInstalled) {
+          emitAction(MediaKeyboardAction.RemoveStickerFromFavoritesConfirmed(event.sticker))
+        } else {
+          stateEmitter(state.copy(confirmRemoveFavorite = event.sticker))
+        }
       }
 
       is StickerPageScreenEvents.RemoveStickerFromFavoritesConfirmed -> {
