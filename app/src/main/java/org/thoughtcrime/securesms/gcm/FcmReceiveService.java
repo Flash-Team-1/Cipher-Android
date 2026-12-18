@@ -38,7 +38,8 @@ public class FcmReceiveService extends FirebaseMessagingService {
     // Cipher killed-app push: data-only wake, sync + original notification.
     if (remoteMessage.getData().containsKey("cipher_push")) {
       org.thoughtcrime.securesms.supabase.CipherBackend.handleFcmPushAsync(
-          this, remoteMessage.getData().get("conversation_id"));
+          this, remoteMessage.getData().get("conversation_id"),
+          remoteMessage.getData().get("kind"));
       return;
     }
 
