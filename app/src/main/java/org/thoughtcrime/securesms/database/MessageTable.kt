@@ -817,6 +817,24 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     )
   }
 
+  /** Outgoing messages still in sending state in a thread (Cipher stuck-send sweep). */
+  fun getPendingOutgoingMessageIds(threadId: Long): List<Long> {
+    return readableDatabase
+      .select(ID)
+      .from(TABLE_NAME)
+      .where(
+        "$THREAD_ID = ? AND ($TYPE & ${MessageTypes.BASE_TYPE_MASK}) IN (${MessageTypes.BASE_SENDING_TYPE}, ${MessageTypes.BASE_OUTBOX_TYPE})",
+        threadId
+      )
+      .run()
+      .readToList { it.requireLong(ID) }
+  }
+
+  /** Update only the body, preserving the message type (Cipher attachment upgrade). */
+  fun updateMessageBody(messageId: Long, body: String): InsertResult {
+    return updateMessageBodyAndType(messageId, body, 0, 0)
+  }
+
   fun updateBundleMessageBody(messageId: Long, body: String): InsertResult {
     val type = MessageTypes.BASE_INBOX_TYPE or MessageTypes.SECURE_MESSAGE_BIT or MessageTypes.PUSH_MESSAGE_BIT
     return updateMessageBodyAndType(messageId, body, MessageTypes.TOTAL_MASK, type)
@@ -5249,10 +5267,6 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
   }
 
   fun getQuotedMessagePosition(threadId: Long, quoteId: Long, authorId: RecipientId): Int {
-    // The original must be in this thread. Without the thread scope, a
-    // cross-thread quote (reply directly from a group into a 1:1) found
-    // the group original globally, then counted this thread's messages
-    // newer than it and highlighted an unrelated message here.
     val targetMessageDateReceived: Long = readableDatabase
       .select(DATE_RECEIVED, LATEST_REVISION_ID)
       .from(TABLE_NAME)
