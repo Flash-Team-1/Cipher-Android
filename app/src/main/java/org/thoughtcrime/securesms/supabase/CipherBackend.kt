@@ -74,6 +74,10 @@ import org.signal.storageservice.storage.protos.groups.local.DecryptedGroup
 import org.signal.storageservice.storage.protos.groups.local.DecryptedMember
 import org.signal.storageservice.storage.protos.groups.local.DecryptedTimer
 import org.signal.storageservice.storage.protos.groups.local.EnabledState
+import org.signal.storageservice.storage.protos.groups.local.DecryptedGroupChange
+import org.thoughtcrime.securesms.database.model.databaseprotos.DecryptedGroupV2Context
+import org.thoughtcrime.securesms.database.model.databaseprotos.GV2UpdateDescription
+import org.thoughtcrime.securesms.database.model.GroupsV2UpdateMessageConverter
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.groups.GroupId
 import java.nio.ByteBuffer
@@ -907,7 +911,8 @@ object CipherBackend {
     "cipher_group_bans", "cipher_group_join_requests", "cipher_typing",
     "cipher_supporter_badges", "cipher_sticker_packs", "cipher_stickers", "cipher_sticker_installs",
     "cipher_deleted_items", "cipher_presence",
-    "cipher_contacts", "cipher_message_requests", "cipher_blocks"
+    "cipher_contacts", "cipher_message_requests", "cipher_blocks",
+    "cipher_group_notices", "cipher_message_tombstones"
   )
 
   // Slow lanes (stories / sticker heal / badges) run on their own thread
@@ -1377,14 +1382,17 @@ object CipherBackend {
    * Keep Cipher in sync while the app process is alive: Realtime websocket
    * for near-instant delivery plus a 30s fallback poll, so new messages
    * and stories surface in the original UI and as original Android
-   * notifications. True killed-app push needs FCM (google-services.json +
-   * server key), which is not configured.
+   * notifications. Killed-app push: FCM data message (cipher_push) wakes
+   * the app, which syncs and raises the same original notification; the
+   * server sender drains cipher_push_outbox once the Firebase
+   * service-account key is configured as a Supabase secret.
    */
   @JvmStatic
   fun startNotificationSync(context: Context) {
     if (notificationLoopStarted) return
     notificationLoopStarted = true
     val appContext = context.applicationContext
+    registerFcmTokenAsync(appContext)
     registerConnectivityCallback(appContext)
     startRealtimeSync(appContext)
     Thread {
@@ -1414,6 +1422,54 @@ object CipherBackend {
         Thread.sleep(10_000)
       }
     }.apply { isDaemon = true; name = "cipher-notification-sync" }.start()
+  }
+
+  /**
+   * Register this device's FCM token on the Cipher server
+   * (cipher_push_tokens, RLS own-rows). Best-effort and idempotent: a
+   * missing Play services / token never blocks sync.
+   */
+  @JvmStatic
+  fun registerFcmTokenAsync(context: Context, knownToken: String? = null) {
+    val appContext = context.applicationContext
+    Thread {
+      runCatching {
+        if (client(appContext).session == null) return@runCatching
+        val token = knownToken?.ifBlank { null }
+          ?: org.thoughtcrime.securesms.gcm.FcmUtil.getToken(appContext)
+            .orElse(null)
+          ?: return@runCatching
+        val prefs = appContext.getSharedPreferences(
+          "cipher_fcm", Context.MODE_PRIVATE)
+        val uid = client(appContext).session?.userId ?: return@runCatching
+        val stamp = "$uid:${token.hashCode()}"
+        if (prefs.getString("registered", null) == stamp) return@runCatching
+        runBlocking {
+          client(appContext).registerPushToken(DEVICE_ID, "fcm", token)
+        }
+        prefs.edit().putString("registered", stamp).apply()
+      }
+    }.apply { isDaemon = true; name = "cipher-fcm-register" }.start()
+  }
+
+  /**
+   * Killed-app FCM wake (data-only, no body): sync from the Cipher
+   * server; the normal sync path raises the original notification for
+   * the new message. Also refreshes the token registration.
+   */
+  @JvmStatic
+  fun handleFcmPushAsync(context: Context, conversationId: String?) {
+    val appContext = context.applicationContext
+    Thread {
+      runCatching {
+        if (client(appContext).session == null) return@runCatching
+        registerFcmTokenAsync(appContext)
+        startNotificationSync(appContext)
+        scheduleRealtimeSync(
+          appContext, stories = false,
+          conversationId = conversationId?.ifBlank { null })
+      }
+    }.apply { isDaemon = true; name = "cipher-fcm-push" }.start()
   }
 
   /** Original-channel Android notification for a newly synced Cipher item. */
@@ -1582,6 +1638,15 @@ object CipherBackend {
   }
 
   suspend fun logout(context: Context) {
+    runCatching {
+      val uid = client(context).session?.userId
+      if (uid != null) {
+        rest(context, "DELETE",
+          "/rest/v1/cipher_push_tokens?user_id=eq.$uid&provider=eq.fcm", null)
+      }
+      context.getSharedPreferences("cipher_fcm", Context.MODE_PRIVATE)
+        .edit().clear().apply()
+    }
     runCatching {
       rest(context, "POST", "/rest/v1/rpc/cipher_touch_presence",
         JSONObject().put("p_online", false).toString())
@@ -2009,6 +2074,20 @@ object CipherBackend {
         if (deletedByMe) R.string.ThreadRecord_you_deleted_this_message
         else R.string.ThreadRecord_this_message_was_deleted
       )
+      parsed.optBoolean("cipher_admin_delete") -> context.getString(
+        R.string.ThreadRecord_this_message_was_deleted
+      )
+      parsed.optBoolean("cipher_group_notice") -> {
+        val removed = cleanCipherText(parsed.optString("removed_name")) ?: ""
+        val actor = cleanCipherText(parsed.optString("actor_name")) ?: ""
+        when {
+          removed.isNotBlank() && actor.isNotBlank() ->
+            context.getString(R.string.MessageRecord_s_removed_s, actor, removed)
+          removed.isNotBlank() ->
+            context.getString(R.string.MessageRecord_s_is_no_longer_in_the_group, removed)
+          else -> context.getString(R.string.MessageRecord_group_updated)
+        }
+      }
       parsed.optBoolean("cipher_reaction") -> parsed.optString("emoji").ifBlank { "❤️" }
       parsed.optBoolean("cipher_pin") ->
         context.getString(R.string.CipherPreview__pinned_message)
@@ -2035,7 +2114,7 @@ object CipherBackend {
     // keeps the previous snippet and the post-sync thread update renders
     // the real latest bubble.
     val text = when {
-      kind == "welcome" -> runCatching {
+      kind in setOf("welcome", "admin_delete", "group_notice") -> runCatching {
         String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)
       }.getOrNull()
       else -> cachedPlaintext(context, row.optString("id"))
@@ -2075,6 +2154,10 @@ object CipherBackend {
     runCatching { repairMentionsSelf(context) }
     runCatching { cleanupDecryptPlaceholders(context) }
     if (authoritative && client(context).session != null) {
+      // Removal notices first: a removed group must stay visible with
+      // the original "X removed you" update instead of being archived
+      // as a group we simply left.
+      runCatching { syncGroupNotices(context) }
       // Reconcile groups we are no longer a member of (left / removed /
       // banned) only against the complete server membership list.
       runCatching { reconcileRemovedGroups(context, conversations) }
@@ -2387,11 +2470,21 @@ object CipherBackend {
         runCatching {
           val groupId = cipherGroupId(convId)
           val recipient = Recipient.externalGroupExact(groupId)
-          SignalDatabase.threads.getThreadIdFor(recipient.id)?.let { threadId ->
-            runCatching { SignalDatabase.threads.archiveConversation(threadId) }
-            editor.remove("thread_$threadId")
+          if (hasRemovalNotice(context, convId)) {
+            // Removed from this group: keep the thread visible with the
+            // removal notice, group inactive, bindings kept so reopening
+            // it never resurrects membership.
+            SignalDatabase.threads.getThreadIdFor(recipient.id)?.let { threadId ->
+              runCatching { SignalDatabase.threads.unarchiveConversation(threadId) }
+            }
+            runCatching { SignalDatabase.groups.setMember(groupId, false) }
+          } else {
+            SignalDatabase.threads.getThreadIdFor(recipient.id)?.let { threadId ->
+              runCatching { SignalDatabase.threads.archiveConversation(threadId) }
+              editor.remove("thread_$threadId")
+            }
+            runCatching { SignalDatabase.groups.setMember(groupId, false) }
           }
-          runCatching { SignalDatabase.groups.setMember(groupId, false) }
         }
         for (prefix in listOf(
           "kind_", "title_", "members_", "readonly_", "official_",
@@ -2664,6 +2757,8 @@ object CipherBackend {
       // Control payloads carry no bubble body; previews render the
       // localized label at display time (previewForPayload).
       parsed.optBoolean("cipher_delete") -> ""
+      parsed.optBoolean("cipher_admin_delete") -> ""
+      parsed.optBoolean("cipher_group_notice") -> ""
       parsed.optBoolean("cipher_reaction") -> parsed.optString("emoji").ifBlank { "❤️" }
       parsed.optBoolean("cipher_pin") -> ""
       parsed.optBoolean("cipher_unpin") -> ""
@@ -2703,7 +2798,8 @@ object CipherBackend {
    * them (photo/video/file/voice) with no filename-text substitute.
    */
   private suspend fun materializeAttachments(
-    context: Context, conv: Conversation, payloads: List<JSONObject>
+    context: Context, conv: Conversation, payloads: List<JSONObject>,
+    downloadConversationId: String = conv.id
   ): List<Attachment> {
     // Announcement albums (up to 10 posters) download one by one: holding
     // every image's bytes in parallel can OOM low-memory phones. Order is
@@ -2714,7 +2810,7 @@ object CipherBackend {
     if (payloads.size > 1 && !announcementAlbum) {
       return coroutineScope {
         payloads.map { payload ->
-          async(Dispatchers.IO) { materializeAttachments(context, conv, listOf(payload)) }
+          async(Dispatchers.IO) { materializeAttachments(context, conv, listOf(payload), downloadConversationId) }
         }.flatMap { it.await() }
       }
     }
@@ -2732,7 +2828,7 @@ object CipherBackend {
       } else if (cachedFile.exists() && cachedFile.length() > 0) {
         withContext(Dispatchers.IO) { cachedFile.readBytes() }
       } else {
-        downloadAttachment(context, conv.id, payload)
+        downloadAttachment(context, downloadConversationId, payload)
       }
       val file = withContext(Dispatchers.IO) {
         cachedFile.parentFile?.mkdirs()
@@ -2837,7 +2933,9 @@ object CipherBackend {
       }
       if (msg.conversationId != conv.id) continue
       val parsed = runCatching { JSONObject(msg.text) }.getOrNull()
-      if (parsed?.optBoolean("cipher_delete") == true) {
+      if (parsed?.optBoolean("cipher_delete") == true ||
+        parsed?.optBoolean("cipher_admin_delete") == true) {
+        val isAdminDelete = parsed.optBoolean("cipher_admin_delete")
         val targetConv = seen.getString("c_${parsed.optString("target")}", null)
         if (targetConv != null && targetConv != conv.id) continue
         if (!seen.contains("s_${msg.id}")) {
@@ -2848,10 +2946,44 @@ object CipherBackend {
           withContext(Dispatchers.IO) {
             val target = SignalDatabase.messages.getMessageRecordOrNull(targetLocalId)
             if (target != null && target.threadId == threadId) {
-              SignalDatabase.messages.markAsRemoteDelete(target, author.id)
+              // Sender rules: a plain delete-for-everyone is only honoured
+              // from the message's own author. Admin deletes arrive as
+              // server-created admin_delete rows (RPC-enforced owner/admin
+              // + creator protection, direct inserts blocked by trigger),
+              // so the deleter legitimately differs from the author and
+              // the original UI renders "<admin> deleted this message".
+              val fromAuthor = target.fromRecipient.id == author.id ||
+                (msg.mine && target.isOutgoing)
+              if (isAdminDelete || fromAuthor) {
+                if (!target.isRemoteDelete) {
+                  SignalDatabase.messages.markAsRemoteDelete(target, author.id)
+                }
+              }
             }
           }
           seen.edit().putLong("s_${msg.id}", targetLocalId)
+            .putString("c_${msg.id}", conv.id)
+            .putLong("t_${msg.id}", parseInstantMillis(msg.sentAt)).commit()
+        }
+        continue
+      }
+      if (parsed?.optBoolean("cipher_group_notice") == true) {
+        if (!seen.contains("s_${msg.id}")) {
+          val actorId = parsed.optString("actor_id").ifBlank { msg.senderId }
+          val removedId = parsed.optString("removed_user_id")
+          if (removedId.isBlank()) continue
+          val localId = runCatching {
+            insertGroupRemovalNotice(
+              context, conv.id, conv.title,
+              actorId, parsed.optString("actor_name"),
+              removedId, parsed.optString("removed_name"),
+              timestamp = parseInstantMillis(msg.sentAt)
+                .takeIf { it > 0 } ?: System.currentTimeMillis(),
+              serverGuid = msg.id
+            )
+          }.getOrDefault(-1L)
+          if (localId <= 0) continue
+          seen.edit().putLong("s_${msg.id}", localId)
             .putString("c_${msg.id}", conv.id)
             .putLong("t_${msg.id}", parseInstantMillis(msg.sentAt)).commit()
         }
@@ -3167,9 +3299,14 @@ object CipherBackend {
             !seen.getBoolean("qa_${msg.id}", false)
           ) {
             val payloadConv = quotePayload.optString("conversation_id")
-            if (payloadConv.isBlank() || payloadConv == conv.id) {
+            val directReplyQuote = conv.kind == "direct" &&
+              quoteGroupNameFromPayload(msg.text) != null && payloadConv.isNotBlank()
+            if (payloadConv.isBlank() || payloadConv == conv.id || directReplyQuote) {
               val att = runCatching {
-                materializeAttachments(context, conv, listOf(quotePayload)).firstOrNull()
+                materializeAttachments(
+                  context, conv, listOf(quotePayload),
+                  downloadConversationId = if (directReplyQuote) payloadConv else conv.id
+                ).firstOrNull()
               }.getOrNull()
               if (att != null) {
                 withContext(Dispatchers.IO) {
@@ -3203,11 +3340,20 @@ object CipherBackend {
         storyMap(context).getLong("s_${parsed?.optString("story")}", -1L)
       } else -1L
       val quoteAttachment = quoteAttachmentPayload(msg.text)?.let { payload ->
-        // Strict conversation binding for the quoted attachment too.
+        // Strict conversation binding for the quoted attachment, except a
+        // reply-directly quote: the quoted media lives in the group
+        // conversation, the reply in the direct one. Storage RLS still
+        // requires membership of the group to download it.
         val payloadConv = payload.optString("conversation_id")
-        if (payloadConv.isNotBlank() && payloadConv != conv.id) null
-        else runCatching { materializeAttachments(context, conv, listOf(payload)).firstOrNull() }
-          .getOrNull()
+        val directReplyQuote = conv.kind == "direct" &&
+          quoteGroupNameFromPayload(msg.text) != null && payloadConv.isNotBlank()
+        if (payloadConv.isNotBlank() && payloadConv != conv.id && !directReplyQuote) null
+        else runCatching {
+          materializeAttachments(
+            context, conv, listOf(payload),
+            downloadConversationId = if (directReplyQuote) payloadConv else conv.id
+          ).firstOrNull()
+        }.getOrNull()
       }
       val mentions = parseMentions(context, conv, msg.text)
       val mentionsSelf = mentions.any { it.recipientId == Recipient.self().id }
@@ -3363,6 +3509,9 @@ object CipherBackend {
         .putString("c_${msg.id}", conv.id)
         .putString("l_$localId", msg.id).putLong("t_${msg.id}", sentAt)
         .putBoolean("a_${msg.id}", payloads.isNotEmpty()).commit()
+      if (conv.kind == "direct") {
+        rememberQuoteGroupName(context, localId, quoteGroupNameFromPayload(msg.text))
+      }
       if (!msg.mine) {
         runCatching {
           AppDependencies.typingStatusRepository.onTypingStopped(
@@ -3821,6 +3970,10 @@ object CipherBackend {
         .putLong("t_$serverId", outgoing.sentTimeMillis)
     }
     seen.commit()
+    if (conv.kind == "direct") {
+      rememberQuoteGroupName(
+        context, messageId, quoteGroupNameForOutgoing(context, outgoing))
+    }
     withContext(Dispatchers.IO) {
       // Clear the original Processing overlay only after the encrypted
       // object and the E2E message both reached the Cipher server.
@@ -3952,6 +4105,30 @@ object CipherBackend {
     return if (any) builder.build() else null
   }
 
+  /** Group name a quoted message came from (reply directly), or null. */
+  private fun quoteGroupNameForOutgoing(context: Context, outgoing: OutgoingMessage): String? {
+    val quote = outgoing.outgoingQuote ?: return null
+    val pending = context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
+      .getString("pending_${quote.id}_${quote.author.serialize()}", null)
+    cleanCipherText(pending)?.let { return it }
+    val quotedRecord = runCatching {
+      SignalDatabase.messages.getMessageFor(quote.id, quote.author)
+    }.getOrNull() ?: return null
+    val threadRecipient = runCatching {
+      SignalDatabase.threads.getRecipientForThreadId(quotedRecord.threadId)
+    }.getOrNull() ?: return null
+    if (!threadRecipient.isGroup) return null
+    return cleanCipherText(threadRecipient.getDisplayName(context))
+  }
+
+  private fun quoteGroupNameFromPayload(text: String): String? {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null
+    val quote = parsed.optJSONObject("quote")
+      ?: parsed.optJSONObject("cipher_quote")?.optJSONObject("quote")
+      ?: return null
+    return cleanCipherText(quote.optString("group_name"))
+  }
+
   private fun quoteJson(context: Context, outgoing: OutgoingMessage): JSONObject? {
     val quote = outgoing.outgoingQuote ?: return null
     val authorId = runCatching {
@@ -3996,6 +4173,11 @@ object CipherBackend {
         linkPreviewsArray(plain)?.optJSONObject(0)?.optJSONObject("thumbnail")
       }
     if (quoteAttachment != null) result.put("attachment", quoteAttachment)
+    // Reply directly: group origin inside the E2E quote payload so the
+    // direct-chat quote header shows author + group, like upstream.
+    quoteGroupNameForOutgoing(context, outgoing)?.let {
+      result.put("group_name", it)
+    }
     return result
   }
 
@@ -4952,6 +5134,254 @@ object CipherBackend {
     true
   }
 
+
+
+  /**
+   * Admin remove+delete (original DeleteDialog "Delete for everyone" for
+   * someone else's group message), wired to the Cipher server. The RPC
+   * enforces owner/admin, creator protection and admin-vs-admin rules;
+   * the tombstone system row then reaches every member through normal
+   * message sync. Returns false when this is not a Cipher group message.
+   */
+  @JvmStatic
+  fun sendAdminDeleteBlocking(context: Context, messageId: Long): Boolean = runBlocking {
+    if (client(context).session == null) return@runBlocking false
+    val record = withContext(Dispatchers.IO) {
+      SignalDatabase.messages.getMessageRecordOrNull(messageId)
+    } ?: return@runBlocking false
+    val recipient = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getRecipientForThreadId(record.threadId)
+    } ?: return@runBlocking false
+    if (!recipient.isGroup) return@runBlocking false
+    val conv = resolveConversationStrict(
+      context, record.threadId, recipient, listConversations(context)
+    ) ?: return@runBlocking false
+    if (conv.kind != "group") return@runBlocking false
+    val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+    val targetServerId = seenPrefs.getString("l_$messageId", null)
+      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+    val targetConv = seenPrefs.getString("c_$targetServerId", null)
+    if (targetConv != null && targetConv != conv.id) {
+      throw IllegalStateException("الرسالة دي من محادثة تانية")
+    }
+    val rowId = rest(context, "POST", "/rest/v1/rpc/cipher_group_admin_delete_message",
+      JSONObject().put("p_conversation_id", conv.id)
+        .put("p_target_message_id", targetServerId).toString())
+      .trim().trim('"')
+    if (rowId.isNotBlank() && rowId != "null") {
+      seenPrefs.edit().putLong("s_$rowId", messageId)
+        .putString("c_$rowId", conv.id)
+        .putLong("t_$rowId", System.currentTimeMillis()).apply()
+    }
+    withContext(Dispatchers.IO) {
+      val target = SignalDatabase.messages.getMessageRecordOrNull(messageId)
+      if (target != null && !target.isRemoteDelete) {
+        SignalDatabase.messages.markAsRemoteDelete(target, Recipient.self().id)
+      }
+      SignalDatabase.messages.markAsSentAdminDelete(messageId)
+      runCatching { SignalDatabase.threads.update(record.threadId, false, false) }
+    }
+    true
+  }
+
+  /**
+   * Insert the original GV2 member-removed update message ("X removed Y" /
+   * "X removed you from the group" / "You removed Y") into the local group
+   * thread. Used for the group_notice system row (remaining members) and
+   * for the removed user's own cipher_group_notices row.
+   */
+  private suspend fun insertGroupRemovalNotice(
+    context: Context, convId: String, groupTitle: String?,
+    actorId: String, actorName: String?,
+    removedId: String, removedName: String?,
+    timestamp: Long, serverGuid: String?
+  ): Long = withContext(Dispatchers.IO) {
+    val uid = client(context).session?.userId
+    val groupId = cipherGroupId(convId)
+    val groupRecipient = Recipient.externalGroupExact(groupId)
+    val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(groupRecipient)
+    fun materialize(userId: String, name: String?): Recipient {
+      if (userId == uid) return Recipient.self()
+      val recipient = Recipient.externalPush(ServiceId.ACI.parseOrThrow(userId))
+      cleanCipherText(name)?.let { clean ->
+        runCatching {
+          if (cleanCipherText(recipient.getDisplayName(context)) == null) {
+            SignalDatabase.recipients.setProfileName(
+              recipient.id, ProfileName.fromParts(clean, ""))
+            recipient.live().refresh()
+          }
+        }
+      }
+      return recipient
+    }
+    val actor = materialize(actorId, actorName)
+    materialize(removedId, removedName)
+    val change = DecryptedGroupChange(
+      editorServiceIdBytes = ServiceId.ACI.parseOrThrow(actorId).toByteString(),
+      deleteMembers = listOf(ServiceId.ACI.parseOrThrow(removedId).toByteString()),
+      revision = 1
+    )
+    val groupContext = DecryptedGroupV2Context(
+      context = org.whispersystems.signalservice.internal.push.GroupContextV2(
+        masterKey = okio.ByteString.of(*cipherGroupMasterKey(convId).serialize()),
+        revision = 1
+      ),
+      groupState = DecryptedGroup(
+        title = groupTitle ?: groupRecipient.getDisplayName(context),
+        revision = 1
+      ),
+      change = change
+    )
+    val updateDescription = GV2UpdateDescription(
+      gv2ChangeDescription = groupContext,
+      groupChangeUpdate = GroupsV2UpdateMessageConverter.translateDecryptedChange(
+        SignalStore.account.getServiceIds(), groupContext)
+    )
+    val localId = if (actorId == uid) {
+      val outgoing = OutgoingMessage.groupUpdateMessage(
+        groupRecipient, updateDescription, timestamp, false)
+      val result = SignalDatabase.messages.insertMessageOutbox(
+        outgoing, threadId, false, null)
+      SignalDatabase.messages.markAsSent(result.messageId)
+      result.messageId
+    } else {
+      SignalDatabase.messages.insertMessageInbox(
+        IncomingMessage.groupUpdate(
+          actor.id, timestamp, groupId, updateDescription,
+          isNotifiable = removedId == uid,
+          serverGuid = serverGuid, receivedTime = timestamp
+        )
+      ).orElse(null)?.messageId ?: -1L
+    }
+    if (localId > 0) {
+      runCatching { SignalDatabase.threads.update(threadId, true, false) }
+      if (removedId == uid) {
+        // Removed: the group stays visible with the notice, inactive.
+        runCatching { SignalDatabase.groups.setMember(groupId, false) }
+        runCatching { SignalDatabase.threads.unarchiveConversation(threadId) }
+      }
+    }
+    localId
+  }
+
+  /**
+   * Removal notices addressed to me (cipher_group_notices). The removed
+   * user loses message RLS access with membership, so this row is their
+   * only server signal; render it as the original group update message,
+   * notify once, then acknowledge. Idempotent via local prefs.
+   */
+  suspend fun syncGroupNotices(context: Context) {
+    val uid = client(context).session?.userId ?: return
+    val rows = JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_group_notices?user_id=eq.$uid&acknowledged_at=is.null" +
+        "&select=id,conversation_id,actor_id,event,group_title,actor_name,created_at" +
+        "&order=created_at.asc&limit=50", null))
+    if (rows.length() == 0) return
+    val prefs = context.getSharedPreferences("cipher_group_notices_seen", Context.MODE_PRIVATE)
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      val noticeId = row.optString("id")
+      val convId = row.optString("conversation_id")
+      val actorId = row.optString("actor_id")
+      if (noticeId.isBlank() || convId.isBlank() || actorId.isBlank()) continue
+      if (!prefs.getBoolean("n_$noticeId", false)) {
+        val title = cleanCipherText(row.optString("group_title"))
+        val actorName = cleanCipherText(row.optString("actor_name"))
+        val localId = runCatching {
+          insertGroupRemovalNotice(
+            context, convId, title, actorId, actorName,
+            removedId = uid, removedName = null,
+            timestamp = parseInstantMillis(row.optString("created_at"))
+              .takeIf { it > 0 } ?: System.currentTimeMillis(),
+            serverGuid = "cipher-notice-$noticeId"
+          )
+        }.getOrDefault(-1L)
+        if (localId <= 0) continue
+        prefs.edit().putBoolean("n_$noticeId", true)
+          .putBoolean("conv_$convId", true).apply()
+        val threadId = withContext(Dispatchers.IO) {
+          SignalDatabase.threads.getThreadIdFor(
+            Recipient.externalGroupExact(cipherGroupId(convId)).id)
+        }
+        notifyCipherItem(
+          context, (convId.hashCode() and 0x3fffffff),
+          title ?: "Cipher",
+          context.getString(
+            R.string.MessageRecord_s_removed_you_from_the_group,
+            actorName ?: "Cipher"),
+          threadId,
+          Recipient.externalGroupExact(cipherGroupId(convId)).id
+        )
+      }
+      runCatching {
+        rest(context, "PATCH", "/rest/v1/cipher_group_notices?id=eq.$noticeId",
+          JSONObject().put("acknowledged_at",
+            java.time.Instant.now().toString()).toString())
+      }
+    }
+  }
+
+  /** True when this group has a removal notice for me: keep its thread
+   *  visible (inactive) instead of archiving it as a left group. */
+  private fun hasRemovalNotice(context: Context, convId: String): Boolean =
+    context.getSharedPreferences("cipher_group_notices_seen", Context.MODE_PRIVATE)
+      .getBoolean("conv_$convId", false)
+
+  /**
+   * Reply directly: open the 1:1 chat with the group message's author
+   * with the original quote preset as the draft (the draft quote lookup
+   * is global by timestamp+author, so the group bubble renders in the
+   * direct composer). The group origin rides inside the E2E quote JSON
+   * at send time (quoteJson), never on the server in plaintext.
+   */
+  suspend fun openDirectReply(
+    context: Context, authorRecipientId: RecipientId,
+    quoteId: Long, groupName: String?
+  ): Boolean {
+    val selfId = client(context).session?.userId ?: return false
+    val author = withContext(Dispatchers.IO) { Recipient.resolved(authorRecipientId) }
+    val peerId = author.aci.orElse(null)?.toString() ?: return false
+    if (peerId == selfId || author.isSelf) return false
+    if (isCipherOfficialOrLabelRecipient(context, authorRecipientId)) return false
+    val convId = directConversation(context, peerId)
+    val conv = listConversations(context).firstOrNull { it.id == convId } ?: return false
+    mirrorConversations(context, listOf(conv))
+    val threadId = withContext(Dispatchers.IO) {
+      SignalDatabase.threads.getOrCreateThreadIdFor(author)
+    }
+    withContext(Dispatchers.IO) {
+      // Merge with any existing drafts in the direct thread: replace only
+      // the quote draft, keep typed text/attachments drafts intact.
+      val existing = SignalDatabase.drafts.getDrafts(threadId)
+      val kept = existing.filter {
+        it.type != org.thoughtcrime.securesms.database.DraftTable.Draft.QUOTE
+      }
+      val quoteDraft = org.thoughtcrime.securesms.database.DraftTable.Draft(
+        org.thoughtcrime.securesms.database.DraftTable.Draft.QUOTE,
+        org.thoughtcrime.securesms.mms.QuoteId(quoteId, authorRecipientId).serialize()
+      )
+      SignalDatabase.drafts.replaceDrafts(threadId, kept + quoteDraft)
+    }
+    cleanCipherText(groupName)?.let { name ->
+      context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
+        .edit().putString("pending_${quoteId}_${authorRecipientId.serialize()}", name)
+        .apply()
+    }
+    return openMirroredChat(context, threadId)
+  }
+
+  /** Group origin of a direct-reply quote, for the quote header. */
+  @JvmStatic
+  fun quoteGroupNameForMessage(context: Context, messageId: Long): String? =
+    context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
+      .getString("m_$messageId", null)?.ifBlank { null }
+
+  private fun rememberQuoteGroupName(context: Context, messageId: Long, groupName: String?) {
+    cleanCipherText(groupName)?.let { name ->
+      context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
+        .edit().putString("m_$messageId", name).apply()
+    }
+  }
 
   /** Original member-label editor save, wired to the Cipher server.
    *  Returns false when the group is not a Cipher group. */
@@ -6758,7 +7188,7 @@ object CipherBackend {
         row.optString("kind") in setOf("text", "attachment", "poll", "welcome", "story_reply") &&
         (row.optString("kind") != "attachment" || seenPrefs.getBoolean("a_$id", false))) continue
       val sender = row.getString("sender_id")
-      val cached = if (row.optString("kind") == "welcome") {
+      val cached = if (row.optString("kind") in setOf("welcome", "admin_delete", "group_notice")) {
         runCatching {
           String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)
         }.getOrNull()

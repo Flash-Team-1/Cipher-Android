@@ -4437,6 +4437,7 @@
     <string name="conversation_selection__menu_forward">إعادة التوجيه</string>
     <!-- Button to reply to a message; Action item with hyphenation. Translation can use soft hyphen - Unicode U+00AD -->
     <string name="conversation_selection__menu_reply">الرد</string>
+    <string name="conversation_selection__menu_reply_directly">الرد مباشرة</string>
     <!-- Button to edit a message; Action item with hyphenation. Translation can use soft hyphen - Unicode U+00AD -->
     <string name="conversation_selection__menu_edit">تعديل</string>
     <!-- Button to save a message attachment (image, file etc.); Action item with hyphenation. Translation can use soft hyphen - Unicode U+00AD  -->

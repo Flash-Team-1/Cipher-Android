@@ -82,6 +82,34 @@ class AdminDeleteSendJob private constructor(
   }
 
   override fun run(): Result {
+    // Cipher: admin delete goes through the Cipher server RPC (owner/admin
+    // enforced server-side, tombstone row syncs to every member), never
+    // the Signal server path below.
+    if (org.thoughtcrime.securesms.supabase.CipherMode.isCipherAccount()) {
+      return try {
+        if (org.thoughtcrime.securesms.supabase.CipherBackend
+            .sendAdminDeleteBlocking(context, messageId)) {
+          Result.success()
+        } else {
+          SignalDatabase.messages.markAsFailedAdminDelete(messageId)
+          Result.failure()
+        }
+      } catch (e: Exception) {
+        val message = e.message ?: ""
+        if (message.contains("Only group admins") ||
+          message.contains("cannot be deleted") ||
+          message.contains("Use delete for everyone") ||
+          message.contains("42501")) {
+          // Server permission verdict: retrying will not change it.
+          Log.w(TAG, "Cipher admin delete rejected: $message")
+          SignalDatabase.messages.markAsFailedAdminDelete(messageId)
+          Result.failure()
+        } else {
+          Log.w(TAG, "Cipher admin delete failed, retrying", e)
+          Result.retry(defaultBackoff())
+        }
+      }
+    }
     if (!SignalStore.account.isRegistered) {
       Log.w(TAG, "Not registered. Skipping.")
       return Result.failure()

@@ -102,6 +102,10 @@ class V2ConversationItemMediaViewHolder<Model : MappingModel<Model>>(
       false,
       conversationMessage.quoteMemberLabel
     )
+    quoteView.setQuoteGroupName(
+      org.thoughtcrime.securesms.supabase.CipherBackend
+        .quoteGroupNameForMessage(context, conversationMessage.messageRecord.id)
+    )
 
     quoteView.setWallpaperEnabled(conversationContext.hasWallpaper())
     quoteView.setTextSize(TypedValue.COMPLEX_UNIT_SP, SignalStore.settings.getMessageQuoteFontSize(context).toFloat())

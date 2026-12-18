@@ -1924,6 +1924,9 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
                          quote.getQuoteType(),
                          false,
                          conversationMessage.getQuoteMemberLabel());
+      quoteView.setQuoteGroupName(
+          org.thoughtcrime.securesms.supabase.CipherBackend
+              .quoteGroupNameForMessage(context, current.getId()));
 
       quoteView.setWallpaperEnabled(hasWallpaper);
       quoteView.setVisibility(View.VISIBLE);

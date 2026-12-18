@@ -3295,6 +3295,29 @@ class ConversationFragment :
       )
     }
 
+    // Reply directly: single other-member group message -> 1:1 chat.
+    val selectedRecord = selectedParts.singleOrNull()?.messageRecord
+    val conversationRecipient = viewModel.recipientSnapshot
+    if (selectedRecord != null && conversationRecipient != null &&
+      conversationRecipient.isGroup && conversationRecipient.isActiveGroup &&
+      !selectedRecord.isOutgoing && !selectedRecord.fromRecipient.isSelf &&
+      !selectedRecord.isUpdate && !selectedRecord.isRemoteDelete &&
+      !selectedRecord.isPending && !selectedRecord.isFailed &&
+      !selectedRecord.fromRecipient.isBlocked &&
+      !org.thoughtcrime.securesms.supabase.CipherBackend
+        .isCipherOfficialOrLabelRecipient(requireContext(), selectedRecord.fromRecipient.id)
+    ) {
+      items.add(
+        ActionItem(
+          CoreUiR.drawable.symbol_reply_24,
+          resources.getString(R.string.conversation_selection__menu_reply_directly)
+        ) {
+          handleReplyDirectly(getSelectedConversationMessage())
+          finishActionMode()
+        }
+      )
+    }
+
     if (menuState.shouldShowEditAction()) {
       items.add(
         ActionItem(CoreUiR.drawable.symbol_edit_24, resources.getString(R.string.conversation_selection__menu_edit)) {
@@ -3628,6 +3651,27 @@ class ConversationFragment :
       inputPanel.doOnNextLayout { setQuoteAndFocus() }
     } else {
       setQuoteAndFocus()
+    }
+  }
+
+  private fun handleReplyDirectly(conversationMessage: ConversationMessage) {
+    val record = conversationMessage.messageRecord
+    val groupName = viewModel.recipientSnapshot?.getDisplayName(requireContext())
+    val appContext = requireContext().applicationContext
+    lifecycleScope.launch(Dispatchers.IO) {
+      val opened = runCatching {
+        org.thoughtcrime.securesms.supabase.CipherBackend.openDirectReply(
+          appContext, record.fromRecipient.id, record.dateSent, groupName)
+      }.getOrDefault(false)
+      if (!opened) {
+        withContext(Dispatchers.Main) {
+          android.widget.Toast.makeText(
+            appContext,
+            R.string.conversation_selection__menu_reply_directly,
+            android.widget.Toast.LENGTH_SHORT
+          ).show()
+        }
+      }
     }
   }
 
@@ -5230,6 +5274,7 @@ class ConversationFragment :
     fun onActionSelected(action: ReactionAction) {
       when (action) {
         ReactionAction.REPLY -> handleReplyToMessage(conversationMessage)
+        ReactionAction.REPLY_DIRECTLY -> handleReplyDirectly(conversationMessage)
         ReactionAction.EDIT -> handleEditMessage(conversationMessage)
         ReactionAction.FORWARD -> handleForwardMessageParts(conversationMessage.multiselectCollection.toSet())
         ReactionAction.RESEND -> handleResend(conversationMessage)

@@ -35,6 +35,13 @@ public class FcmReceiveService extends FirebaseMessagingService {
                              remoteMessage.getOriginalPriority(),
                              NetworkUtil.getNetworkStatus(this)));
 
+    // Cipher killed-app push: data-only wake, sync + original notification.
+    if (remoteMessage.getData().containsKey("cipher_push")) {
+      org.thoughtcrime.securesms.supabase.CipherBackend.handleFcmPushAsync(
+          this, remoteMessage.getData().get("conversation_id"));
+      return;
+    }
+
     String registrationChallenge   = remoteMessage.getData().get("challenge");
     String rateLimitChallenge      = remoteMessage.getData().get("rateLimitChallenge");
     String verificationCodeRequest = remoteMessage.getData().get("verificationCodeRequested");
@@ -59,6 +66,7 @@ public class FcmReceiveService extends FirebaseMessagingService {
   @Override
   public void onNewToken(String token) {
     Log.i(TAG, "onNewToken()");
+    org.thoughtcrime.securesms.supabase.CipherBackend.registerFcmTokenAsync(this, token);
 
     if (!SignalStore.account().isRegistered()) {
       Log.i(TAG, "Got a new FCM token, but the user isn't registered.");

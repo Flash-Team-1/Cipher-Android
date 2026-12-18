@@ -112,6 +112,7 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
   private           QuoteModel.Type quoteType;
   private           boolean         isWallpaperEnabled;
   @Nullable private MemberLabel     memberLabel;
+  @Nullable private String          quoteGroupName;
 
   private int thumbHeight;
   private int thumbWidth;
@@ -226,6 +227,7 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
     this.attachments = attachments;
     this.quoteType   = quoteType;
     this.memberLabel = memberLabel;
+    this.quoteGroupName = null;
 
     this.author.observeForever(this);
 
@@ -266,6 +268,7 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
 
     this.id     = 0;
     this.author = null;
+    this.quoteGroupName = null;
     this.body   = null;
 
     setVisibility(GONE);
@@ -285,6 +288,15 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
     return new Projection.Corners(cornerMask.getRadii());
   }
 
+  /** Reply directly: show the group the quoted message came from next to
+   *  its author, like upstream. Call after setQuote. */
+  public void setQuoteGroupName(@Nullable String groupName) {
+    this.quoteGroupName = groupName;
+    if (author != null) {
+      setQuoteAuthor(author.get());
+    }
+  }
+
   private void setQuoteAuthor(@NonNull Recipient author) {
     String name;
     if (isStoryReply()) {
@@ -293,6 +305,9 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
     } else {
       name = author.isSelf() ? getContext().getString(R.string.QuoteView_you)
                              : author.getDisplayName(getContext());
+      if (quoteGroupName != null && !quoteGroupName.isEmpty()) {
+        name = name + " \u00b7 " + quoteGroupName;
+      }
     }
 
     QuoteViewColorTheme colorTheme      = getColorTheme();
