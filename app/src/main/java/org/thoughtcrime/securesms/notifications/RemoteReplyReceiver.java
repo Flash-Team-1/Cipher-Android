@@ -72,11 +72,25 @@ public class RemoteReplyReceiver extends BroadcastReceiver {
     if (recipientId == null) throw new AssertionError("No recipientId specified");
     if (replyMethod == null) throw new AssertionError("No reply method specified");
 
+
     if (responseText != null) {
       PendingResult finisher = goAsync();
 
       SignalExecutors.BOUNDED.execute(() -> {
         try {
+          // Cipher: a stale notification must never reply into an
+          // official / no-reply direct chat, an announcement group
+          // without posting rights, or a suspended/terminated group.
+          // Checked here (background) because it may need the Cipher
+          // conversation list; the Cipher send jobs (IndividualSendJobV2
+          // / PushGroupSendJob -> CipherBackend) and the server enforce
+          // the same rules again on the actual send.
+          if (org.thoughtcrime.securesms.supabase.CipherBackend
+                  .isNotificationReplyBlocked(context, recipientId)) {
+            Log.w(TAG, "Notification reply blocked for recipient " + recipientId);
+            return;
+          }
+
           long threadId;
 
           Recipient               recipient     = Recipient.resolved(recipientId);
@@ -113,6 +127,12 @@ public class RemoteReplyReceiver extends BroadcastReceiver {
 
           AppDependencies.getMessageNotifier().updateNotification(context);
           MarkReadReceiver.process(messageIds);
+
+          // Cipher: clear the Cipher notification for this thread and send
+          // Cipher server read receipts (the original read-receipt jobs
+          // above do not reach the Cipher server).
+          org.thoughtcrime.securesms.supabase.CipherBackend
+              .onNotificationReplySent(context, threadId);
 
           Log.i(TAG, "Enqueued a reply for thread " + threadId + ".");
         } finally {

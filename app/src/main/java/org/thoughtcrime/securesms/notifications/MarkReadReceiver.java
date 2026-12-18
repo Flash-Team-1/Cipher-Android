@@ -35,9 +35,36 @@ public class MarkReadReceiver extends BroadcastReceiver {
   public static final  String THREADS_EXTRA         = "threads";
   public static final  String NOTIFICATION_ID_EXTRA = "notification_id";
 
+  // Cipher notification actions. Cipher messages bypass the original
+  // MessageNotifier state, so their Mark as read / Mute actions arrive
+  // here as explicit intents (this receiver is already registered in the
+  // manifest, exported=false) and are handled by CipherBackend, which
+  // also sends the Cipher server read receipts / sets the original
+  // recipient mute flag.
+  public static final  String CIPHER_MARK_READ_ACTION   = "org.thoughtcrime.securesms.notifications.CIPHER_MARK_READ";
+  public static final  String CIPHER_MUTE_ACTION        = "org.thoughtcrime.securesms.notifications.CIPHER_MUTE";
+  public static final  String CIPHER_THREAD_ID_EXTRA    = "cipher_thread_id";
+  public static final  String CIPHER_RECIPIENT_ID_EXTRA = "cipher_recipient_id";
+
   @SuppressLint("StaticFieldLeak")
   @Override
   public void onReceive(final Context context, Intent intent) {
+    if (CIPHER_MARK_READ_ACTION.equals(intent.getAction()) ||
+        CIPHER_MUTE_ACTION.equals(intent.getAction())) {
+      long        threadId       = intent.getLongExtra(CIPHER_THREAD_ID_EXTRA, -1L);
+      RecipientId recipientId    = intent.getParcelableExtra(CIPHER_RECIPIENT_ID_EXTRA);
+      int         notificationId = intent.getIntExtra(NOTIFICATION_ID_EXTRA, -1);
+      if (threadId < 0) return;
+      if (CIPHER_MARK_READ_ACTION.equals(intent.getAction())) {
+        org.thoughtcrime.securesms.supabase.CipherBackend
+            .handleNotificationMarkRead(context, threadId, recipientId, notificationId);
+      } else {
+        org.thoughtcrime.securesms.supabase.CipherBackend
+            .handleNotificationMute(context, threadId, recipientId, notificationId);
+      }
+      return;
+    }
+
     if (!CLEAR_ACTION.equals(intent.getAction()))
       return;
 

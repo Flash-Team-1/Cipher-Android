@@ -96,8 +96,20 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
+import androidx.core.graphics.drawable.IconCompat
 import android.app.PendingIntent
+import org.thoughtcrime.securesms.notifications.MarkReadReceiver
 import org.thoughtcrime.securesms.notifications.NotificationChannels
+import org.thoughtcrime.securesms.notifications.NotificationIds
+import org.thoughtcrime.securesms.notifications.RemoteReplyReceiver
+import org.thoughtcrime.securesms.notifications.ReplyMethod
+import org.thoughtcrime.securesms.notifications.v2.ConversationId
+import org.thoughtcrime.securesms.notifications.v2.DefaultMessageNotifier
+import org.thoughtcrime.securesms.notifications.v2.getContactDrawable
+import org.thoughtcrime.securesms.notifications.v2.toLargeBitmap
+import org.thoughtcrime.securesms.util.ConversationUtil
 
 /**
  * Cipher account + messaging layer on the owner's Supabase project.
@@ -534,12 +546,21 @@ object CipherBackend {
    *  it falls back to the plain initial (the plain "C" bug). Official
    *  accounts fall back to the bundled Cipher logo when no photo is set. */
   fun syncRecipientAvatar(context: Context, recipientId: RecipientId, profile: JSONObject) {
-    val avatarPath = profile.optStringOrNull("avatar_path")
     val isOfficial = profile.optBoolean("is_official")
+    // Defense in depth: the server masks avatar_path in the visible view
+    // and search, but a raw profile payload (contact-state / join-preview
+    // members / realtime record) must never resurrect a "nobody" photo
+    // after the masked mirror cleared it. Owner and official /
+    // official-label accounts keep the server exception (always visible).
+    val isSelf = profile.optStringOrNull("user_id") != null &&
+      profile.optStringOrNull("user_id") == client(context).session?.userId
+    val hiddenByPrivacy = profile.optStringOrNull("avatar_visibility") == "nobody" &&
+      !isSelf && !isOfficial && !profile.optBoolean("is_official_label")
+    val avatarPath = if (hiddenByPrivacy) null else profile.optStringOrNull("avatar_path")
     if (avatarPath == null && !isOfficial) {
       // Photo hidden by owner privacy (or removed): clear any cached copy
       // so chat list/header/profile/group/story stop showing it.
-      if (profile.has("avatar_path")) {
+      if (profile.has("avatar_path") || hiddenByPrivacy) {
         runCatching {
           AvatarHelper.delete(context, recipientId)
           SignalDatabase.recipients.setProfileAvatar(recipientId, null, true)
@@ -1391,7 +1412,12 @@ object CipherBackend {
                                 if (arr.length() > 0) arr.getJSONObject(0) else null
                               }.getOrNull()
                             }
-                            materializeProfileRecipient(appContext, masked ?: rec.apply { remove("avatar_path") })
+                            // Explicit null (not remove): syncRecipientAvatar
+                            // only clears the cached photo when avatar_path
+                            // is present-but-null or visibility is nobody.
+                            materializeProfileRecipient(appContext, masked ?: rec.apply {
+                              put("avatar_path", JSONObject.NULL)
+                            })
                           }
                         }
                       }.apply { isDaemon = true; name = "cipher-profile-event" }.start()
@@ -1573,10 +1599,31 @@ object CipherBackend {
     }.apply { isDaemon = true; name = "cipher-fcm-push" }.start()
   }
 
-  /** Original-channel Android notification for a newly synced Cipher item. */
+  /**
+   * Original-style Android notification for a newly synced Cipher item.
+   *
+   * Cipher messages never enter the original MessageNotifier state (they
+   * are materialized straight into the local thread DB by sync), so this
+   * builder must reproduce the original notification itself: MessagingStyle
+   * with sender Person + avatar, per-recipient channel, shortcut/locus id,
+   * privacy preference, and the original actions -- Reply (RemoteInput ->
+   * RemoteReplyReceiver -> MessageSender -> IndividualSendJobV2 /
+   * PushGroupSendJob, both intercepted by [handleOriginalSend], so a
+   * notification reply is a real Cipher send), Mark as read and Mute
+   * (MarkReadReceiver Cipher actions -> [handleNotificationMarkRead] /
+   * [handleNotificationMute]). The same builder serves realtime, polling
+   * and killed-app FCM wake, because FCM is data-only and funnels into the
+   * same sync; dedupe is the seen-mapping plus [dedupeKey] here, and one
+   * notification id per thread (original NotificationIds range) so a burst
+   * accumulates in one MessagingStyle instead of stacking duplicates.
+   */
   private fun notifyCipherItem(
     context: Context, notificationId: Int, title: String, text: String,
-    threadId: Long? = null, recipientId: RecipientId? = null
+    threadId: Long? = null, recipientId: RecipientId? = null,
+    senderName: String? = null, senderId: RecipientId? = null,
+    isGroup: Boolean = false, canReply: Boolean = false,
+    showMute: Boolean = true, timestamp: Long = System.currentTimeMillis(),
+    dedupeKey: String? = null, localMessageId: Long? = null
   ) {
     runCatching {
       if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -1584,30 +1631,339 @@ object CipherBackend {
           context, android.Manifest.permission.POST_NOTIFICATIONS
         ) != android.content.pm.PackageManager.PERMISSION_GRANTED
       ) return
+      // Chat already open: the original notifier suppresses its own
+      // notification for the visible thread; do the same instead of
+      // alerting over the conversation the user is reading.
+      if (threadId != null &&
+        AppDependencies.messageNotifier.visibleThread.orElse(null)?.threadId == threadId
+      ) return
+      if (!dedupeKey.isNullOrBlank()) {
+        val notified = context.getSharedPreferences(
+          "cipher_notified_messages", Context.MODE_PRIVATE)
+        if (notified.contains(dedupeKey)) return
+        val editor = notified.edit().putLong(dedupeKey, System.currentTimeMillis())
+        if (notified.all.size > 500) {
+          val cutoff = System.currentTimeMillis() - 7 * 24 * 60 * 60_000L
+          for ((key, value) in notified.all) {
+            if ((value as? Long ?: 0L) < cutoff) editor.remove(key)
+          }
+        }
+        // Committed before notifying: realtime + FCM + poll racing the
+        // same server message can never raise it twice.
+        editor.commit()
+      }
+      val recipient = recipientId?.let {
+        runCatching { Recipient.resolved(it) }.getOrNull()
+      }
+      val sender = senderId?.let {
+        runCatching { Recipient.resolved(it) }.getOrNull()
+      }
+      val privacy = SignalStore.settings.messageNotificationsPrivacy
+      val displayContact = privacy.isDisplayContact
+      val displayMessage = privacy.isDisplayMessage
+      val shownTitle = when {
+        !displayContact ->
+          context.getString(R.string.SingleRecipientNotificationBuilder_signal)
+        title.isNotBlank() -> title
+        else -> context.getString(R.string.SingleRecipientNotificationBuilder_signal)
+      }
+      val shownText = when {
+        !displayMessage ->
+          context.getString(R.string.SingleRecipientNotificationBuilder_new_message)
+        text.isNotBlank() -> text
+        else -> context.getString(R.string.SingleRecipientNotificationBuilder_new_message)
+      }
+      val shownSender = if (displayContact) {
+        senderName?.takeIf { it.isNotBlank() } ?: shownTitle
+      } else shownTitle
+      val id = if (threadId != null) {
+        NotificationIds.getNotificationIdForThread(ConversationId.forConversation(threadId))
+      } else notificationId
       val intent = if (threadId != null && recipientId != null) {
         org.thoughtcrime.securesms.conversation.ConversationIntents
           .createBuilderSync(context, recipientId, threadId).build()
       } else {
         Intent(context, org.thoughtcrime.securesms.MainActivity::class.java)
-      }.apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP }
+      }.apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        data = android.net.Uri.parse("cipher://notification/$id/open")
+      }
       val pending = PendingIntent.getActivity(
-        context, notificationId, intent,
+        context, id, intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
       )
-      val notification = NotificationCompat.Builder(
-        context, NotificationChannels.getInstance().messagesChannel
+      // Avatar: conversation recipient (group photo / peer) as the large
+      // icon, message author as the MessagingStyle Person, both through
+      // the original contact-drawable path (photo or fallback initials).
+      val largeIcon = if (displayContact) {
+        runCatching { recipient?.getContactDrawable(context).toLargeBitmap(context) }
+          .getOrNull()
+      } else null
+      val senderIcon = if (displayContact) {
+        runCatching {
+          (sender ?: recipient)?.getContactDrawable(context).toLargeBitmap(context)
+        }.getOrNull()
+      } else null
+      val person = Person.Builder()
+        .setName(shownSender)
+        .setKey(senderId?.let { ConversationUtil.getShortcutId(it) }
+          ?: recipientId?.let { ConversationUtil.getShortcutId(it) })
+        .apply { senderIcon?.let { setIcon(IconCompat.createWithBitmap(it)) } }
+        .build()
+      // Accumulate into the notification already showing for this thread
+      // (WhatsApp/original behaviour) instead of replacing it with only
+      // the latest message.
+      val style = runCatching {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
+          as android.app.NotificationManager
+        manager.activeNotifications.firstOrNull { it.id == id }?.notification?.let {
+          NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it)
+        }
+      }.getOrNull() ?: NotificationCompat.MessagingStyle(
+        Person.Builder()
+          .setName(context.getString(R.string.SingleRecipientNotificationBuilder_you))
+          .build()
       )
+      style.setConversationTitle(if (isGroup && displayContact) shownTitle else null)
+      style.isGroupConversation = isGroup
+      style.addMessage(shownText, timestamp, person)
+      while (style.messages.size > 25) style.messages.removeAt(0)
+      val channelId = recipient?.notificationChannel
+        ?: NotificationChannels.getInstance().messagesChannel
+      val builder = NotificationCompat.Builder(context, channelId)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(title.ifBlank { "Cipher" })
-        .setContentText(text)
-        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setColor(androidx.core.content.ContextCompat.getColor(
+          context, R.color.notification_background_ultramarine))
+        .setContentTitle(shownTitle)
+        .setContentText(
+          if (isGroup && displayContact && displayMessage) "$shownSender: $shownText"
+          else shownText)
+        .setStyle(style)
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setPriority(SignalStore.settings.messageNotificationPriority)
+        .setWhen(timestamp)
+        .setShowWhen(true)
+        .setNumber(style.messages.size)
         .setAutoCancel(true)
         .setContentIntent(pending)
-        .build()
-      NotificationManagerCompat.from(context).notify(notificationId, notification)
+      largeIcon?.let { builder.setLargeIcon(it) }
+      if (recipientId != null) {
+        val shortcutId = ConversationUtil.getShortcutId(recipientId)
+        builder.setShortcutId(shortcutId)
+        builder.setLocusId(androidx.core.content.LocusIdCompat(shortcutId))
+        person.let { builder.addPerson(it) }
+      }
+      if (threadId != null && recipientId != null) {
+        addCipherNotificationActions(
+          context, builder, id, threadId, recipientId, recipient, canReply, showMute)
+      }
+      NotificationManagerCompat.from(context).notify(id, builder.build())
+      // Mark the local bubble notified so the original MessageNotifier
+      // state (unread + unnotified) does not later repost its own version
+      // over this one -- same notification id, but without Mute and with
+      // mark-read receipts that never reach the Cipher server.
+      if (localMessageId != null && localMessageId > 0) {
+        runCatching {
+          SignalDatabase.messages.setNotifiedTimestamp(
+            System.currentTimeMillis(), listOf(localMessageId))
+        }
+      }
     }
+  }
+
+  /** Cancel a thread's Cipher notification (new id + pre-8.38.7 id). */
+  private fun cancelCipherThreadNotification(context: Context, threadId: Long) {
+    runCatching {
+      val manager = NotificationManagerCompat.from(context)
+      manager.cancel(NotificationIds.getNotificationIdForThread(
+        ConversationId.forConversation(threadId)))
+      manager.cancel((threadId and 0x3fffffff).toInt())
+    }
+  }
+
+  /** Reply / Mark as read / Mute, original icons and strings. */
+  private fun addCipherNotificationActions(
+    context: Context, builder: NotificationCompat.Builder, notificationId: Int,
+    threadId: Long, recipientId: RecipientId, recipient: Recipient?,
+    canReply: Boolean, showMute: Boolean
+  ) {
+    if (canReply) {
+      val replyMethod = recipient?.let { ReplyMethod.forRecipient(it) }
+        ?: ReplyMethod.SecureMessage
+      val replyIntent = Intent(context, RemoteReplyReceiver::class.java)
+        .setAction(RemoteReplyReceiver.REPLY_ACTION)
+        .setData(android.net.Uri.parse("cipher://notification/$notificationId/reply"))
+        .putExtra(RemoteReplyReceiver.RECIPIENT_EXTRA, recipientId)
+        .putExtra(RemoteReplyReceiver.REPLY_METHOD, replyMethod)
+        .putExtra(RemoteReplyReceiver.EARLIEST_TIMESTAMP, System.currentTimeMillis())
+        .putExtra(RemoteReplyReceiver.GROUP_STORY_ID_EXTRA, Long.MIN_VALUE)
+      // Mutable: RemoteInput fills the typed reply into this intent.
+      val replyPending = PendingIntent.getBroadcast(
+        context, notificationId * 4 + 1, replyIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+      val label = context.getString(
+        if (replyMethod == ReplyMethod.GroupMessage) R.string.MessageNotifier_reply
+        else R.string.MessageNotifier_signal_message)
+      builder.addAction(
+        NotificationCompat.Action.Builder(
+          R.drawable.symbol_reply_36,
+          context.getString(R.string.MessageNotifier_reply), replyPending)
+          .addRemoteInput(
+            RemoteInput.Builder(DefaultMessageNotifier.EXTRA_REMOTE_REPLY)
+              .setLabel(label).build())
+          .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+          .setShowsUserInterface(false)
+          .build())
+    }
+    val markReadIntent = Intent(context, MarkReadReceiver::class.java)
+      .setAction(MarkReadReceiver.CIPHER_MARK_READ_ACTION)
+      .setData(android.net.Uri.parse("cipher://notification/$notificationId/mark-read"))
+      .putExtra(MarkReadReceiver.CIPHER_THREAD_ID_EXTRA, threadId)
+      .putExtra(MarkReadReceiver.CIPHER_RECIPIENT_ID_EXTRA, recipientId)
+      .putExtra(MarkReadReceiver.NOTIFICATION_ID_EXTRA, notificationId)
+    builder.addAction(
+      NotificationCompat.Action.Builder(
+        org.signal.core.ui.R.drawable.symbol_check_24,
+        context.getString(R.string.MessageNotifier_mark_read),
+        PendingIntent.getBroadcast(
+          context, notificationId * 4 + 2, markReadIntent,
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+        .setShowsUserInterface(false)
+        .build())
+    if (showMute && recipient?.isMuted != true) {
+      val muteIntent = Intent(context, MarkReadReceiver::class.java)
+        .setAction(MarkReadReceiver.CIPHER_MUTE_ACTION)
+        .setData(android.net.Uri.parse("cipher://notification/$notificationId/mute"))
+        .putExtra(MarkReadReceiver.CIPHER_THREAD_ID_EXTRA, threadId)
+        .putExtra(MarkReadReceiver.CIPHER_RECIPIENT_ID_EXTRA, recipientId)
+        .putExtra(MarkReadReceiver.NOTIFICATION_ID_EXTRA, notificationId)
+      builder.addAction(
+        NotificationCompat.Action.Builder(
+          R.drawable.symbol_bell_slash_24,
+          context.getString(R.string.ConversationListFragment_mute),
+          PendingIntent.getBroadcast(
+            context, notificationId * 4 + 3, muteIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+          .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MUTE)
+          .setShowsUserInterface(false)
+          .build())
+    }
+  }
+
+  private fun conversationForThread(
+    context: Context, threadId: Long, recipientId: RecipientId?
+  ): Conversation? {
+    val recipient = recipientId?.let {
+      runCatching { Recipient.resolved(it) }.getOrNull()
+    } ?: runCatching {
+      SignalDatabase.threads.getRecipientForThreadId(threadId)
+    }.getOrNull()
+    val conversations = runBlocking {
+      runCatching { cachedConversations(context) }.getOrDefault(emptyList())
+    }
+    if (recipient != null) {
+      resolveConversationStrict(context, threadId, recipient, conversations)
+        ?.let { return it }
+    }
+    val convId = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      .getString("thread_$threadId", null) ?: return null
+    return conversations.firstOrNull { it.id == convId }
+  }
+
+  /** Notification "Mark as read": local read state + Cipher read receipts. */
+  @JvmStatic
+  fun handleNotificationMarkRead(
+    context: Context, threadId: Long, recipientId: RecipientId?, notificationId: Int
+  ) {
+    val appContext = context.applicationContext
+    Thread {
+      runCatching {
+        SignalDatabase.threads.setRead(threadId)
+        NotificationManagerCompat.from(appContext).cancel(notificationId)
+        AppDependencies.messageNotifier
+          .removeStickyThread(ConversationId.forConversation(threadId))
+        val conv = conversationForThread(appContext, threadId, recipientId)
+        if (conv != null) {
+          runBlocking { markReadReceiptsForThread(appContext, conv, threadId) }
+        }
+        AppDependencies.messageNotifier.updateNotification(appContext)
+      }
+    }.apply { isDaemon = true; name = "cipher-notification-mark-read" }.start()
+  }
+
+  /**
+   * Notification "Mute": original recipient mute (the same flag the chat
+   * list / sync notify check reads) for 8 hours, one of the original
+   * MuteDialog durations; unmute stays in the original chat UI.
+   */
+  @JvmStatic
+  fun handleNotificationMute(
+    context: Context, threadId: Long, recipientId: RecipientId?, notificationId: Int
+  ) {
+    val appContext = context.applicationContext
+    Thread {
+      runCatching {
+        val target = recipientId ?: SignalDatabase.threads
+          .getRecipientForThreadId(threadId)?.id
+        if (target != null) {
+          SignalDatabase.recipients.setMuted(
+            target, System.currentTimeMillis() + 8 * 60 * 60_000L)
+        }
+        NotificationManagerCompat.from(appContext).cancel(notificationId)
+        AppDependencies.messageNotifier
+          .removeStickyThread(ConversationId.forConversation(threadId))
+        AppDependencies.messageNotifier.updateNotification(appContext)
+      }
+    }.apply { isDaemon = true; name = "cipher-notification-mute" }.start()
+  }
+
+  /** After a RemoteInput reply is enqueued: clear + read-receipt the thread. */
+  @JvmStatic
+  fun onNotificationReplySent(context: Context, threadId: Long) {
+    val appContext = context.applicationContext
+    val notificationId = NotificationIds.getNotificationIdForThread(
+      ConversationId.forConversation(threadId))
+    NotificationManagerCompat.from(appContext).cancel(notificationId)
+    Thread {
+      runCatching {
+        val conv = conversationForThread(appContext, threadId, null)
+        if (conv != null) {
+          runBlocking { markReadReceiptsForThread(appContext, conv, threadId) }
+        }
+      }
+    }.apply { isDaemon = true; name = "cipher-notification-reply-read" }.start()
+  }
+
+  /**
+   * Defence in depth for RemoteReplyReceiver: a stale notification must
+   * never reply into an official/no-reply direct chat, an announcement
+   * group the user cannot post in, or a suspended/terminated group.
+   * Unresolvable (Note to Self, non-Cipher) stays on the original path;
+   * the send job and server enforce the same rules again.
+   */
+  @JvmStatic
+  fun isNotificationReplyBlocked(context: Context, recipientId: RecipientId): Boolean {
+    val appContext = context.applicationContext
+    return runCatching {
+      val recipient = Recipient.resolved(recipientId)
+      val conversations = runBlocking { cachedConversations(appContext) }
+      val conv = conversations.firstOrNull {
+        recipientMatchesConversation(recipient, it)
+      } ?: return@runCatching false
+      !canReplyToConversation(appContext, conv)
+    }.getOrDefault(false)
+  }
+
+  private fun canReplyToConversation(context: Context, conv: Conversation): Boolean {
+    if (conv.readOnly || conv.isOfficial || conv.isOfficialLabel) return false
+    if (conv.terminated || conv.suspendedPermanent ||
+      conv.suspendedUntilMillis > System.currentTimeMillis()) return false
+    if (conv.kind == "group" && conv.announcementOnly) {
+      val uid = client(context).session?.userId
+      return uid != null && (uid in conv.adminIds || uid == conv.createdBy)
+    }
+    return true
   }
 
   @JvmStatic
@@ -1654,6 +2010,7 @@ object CipherBackend {
       "cipher_thread_seen", "cipher_decrypt_repair", "cipher_avatar_sync",
       "cipher_stories_seen", "cipher_story_map", "cipher_story_pending", "cipher_deleted_items",
       "cipher_resend_requested", "cipher_peer_device", "cipher_group_added_notified",
+      "cipher_notified_messages",
       "cipher_pending_group_create"
     )) {
       runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply() }
@@ -2547,7 +2904,9 @@ object CipherBackend {
       }.getOrNull() ?: continue
       notifyCipherItem(
         context, (threadId and 0x3fffffff).toInt(), conv.title,
-        context.getString(R.string.CipherPreview__added_to_group), threadId, recipient.id
+        context.getString(R.string.CipherPreview__added_to_group), threadId, recipient.id,
+        senderName = conv.title, senderId = recipient.id, isGroup = true,
+        dedupeKey = "group_added_${conv.id}_${conv.myJoinedAt}"
       )
     }
   }
@@ -3025,10 +3384,7 @@ object CipherBackend {
               runCatching { SignalDatabase.threads.update(threadId, true, false) }
             }
           }
-          runCatching {
-            NotificationManagerCompat.from(context)
-              .cancel((threadId and 0x3fffffff).toInt())
-          }
+          cancelCipherThreadNotification(context, threadId)
         }
         continue
       }
@@ -3395,6 +3751,14 @@ object CipherBackend {
               }
             }
           }
+          // Backfill the reply-directly origin (group conversation +
+          // original server id) for bubbles synced before it was stored,
+          // so tapping their quote navigates to the group original.
+          if (conv.kind == "direct" && seenLocalId > 0) {
+            rememberQuoteGroupName(context, seenLocalId, quoteGroupNameFromPayload(msg.text))
+            val (originConvId, originalServerId) = quoteOriginFromPayload(msg.text)
+            rememberQuoteOrigin(context, seenLocalId, originConvId, originalServerId)
+          }
           val quotePayload = quoteAttachmentPayload(msg.text)
           if (quotePayload != null && seenLocalId > 0 &&
             !seen.getBoolean("qa_${msg.id}", false)
@@ -3612,6 +3976,8 @@ object CipherBackend {
         .putBoolean("a_${msg.id}", payloads.isNotEmpty()).commit()
       if (conv.kind == "direct") {
         rememberQuoteGroupName(context, localId, quoteGroupNameFromPayload(msg.text))
+        val (originConvId, originalServerId) = quoteOriginFromPayload(msg.text)
+        rememberQuoteOrigin(context, localId, originConvId, originalServerId)
       }
       if (!msg.mine) {
         runCatching {
@@ -3645,13 +4011,20 @@ object CipherBackend {
         }
         notifyCipherItem(
           context, (threadId and 0x3fffffff).toInt(), title,
-          when {
-            mentionsSelf && conv.kind == "group" ->
-              context.getString(R.string.CipherPreview__mentioned_you, senderName, text)
-            conv.kind == "group" -> "$senderName: $text"
-            else -> text
-          },
-          threadId, recipient.id
+          if (mentionsSelf && conv.kind == "group") {
+            context.getString(R.string.CipherPreview__mentioned_you, senderName, text)
+          } else text,
+          threadId, recipient.id,
+          senderName = senderName,
+          senderId = runCatching {
+            Recipient.externalPush(ServiceId.ACI.parseOrThrow(msg.senderId)).id
+          }.getOrNull(),
+          isGroup = conv.kind == "group",
+          // Official/no-reply direct, announcement group without posting
+          // rights, suspended/terminated group: Mark as read + Mute only.
+          canReply = canReplyToConversation(context, conv),
+          timestamp = sentAt,
+          dedupeKey = "msg_${msg.id}", localMessageId = localId
         )
       }
     }
@@ -4074,6 +4447,10 @@ object CipherBackend {
     if (conv.kind == "direct") {
       rememberQuoteGroupName(
         context, messageId, quoteGroupNameForOutgoing(context, outgoing))
+      rememberQuoteOrigin(
+        context, messageId,
+        quoteOriginConversationId(context, outgoing),
+        quoteOriginalServerId(context, outgoing))
     }
     withContext(Dispatchers.IO) {
       // Clear the original Processing overlay only after the encrypted
@@ -4230,6 +4607,56 @@ object CipherBackend {
     return cleanCipherText(quote.optString("group_name"))
   }
 
+  /**
+   * Server conversation id of the group a quoted message came from
+   * (reply directly), or null for a same-thread quote. The local group
+   * thread id is meaningless on the recipient's device, so the stable
+   * server conversation id rides in the E2E quote payload instead and
+   * is mapped back to the local group thread there.
+   */
+  private fun quoteOriginConversationId(
+    context: Context, outgoing: OutgoingMessage
+  ): String? {
+    val quote = outgoing.outgoingQuote ?: return null
+    val pending = context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
+      .getString("pending_origin_${quote.id}_${quote.author.serialize()}", null)
+    if (!pending.isNullOrBlank()) return pending
+    val quotedRecord = runCatching {
+      SignalDatabase.messages.getMessageFor(quote.id, quote.author)
+    }.getOrNull() ?: return null
+    val threadRecipient = runCatching {
+      SignalDatabase.threads.getRecipientForThreadId(quotedRecord.threadId)
+    }.getOrNull() ?: return null
+    if (!threadRecipient.isGroup) return null
+    return context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      .getString("thread_${quotedRecord.threadId}", null)
+      ?.takeIf { it.isNotBlank() }
+  }
+
+  /** (group conversation id, original server message id) from a quote payload. */
+  private fun quoteOriginFromPayload(text: String): Pair<String?, String?> {
+    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: return null to null
+    val quote = parsed.optJSONObject("quote")
+      ?: parsed.optJSONObject("cipher_quote")?.optJSONObject("quote")
+      ?: return null to null
+    val convId = quote.optString("group_conversation_id").takeIf { it.isNotBlank() }
+    val serverId = quote.optString("original_server_id").takeIf { it.isNotBlank() }
+      ?: quote.optString("server_id").takeIf { it.isNotBlank() }
+    return convId to serverId
+  }
+
+  /** Server id of the quoted original, for exact local resolution later. */
+  private fun quoteOriginalServerId(
+    context: Context, outgoing: OutgoingMessage
+  ): String? {
+    val quote = outgoing.outgoingQuote ?: return null
+    val quotedRecord = runCatching {
+      SignalDatabase.messages.getMessageFor(quote.id, quote.author)
+    }.getOrNull() ?: return null
+    return context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+      .getString("l_${quotedRecord.id}", null)?.takeIf { it.isNotBlank() }
+  }
+
   private fun quoteJson(context: Context, outgoing: OutgoingMessage): JSONObject? {
     val quote = outgoing.outgoingQuote ?: return null
     val authorId = runCatching {
@@ -4275,10 +4702,18 @@ object CipherBackend {
       }
     if (quoteAttachment != null) result.put("attachment", quoteAttachment)
     // Reply directly: group origin inside the E2E quote payload so the
-    // direct-chat quote header shows author + group, like upstream.
+    // direct-chat quote header shows author + group, like upstream, and
+    // tapping the quote can navigate back to the exact original message
+    // in that group (group conversation id + original server id/time).
+    // Older clients ignore the extra fields.
     quoteGroupNameForOutgoing(context, outgoing)?.let {
       result.put("group_name", it)
     }
+    quoteOriginConversationId(context, outgoing)?.let {
+      result.put("group_conversation_id", it)
+    }
+    if (!serverId.isNullOrBlank()) result.put("original_server_id", serverId)
+    result.put("original_timestamp", serverTimestamp ?: quote.id)
     return result
   }
 
@@ -5411,7 +5846,9 @@ object CipherBackend {
             R.string.MessageRecord_s_removed_you_from_the_group,
             actorName ?: "Cipher"),
           threadId,
-          Recipient.externalGroupExact(cipherGroupId(convId)).id
+          Recipient.externalGroupExact(cipherGroupId(convId)).id,
+          senderName = title ?: "Cipher", isGroup = true, showMute = false,
+          dedupeKey = "group_notice_$noticeId", localMessageId = localId
         )
       }
       runCatching {
@@ -5437,7 +5874,7 @@ object CipherBackend {
    */
   suspend fun openDirectReply(
     context: Context, authorRecipientId: RecipientId,
-    quoteId: Long, groupName: String?
+    quoteId: Long, groupName: String?, groupThreadId: Long = -1L
   ): Boolean {
     val selfId = client(context).session?.userId ?: return false
     val author = withContext(Dispatchers.IO) { Recipient.resolved(authorRecipientId) }
@@ -5463,10 +5900,22 @@ object CipherBackend {
       )
       SignalDatabase.drafts.replaceDrafts(threadId, kept + quoteDraft)
     }
+    val quotePrefs = context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
     cleanCipherText(groupName)?.let { name ->
-      context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
-        .edit().putString("pending_${quoteId}_${authorRecipientId.serialize()}", name)
+      quotePrefs.edit()
+        .putString("pending_${quoteId}_${authorRecipientId.serialize()}", name)
         .apply()
+    }
+    if (groupThreadId > 0) {
+      context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+        .getString("thread_$groupThreadId", null)
+        ?.takeIf { it.isNotBlank() }
+        ?.let { originConvId ->
+          quotePrefs.edit()
+            .putString(
+              "pending_origin_${quoteId}_${authorRecipientId.serialize()}", originConvId)
+            .apply()
+        }
     }
     return openMirroredChat(context, threadId)
   }
@@ -5482,6 +5931,135 @@ object CipherBackend {
       context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
         .edit().putString("m_$messageId", name).apply()
     }
+  }
+
+  /** Reply-directly origin of a direct-chat bubble, for quote-tap navigation. */
+  private fun rememberQuoteOrigin(
+    context: Context, messageId: Long,
+    originConversationId: String?, originalServerId: String?
+  ) {
+    if (originConversationId.isNullOrBlank() && originalServerId.isNullOrBlank()) return
+    val editor = context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
+      .edit()
+    if (!originConversationId.isNullOrBlank()) {
+      editor.putString("o_$messageId", originConversationId)
+    }
+    if (!originalServerId.isNullOrBlank()) {
+      editor.putString("qsid_$messageId", originalServerId)
+    }
+    editor.apply()
+  }
+
+  const val QUOTE_SAME_THREAD = 0
+  const val QUOTE_NAVIGATED_TO_ORIGIN = 1
+  const val QUOTE_ORIGIN_UNAVAILABLE = -1
+
+  /**
+   * Quote tap for a reply-directly quote shown in the 1:1 chat: navigate
+   * to the original group thread and jump to (pulse) the exact original
+   * message. Returns QUOTE_SAME_THREAD when the original lives in the
+   * current thread (normal upstream jump), QUOTE_NAVIGATED_TO_ORIGIN
+   * after opening the group, or QUOTE_ORIGIN_UNAVAILABLE when the
+   * original cannot be resolved exactly -- the caller then toasts and
+   * never highlights a wrong message in the current thread.
+   *
+   * Resolution is exact: original server id -> local row when stored,
+   * else the quote timestamp+author lookup, verified to sit in a group
+   * thread (or the stored origin conversation). Legacy direct replies
+   * without origin fields still resolve this way when the group
+   * original is synced locally; when it is not, the stored origin
+   * conversation is synced once and resolution retried.
+   */
+  suspend fun openQuoteOrigin(
+    context: Context, currentThreadId: Long, messageId: Long,
+    quoteId: Long, authorId: RecipientId
+  ): Int = withContext(Dispatchers.IO) {
+    val quotePrefs = context.getSharedPreferences("cipher_quote_groups", Context.MODE_PRIVATE)
+    val originConvId = (if (messageId > 0) quotePrefs.getString("o_$messageId", null) else null)
+      ?: quotePrefs.getString("pending_origin_${quoteId}_${authorId.serialize()}", null)
+    val originalServerId = if (messageId > 0) {
+      quotePrefs.getString("qsid_$messageId", null)
+    } else null
+    val hasGroupMarker = originConvId != null ||
+      (messageId > 0 && quotePrefs.getString("m_$messageId", null) != null) ||
+      quotePrefs.getString("pending_${quoteId}_${authorId.serialize()}", null) != null
+    val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
+
+    fun resolveOriginal() = runCatching {
+      val byServerId = originalServerId?.takeIf { it.isNotBlank() }?.let { serverId ->
+        val localId = seen.getLong("s_$serverId", -1L)
+        if (localId > 0) SignalDatabase.messages.getMessageRecordOrNull(localId) else null
+      }
+      byServerId ?: SignalDatabase.messages.getMessageFor(quoteId, authorId)
+    }.getOrNull()
+
+    var original = resolveOriginal()
+    if (original != null && original.threadId == currentThreadId) {
+      return@withContext QUOTE_SAME_THREAD
+    }
+    // An exact original in this thread wins over a same timestamp+author
+    // row elsewhere (duplicate), and a group-to-group quote with no
+    // reply-directly marker keeps the normal in-thread jump.
+    val inCurrentThread = runCatching {
+      SignalDatabase.messages.getQuotedMessagePosition(currentThreadId, quoteId, authorId)
+    }.getOrDefault(-1)
+    if (inCurrentThread >= 0) return@withContext QUOTE_SAME_THREAD
+    if (!hasGroupMarker && original != null &&
+      runCatching {
+        SignalDatabase.threads.getRecipientForThreadId(currentThreadId)?.isGroup
+      }.getOrNull() == true
+    ) {
+      return@withContext QUOTE_SAME_THREAD
+    }
+    if (original == null && !hasGroupMarker) {
+      // Ordinary quote whose original is gone: upstream position lookup
+      // (now thread-scoped) returns -1 and the caller toasts.
+      return@withContext QUOTE_SAME_THREAD
+    }
+    if (original == null && originConvId != null) {
+      // Original not synced here yet: sync its group once, then retry.
+      runCatching {
+        val conv = listConversations(context).firstOrNull { it.id == originConvId }
+          ?: return@runCatching
+        mirrorConversations(context, listOf(conv))
+        val groupRecipient = Recipient.externalGroupExact(cipherGroupId(conv.id))
+        val groupThreadId = SignalDatabase.threads.getOrCreateThreadIdFor(groupRecipient)
+        syncConversationMessages(context, conv, groupThreadId, fast = true)
+      }
+      original = resolveOriginal()
+      if (original != null && original.threadId == currentThreadId) {
+        return@withContext QUOTE_SAME_THREAD
+      }
+    }
+    val target = original ?: return@withContext QUOTE_ORIGIN_UNAVAILABLE
+    val threadRecipient = runCatching {
+      SignalDatabase.threads.getRecipientForThreadId(target.threadId)
+    }.getOrNull()
+    val mappedConvId = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
+      .getString("thread_${target.threadId}", null)
+    // Only ever jump cross-thread into the origin group, never into an
+    // unrelated thread that merely shares timestamp+author.
+    if (threadRecipient?.isGroup != true &&
+      (originConvId == null || mappedConvId != originConvId)
+    ) {
+      return@withContext QUOTE_ORIGIN_UNAVAILABLE
+    }
+    val recipientId = threadRecipient?.id
+      ?: return@withContext QUOTE_ORIGIN_UNAVAILABLE
+    val position = runCatching {
+      SignalDatabase.messages.getMessagePositionInConversation(
+        target.threadId, target.dateReceived, target.fromRecipient.id)
+    }.getOrDefault(-1)
+    if (position < 0) return@withContext QUOTE_ORIGIN_UNAVAILABLE
+    val opened = runCatching {
+      val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
+        .createBuilderSync(context, recipientId, target.threadId)
+        .withStartingPosition(position)
+        .build()
+      withContext(Dispatchers.Main) { context.startActivity(intent) }
+      true
+    }.getOrDefault(false)
+    if (opened) QUOTE_NAVIGATED_TO_ORIGIN else QUOTE_ORIGIN_UNAVAILABLE
   }
 
   /** Original member-label editor save, wired to the Cipher server.
@@ -5690,10 +6268,7 @@ object CipherBackend {
 
   @JvmStatic
   fun openMirroredChat(context: Context, threadId: Long): Boolean {
-    runCatching {
-      NotificationManagerCompat.from(context)
-        .cancel((threadId and 0x3fffffff).toInt())
-    }
+    cancelCipherThreadNotification(context, threadId)
     val prefs = context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE)
     val convId = prefs.getString("thread_$threadId", null) ?: return false
     // Open the original conversation immediately from the local DB. Never
@@ -6897,10 +7472,21 @@ object CipherBackend {
         ) {
           val authorName = authorProfile?.let { profileDisplayName(it) }
             ?: runCatching { profileName(context, authorId) }.getOrDefault("Cipher")
-          notifyCipherItem(
-            context, ("story-$storyId").hashCode() and 0x3fffffff,
-            authorName, context.getString(R.string.CipherPreview__posted_story)
-          )
+          val authorRecipientId = runCatching {
+            Recipient.externalPush(ServiceId.ACI.parseOrThrow(authorId)).id
+          }.getOrNull()
+          val authorMuted = authorRecipientId?.let {
+            runCatching { Recipient.resolved(it).isMuted }.getOrDefault(false)
+          } ?: false
+          if (!authorMuted) {
+            notifyCipherItem(
+              context, ("story-$storyId").hashCode() and 0x3fffffff,
+              authorName, context.getString(R.string.CipherPreview__posted_story),
+              recipientId = authorRecipientId,
+              senderName = authorName, senderId = authorRecipientId,
+              timestamp = sentAt, dedupeKey = "story_$storyId"
+            )
+          }
         }
       }
     }
@@ -6974,7 +7560,7 @@ object CipherBackend {
       if (viewerIds.isEmpty()) emptyMap() else {
         val arr = JSONArray(rest(context, "GET",
           "/rest/v1/cipher_profiles_visible?user_id=in.(${viewerIds.joinToString(",")})" +
-            "&select=user_id,username,discriminator,display_name,about,avatar_path,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
+            "&select=user_id,username,discriminator,display_name,about,avatar_path,avatar_visibility,is_official,is_verified,verified_expires_at,is_official_label,is_banned", null))
         (0 until arr.length()).associate {
           val p = arr.getJSONObject(it); p.optString("user_id") to p
         }
@@ -6996,6 +7582,9 @@ object CipherBackend {
           runCatching { SignalDatabase.recipients.setUsername(viewer.id, fullUsername(profile)) }
           markVerified(context, viewer.id, isVerifiedProfile(profile))
           markOfficial(context, viewer.id, profile.optBoolean("is_official") || profile.optBoolean("is_official_label"))
+          // Masked profile: clears a cached photo the viewer hid
+          // (nobody/contacts) instead of leaving it in the viewers list.
+          syncRecipientAvatar(context, viewer.id, profile)
         }
         // Keep count and viewers list consistent for every audience type:
         // distribution-list stories filter the list by story_sends rows.
