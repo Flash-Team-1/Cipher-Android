@@ -13,6 +13,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 data class PrivacySettingsState(
   val hasPhoneNumber: Boolean = true,
+  val profilePhotoVisibility: String = "everyone",
   val blockedCount: Int = 0,
   val showHiddenContacts: Boolean = false,
   val hiddenCount: Int = 0,

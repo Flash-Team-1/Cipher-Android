@@ -45,6 +45,7 @@ class PrivacySettingsViewModel(
     when (event) {
       PrivacySettingsEvent.ScreenResumed -> {
         refresh()
+        _state.update { it.copy(profilePhotoVisibility = PrivacySettingsRepository.getProfilePhotoVisibility()) }
         _state.update { it.copy(blockedCount = PrivacySettingsRepository.getBlockedCount()) }
         if (_state.value.showHiddenContacts) {
           _state.update { it.copy(hiddenCount = PrivacySettingsRepository.getHiddenCount()) }
@@ -56,6 +57,11 @@ class PrivacySettingsViewModel(
       PrivacySettingsEvent.ScrolledToPaymentLock -> _state.update { it.copy(scrollToPaymentLock = false) }
 
       PrivacySettingsEvent.PhoneNumberClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.PrivacyRoute.PhoneNumberPrivacy)
+
+      is PrivacySettingsEvent.ProfilePhotoVisibilitySelected -> {
+        runCatching { PrivacySettingsRepository.setProfilePhotoVisibility(event.value) }
+        _state.update { it.copy(profilePhotoVisibility = PrivacySettingsRepository.getProfilePhotoVisibility()) }
+      }
 
       PrivacySettingsEvent.BlockedClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.PrivacyRoute.BlockedUsers)
 

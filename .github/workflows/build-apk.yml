@@ -2,7 +2,7 @@ name: Build Signal APK (Ultimate)
 
 on:
   push:
-    branches: [cipher-supabase-rebrand, cipher-internal-release]
+    branches: [cipher-upstream-sync-internal]
   workflow_dispatch:
     inputs:
       build_type:

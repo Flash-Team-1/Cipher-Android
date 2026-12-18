@@ -677,6 +677,14 @@
     <string name="preferences_app_protection__to_use_screen_lock">To use screen lock set a PIN, pattern, or password on this device.</string>
     <!-- Title of the privacy settings screen -->
     <string name="PrivacySettingsScreen__privacy">Privacy</string>
+    <!-- Row in privacy settings choosing who can see the user's profile photo -->
+    <string name="PrivacySettingsScreen__profile_photo">Profile photo</string>
+    <!-- Profile photo visible to everyone -->
+    <string name="PrivacySettingsScreen__profile_photo_everyone">Everyone</string>
+    <!-- Profile photo visible to contacts only -->
+    <string name="PrivacySettingsScreen__profile_photo_contacts">My contacts</string>
+    <!-- Profile photo visible to nobody -->
+    <string name="PrivacySettingsScreen__profile_photo_nobody">Nobody</string>
     <!-- Section header in privacy settings for disappearing message defaults -->
     <string name="PrivacySettingsScreen__disappearing_messages">Disappearing messages</string>
     <!-- Row in privacy settings that opens advanced privacy settings -->
