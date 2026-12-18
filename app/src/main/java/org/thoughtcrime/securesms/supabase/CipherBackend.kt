@@ -105,7 +105,28 @@ import org.thoughtcrime.securesms.notifications.NotificationChannels
  * Supabase only stores ciphertext, public keys and encrypted attachments.
  */
 object CipherBackend {
-  const val DEVICE_ID = 1
+  const val PRIMARY_DEVICE_ID = 1
+
+  /** This install's Cipher device id: 1 = primary, >1 = linked device
+   *  allocated by QR approval. Each device has its own identity/prekeys
+   *  and Signal-protocol sessions; senders encrypt per device. */
+  fun myDeviceId(context: Context): Int =
+    context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+      .getInt("cipher_device_id", PRIMARY_DEVICE_ID).coerceAtLeast(1)
+
+  private fun setMyDeviceId(context: Context, deviceId: Int) {
+    context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+      .edit().putInt("cipher_device_id", deviceId).commit()
+    runCatching { SignalStore.account.deviceId = deviceId }
+  }
+
+  /** True while this install signed in to an account whose primary device
+   *  is another phone and QR approval has not happened yet. */
+  fun isPendingLink(context: Context): Boolean {
+    val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+    val uid = client(context).session?.userId ?: return false
+    return prefs.getString("pending_link_for", null) == uid && myDeviceId(context) == PRIMARY_DEVICE_ID
+  }
   private val http = OkHttpClient.Builder()
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
   private val jsonType = "application/json; charset=utf-8".toMediaType()
@@ -155,7 +176,7 @@ object CipherBackend {
     account.generatePniIdentityKeyIfNecessary()
     if (account.registrationId == 0) account.registrationId = SecureRandom().nextInt(16380) + 1
     if (account.pniRegistrationId == 0) account.pniRegistrationId = SecureRandom().nextInt(16380) + 1
-    account.deviceId = DEVICE_ID
+    account.deviceId = myDeviceId(context)
     runCatching { account.setAci(ServiceId.ACI.parseOrThrow(session.userId)) }
     runCatching { account.isUnauthorizedReceived = false }
     SignalStore.registration.hasPromptedPushRegistration = true
@@ -186,6 +207,49 @@ object CipherBackend {
 
     val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
     val identity = account.aciIdentityKey
+    val myDevice = myDeviceId(context)
+    if (myDevice > PRIMARY_DEVICE_ID) {
+      // Linked device: if the primary revoked us, stop and sign out locally
+      // instead of silently re-publishing keys.
+      val status = runCatching {
+        JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_my_device_status",
+          JSONObject().put("p_device_id", myDevice).toString())).optString("status")
+      }.getOrNull()
+      if (status == "revoked" || status == "unknown") {
+        prefs.edit().putBoolean("device_revoked_notice", true).commit()
+        runCatching { client(context).signOut() }
+        clearLocalCipherState(context)
+        throw IllegalStateException("الجهاز ده اتلغى ربطه من الجهاز الأساسي • This device was unlinked")
+      }
+    } else if (prefs.getString("published_for", null) != session.userId) {
+      // First sign-in of this install. If the account already has a primary
+      // device with a different identity that was active recently, this
+      // phone is a NEW device: it must be linked by QR approval from the
+      // primary instead of overwriting device 1 (which would break the
+      // primary's sessions). A primary inactive for 30+ days is treated as
+      // lost/reinstalled and this install reclaims device 1, so a wiped
+      // only phone is never locked out.
+      val existing = runCatching {
+        JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_list_user_devices",
+          JSONObject().put("p_user_ids", JSONArray().put(session.userId)).toString()))
+      }.getOrNull()
+      val primary = existing?.let { arr ->
+        (0 until arr.length()).map { arr.getJSONObject(it) }
+          .firstOrNull { it.optInt("device_id") == PRIMARY_DEVICE_ID }
+      }
+      val primaryUpdatedAt = primary?.optString("updated_at")
+        ?.let { parseInstantMillis(it) } ?: 0L
+      if (primary != null &&
+        primary.optString("identity_key_public") != b64(identity.publicKey.serialize()) &&
+        System.currentTimeMillis() - primaryUpdatedAt < 30L * 24 * 60 * 60_000) {
+        prefs.edit().putString("pending_link_for", session.userId).commit()
+        return
+      }
+    }
+    if (prefs.getString("pending_link_for", null) == session.userId &&
+      myDevice > PRIMARY_DEVICE_ID) {
+      prefs.edit().remove("pending_link_for").commit()
+    }
     val store = AppDependencies.protocolStore.aci()
     val signedId = prefs.getInt("signed_prekey_id", 0)
     val kyberId = prefs.getInt("kyber_prekey_id", 0)
@@ -203,7 +267,7 @@ object CipherBackend {
       // carries a different identity (reinstall/account repair), republish.
       val serverDevice = runCatching {
         JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_devices?user_id=eq.${session.userId}&device_id=eq.$DEVICE_ID&select=identity_key_public", null))
+          "/rest/v1/cipher_devices?user_id=eq.${session.userId}&device_id=eq.${myDeviceId(context)}&select=identity_key_public", null))
       }.getOrNull()
       val serverIdentity = serverDevice?.optJSONObject(0)?.optString("identity_key_public")
       if (serverIdentity == b64(identity.publicKey.serialize())) return
@@ -220,7 +284,7 @@ object CipherBackend {
     store.storeKyberPreKey(newKyberId, KyberPreKeyRecord(newKyberId, System.currentTimeMillis(), kyberPair, kyberSig))
 
     val deviceRow = JSONObject()
-      .put("user_id", session.userId).put("device_id", DEVICE_ID)
+      .put("user_id", session.userId).put("device_id", myDeviceId(context))
       .put("registration_id", account.registrationId)
       .put("identity_key_public", b64(identity.publicKey.serialize()))
       .put("signed_prekey_id", newSignedId)
@@ -649,13 +713,38 @@ object CipherBackend {
     if (!mirrored) return
     // Housekeeping after the mirror, outside the message lane lock, so a
     // slow prekey/contact/resend pass cannot delay the next message.
+    runCatching { checkDeviceRevoked(context) }
     runCatching { processResendRequests(context) }
     runCatching { replenishPrekeysIfLow(context) }
     runCatching { syncCipherContacts(context) }
   }
 
+  @Volatile private var lastDeviceStatusCheckAt = 0L
+
+  /** Linked device: notice revocation promptly (5-minute throttle) and
+   *  sign out locally; the server already refuses its sends/envelopes. */
+  private suspend fun checkDeviceRevoked(context: Context) {
+    val myDevice = myDeviceId(context)
+    if (myDevice <= PRIMARY_DEVICE_ID) return
+    val now = System.currentTimeMillis()
+    if (now - lastDeviceStatusCheckAt < 5 * 60_000) return
+    lastDeviceStatusCheckAt = now
+    val status = JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_my_device_status",
+      JSONObject().put("p_device_id", myDevice).toString())).optString("status")
+    if (status == "revoked" || status == "unknown") {
+      context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+        .edit().putBoolean("device_revoked_notice", true).commit()
+      runCatching { client(context).signOut() }
+      clearLocalCipherState(context)
+    }
+  }
+
   private suspend fun syncProfileLocked(context: Context, force: Boolean = false): Boolean {
     if (!CipherMode.isCipherAccount() && client(context).session == null) return false
+    // Not yet linked: no message sync until the primary approves the QR
+    // (Settings > Linked devices shows it). Syncing now would request
+    // history resends for a device that has no session yet.
+    if (isPendingLink(context)) return false
     val now = System.currentTimeMillis()
     // The fallback loop runs every 30s; a 60s throttle silently halved it
     // and, because lastSyncAt was stamped before the work, one failed
@@ -912,7 +1001,8 @@ object CipherBackend {
     "cipher_supporter_badges", "cipher_sticker_packs", "cipher_stickers", "cipher_sticker_installs",
     "cipher_deleted_items", "cipher_presence",
     "cipher_contacts", "cipher_message_requests", "cipher_blocks",
-    "cipher_group_notices", "cipher_message_tombstones"
+    "cipher_group_notices", "cipher_message_tombstones",
+    "cipher_call_signals"
   )
 
   // Slow lanes (stories / sticker heal / badges) run on their own thread
@@ -1239,7 +1329,9 @@ object CipherBackend {
                   val status = json.optJSONObject("payload")?.optString("status")
                   if (status == "ok" && json.optString("ref") == "1") {
                     realtimeConnected = true
-                    // Catch up anything missed while disconnected.
+                    // Catch up anything missed while disconnected,
+                    // including a call offer that rang while offline.
+                    CipherCallSignaling.fetchAndDispatchAsync(appContext)
                     scheduleRealtimeSync(appContext, stories = true, stickers = true)
                   } else if (status == "error") {
                     realtimeConnected = false
@@ -1249,6 +1341,14 @@ object CipherBackend {
                 "postgres_changes" -> {
                   val data = json.optJSONObject("payload")?.optJSONObject("data")
                   val table = data?.optString("table").orEmpty()
+                  if (table == "cipher_call_signals") {
+                    val rec = data?.optJSONObject("record")
+                    val toUser = rec?.optString("to_user").orEmpty()
+                    if (toUser.isBlank() || toUser == client(appContext).session?.userId) {
+                      CipherCallSignaling.fetchAndDispatchAsync(appContext)
+                    }
+                    return
+                  }
                   if (table == "cipher_typing") {
                     handleTypingEvent(appContext, data?.optJSONObject("record"))
                     return
@@ -1410,6 +1510,7 @@ object CipherBackend {
               System.currentTimeMillis() - lastSyncAt > 15_000) {
               scheduleRealtimeSync(appContext, stories = false)
             }
+            CipherCallSignaling.fetchAndDispatchAsync(appContext)
             runBlocking {
               runCatching { sweepPendingOutbox(appContext) }
             }
@@ -1445,7 +1546,7 @@ object CipherBackend {
         val stamp = "$uid:${token.hashCode()}"
         if (prefs.getString("registered", null) == stamp) return@runCatching
         runBlocking {
-          client(appContext).registerPushToken(DEVICE_ID, "fcm", token)
+          client(appContext).registerPushToken(myDeviceId(appContext), "fcm", token)
         }
         prefs.edit().putString("registered", stamp).apply()
       }
@@ -1517,7 +1618,7 @@ object CipherBackend {
   private suspend fun replenishPrekeysIfLow(context: Context) {
     val uid = client(context).session?.userId ?: return
     val devices = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_devices?user_id=eq.$uid&device_id=eq.$DEVICE_ID&select=id", null))
+      "/rest/v1/cipher_devices?user_id=eq.$uid&device_id=eq.${myDeviceId(context)}&select=id", null))
     if (devices.length() == 0) return
     val deviceRef = devices.getJSONObject(0).getString("id")
     val remaining = JSONArray(rest(context, "GET",
@@ -6973,21 +7074,52 @@ object CipherBackend {
 
   private fun localAddress(context: Context): SignalProtocolAddress {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    return SignalProtocolAddress(uid, DEVICE_ID)
+    return SignalProtocolAddress(uid, myDeviceId(context))
+  }
+
+  /** Remote session address for one device of a user. Linked devices have
+   *  their own identity key (unlike upstream Signal, which shares one
+   *  identity across devices), and the identity store keys trust by
+   *  address name only, so a linked device gets a synthetic name
+   *  "<user_id>.<device_id>" to keep its identity/session separate from
+   *  the primary's instead of flipping the stored identity. */
+  private fun remoteAddress(peerId: String, deviceId: Int): SignalProtocolAddress =
+    if (deviceId == PRIMARY_DEVICE_ID) SignalProtocolAddress(peerId, deviceId)
+    else SignalProtocolAddress("$peerId.$deviceId", deviceId)
+
+  /** Active devices per user (primary + linked), for per-device fan-out.
+   *  Falls back to the primary device only if the RPC is unreachable, so
+   *  sends never fail because of the device list. */
+  private suspend fun activeDevices(
+    context: Context, userIds: List<String>
+  ): Map<String, List<Int>> {
+    val rows = runCatching {
+      JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_list_user_devices",
+        JSONObject().put("p_user_ids", JSONArray(userIds.distinct())).toString()))
+    }.getOrNull() ?: return userIds.associateWith { listOf(PRIMARY_DEVICE_ID) }
+    val byUser = mutableMapOf<String, MutableList<Int>>()
+    for (i in 0 until rows.length()) {
+      val row = rows.getJSONObject(i)
+      byUser.getOrPut(row.getString("user_id")) { mutableListOf() }
+        .add(row.getInt("device_id"))
+    }
+    return userIds.associateWith { byUser[it]?.sorted()?.ifEmpty { listOf(PRIMARY_DEVICE_ID) }
+      ?: listOf(PRIMARY_DEVICE_ID) }
   }
 
   private val sessionCheckedAt = mutableMapOf<String, Long>()
 
-  private suspend fun ensureSession(context: Context, peerId: String) {
+  private suspend fun ensureSession(context: Context, peerId: String, deviceId: Int = PRIMARY_DEVICE_ID) {
     val store = AppDependencies.protocolStore.aci()
-    val remote = SignalProtocolAddress(peerId, DEVICE_ID)
+    val remote = remoteAddress(peerId, deviceId)
+    val sessionKey = "$peerId:$deviceId"
     if (store.containsSession(remote)) {
       // Hot path: verifying the peer device fingerprint was a REST round
       // trip for every recipient of every message. Re-verify at most
       // every 5 minutes per peer; a reinstall inside that window is
       // still recovered by the resend/session-repair path.
       synchronized(sessionCheckedAt) {
-        val last = sessionCheckedAt[peerId] ?: 0L
+        val last = sessionCheckedAt[sessionKey] ?: 0L
         if (System.currentTimeMillis() - last < 5 * 60_000) return
       }
       // Existing session: verify the peer device fingerprint (identity +
@@ -6997,10 +7129,10 @@ object CipherBackend {
       // key survives, and the old session then encrypts to prekeys whose
       // private halves the peer no longer has: messages never decrypt.
       val deviceRow = runCatching {
-        JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_devices?user_id=eq.$peerId&device_id=eq.$DEVICE_ID" +
-            "&select=identity_key_public,signed_prekey_id,kyber_prekey_id,registration_id", null))
-          .optJSONObject(0)
+        val rows = JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_list_user_devices",
+          JSONObject().put("p_user_ids", JSONArray().put(peerId)).toString()))
+        (0 until rows.length()).map { rows.getJSONObject(it) }
+          .firstOrNull { it.optInt("device_id") == deviceId }
       }.getOrNull()
       val serverIdentity = deviceRow?.optStringOrNull("identity_key_public")
       val fingerprint = deviceRow?.let {
@@ -7010,14 +7142,14 @@ object CipherBackend {
         ).joinToString("|")
       }
       val peerPrefs = context.getSharedPreferences("cipher_peer_device", Context.MODE_PRIVATE)
-      val knownFingerprint = peerPrefs.getString(peerId, null)
+      val knownFingerprint = peerPrefs.getString(sessionKey, null)
       val knownIdentity = runCatching { store.getIdentity(remote) }.getOrNull()
       val identityChanged = serverIdentity != null && knownIdentity != null &&
         !knownIdentity.publicKey.serialize().contentEquals(unb64(serverIdentity))
       val deviceChanged = fingerprint != null && knownFingerprint != null &&
         fingerprint != knownFingerprint
       if (!identityChanged && !deviceChanged && knownFingerprint != null) {
-        synchronized(sessionCheckedAt) { sessionCheckedAt[peerId] = System.currentTimeMillis() }
+        synchronized(sessionCheckedAt) { sessionCheckedAt[sessionKey] = System.currentTimeMillis() }
         return
       }
       // A session with no recorded device fingerprint predates fingerprint
@@ -7030,14 +7162,14 @@ object CipherBackend {
         runCatching { store.saveIdentity(remote, IdentityKey(unb64(serverIdentity))) }
       }
     }
-    val bundleJson = client(context).claimPreKeyBundle(peerId, DEVICE_ID)
+    val bundleJson = client(context).claimPreKeyBundle(peerId, deviceId)
     val device = bundleJson.optJSONObject("device")
       ?: throw IllegalStateException("الطرف التاني لسه ما سجلش جهازه على Cipher")
     val oneTime = bundleJson.optJSONObject("one_time_prekey")
     val kyberPublic = device.optString("kyber_prekey_public")
     if (kyberPublic.isBlank()) throw IllegalStateException("جهاز الطرف التاني محتاج يفتح التطبيق مرة عشان ينشر مفاتيحه")
     val bundle = PreKeyBundle(
-      device.getInt("registration_id"), DEVICE_ID,
+      device.getInt("registration_id"), deviceId,
       oneTime?.optInt("prekey_id", PreKeyBundle.NULL_PRE_KEY_ID) ?: PreKeyBundle.NULL_PRE_KEY_ID,
       oneTime?.let { ECPublicKey(unb64(it.getString("public_key"))) },
       device.getInt("signed_prekey_id"),
@@ -7049,21 +7181,23 @@ object CipherBackend {
       unb64(device.getString("kyber_prekey_signature"))
     )
     SessionBuilder(store, remote, localAddress(context)).process(bundle)
-    synchronized(sessionCheckedAt) { sessionCheckedAt[peerId] = System.currentTimeMillis() }
+    synchronized(sessionCheckedAt) { sessionCheckedAt[sessionKey] = System.currentTimeMillis() }
     runCatching {
       val fingerprint = listOf(
         device.optString("identity_key_public"), device.optInt("signed_prekey_id"),
         device.optInt("kyber_prekey_id"), device.optInt("registration_id")
       ).joinToString("|")
       context.getSharedPreferences("cipher_peer_device", Context.MODE_PRIVATE)
-        .edit().putString(peerId, fingerprint).apply()
+        .edit().putString(sessionKey, fingerprint).apply()
     }
   }
 
-  private suspend fun encryptFor(context: Context, peerId: String, plaintext: String): JSONObject {
-    ensureSession(context, peerId)
+  private suspend fun encryptFor(
+    context: Context, peerId: String, plaintext: String, deviceId: Int = PRIMARY_DEVICE_ID
+  ): JSONObject {
+    ensureSession(context, peerId, deviceId)
     val store = AppDependencies.protocolStore.aci()
-    val cipher = SessionCipher(store, localAddress(context), SignalProtocolAddress(peerId, DEVICE_ID))
+    val cipher = SessionCipher(store, localAddress(context), remoteAddress(peerId, deviceId))
     val message = cipher.encrypt(plaintext.toByteArray(Charsets.UTF_8))
     return JSONObject()
       .put("type", if (message.type == CiphertextMessage.PREKEY_TYPE) "prekey" else "whisper")
@@ -7078,6 +7212,9 @@ object CipherBackend {
     stickerPackIds: List<String> = emptyList()
   ): String {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
+    if (isPendingLink(context)) {
+      throw IllegalStateException("اربط الجهاز ده من تليفونك الأساسي الأول • Link this device from your primary phone first")
+    }
     runCatching { UUID.fromString(conversation.id) }
       .getOrElse { throw IllegalStateException("محادثة غير صالحة") }
     // Encrypt for the server's current membership, never a stale cached
@@ -7110,29 +7247,45 @@ object CipherBackend {
     // Cold group send used to pay one serial device-check round trip
     // per member before encryption. Session checks are per-peer
     // independent: run them in parallel, encrypt serially after.
+    // Per-device fan-out: one envelope for every active device of every
+    // member (primary key "<user_id>" for older clients, linked devices
+    // under "<user_id>:<device_id>"), including our own other devices so
+    // sent messages sync there. A linked device that cannot be encrypted
+    // for is skipped (it can request a resend); a member's primary device
+    // failure still repairs + retries and can fail the send as before.
+    val devicesByMember = activeDevices(context, currentMemberIds)
     coroutineScope {
-      (currentMemberIds.filter { it != uid } + uid).map { member ->
-        async(Dispatchers.IO) { runCatching { ensureSession(context, member) } }
+      currentMemberIds.flatMap { member ->
+        (devicesByMember[member] ?: listOf(PRIMARY_DEVICE_ID)).map { device ->
+          async(Dispatchers.IO) { runCatching { ensureSession(context, member, device) } }
+        }
       }.forEach { it.await() }
     }
     val envelopes = JSONObject()
     for (member in currentMemberIds.filter { it != uid }) {
-      val envelope = runCatching { encryptFor(context, member, plaintext) }
-        .getOrElse {
-          // One repair + retry: a stale session for one member must not
-          // make the whole group/direct message fail to send.
-          runCatching { repairSessionAfterDecryptFailure(context, member) }
-          encryptFor(context, member, plaintext)
+      for (device in devicesByMember[member] ?: listOf(PRIMARY_DEVICE_ID)) {
+        val key = if (device == PRIMARY_DEVICE_ID) member else "$member:$device"
+        if (device == PRIMARY_DEVICE_ID) {
+          val envelope = runCatching { encryptFor(context, member, plaintext, device) }
+            .getOrElse {
+              runCatching { repairSessionAfterDecryptFailure(context, member) }
+              encryptFor(context, member, plaintext, device)
+            }
+          envelopes.put(key, envelope)
+        } else {
+          runCatching { envelopes.put(key, encryptFor(context, member, plaintext, device)) }
         }
-      envelopes.put(member, envelope)
+      }
     }
-    // Sender copy: encrypt for our own device too, so own messages decrypt
-    // after reinstall / account switch instead of showing as an encrypted
-    // placeholder in the chat list. Best-effort: never fail the send.
-    runCatching { envelopes.put(uid, encryptFor(context, uid, plaintext)) }
+    // Sender copies for every own device (this one included, so own
+    // messages decrypt after reinstall; linked devices get sent sync).
+    for (device in devicesByMember[uid] ?: listOf(PRIMARY_DEVICE_ID)) {
+      val key = if (device == PRIMARY_DEVICE_ID) uid else "$uid:$device"
+      runCatching { envelopes.put(key, encryptFor(context, uid, plaintext, device)) }
+    }
     val row = JSONObject()
       .put("conversation_id", conversation.id).put("sender_id", uid)
-      .put("sender_device_id", DEVICE_ID).put("client_message_id", clientMessageId)
+      .put("sender_device_id", myDeviceId(context)).put("client_message_id", clientMessageId)
       .put("ciphertext", b64(envelopes.toString().toByteArray(Charsets.UTF_8)))
       .put("protocol_version", 2).put("kind", kind)
       .put("expires_in_seconds", expiresInSeconds.coerceAtLeast(0))
@@ -7150,7 +7303,7 @@ object CipherBackend {
       "resolution=ignore-duplicates,return=representation"))
     val insertedRow = if (inserted.length() > 0) inserted.getJSONObject(0) else {
       JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_messages?sender_id=eq.$uid&sender_device_id=eq.$DEVICE_ID" +
+        "/rest/v1/cipher_messages?sender_id=eq.$uid&sender_device_id=eq.${myDeviceId(context)}" +
           "&client_message_id=eq.$clientMessageId&select=id,conversation_id", null))
         .optJSONObject(0)
         ?: throw IllegalStateException("الرسالة ما اتأكدتش على السيرفر، حاول تاني")
@@ -7174,7 +7327,7 @@ object CipherBackend {
     val uid = client(context).session?.userId ?: return emptyList()
     // Latest 200 (desc + reverse), not the oldest 200.
     val arr = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc,id.desc&limit=$limit", null))
+      "/rest/v1/cipher_messages?conversation_id=eq.${conversation.id}&select=id,conversation_id,sender_id,sender_device_id,ciphertext,sent_at,kind,expires_in_seconds,expires_at,client_message_id&order=sent_at.desc,id.desc&limit=$limit", null))
     val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.reversed()
     val out = mutableListOf<ChatMessage>()
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
@@ -7193,21 +7346,22 @@ object CipherBackend {
           String(Base64.decode(row.getString("ciphertext"), Base64.NO_WRAP), Charsets.UTF_8)
         }.getOrNull()
       } else cachedPlaintext(context, id)
-      val text = cached ?: decryptRowCached(context, id, sender, row.getString("ciphertext"), uid)
+      val text = cached ?: decryptRowCached(context, id, sender, row.getString("ciphertext"), uid,
+        row.optInt("sender_device_id", PRIMARY_DEVICE_ID))
       if (text == null) {
         // Undecryptable right now (stale session / orphaned one-time
         // prekey): do not insert a placeholder row and do not mark
         // seen/receipted. Ask the sender to re-encrypt this message for
         // our current device (server resend request), and repair our own
         // session/prekeys so the fresh envelope can decrypt.
-        if (sender != uid) {
-          // Also when there is no envelope for us at all (history from
-          // before we were added to the group): the sender re-encrypts
-          // and the RPC adds our envelope.
-          runCatching { requestResend(context, id, uid, row.optString("ciphertext")) }
-          if (hasEnvelopeFor(row.optString("ciphertext"), uid)) {
-            runCatching { repairSessionAfterDecryptFailure(context, sender) }
-          }
+        // Also when there is no envelope for this device at all (history
+        // from before this device was linked / before we joined the
+        // group, including our own account's messages sent from another
+        // device): the sender re-encrypts for this device's session and
+        // the RPC adds our envelope. That is the history sync path.
+        runCatching { requestResend(context, id, uid, row.optString("ciphertext")) }
+        if (sender != uid && hasEnvelopeFor(row.optString("ciphertext"), uid)) {
+          runCatching { repairSessionAfterDecryptFailure(context, sender) }
         }
         continue
       }
@@ -7263,15 +7417,17 @@ object CipherBackend {
     // the ciphertext changes, and a still-undecryptable replacement must
     // be re-requested immediately, not after a 10-minute blind throttle.
     // The timestamp is written only after the request actually lands.
-    val envelopeHash = ciphertext.hashCode().toString()
+    val myDevice = myDeviceId(context)
+    val envelopeHash = ciphertext.hashCode().toString() + ":" + myDevice
     val lastHash = prefs.getString("h_$messageId", null)
     if (lastHash == envelopeHash &&
       System.currentTimeMillis() - prefs.getLong(messageId, 0L) < 60_000
     ) return
     rest(context, "POST",
-      "/rest/v1/cipher_message_resend_requests?on_conflict=message_id,requester_id",
+      "/rest/v1/cipher_message_resend_requests?on_conflict=message_id,requester_id,requester_device_id",
       JSONArray().put(
         JSONObject().put("message_id", messageId).put("requester_id", uid)
+          .put("requester_device_id", myDevice)
       ).toString(),
       "resolution=ignore-duplicates,return=minimal")
     prefs.edit().putLong(messageId, System.currentTimeMillis())
@@ -7288,23 +7444,28 @@ object CipherBackend {
     val uid = client(context).session?.userId ?: return
     val requests = runCatching {
       JSONArray(rest(context, "GET",
-        "/rest/v1/cipher_message_resend_requests?select=message_id,requester_id&limit=50", null))
+        "/rest/v1/cipher_message_resend_requests?select=message_id,requester_id,requester_device_id&limit=50", null))
     }.getOrNull() ?: return
     for (i in 0 until requests.length()) {
       val request = requests.getJSONObject(i)
       val messageId = request.optString("message_id")
       val requesterId = request.optString("requester_id")
-      if (messageId.isBlank() || requesterId.isBlank() || requesterId == uid) continue
+      val requesterDevice = request.optInt("requester_device_id", PRIMARY_DEVICE_ID)
+      if (messageId.isBlank() || requesterId.isBlank()) continue
+      // Our own linked device asking for history is served by this device;
+      // a request from this very device is not ours to serve.
+      if (requesterId == uid && requesterDevice == myDeviceId(context)) continue
       runCatching {
         val rows = JSONArray(rest(context, "GET",
-          "/rest/v1/cipher_messages?id=eq.$messageId&select=id,sender_id,kind,sent_at,ciphertext", null))
+          "/rest/v1/cipher_messages?id=eq.$messageId&select=id,sender_id,sender_device_id,kind,sent_at,ciphertext", null))
         val row = rows.optJSONObject(0) ?: return@runCatching
         if (row.optString("sender_id") != uid) return@runCatching
         // Recover the exact payload for every kind (text/attachment/poll/
         // reaction/edit/pin) from cache, local bubble, or our sender-copy
         // envelope after reinstall; display-body fallback below is text-only.
         var plaintext = cachedPlaintext(context, messageId)
-          ?: decryptRowCached(context, messageId, uid, row.optString("ciphertext"), uid)
+          ?: decryptRowCached(context, messageId, uid, row.optString("ciphertext"), uid,
+            row.optInt("sender_device_id", PRIMARY_DEVICE_ID))
         if (plaintext == null && row.optString("kind") == "text") {
           val sentAt = parseInstantMillis(row.optString("sent_at"))
           val seen = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
@@ -7322,12 +7483,13 @@ object CipherBackend {
         // Fresh session against the requester's current published device.
         runCatching {
           AppDependencies.protocolStore.aci()
-            .archiveSession(SignalProtocolAddress(requesterId, DEVICE_ID))
+            .archiveSession(remoteAddress(requesterId, requesterDevice))
         }
-        val envelope = encryptFor(context, requesterId, plaintext)
+        val envelope = encryptFor(context, requesterId, plaintext, requesterDevice)
         rest(context, "POST", "/rest/v1/rpc/cipher_update_message_envelope",
           JSONObject().put("p_message_id", messageId)
             .put("p_recipient_id", requesterId)
+            .put("p_recipient_device_id", requesterDevice)
             .put("p_envelope", envelope).toString())
       }
     }
@@ -7346,7 +7508,7 @@ object CipherBackend {
    *  envelope; cache/local bubble is authoritative for them. */
   private fun decryptRowCached(
     context: Context, messageId: String, senderId: String,
-    ciphertextB64: String, myId: String
+    ciphertextB64: String, myId: String, senderDeviceId: Int = PRIMARY_DEVICE_ID
   ): String? {
     cachedPlaintext(context, messageId)?.let { return it }
     if (senderId == myId) {
@@ -7356,25 +7518,36 @@ object CipherBackend {
       // without a self envelope simply return null here.
       synchronized(decryptLock) {
         cachedPlaintext(context, messageId)?.let { return it }
-        val plain = decryptRow(context, senderId, ciphertextB64, myId) ?: return null
+        val plain = decryptRow(context, senderId, ciphertextB64, myId, senderDeviceId) ?: return null
         cachePlaintext(context, messageId, plain)
         return plain
       }
     }
     synchronized(decryptLock) {
       cachedPlaintext(context, messageId)?.let { return it }
-      val plain = decryptRow(context, senderId, ciphertextB64, myId) ?: return null
+      val plain = decryptRow(context, senderId, ciphertextB64, myId, senderDeviceId) ?: return null
       cachePlaintext(context, messageId, plain)
       return plain
     }
   }
 
-  private fun decryptRow(context: Context, senderId: String, ciphertextB64: String, myId: String): String? {
+  private fun decryptRow(
+    context: Context, senderId: String, ciphertextB64: String, myId: String,
+    senderDeviceId: Int = PRIMARY_DEVICE_ID
+  ): String? {
     return runCatching {
       val envelopes = JSONObject(String(unb64(ciphertextB64), Charsets.UTF_8))
-      val envelope = envelopes.optJSONObject(myId) ?: return null
+      val myDevice = myDeviceId(context)
+      // Only this device's envelope: a linked device must never try the
+      // primary's envelope (different session; a failed prekey decrypt
+      // could consume key material). Primary also accepts its
+      // "<id>:1" key from newer senders/resends.
+      val envelope = envelopes.optJSONObject("$myId:$myDevice")
+        ?: if (myDevice == PRIMARY_DEVICE_ID) envelopes.optJSONObject(myId) else null
+        ?: return null
       val store = AppDependencies.protocolStore.aci()
-      val cipher = SessionCipher(store, localAddress(context), SignalProtocolAddress(senderId, DEVICE_ID))
+      val cipher = SessionCipher(store, localAddress(context),
+        remoteAddress(senderId, senderDeviceId))
       val bytes = unb64(envelope.getString("body"))
       val plain = if (envelope.optString("type") == "prekey") {
         cipher.decrypt(PreKeySignalMessage(bytes))
@@ -8545,16 +8718,96 @@ object CipherBackend {
     JSONArray(rest(context, "GET",
       "/rest/v1/cipher_call_signals?select=id,call_id,from_user,kind,payload,created_at&order=created_at.asc", null))
 
-  /** 7 Linked devices: this (new) device creates a 5-minute pairing.
-   *  The returned JSONObject carries pairing_id + one-time code; the QR
-   *  to show encodes cipher://linkdevice?pairing_id=..&code=... */
+  /** Linked devices: this (new) device creates a 5-minute pairing with
+   *  its own identity/signed/kyber/one-time prekey public bundle. Private
+   *  keys stay in the local protocol store. The QR to show encodes
+   *  cipher://linkdevice?pairing_id=..&code=... and is scanned on the
+   *  primary in the original Linked devices screen. */
   suspend fun createLinkPairing(context: Context, deviceName: String): JSONObject {
-    val publicKey = b64(SignalStore.account.aciIdentityKey.publicKey.serialize())
+    val account = SignalStore.account
+    account.generateAciIdentityKeyIfNecessary()
+    if (account.registrationId == 0) {
+      account.registrationId = SecureRandom().nextInt(16380) + 1
+    }
+    val identity = account.aciIdentityKey
+    val store = AppDependencies.protocolStore.aci()
+    val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+    val signedId = SecureRandom().nextInt(1_000_000) + 1
+    val signedPair = ECKeyPair.generate()
+    val signedSig = identity.privateKey.calculateSignature(signedPair.publicKey.serialize())
+    store.storeSignedPreKey(signedId,
+      SignedPreKeyRecord(signedId, System.currentTimeMillis(), signedPair, signedSig))
+    val kyberId = SecureRandom().nextInt(1_000_000) + 1
+    val kyberPair = KEMKeyPair.generate(KEMKeyType.KYBER_1024)
+    val kyberSig = identity.privateKey.calculateSignature(kyberPair.publicKey.serialize())
+    store.storeKyberPreKey(kyberId,
+      KyberPreKeyRecord(kyberId, System.currentTimeMillis(), kyberPair, kyberSig))
+    val oneTime = JSONArray()
+    repeat(50) {
+      val id = SecureRandom().nextInt(1_000_000) + 1
+      val pair = ECKeyPair.generate()
+      store.storePreKey(id, PreKeyRecord(id, pair))
+      oneTime.put(JSONObject().put("prekey_id", id)
+        .put("public_key", b64(pair.publicKey.serialize())))
+    }
+    prefs.edit().putInt("signed_prekey_id", signedId)
+      .putInt("kyber_prekey_id", kyberId).commit()
+    val bundle = JSONObject()
+      .put("registration_id", account.registrationId)
+      .put("identity_key_public", b64(identity.publicKey.serialize()))
+      .put("signed_prekey_id", signedId)
+      .put("signed_prekey_public", b64(signedPair.publicKey.serialize()))
+      .put("signed_prekey_signature", b64(signedSig))
+      .put("kyber_prekey_id", kyberId)
+      .put("kyber_prekey_public", b64(kyberPair.publicKey.serialize()))
+      .put("kyber_prekey_signature", b64(kyberSig))
+      .put("one_time_prekeys", oneTime)
     val result = JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_create_link_pairing",
-      JSONObject().put("p_name", deviceName).put("p_public_key", publicKey).toString()))
+      JSONObject().put("p_name", deviceName).put("p_bundle", bundle).toString()))
     result.put("qr_uri",
       "cipher://linkdevice?pairing_id=${result.optString("pairing_id")}&code=${result.optString("code")}")
+    prefs.edit()
+      .putString("link_pairing_id", result.optString("pairing_id"))
+      .putString("link_pairing_code", result.optString("code"))
+      .putLong("link_pairing_expires_at", System.currentTimeMillis() + 4 * 60_000)
+      .commit()
     return result
+  }
+
+  /** QR uri for this device while it waits for primary approval, creating
+   *  a fresh pairing when the stored one expired. Null when not pending. */
+  suspend fun pendingLinkQrUri(context: Context): String? {
+    if (!isPendingLink(context)) return null
+    val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+    val pairingId = prefs.getString("link_pairing_id", null)
+    val code = prefs.getString("link_pairing_code", null)
+    if (!pairingId.isNullOrBlank() && !code.isNullOrBlank() &&
+      System.currentTimeMillis() < prefs.getLong("link_pairing_expires_at", 0L)) {
+      return "cipher://linkdevice?pairing_id=$pairingId&code=$code"
+    }
+    val name = android.os.Build.MODEL?.takeIf { it.isNotBlank() } ?: "Cipher device"
+    return createLinkPairing(context, name).optString("qr_uri").ifBlank { null }
+  }
+
+  /** Poll pairing approval. On approval this device adopts its allocated
+   *  device_id, publishes/replenishes under it, and history sync starts
+   *  through the normal mirror + per-device resend flow. */
+  suspend fun pollLinkPairing(context: Context): Boolean {
+    val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+    val pairingId = prefs.getString("link_pairing_id", null) ?: return false
+    val code = prefs.getString("link_pairing_code", null) ?: return false
+    val status = JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_link_pairing_status",
+      JSONObject().put("p_pairing_id", pairingId).put("p_code", code).toString()))
+    if (status.optString("status") != "active") return false
+    val deviceId = status.optInt("device_id", 0)
+    if (deviceId <= PRIMARY_DEVICE_ID) return false
+    setMyDeviceId(context, deviceId)
+    prefs.edit().remove("pending_link_for").remove("link_pairing_id")
+      .remove("link_pairing_code").remove("link_pairing_expires_at")
+      .putString("published_for", client(context).session?.userId).commit()
+    runCatching { provision(context, null, null) }
+    runCatching { syncProfile(context, force = true) }
+    return true
   }
 
   /** 7 Linked devices: primary approves a scanned pairing QR. */

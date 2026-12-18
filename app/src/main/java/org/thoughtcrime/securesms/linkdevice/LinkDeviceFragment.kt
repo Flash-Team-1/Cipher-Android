@@ -32,7 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.signal.appsettings.routes.AppSettingsNavigationEvent
 import org.signal.appsettings.routes.AppSettingsRoute
 import org.signal.appsettings.routes.navigateBack
@@ -70,6 +75,8 @@ import org.signal.core.ui.compose.Dialogs
 import org.signal.core.ui.compose.Dividers
 import org.signal.core.ui.compose.DropdownMenus
 import org.signal.core.ui.compose.Previews
+import org.signal.core.ui.compose.QrCode
+import org.signal.core.ui.compose.QrCodeData
 import org.signal.core.ui.compose.Scaffolds
 import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.util.logging.Log
@@ -77,6 +84,8 @@ import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.settings.app.appSettingsRouter
 import org.thoughtcrime.securesms.linkdevice.LinkDeviceSettingsState.DialogState
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.util.CommunicationActions
 import org.thoughtcrime.securesms.util.DateUtils
 import org.thoughtcrime.securesms.util.SupportEmailUtil
@@ -134,6 +143,39 @@ fun LinkDeviceEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Unit) {
 
   LaunchedEffect(viewModel) {
     viewModel.initialize()
+  }
+
+  // Cipher: this phone signed in to an account whose primary device is
+  // another phone. Show the pairing QR (original QrCode composable) here
+  // in the original Linked devices screen and poll for primary approval;
+  // the primary scans it with Link a new device on its own screen.
+  var cipherPendingQr by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(Unit) {
+    if (!CipherMode.isCipherAccount()) return@LaunchedEffect
+    while (true) {
+      val pending = withContext(Dispatchers.IO) {
+        runCatching { CipherBackend.isPendingLink(context) }.getOrDefault(false)
+      }
+      if (!pending) {
+        if (cipherPendingQr != null) {
+          cipherPendingQr = null
+          viewModel.initialize()
+        }
+        break
+      }
+      cipherPendingQr = withContext(Dispatchers.IO) {
+        runCatching { CipherBackend.pendingLinkQrUri(context) }.getOrNull()
+      }
+      val linked = withContext(Dispatchers.IO) {
+        runCatching { CipherBackend.pollLinkPairing(context) }.getOrDefault(false)
+      }
+      if (linked) {
+        cipherPendingQr = null
+        viewModel.initialize()
+        break
+      }
+      delay(3_000)
+    }
   }
 
   LifecycleResumeEffect(biometrics) {
@@ -202,7 +244,31 @@ fun LinkDeviceEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Unit) {
     navigationIcon = SignalIcons.ArrowStart.imageVector,
     navigationContentDescription = stringResource(id = CoreUiR.string.CloseButton__content_description)
   ) { contentPadding: PaddingValues ->
-    DeviceListScreen(
+    if (cipherPendingQr != null) {
+      Column(
+        modifier = Modifier.padding(contentPadding).fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+      ) {
+        Text(
+          text = stringResource(R.string.CipherLinkedDevice__scan_with_primary),
+          style = MaterialTheme.typography.bodyLarge,
+          textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.size(24.dp))
+        QrCode(
+          data = QrCodeData.forData(cipherPendingQr!!),
+          modifier = Modifier.size(260.dp)
+        )
+        Spacer(Modifier.size(24.dp))
+        CircularProgressIndicator()
+        Spacer(Modifier.size(16.dp))
+        Text(
+          text = stringResource(R.string.CipherLinkedDevice__waiting_for_approval),
+          style = MaterialTheme.typography.bodyMedium,
+          textAlign = TextAlign.Center
+        )
+      }
+    } else DeviceListScreen(
       state = state,
       modifier = Modifier.padding(contentPadding),
       atDeviceLimit = atDeviceLimit,

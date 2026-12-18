@@ -8510,4 +8510,6 @@
     <string name="CipherReport__reason_violence">Violence or dangerous content</string>
     <string name="CipherReport__reason_misinformation">Misinformation</string>
     <string name="CipherReport__reason_other">Other</string>
+    <string name="CipherLinkedDevice__scan_with_primary">On your primary phone, open Settings, then Linked devices, then Link a new device, and scan this code.</string>
+    <string name="CipherLinkedDevice__waiting_for_approval">Waiting for approval on your primary phone. Your messages will sync to this device after linking.</string>
 </resources>
