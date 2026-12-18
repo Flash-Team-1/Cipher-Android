@@ -92,6 +92,9 @@ class StickerManagementViewModel : ViewModel() {
           !it.isBlessed && !it.isCipherCatalog && !it.isCipherMine
         }
         val installedPacks = allPacks.filter { it.isInstalled }
+        val hiddenPacks = stickerPacksResult.hiddenPacks
+          .map { record -> StickerPack(record = record, isBlessed = false, downloadStatus = DownloadStatus.NotDownloaded) }
+          .sortedBy { stickerPacksResult.sortOrderByPackId.getValue(it.id) }
 
         internalUiState.update {
           it.copy(
@@ -99,6 +102,7 @@ class StickerManagementViewModel : ViewModel() {
             cipherCatalogPacks = cipherCatalogPacks,
             notBlessedPacks = notBlessedPacks,
             installedPacks = installedPacks,
+            hiddenPacks = hiddenPacks,
             multiSelectEnabled = if (installedPacks.isEmpty()) false else it.multiSelectEnabled
           )
         }
@@ -301,6 +305,7 @@ data class StickerManagementUiState(
   val cipherCatalogPacks: List<StickerPack> = emptyList(),
   val notBlessedPacks: List<StickerPack> = emptyList(),
   val installedPacks: List<StickerPack> = emptyList(),
+  val hiddenPacks: List<StickerPack> = emptyList(),
   val multiSelectEnabled: Boolean = false,
   val selectedPackIds: Set<StickerPackId> = emptySet(),
   val userPrompt: StickerManagementPrompt? = null,
@@ -318,6 +323,7 @@ data class StickerManagementUiState(
   val filteredCipherCatalogPacks: List<StickerPack> = cipherCatalogPacks.filter { matches(it) }
   val filteredNotBlessedPacks: List<StickerPack> = notBlessedPacks.filter { matches(it) }
   val filteredInstalledPacks: List<StickerPack> = installedPacks.filter { matches(it) }
+  val filteredHiddenPacks: List<StickerPack> = hiddenPacks.filter { matches(it) }
 }
 
 sealed interface StickerManagementPrompt {
