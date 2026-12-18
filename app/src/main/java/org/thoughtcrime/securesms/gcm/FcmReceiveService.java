@@ -35,7 +35,10 @@ public class FcmReceiveService extends FirebaseMessagingService {
                              remoteMessage.getOriginalPriority(),
                              NetworkUtil.getNetworkStatus(this)));
 
-    // Cipher killed-app push: data-only wake, sync + original notification.
+    // Cipher killed-app push: data-only wake (ids only, never content).
+    // The client syncs/decrypts from the Cipher server and raises the
+    // same notification as realtime, with Reply / Mark as read / Mute.
+    // Forward kind so a story push syncs stories, not only messages.
     if (remoteMessage.getData().containsKey("cipher_push")) {
       org.thoughtcrime.securesms.supabase.CipherBackend.handleFcmPushAsync(
           this, remoteMessage.getData().get("conversation_id"),

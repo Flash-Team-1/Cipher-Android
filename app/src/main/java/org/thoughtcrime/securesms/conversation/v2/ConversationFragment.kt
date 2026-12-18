@@ -3661,7 +3661,7 @@ class ConversationFragment :
     lifecycleScope.launch(Dispatchers.IO) {
       val opened = runCatching {
         org.thoughtcrime.securesms.supabase.CipherBackend.openDirectReply(
-          appContext, record.fromRecipient.id, record.dateSent, groupName)
+          appContext, record.fromRecipient.id, record.dateSent, groupName, record.threadId)
       }.getOrDefault(false)
       if (!opened) {
         withContext(Dispatchers.Main) {
@@ -4173,15 +4173,37 @@ class ConversationFragment :
     }
   }
 
-  fun handleMoveToQuotePosition(quoteId: Long, authorId: RecipientId) {
-    disposables += viewModel.getQuotedMessagePosition(quoteId, authorId)
-      .subscribeBy {
-        if (it >= 0) {
-          moveToPosition(it)
-        } else {
-          toast(R.string.ConversationFragment_quoted_message_no_longer_available)
+  fun handleMoveToQuotePosition(quoteId: Long, authorId: RecipientId, messageId: Long = -1L) {
+    // Reply directly: the quoted original lives in a group, not this
+    // 1:1 thread. Navigate to that group and highlight the exact
+    // original there; if it cannot be resolved, toast instead of
+    // highlighting whatever message sits near that timestamp here.
+    val appContext = requireContext().applicationContext
+    val currentThreadId = args.threadId
+    lifecycleScope.launch(Dispatchers.IO) {
+      val result = runCatching {
+        org.thoughtcrime.securesms.supabase.CipherBackend.openQuoteOrigin(
+          appContext, currentThreadId, messageId, quoteId, authorId)
+      }.getOrDefault(
+        org.thoughtcrime.securesms.supabase.CipherBackend.QUOTE_SAME_THREAD)
+      withContext(Dispatchers.Main) {
+        when (result) {
+          org.thoughtcrime.securesms.supabase.CipherBackend.QUOTE_SAME_THREAD -> {
+            disposables += viewModel.getQuotedMessagePosition(quoteId, authorId)
+              .subscribeBy {
+                if (it >= 0) {
+                  moveToPosition(it)
+                } else {
+                  toast(R.string.ConversationFragment_quoted_message_no_longer_available)
+                }
+              }
+          }
+          org.thoughtcrime.securesms.supabase.CipherBackend.QUOTE_ORIGIN_UNAVAILABLE ->
+            toast(R.string.ConversationFragment_quoted_message_no_longer_available)
+          else -> Unit // Navigated to the origin group thread.
         }
       }
+    }
   }
 
   //endregion Scroll Handling
@@ -4217,7 +4239,7 @@ class ConversationFragment :
         return
       }
 
-      handleMoveToQuotePosition(quote.id, quote.author)
+      handleMoveToQuotePosition(quote.id, quote.author, messageRecord.id)
     }
 
     override fun onLinkPreviewClicked(linkPreview: LinkPreview) {
