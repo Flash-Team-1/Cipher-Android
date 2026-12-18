@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "143188731065",
+    "firebase_url": "https://cipher-898f2-default-rtdb.firebaseio.com",
+    "project_id": "cipher-898f2",
+    "storage_bucket": "cipher-898f2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:143188731065:android:1159858275f9801b576768",
+        "android_client_info": {
+          "package_name": "org.flash.cipher"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCN-8CGxF4kGS7HvytwDnTJL5boZ7uQ-98"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

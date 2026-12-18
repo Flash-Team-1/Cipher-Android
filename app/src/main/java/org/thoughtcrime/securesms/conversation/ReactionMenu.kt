@@ -54,6 +54,26 @@ object ReactionMenu {
       add(CoreUiR.drawable.symbol_reply_24, R.string.conversation_selection__menu_reply, ReactionAction.REPLY)
     }
 
+    // Reply directly (upstream): answer a group message in the 1:1 chat
+    // with its author, quote included. Shown for other members' messages
+    // in active groups, including announcement groups where a normal
+    // group reply is not allowed for non-admins.
+    val replyRecord = conversationMessage.messageRecord
+    if (conversationRecipient.isGroup && conversationRecipient.isActiveGroup &&
+      !replyRecord.isOutgoing && !replyRecord.fromRecipient.isSelf &&
+      !replyRecord.isUpdate && !replyRecord.isRemoteDelete &&
+      !replyRecord.isPending && !replyRecord.isFailed &&
+      !replyRecord.fromRecipient.isBlocked &&
+      !org.thoughtcrime.securesms.supabase.CipherBackend
+        .isCipherOfficialOrLabelRecipient(context, replyRecord.fromRecipient.id)
+    ) {
+      add(
+        CoreUiR.drawable.symbol_reply_24,
+        R.string.conversation_selection__menu_reply_directly,
+        ReactionAction.REPLY_DIRECTLY
+      )
+    }
+
     if (menuState.shouldShowEditAction()) {
       add(CoreUiR.drawable.symbol_edit_24, R.string.conversation_selection__menu_edit, ReactionAction.EDIT)
     }

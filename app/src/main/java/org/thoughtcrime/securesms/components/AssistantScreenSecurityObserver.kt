@@ -11,7 +11,6 @@ import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import org.signal.core.ui.initializeScreenshotSecurity
 import org.signal.core.util.logging.Log
-import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -33,7 +32,11 @@ class AssistantScreenSecurityObserver : Application.OnProvideAssistDataListener 
   }
 
   override fun onProvideAssistData(activity: Activity, data: Bundle) {
-    if (!RemoteConfig.automaticScreenSecurity || activity !is FragmentActivity) {
+    // Cipher: automatic screen protection is always on client-side (no
+    // remote config). The user's own screen-security setting is respected
+    // below: already-on is a no-op, and turning it off in the bottom sheet
+    // suppresses re-prompting for REPROMPT_INTERVAL.
+    if (activity !is FragmentActivity) {
       return
     }
 
