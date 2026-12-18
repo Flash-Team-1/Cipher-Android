@@ -8718,6 +8718,19 @@ object CipherBackend {
     JSONArray(rest(context, "GET",
       "/rest/v1/cipher_call_signals?select=id,call_id,from_user,kind,payload,created_at&order=created_at.asc", null))
 
+  /** 6 Calls: ack dispatched signaling rows; the server RPC deletes
+   *  only rows addressed to this account (migration 202612180009). */
+  suspend fun ackCallSignals(context: Context, ids: List<String>) {
+    if (ids.isEmpty()) return
+    rest(context, "POST", "/rest/v1/rpc/cipher_call_signal_ack",
+      JSONObject().put("p_ids", JSONArray(ids)).toString())
+  }
+
+  /** 6 Calls: created_at of a signaling row as epoch millis, 0 when
+   *  absent so the caller can fall back to now. */
+  fun parseCallSignalMillis(value: String?): Long =
+    if (value.isNullOrBlank()) 0L else parseInstantMillis(value)
+
   /** Linked devices: this (new) device creates a 5-minute pairing with
    *  its own identity/signed/kyber/one-time prekey public bundle. Private
    *  keys stay in the local protocol store. The QR to show encodes
