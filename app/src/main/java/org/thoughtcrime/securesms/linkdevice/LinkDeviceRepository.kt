@@ -32,6 +32,9 @@ import org.thoughtcrime.securesms.jobs.LinkedDeviceInactiveCheckJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.linkdevice.LinkDeviceRepository.createAndUploadArchive
 import org.thoughtcrime.securesms.net.SignalNetwork
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherMode
+import kotlinx.coroutines.runBlocking
 import org.whispersystems.signalservice.api.link.LinkedDeviceVerificationCodeResponse
 import org.whispersystems.signalservice.api.link.TransferArchiveError
 import org.whispersystems.signalservice.api.link.WaitForLinkedDeviceResponse
@@ -59,7 +62,18 @@ object LinkDeviceRepository {
   private const val DECRYPTION_INFO = "deviceCreatedAt"
   private const val MAX_ARCHIVE_UPLOAD_ATTEMPTS = 5
 
+  // Cipher: device approved in this session, for waitForDeviceToBeLinked.
+  @Volatile private var lastCipherApprovedDevice: Device? = null
+
+  private fun cipherMillis(value: String?): Long? =
+    value?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+
   suspend fun removeDevice(deviceId: Int): Boolean {
+    if (CipherMode.isCipherAccount()) {
+      return runCatching {
+        CipherBackend.revokeLinkedDevice(AppDependencies.application, deviceId)
+      }.getOrDefault(false)
+    }
     return when (val result = AppDependencies.linkDeviceApi.removeDevice(deviceId)) {
       is RequestResult.Success -> {
         LinkedDeviceInactiveCheckJob.enqueue()
@@ -75,6 +89,25 @@ object LinkDeviceRepository {
   }
 
   suspend fun loadDevices(): List<Device>? {
+    if (CipherMode.isCipherAccount()) {
+      // Original Linked devices screen, Cipher server list (active only).
+      return runCatching {
+        val rows = CipherBackend.listLinkedDevices(AppDependencies.application)
+        (0 until rows.length()).map { i ->
+          val row = rows.getJSONObject(i)
+          Device(
+            id = row.optInt("legacy_id"),
+            name = row.optString("name").ifBlank { null },
+            createdMillis = cipherMillis(row.optString("created_at")),
+            lastSeenMillis = cipherMillis(row.optString("last_seen_at")) ?: System.currentTimeMillis(),
+            registrationId = 0
+          )
+        }.sortedBy { it.createdMillis ?: 0L }
+      }.getOrElse {
+        Log.w(TAG, "Unable to load Cipher linked devices", it)
+        null
+      }
+    }
     return when (val result = AppDependencies.linkDeviceApi.getDevices()) {
       is RequestResult.Success -> {
         result
@@ -195,6 +228,13 @@ object LinkDeviceRepository {
       return false
     }
 
+    if (uri.scheme == "cipher") {
+      // Cipher pairing QR shown by the new device, scanned here on the
+      // primary in the original Linked devices screen.
+      return CipherMode.isCipherAccount() && uri.host == "linkdevice" &&
+        uri.getQueryParameter("pairing_id").isNotNullOrBlank() &&
+        uri.getQueryParameter("code").isNotNullOrBlank()
+    }
     if (uri.scheme != "sgnl") {
       return false
     }
@@ -223,6 +263,29 @@ object LinkDeviceRepository {
    * @param ephemeralMessageBackupKey An ephemeral key to provide the linked device to sync existing message content. Do not set if link+sync is unsupported.
    */
   fun addDevice(uri: Uri, ephemeralMessageBackupKey: MessageBackupKey?): LinkDeviceResult {
+    if (uri.scheme == "cipher") {
+      if (!isValidQr(uri)) return LinkDeviceResult.BadCode
+      // Approve on Cipher's server; message sync for the linked Android
+      // device then happens from the same account's cipher_messages.
+      // Per-device Signal-protocol sessions are not claimed here.
+      return runCatching {
+        val approved = runBlocking {
+          CipherBackend.approveLinkPairing(
+            AppDependencies.application,
+            uri.getQueryParameter("pairing_id")!!,
+            uri.getQueryParameter("code")!!
+          )
+        }
+        lastCipherApprovedDevice = Device(
+          id = approved.optInt("legacy_id"),
+          name = approved.optString("name").ifBlank { null },
+          createdMillis = cipherMillis(approved.optString("created_at")),
+          lastSeenMillis = cipherMillis(approved.optString("last_seen_at")) ?: System.currentTimeMillis(),
+          registrationId = 0
+        )
+        LinkDeviceResult.Success(uri.getQueryParameter("pairing_id")!!)
+      }.getOrElse { LinkDeviceResult.NetworkError(it) }
+    }
     if (!isValidQr(uri)) {
       Log.w(TAG, "Bad URI! $uri")
       return LinkDeviceResult.BadCode
@@ -292,6 +355,18 @@ object LinkDeviceRepository {
    * @param token Comes from [LinkDeviceResult.Success]
    */
   suspend fun waitForDeviceToBeLinked(token: String, maxWaitTime: Duration): WaitForLinkedDeviceResponse? {
+    if (CipherMode.isCipherAccount()) {
+      val device = lastCipherApprovedDevice
+        ?: loadDevices()?.maxByOrNull { it.createdMillis ?: 0L }
+        ?: return null
+      return WaitForLinkedDeviceResponse(
+        id = device.id,
+        name = device.name,
+        lastSeen = device.lastSeenMillis,
+        registrationId = device.registrationId,
+        createdAtCiphertext = null
+      )
+    }
     Log.d(TAG, "[waitForDeviceToBeLinked] Starting to wait for device.")
 
     val startTime = System.currentTimeMillis()
@@ -535,6 +610,13 @@ object LinkDeviceRepository {
    * Changes the name of a linked device and sends a sync message if successful
    */
   suspend fun changeDeviceName(deviceName: String, deviceId: Int): DeviceNameChangeResult {
+    if (CipherMode.isCipherAccount()) {
+      val ok = runCatching {
+        CipherBackend.renameLinkedDevice(AppDependencies.application, deviceId, deviceName)
+      }.getOrDefault(false)
+      return if (ok) DeviceNameChangeResult.Success
+             else DeviceNameChangeResult.NetworkError(IOException("Cipher rename failed"))
+    }
     val encryptedDeviceName = DeviceNameCipher.encryptDeviceName(deviceName.toByteArray(StandardCharsets.UTF_8), SignalStore.account.aciIdentityKey)
     return when (val result = SignalNetwork.linkDeviceApi.setDeviceName(encryptedDeviceName, deviceId)) {
       is RequestResult.Success -> {

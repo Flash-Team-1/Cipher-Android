@@ -8521,4 +8521,65 @@ object CipherBackend {
     rest(context, "POST", "/rest/v1/rpc/cipher_set_featured_badge",
       JSONObject().put("p_badge", badgeKey).toString())
   }
+
+  // ------------------------------------------- gaps part 2 (6,7,9,10)
+  // Genuine foundations only; nothing here fakes TURN/SFU media, a
+  // WebAuthn ceremony, or a payment checkout.
+
+  /** 6 Calls: ICE config from Cipher's server. STUN only until a TURN
+   *  server + credentials exist (turn_configured=false in the reply). */
+  suspend fun callIceServers(context: Context): JSONObject =
+    JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_call_ice_servers", "{}"))
+
+  /** 6 Calls: send one 1:1 WebRTC signaling message (ring/offer/answer/
+   *  ice/accept/decline/busy/hangup) through Cipher's Supabase. Server
+   *  enforces participants-only visibility, blocks and bans. Media still
+   *  needs TURN for NAT relay and an SFU for group calls. */
+  suspend fun sendCallSignal(context: Context, toUserId: String, callId: String, kind: String, payload: JSONObject): String =
+    rest(context, "POST", "/rest/v1/rpc/cipher_call_signal",
+      JSONObject().put("p_to", toUserId).put("p_call_id", callId)
+        .put("p_kind", kind).put("p_payload", payload).toString()).trim().trim('"')
+
+  /** 6 Calls: fetch unexpired signaling rows addressed to this account. */
+  suspend fun fetchCallSignals(context: Context): JSONArray =
+    JSONArray(rest(context, "GET",
+      "/rest/v1/cipher_call_signals?select=id,call_id,from_user,kind,payload,created_at&order=created_at.asc", null))
+
+  /** 7 Linked devices: this (new) device creates a 5-minute pairing.
+   *  The returned JSONObject carries pairing_id + one-time code; the QR
+   *  to show encodes cipher://linkdevice?pairing_id=..&code=... */
+  suspend fun createLinkPairing(context: Context, deviceName: String): JSONObject {
+    val publicKey = b64(SignalStore.account.aciIdentityKey.publicKey.serialize())
+    val result = JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_create_link_pairing",
+      JSONObject().put("p_name", deviceName).put("p_public_key", publicKey).toString()))
+    result.put("qr_uri",
+      "cipher://linkdevice?pairing_id=${result.optString("pairing_id")}&code=${result.optString("code")}")
+    return result
+  }
+
+  /** 7 Linked devices: primary approves a scanned pairing QR. */
+  suspend fun approveLinkPairing(context: Context, pairingId: String, code: String): JSONObject =
+    JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_approve_link_pairing",
+      JSONObject().put("p_pairing_id", pairingId).put("p_code", code).toString()))
+
+  suspend fun listLinkedDevices(context: Context): JSONArray =
+    JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_list_linked_devices", "{}"))
+
+  suspend fun revokeLinkedDevice(context: Context, legacyId: Int): Boolean =
+    rest(context, "POST", "/rest/v1/rpc/cipher_revoke_linked_device",
+      JSONObject().put("p_legacy_id", legacyId).toString()).trim() == "true"
+
+  suspend fun renameLinkedDevice(context: Context, legacyId: Int, name: String): Boolean =
+    rest(context, "POST", "/rest/v1/rpc/cipher_rename_linked_device",
+      JSONObject().put("p_legacy_id", legacyId).put("p_name", name).toString()).trim() == "true"
+
+  /** 9 Passkeys: scaffolding status only (configured=false until the
+   *  assetlinks domain, stable signing and a WebAuthn verifier exist). */
+  suspend fun passkeyStatus(context: Context): JSONObject =
+    JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_passkey_status", "{}"))
+
+  /** 10 Payments: status only (provider_configured=false; Paid backup
+   *  remains admin-granted until a real provider is connected). */
+  suspend fun billingStatus(context: Context): JSONObject =
+    JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_billing_status", "{}"))
 }
