@@ -135,4 +135,20 @@
     <string name="CipherChannel__empty_members">Nobody to show here.</string>
     <string name="CipherChannel__today">Today</string>
     <string name="CipherChannel__yesterday">Yesterday</string>
+    <string name="CipherChannel__explore">Explore</string>
+    <string name="CipherChannel__find_channels">Find channels to follow</string>
+    <string name="CipherChannel__create_poll">Create poll</string>
+    <string name="CipherChannel__create_quiz">Create quiz</string>
+    <string name="CipherChannel__create_question">Create question</string>
+    <string name="CipherChannel__respond">Respond</string>
+    <string name="CipherChannel__reactions_title">Reactions</string>
+    <string name="CipherChannel__reactions_summary">Choose which reactions followers can use</string>
+    <string name="CipherChannel__allow_reactions">Allow reactions</string>
+    <string name="CipherChannel__allowed_reactions">Allowed reactions</string>
+    <string name="CipherChannel__reactions_off_note">Reactions are turned off for this channel.</string>
+    <string name="CipherChannel__share_link">Share link</string>
+    <string name="CipherChannel__qr_code">QR code</string>
+    <string name="CipherChannel__emoji">Emoji</string>
+    <string name="CipherChannel__edit_channel">Edit channel</string>
+    <string name="CipherChannel__description_label">Channel description</string>
 </resources>

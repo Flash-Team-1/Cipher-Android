@@ -499,6 +499,9 @@ object CipherBackend {
 
   /** UI gate for every Channels entry point. Server re-checks on
    *  every RPC; this only hides the feature from non-beta users. */
+  fun formattingVisible(context: Context): Boolean =
+    cachedBetaOptedIn(context) && isFeatureEnabled(context, "formatting")
+
   fun channelsVisible(context: Context): Boolean =
     cachedBetaOptedIn(context) && isFeatureEnabled(context, "channels")
 
@@ -526,7 +529,13 @@ object CipherBackend {
     val businessOwnerId: String? = null,
     val businessName: String? = null,
     val businessCategory: String? = null,
-    val isBusinessVerified: Boolean = false
+    val isBusinessVerified: Boolean = false,
+    // Updates-row preview + unread (migration 202612190008).
+    val lastPostPreview: String? = null, val lastPostKind: String? = null,
+    val unreadCount: Long = 0,
+    val reactionsEnabled: Boolean = true,
+    val allowedReactions: List<String> =
+      listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
   )
 
   /** Settings > Business channel state (cipher_business_my_channel). */
@@ -610,7 +619,15 @@ object CipherBackend {
     businessOwnerId = row.optStringOrNull("business_owner_id"),
     businessName = row.optStringOrNull("business_name"),
     businessCategory = row.optStringOrNull("business_category"),
-    isBusinessVerified = row.optBoolean("is_business_verified")
+    isBusinessVerified = row.optBoolean("is_business_verified"),
+    lastPostPreview = row.optStringOrNull("last_post_preview"),
+    lastPostKind = row.optStringOrNull("last_post_kind"),
+    unreadCount = row.optLong("unread_count"),
+    reactionsEnabled = row.optBoolean("reactions_enabled", true),
+    allowedReactions = row.optStringOrNull("allowed_reactions")
+      ?.split(",")?.filter { it.isNotBlank() }
+      ?.takeIf { it.isNotEmpty() }
+      ?: listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
   )
 
   private fun channelMemberFromJson(row: JSONObject) = CipherChannelMember(
@@ -774,6 +791,15 @@ object CipherBackend {
     rest(context, "POST", "/rest/v1/rpc/cipher_unfollow_channel",
       JSONObject().put("p_channel_id", channelId).toString())
   }
+
+  /** Owner/admin reaction settings (server-enforced in react RPC). */
+  suspend fun setChannelReactions(
+    context: Context, channelId: String, enabled: Boolean,
+    emojis: List<String>
+  ): CipherChannel = channelFromJson(JSONObject(rest(context, "POST",
+    "/rest/v1/rpc/cipher_set_channel_reactions",
+    JSONObject().put("p_channel_id", channelId).put("p_enabled", enabled)
+      .put("p_emojis", emojis.joinToString(",")).toString())))
 
   suspend fun setChannelNotify(context: Context, channelId: String, notify: Boolean) {
     rest(context, "POST", "/rest/v1/rpc/cipher_set_channel_notify",
