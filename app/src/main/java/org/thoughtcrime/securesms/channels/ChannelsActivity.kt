@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +40,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,10 +71,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -107,6 +116,14 @@ class ChannelsActivity : PassphraseRequiredActivity() {
     fun createIntent(context: Context): Intent =
       Intent(context, ChannelsActivity::class.java)
 
+    /** Opens straight into the create-channel dialog (Updates menu). */
+    @JvmStatic
+    fun createChannelIntent(context: Context): Intent =
+      Intent(context, ChannelsActivity::class.java)
+        .putExtra(EXTRA_CREATE_CHANNEL, true)
+
+    private const val EXTRA_CREATE_CHANNEL = "cipher_create_channel"
+
     @JvmStatic
     fun createIntent(context: Context, channelId: String): Intent =
       Intent(context, ChannelsActivity::class.java)
@@ -123,7 +140,9 @@ class ChannelsActivity : PassphraseRequiredActivity() {
       ?.lastPathSegment?.takeIf { it.isNotBlank() }
     setContent {
       SignalTheme {
-        ChannelsRoot(deepLinkChannelId, onClose = { finish() })
+        ChannelsRoot(deepLinkChannelId,
+        createChannel = intent?.getBooleanExtra(EXTRA_CREATE_CHANNEL, false) == true,
+        onClose = { finish() })
       }
     }
   }
@@ -150,7 +169,7 @@ private sealed interface ChannelsScreen {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
+private fun ChannelsRoot(deepLinkChannelId: String?, createChannel: Boolean = false, onClose: () -> Unit) {
   val context = LocalContext.current
   var allowed by remember { mutableStateOf<Boolean?>(null) }
   var screen by remember { mutableStateOf<ChannelsScreen>(ChannelsScreen.Home) }
@@ -176,7 +195,7 @@ private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
 
   Scaffold(
     topBar = {
-      TopAppBar(
+      if (screen !is ChannelsScreen.Detail) TopAppBar(
         title = {
           Text(
             when (val s = screen) {
@@ -238,6 +257,7 @@ private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
           val detail = screen as ChannelsScreen.Detail
           ChannelDetailScreen(
             detail.channel, detail.searchMode,
+            onBack = { screen = ChannelsScreen.Home },
             onOpenResponses = { post ->
               screen = ChannelsScreen.Responses(detail.channel, post)
             },
@@ -280,7 +300,8 @@ private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
           val mb = screen as ChannelsScreen.Members
           ChannelMembersScreen(mb.channel, mb.admins)
         }
-        else -> ChannelsHomeScreen(onOpen = { screen = ChannelsScreen.Detail(it) })
+        else -> ChannelsHomeScreen(createChannel = createChannel,
+          onOpen = { screen = ChannelsScreen.Detail(it) })
       }
     }
   }
@@ -330,7 +351,7 @@ private fun ChannelRow(
       .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
-    ChannelAvatar(channel.name)
+    ChannelAvatarImage(channel, 52)
     Column(Modifier.weight(1f).padding(start = 12.dp)) {
       Text(channel.name, style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.SemiBold)
@@ -369,7 +390,7 @@ private fun ChannelAvatar(name: String) {
 }
 
 @Composable
-private fun ChannelsHomeScreen(onOpen: (CipherBackend.CipherChannel) -> Unit) {
+private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBackend.CipherChannel) -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var mine by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
@@ -377,7 +398,7 @@ private fun ChannelsHomeScreen(onOpen: (CipherBackend.CipherChannel) -> Unit) {
   var query by remember { mutableStateOf("") }
   var loading by remember { mutableStateOf(true) }
   var error by remember { mutableStateOf(false) }
-  var showCreate by remember { mutableStateOf(false) }
+  var showCreate by remember { mutableStateOf(createChannel) }
 
   fun load() {
     scope.launch {
@@ -394,12 +415,41 @@ private fun ChannelsHomeScreen(onOpen: (CipherBackend.CipherChannel) -> Unit) {
   LaunchedEffect(Unit) { load() }
 
   Column(Modifier.fillMaxSize()) {
-    OutlinedTextField(
-      value = query, onValueChange = { query = it },
-      label = { Text(stringResource(R.string.CipherChannel__search_hint)) },
-      singleLine = true,
+    Surface(
+      color = MaterialTheme.colorScheme.surfaceVariant,
+      shape = RoundedCornerShape(50),
       modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    )
+    ) {
+      Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Icon(SignalIcons.Search.imageVector, contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(20.dp))
+        Box(Modifier.weight(1f).padding(start = 12.dp)) {
+          if (query.isEmpty()) {
+            Text(stringResource(R.string.CipherChannel__search_hint),
+              style = MaterialTheme.typography.bodyLarge,
+              color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          BasicTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+              color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            modifier = Modifier.fillMaxWidth()
+          )
+        }
+        if (query.isNotEmpty()) {
+          IconButton(onClick = { query = "" }, modifier = Modifier.size(24.dp)) {
+            Icon(SignalIcons.X.imageVector, contentDescription =
+              stringResource(R.string.CipherChannel__cancel),
+              modifier = Modifier.size(18.dp))
+          }
+        }
+      }
+    }
     Row(Modifier.padding(horizontal = 16.dp)) {
       OutlinedButton(onClick = { load() }) {
         Text(stringResource(R.string.CipherChannel__discover))
@@ -516,6 +566,7 @@ private fun CreateChannelDialog(
 private fun ChannelDetailScreen(
   initial: CipherBackend.CipherChannel,
   searchMode: Boolean = false,
+  onBack: () -> Unit,
   onOpenResponses: (CipherBackend.CipherChannelPost) -> Unit,
   onOpenInfo: (CipherBackend.CipherChannel) -> Unit
 ) {
@@ -528,6 +579,7 @@ private fun ChannelDetailScreen(
   var notice by remember { mutableStateOf<String?>(null) }
   var showReport by remember { mutableStateOf<String?>(null) } // postId or "" = channel
   var postQuery by remember { mutableStateOf("") }
+  var searching by remember { mutableStateOf(searchMode) }
   val clipboard = LocalClipboardManager.current
   val reported = stringResource(R.string.CipherChannel__report_sent)
   val linkCopied = stringResource(R.string.CipherChannel__link_copied)
@@ -562,95 +614,26 @@ private fun ChannelDetailScreen(
   }
 
   Column(Modifier.fillMaxSize()) {
-    // Channel header card (original surfaces/typography): tap opens
-    // Channel info; bell toggles notifications; link copies/shares
-    // cipher://channel/<id>.
-    Surface(
-      color = MaterialTheme.colorScheme.surfaceVariant,
-      shape = RoundedCornerShape(20.dp),
-      modifier = Modifier.fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-      Column(Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-          Modifier.fillMaxWidth().clickable { onOpenInfo(channel) },
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          ChannelAvatarImage(channel, 64)
-          Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(channel.name, style = MaterialTheme.typography.titleLarge,
-              fontWeight = FontWeight.SemiBold)
-            Text("@${channel.handle} · " + stringResource(
-              R.string.CipherChannel__followers, channel.followerCount.toInt()),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant)
-            BusinessChannelLabel(channel)
-            channel.description?.let {
-              Text(it, style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2)
-            }
-          }
-          Icon(SignalIcons.ChevronRight.imageVector, contentDescription =
-            stringResource(R.string.CipherChannel__info_title),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    ChannelChatHeader(
+      channel = channel,
+      onBack = onBack,
+      onOpenInfo = { onOpenInfo(channel) },
+      onToggleNotify = {
+        val value = !channel.notify
+        act {
+          CipherBackend.setChannelNotify(context, channel.id, value)
+          channel = channel.copy(notify = value)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          if (!channel.isAdmin) {
-            if (channel.following) {
-              OutlinedButton(onClick = {
-                act {
-                  CipherBackend.unfollowChannel(context, channel.id)
-                  channel = channel.copy(following = false, notify = false,
-                    isAdmin = false,
-                    followerCount = (channel.followerCount - 1).coerceAtLeast(0))
-                }
-              }) { Text(stringResource(R.string.CipherChannel__unfollow)) }
-            } else {
-              Button(onClick = {
-                act { channel = CipherBackend.followChannel(context, channel.id) }
-              }) { Text(stringResource(R.string.CipherChannel__follow)) }
-            }
-          } else {
-            Text(stringResource(
-              if (channel.isMine) R.string.CipherChannel__owner
-              else R.string.CipherChannel__admin_badge),
-              style = MaterialTheme.typography.labelLarge,
-              color = MaterialTheme.colorScheme.primary)
-          }
-          Spacer(Modifier.weight(1f))
-          if (channel.following || channel.isAdmin) {
-            IconButton(onClick = {
-              val value = !channel.notify
-              act {
-                CipherBackend.setChannelNotify(context, channel.id, value)
-                channel = channel.copy(notify = value)
-              }
-            }) {
-              Icon(
-                if (channel.notify) SignalIcons.Bell.imageVector
-                else SignalIcons.BellSlash.imageVector,
-                contentDescription = stringResource(R.string.CipherChannel__notify),
-                tint = if (channel.notify) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.onSurfaceVariant
-              )
-            }
-          }
-          IconButton(onClick = {
-            clipboard.setText(AnnotatedString(
-              CipherBackend.channelDeepLink(channel.id)))
-            notice = linkCopied
-          }) {
-            Icon(SignalIcons.Link.imageVector,
-              contentDescription = stringResource(R.string.CipherChannel__copy_link))
-          }
-          IconButton(onClick = { shareChannelLink(context, channel) }) {
-            Icon(SignalIcons.Share.imageVector,
-              contentDescription = stringResource(R.string.CipherChannel__share))
-          }
-        }
-      }
-    }
+      },
+      onCopyLink = {
+        clipboard.setText(AnnotatedString(
+          CipherBackend.channelDeepLink(channel.id)))
+        notice = linkCopied
+      },
+      onShare = { shareChannelLink(context, channel) },
+      onSearch = { searching = true },
+      onReport = if (channel.isAdmin) null else ({ showReport = "" })
+    )
 
     if (channel.status == "suspended") {
       Text(stringResource(R.string.CipherChannel__suspended),
@@ -658,46 +641,46 @@ private fun ChannelDetailScreen(
         modifier = Modifier.padding(horizontal = 16.dp))
     }
 
-    if (searchMode) {
-      OutlinedTextField(
-        value = postQuery, onValueChange = { postQuery = it },
-        label = { Text(stringResource(R.string.CipherChannel__search_posts_hint)) },
-        singleLine = true,
-        leadingIcon = { Icon(SignalIcons.Search.imageVector, contentDescription = null) },
+    if (searching) {
+      Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(50),
         modifier = Modifier.fillMaxWidth()
           .padding(horizontal = 16.dp, vertical = 8.dp)
-      )
-    }
-    if (channel.following && !channel.isAdmin) {
-      Rows.ToggleRow(
-        checked = channel.notify,
-        text = stringResource(R.string.CipherChannel__notify),
-        label = stringResource(R.string.CipherChannel__notify_summary),
-        onCheckChanged = { value ->
-          act {
-            CipherBackend.setChannelNotify(context, channel.id, value)
-            channel = channel.copy(notify = value)
+      ) {
+        Row(
+          Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Icon(SignalIcons.Search.imageVector, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp))
+          Box(Modifier.weight(1f).padding(start = 12.dp)) {
+            if (postQuery.isEmpty()) {
+              Text(stringResource(R.string.CipherChannel__search_posts_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            BasicTextField(
+              value = postQuery, onValueChange = { postQuery = it },
+              singleLine = true,
+              textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface),
+              cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+              modifier = Modifier.fillMaxWidth()
+            )
+          }
+          IconButton(
+            onClick = { searching = false; postQuery = "" },
+            modifier = Modifier.size(24.dp)
+          ) {
+            Icon(SignalIcons.X.imageVector, contentDescription =
+              stringResource(R.string.CipherChannel__cancel),
+              modifier = Modifier.size(18.dp))
           }
         }
-      )
-    }
-
-    if (channel.isAdmin) {
-      // 'Write an update' composer: owner/admins only (server also
-      // enforces this in cipher_create_channel_post).
-      Surface(color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 6.dp)) {
-        ChannelComposer(channel.id) { load() }
-      }
-    } else {
-      TextButton(onClick = { showReport = "" },
-        modifier = Modifier.padding(horizontal = 8.dp)) {
-        Text(stringResource(R.string.CipherChannel__report))
       }
     }
-
     notice?.let {
       Text(it, style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.primary,
@@ -710,16 +693,28 @@ private fun ChannelDetailScreen(
     }
 
     if (loading) {
-      Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+      Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
       }
     } else if (posts.isEmpty()) {
-      Text(stringResource(R.string.CipherChannel__empty_posts),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(24.dp))
+      Box(Modifier.fillMaxWidth().weight(1f).padding(32.dp),
+        contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Icon(SignalIcons.Chat.imageVector, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(40.dp))
+          Text(stringResource(R.string.CipherChannel__empty_posts),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
     } else {
-      LazyColumn(Modifier.fillMaxSize()) {
+      LazyColumn(
+        Modifier.fillMaxWidth().weight(1f),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+          top = 8.dp, bottom = 12.dp)
+      ) {
         var lastDay: String? = null
         posts.forEach { post ->
           val day = DateFormat.getDateInstance(DateFormat.MEDIUM)
@@ -759,6 +754,35 @@ private fun ChannelDetailScreen(
         }
       }
     }
+
+    // WhatsApp channel layout in Cipher chat components: the owner
+    // writes from the normal bottom composer; followers get the
+    // follow bar in the same place. Nothing sits above the posts.
+    if (channel.isAdmin) {
+      ChannelComposer(channel.id) { load() }
+    } else {
+      ChannelFollowBar(
+        channel = channel,
+        onFollow = {
+          act { channel = CipherBackend.followChannel(context, channel.id) }
+        },
+        onUnfollow = {
+          act {
+            CipherBackend.unfollowChannel(context, channel.id)
+            channel = channel.copy(following = false, notify = false,
+              isAdmin = false,
+              followerCount = (channel.followerCount - 1).coerceAtLeast(0))
+          }
+        },
+        onToggleNotify = {
+          val value = !channel.notify
+          act {
+            CipherBackend.setChannelNotify(context, channel.id, value)
+            channel = channel.copy(notify = value)
+          }
+        }
+      )
+    }
   }
 
   showReport?.let { postId ->
@@ -775,6 +799,128 @@ private fun ChannelDetailScreen(
     )
   }
 
+}
+
+
+/**
+ * Channel header exactly like a normal Cipher conversation header:
+ * back, avatar, name with follower count under it, bell and overflow.
+ * Tapping the identity opens Channel info, like tapping a chat header
+ * opens the profile. No header card.
+ */
+@Composable
+private fun ChannelChatHeader(
+  channel: CipherBackend.CipherChannel,
+  onBack: () -> Unit,
+  onOpenInfo: () -> Unit,
+  onToggleNotify: () -> Unit,
+  onCopyLink: () -> Unit,
+  onShare: () -> Unit,
+  onSearch: () -> Unit,
+  onReport: (() -> Unit)?
+) {
+  var menuOpen by remember { mutableStateOf(false) }
+  Row(
+    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    IconButton(onClick = onBack) {
+      Icon(SignalIcons.ArrowStart.imageVector, contentDescription = null)
+    }
+    Row(
+      Modifier.weight(1f).clickable { onOpenInfo() }
+        .padding(vertical = 6.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      ChannelAvatarImage(channel, 40)
+      Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        Text(channel.name, style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold, maxLines = 1,
+          overflow = TextOverflow.Ellipsis)
+        Text(
+          stringResource(R.string.CipherChannel__followers,
+            channel.followerCount.toInt()) +
+            if (channel.isAdmin) " · " + stringResource(
+              if (channel.isMine) R.string.CipherChannel__owner
+              else R.string.CipherChannel__admin_badge) else "",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+          BusinessChannelLabel(channel)
+      }
+    }
+    if (channel.following || channel.isAdmin) {
+      IconButton(onClick = onToggleNotify) {
+        Icon(
+          if (channel.notify) SignalIcons.Bell.imageVector
+          else SignalIcons.BellSlash.imageVector,
+          contentDescription = stringResource(R.string.CipherChannel__notify),
+          tint = if (channel.notify) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+      }
+    }
+    Box {
+      IconButton(onClick = { menuOpen = true }) {
+        Icon(SignalIcons.MoreVertical.imageVector, contentDescription = null)
+      }
+      DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.CipherChannel__info_title)) },
+          onClick = { menuOpen = false; onOpenInfo() })
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.CipherChannel__search_action)) },
+          onClick = { menuOpen = false; onSearch() })
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.CipherChannel__copy_link)) },
+          onClick = { menuOpen = false; onCopyLink() })
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.CipherChannel__share)) },
+          onClick = { menuOpen = false; onShare() })
+        if (onReport != null) {
+          DropdownMenuItem(
+            text = { Text(stringResource(R.string.CipherChannel__report)) },
+            onClick = { menuOpen = false; onReport() })
+        }
+      }
+    }
+  }
+}
+
+/** Follower bottom bar, where the composer sits for the owner. */
+@Composable
+private fun ChannelFollowBar(
+  channel: CipherBackend.CipherChannel,
+  onFollow: () -> Unit,
+  onUnfollow: () -> Unit,
+  onToggleNotify: () -> Unit
+) {
+  Row(
+    Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp)
+  ) {
+    if (channel.following) {
+      OutlinedButton(onClick = onUnfollow, modifier = Modifier.weight(1f)) {
+        Text(stringResource(R.string.CipherChannel__unfollow))
+      }
+      IconButton(onClick = onToggleNotify) {
+        Icon(
+          if (channel.notify) SignalIcons.Bell.imageVector
+          else SignalIcons.BellSlash.imageVector,
+          contentDescription = stringResource(R.string.CipherChannel__notify),
+          tint = if (channel.notify) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+      }
+    } else {
+      Button(onClick = onFollow, modifier = Modifier.weight(1f)) {
+        Text(stringResource(R.string.CipherChannel__follow))
+      }
+    }
+  }
 }
 
 @Composable
@@ -840,20 +986,20 @@ private fun ChannelPostItem(
   onOpenResponses: () -> Unit,
   onForward: () -> Unit
 ) {
-  Surface(
-    color = MaterialTheme.colorScheme.surfaceVariant,
-    shape = RoundedCornerShape(16.dp),
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+  // A channel post is a received chat bubble: start-aligned, the
+  // original 18dp bubble radius and padding, edge margin on the end.
+  Box(
+    Modifier.fillMaxWidth()
+      .padding(start = 12.dp, end = 44.dp, top = 2.dp, bottom = 2.dp)
   ) {
-    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(channel.name, style = MaterialTheme.typography.bodyMedium,
-          fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-          .format(Date(post.createdAtMillis)),
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant)
-      }
+    Surface(
+      color = MaterialTheme.colorScheme.surfaceVariant,
+      shape = RoundedCornerShape(18.dp)
+    ) {
+    Column(
+      Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
       if (post.kind == "question" || post.kind == "quiz") {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Icon(
@@ -1016,20 +1162,35 @@ private fun ChannelPostItem(
           post.forwardCount.toInt()),
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(start = 4.dp).weight(1f))
-        TextButton(onClick = onForward) {
-          Text(stringResource(R.string.CipherChannel__forward))
+          modifier = Modifier.padding(start = 4.dp))
+        Spacer(Modifier.weight(1f))
+        Text(DateFormat.getTimeInstance(DateFormat.SHORT)
+          .format(Date(post.createdAtMillis)),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = onForward, modifier = Modifier.size(32.dp)) {
+          Icon(SignalIcons.Forward.imageVector,
+            contentDescription = stringResource(R.string.CipherChannel__forward),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp))
         }
         if (onDelete != null) {
-          TextButton(onClick = onDelete) {
-            Text(stringResource(R.string.CipherChannel__delete_post))
+          IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+            Icon(SignalIcons.Trash.imageVector,
+              contentDescription = stringResource(R.string.CipherChannel__delete_post),
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(18.dp))
           }
         } else {
-          TextButton(onClick = onReport) {
-            Text(stringResource(R.string.CipherChannel__report))
+          IconButton(onClick = onReport, modifier = Modifier.size(32.dp)) {
+            Icon(SignalIcons.MoreVertical.imageVector,
+              contentDescription = stringResource(R.string.CipherChannel__report),
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(18.dp))
           }
         }
       }
+    }
     }
   }
 }
@@ -1196,8 +1357,43 @@ private fun ChannelComposer(channelId: String, onPosted: () -> Unit) {
       pollOptions[correctIndex].isNotBlank()
   }
 
-  Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  fun send() {
+    if (!canPost) return
+    busy = true
+    scope.launch {
+      runCatching {
+        withContext(Dispatchers.IO) {
+          when (mode) {
+            ComposerMode.Poll -> CipherBackend.createChannelPost(
+              context, channelId, "poll", text, pollOptions = filledOptions)
+            ComposerMode.Quiz -> CipherBackend.createChannelPost(
+              context, channelId, "quiz", text, pollOptions = filledOptions,
+              quizCorrectPosition = filledOptions.indexOf(
+                pollOptions[correctIndex].trim()))
+            ComposerMode.Question -> CipherBackend.createChannelPost(
+              context, channelId, "question", text)
+            ComposerMode.Text -> CipherBackend.createChannelPost(
+              context, channelId, "text", text)
+          }
+        }
+      }.onSuccess {
+        text = ""; mode = ComposerMode.Text
+        pollOptions.clear(); pollOptions.addAll(listOf("", ""))
+        correctIndex = 0; onPosted()
+      }
+      busy = false
+    }
+  }
+
+  // The normal Cipher chat input panel: rounded compose bubble
+  // (surfaceVariant, 20dp radius) with emoji + camera inside, and the
+  // circular attach/send toggle beside it, exactly like a chat.
+  // Poll/Quiz/Question are the channel's own modes above the bubble.
+  Column(
+    Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+      .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp)
+  ) {
     if (mode != ComposerMode.Text) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -1210,34 +1406,14 @@ private fun ChannelComposer(channelId: String, onPosted: () -> Unit) {
           color = MaterialTheme.colorScheme.primary,
           modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = { mode = ComposerMode.Text }) {
+        IconButton(onClick = { mode = ComposerMode.Text },
+          modifier = Modifier.size(32.dp)) {
           Icon(SignalIcons.X.imageVector,
             contentDescription = stringResource(R.string.CipherChannel__cancel),
             modifier = Modifier.size(20.dp))
         }
       }
     }
-    OutlinedTextField(
-      value = text,
-      // Cipher Beta formatting live preview (channels are already
-      // accepted-beta only; gate kept explicit). Raw text is stored,
-      // rendering happens at display time for every viewer.
-      visualTransformation = if (CipherBackend.cachedBetaOptedIn(context)) {
-        CipherMarkdownPreviewTransformation
-      } else {
-        androidx.compose.ui.text.input.VisualTransformation.None
-      },
-      onValueChange = { if (mode != ComposerMode.Question || it.length <= 500) text = it },
-      label = {
-        Text(stringResource(when (mode) {
-          ComposerMode.Poll -> R.string.CipherChannel__poll_question_hint
-          ComposerMode.Quiz -> R.string.CipherChannel__quiz_question_hint
-          ComposerMode.Question -> R.string.CipherChannel__question_hint
-          ComposerMode.Text -> R.string.CipherChannel__post_hint
-        }))
-      },
-      modifier = Modifier.fillMaxWidth()
-    )
     if (mode == ComposerMode.Poll || mode == ComposerMode.Quiz) {
       if (mode == ComposerMode.Quiz) {
         Text(stringResource(R.string.CipherChannel__quiz_pick_correct),
@@ -1259,12 +1435,27 @@ private fun ChannelComposer(channelId: String, onPosted: () -> Unit) {
               )
             }
           }
-          OutlinedTextField(
-            value = value, onValueChange = { pollOptions[index] = it },
-            singleLine = true,
-            label = { Text(stringResource(R.string.CipherChannel__poll_option_hint, index + 1)) },
+          Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(20.dp),
             modifier = Modifier.weight(1f)
-          )
+          ) {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+              if (value.isEmpty()) {
+                Text(stringResource(R.string.CipherChannel__poll_option_hint, index + 1),
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+              BasicTextField(
+                value = value, onValueChange = { pollOptions[index] = it },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                  color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth()
+              )
+            }
+          }
         }
       }
       if (pollOptions.size < 10) {
@@ -1273,43 +1464,88 @@ private fun ChannelComposer(channelId: String, onPosted: () -> Unit) {
         }
       }
     }
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-      OutlinedButton(enabled = !busy, onClick = { showSheet = true }) {
-        Icon(SignalIcons.Plus.imageVector, contentDescription = null,
-          modifier = Modifier.size(20.dp))
-        Text(stringResource(R.string.CipherChannel__attach),
-          modifier = Modifier.padding(start = 4.dp))
-      }
-      Spacer(Modifier.weight(1f))
-      Button(enabled = canPost, onClick = {
-        busy = true
-        scope.launch {
-          runCatching {
-            withContext(Dispatchers.IO) {
-              when (mode) {
-                ComposerMode.Poll -> CipherBackend.createChannelPost(
-                  context, channelId, "poll", text, pollOptions = filledOptions)
-                ComposerMode.Quiz -> CipherBackend.createChannelPost(
-                  context, channelId, "quiz", text, pollOptions = filledOptions,
-                  quizCorrectPosition = filledOptions.indexOf(
-                    pollOptions[correctIndex].trim()))
-                ComposerMode.Question -> CipherBackend.createChannelPost(
-                  context, channelId, "question", text)
-                ComposerMode.Text -> CipherBackend.createChannelPost(
-                  context, channelId, "text", text)
-              }
-            }
-          }.onSuccess {
-            text = ""; mode = ComposerMode.Text
-            pollOptions.clear(); pollOptions.addAll(listOf("", ""))
-            correctIndex = 0; onPosted()
+    Row(verticalAlignment = Alignment.Bottom) {
+      Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.weight(1f)
+      ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+          IconButton(onClick = { showSheet = true }) {
+            Icon(SignalIcons.Emoji.imageVector,
+              contentDescription = stringResource(R.string.CipherChannel__attach),
+              tint = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          busy = false
+          Box(
+            Modifier.weight(1f).padding(vertical = 12.dp)
+          ) {
+            if (text.isEmpty()) {
+              Text(stringResource(when (mode) {
+                ComposerMode.Poll -> R.string.CipherChannel__poll_question_hint
+                ComposerMode.Quiz -> R.string.CipherChannel__quiz_question_hint
+                ComposerMode.Question -> R.string.CipherChannel__question_hint
+                ComposerMode.Text -> R.string.CipherChannel__post_hint
+              }),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            BasicTextField(
+              value = text,
+              // Cipher Beta formatting live preview (channels are
+              // already accepted-beta only). Raw text is stored,
+              // rendering happens at display time for every viewer.
+              visualTransformation = if (CipherBackend.formattingVisible(context)) {
+                CipherMarkdownPreviewTransformation
+              } else {
+                androidx.compose.ui.text.input.VisualTransformation.None
+              },
+              onValueChange = {
+                if (mode != ComposerMode.Question || it.length <= 500) text = it
+              },
+              maxLines = 6,
+              textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface),
+              cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+              modifier = Modifier.fillMaxWidth()
+            )
+          }
+          if (text.isEmpty() && mode == ComposerMode.Text) {
+            IconButton(onClick = { cameraLauncher.launch(null) }) {
+              Icon(SignalIcons.Camera.imageVector,
+                contentDescription = stringResource(R.string.CipherChannel__camera),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
         }
-      }) { Text(stringResource(R.string.CipherChannel__post)) }
+      }
+      Spacer(Modifier.width(8.dp))
+      // Circular attach/send toggle like the original input panel:
+      // plus opens the channel attachment sheet, send posts.
+      Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(44.dp)
+      ) {
+        IconButton(
+          enabled = !busy,
+          onClick = { if (canPost) send() else showSheet = true }
+        ) {
+          if (busy) {
+            CircularProgressIndicator(
+              color = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(20.dp))
+          } else {
+            Icon(
+              if (canPost) SignalIcons.Send.imageVector
+              else SignalIcons.Plus.imageVector,
+              contentDescription = stringResource(
+                if (canPost) R.string.CipherChannel__post
+                else R.string.CipherChannel__attach),
+              tint = MaterialTheme.colorScheme.onPrimary
+            )
+          }
+        }
+      }
     }
   }
 
