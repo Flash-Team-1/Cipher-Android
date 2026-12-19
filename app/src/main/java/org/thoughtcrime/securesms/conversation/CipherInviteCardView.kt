@@ -181,8 +181,8 @@ class CipherInviteCardView @JvmOverloads constructor(
     setPadding(dp(14), dp(14), dp(14), dp(12))
     background = GradientDrawable().apply {
       cornerRadius = dp(18).toFloat()
-      setColor(color(R.color.signal_neutralSurface))
-      setStroke(dp(1), color(R.color.signal_colorOutline))
+      setColor(color(org.signal.core.ui.R.color.signal_neutralSurface))
+      setStroke(dp(1), color(org.signal.core.ui.R.color.signal_colorOutline))
     }
     clipToOutline = true
     outlineProvider = object : ViewOutlineProvider() {
@@ -207,8 +207,8 @@ class CipherInviteCardView @JvmOverloads constructor(
       background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         colors = intArrayOf(
-          color(R.color.signal_colorPrimary),
-          color(R.color.core_ultramarine)
+          color(org.signal.core.ui.R.color.signal_colorPrimary),
+          color(org.signal.core.ui.R.color.core_ultramarine)
         )
         gradientType = GradientDrawable.LINEAR_GRADIENT
         orientation = GradientDrawable.Orientation.TL_BR
@@ -224,7 +224,7 @@ class CipherInviteCardView @JvmOverloads constructor(
       gravity = Gravity.CENTER
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
       setTypeface(typeface, Typeface.BOLD)
-      setTextColor(color(R.color.signal_colorOnPrimary))
+      setTextColor(color(org.signal.core.ui.R.color.signal_colorOnPrimary))
       layoutParams = FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.MATCH_PARENT
@@ -252,7 +252,7 @@ class CipherInviteCardView @JvmOverloads constructor(
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
       setTypeface(typeface, Typeface.BOLD)
       letterSpacing = 0.08f
-      setTextColor(color(R.color.signal_colorPrimary))
+      setTextColor(color(org.signal.core.ui.R.color.signal_colorPrimary))
       isAllCaps = true
       maxLines = 1
     }
@@ -543,17 +543,17 @@ class CipherInviteCardView @JvmOverloads constructor(
     actionButton.alpha = if (enabled) 1f else 0.55f
     actionButton.setTextColor(
       color(
-        if (primary) R.color.signal_colorOnPrimary
-        else R.color.signal_colorPrimary
+        if (primary) org.signal.core.ui.R.color.signal_colorOnPrimary
+        else org.signal.core.ui.R.color.signal_colorPrimary
       )
     )
     actionButton.background = GradientDrawable().apply {
       cornerRadius = dp(999).toFloat()
       if (primary) {
-        setColor(color(R.color.signal_colorPrimary))
+        setColor(color(org.signal.core.ui.R.color.signal_colorPrimary))
       } else {
-        setColor(color(R.color.signal_colorSurface))
-        setStroke(dp(1), color(R.color.signal_colorOutline))
+        setColor(color(org.signal.core.ui.R.color.signal_colorSurface))
+        setStroke(dp(1), color(org.signal.core.ui.R.color.signal_colorOutline))
       }
     }
   }
