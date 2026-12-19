@@ -36,7 +36,7 @@ class TranscodingQuality private constructor(@VideoCodec val codec: String, val 
 
     private const val MIN_OUTPUT_RESOLUTION = 240
     private const val MIN_VIDEO_BIT_RATE = 64 * VideoConstants.KB
-    private const val MIN_AUDIO_BIT_RATE = 32 * VideoConstants.KB
+    private const val MIN_AUDIO_BIT_RATE = 128 * VideoConstants.KB
 
     @JvmStatic
     fun bitRate(bytes: Long, durationMs: Long): Int {
