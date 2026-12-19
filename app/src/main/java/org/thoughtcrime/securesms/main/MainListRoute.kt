@@ -34,7 +34,7 @@ enum class MainListRoute(
     icon = R.raw.calls_28
   ),
   Stories(
-    label = R.string.ConversationListTabs__stories,
+    label = R.string.CipherChannel__updates_tab,
     icon = R.raw.stories_28
   );
 
