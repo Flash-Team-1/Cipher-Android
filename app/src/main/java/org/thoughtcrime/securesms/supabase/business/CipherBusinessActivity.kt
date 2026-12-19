@@ -129,7 +129,7 @@ class CipherBusinessActivity : PassphraseRequiredActivity() {
   }
 }
 
-private enum class Section { HUB, PROFILE, CATALOG, PRODUCT, QUICK, AUTOMATION, LABELS, STATS, ORDERS, AGENTS, CUSTOMER, CHANNEL }
+private enum class Section { HUB, PROFILE, CATALOG, PRODUCT, QUICK, GREETING, AWAY, LABELS, STATS, ORDERS, AGENTS, CUSTOMER, CHANNEL }
 
 /** Navigation depth, mirroring the original settings hierarchy. */
 private fun Section.depth(): Int = when (this) {
@@ -235,7 +235,8 @@ private fun CipherBusinessScreen(
       Section.CATALOG, Section.CUSTOMER -> R.string.CipherBusiness__catalog
       Section.PRODUCT -> if (editingProduct?.id == null) R.string.CipherBusiness__add_product else R.string.CipherBusiness__edit_product
       Section.QUICK -> R.string.CipherBusiness__quick_replies
-      Section.AUTOMATION -> R.string.CipherBusiness__welcome
+      Section.GREETING -> R.string.CipherBusiness__welcome
+      Section.AWAY -> R.string.CipherBusiness__away
       Section.LABELS -> R.string.CipherBusiness__labels
       Section.STATS -> R.string.CipherBusiness__stats
       Section.ORDERS -> R.string.CipherBusiness__orders
@@ -320,80 +321,29 @@ private fun CipherBusinessScreen(
             BusinessHeader(
               name = profile?.name ?: stringResource(R.string.CipherBusiness__create_profile),
               summary = AnnotatedString(
-                profile?.let { stringResource(R.string.CipherBusiness__summary) }
-                  ?: stringResource(R.string.CipherBusiness__create_summary)
+                profile?.let {
+                  listOf(localizedCategories(it.category), stringResource(R.string.CipherBusiness__summary))
+                    .filter { part -> part.isNotBlank() }.joinToString("\n")
+                } ?: stringResource(R.string.CipherBusiness__create_summary)
               ),
               verified = profile?.isBusinessVerified == true
             )
           }
           item { Dividers.Default() }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__profile),
-              label = stringResource(R.string.CipherBusiness__profile_summary),
-              icon = SignalIcons.PersonCircle.painter,
-              onClick = { section = Section.PROFILE }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__catalog),
-              label = stringResource(R.string.CipherBusiness__catalog_summary),
-              icon = SignalIcons.Album.painter,
-              onClick = { section = Section.CATALOG }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__orders),
-              label = stringResource(R.string.CipherBusiness__orders_summary),
-              icon = SignalIcons.Payment.painter,
-              onClick = { section = Section.ORDERS }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__quick_replies),
-              label = stringResource(R.string.CipherBusiness__quick_replies_summary),
-              icon = SignalIcons.Chat.painter,
-              onClick = { section = Section.QUICK }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__welcome),
-              label = stringResource(R.string.CipherBusiness__welcome_summary),
-              icon = SignalIcons.Bell.painter,
-              onClick = { section = Section.AUTOMATION }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__labels),
-              label = stringResource(R.string.CipherBusiness__labels_summary),
-              icon = SignalIcons.Folder.painter,
-              onClick = { section = Section.LABELS }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__stats),
-              label = stringResource(R.string.CipherBusiness__stats_summary),
-              icon = SignalIcons.Trending.painter,
-              onClick = { section = Section.STATS }
-            )
-          }
-          item {
-            Rows.TextRow(
-              text = stringResource(R.string.CipherBusiness__agents),
-              label = stringResource(R.string.CipherBusiness__agents_summary),
-              icon = SignalIcons.Group.painter,
-              onClick = { section = Section.AGENTS }
-            )
-          }
-          // Business Channels are Beta-only like main Channels: the
-          // row exists only for accepted beta + the flag, and every
-          // RPC re-checks server-side.
+          // WhatsApp Business "Tools" order, in Cipher's original
+          // settings rows and colors: profile, catalog, greeting,
+          // away, quick replies, lists; Cipher extras below.
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__profile), label = stringResource(R.string.CipherBusiness__profile_summary), icon = SignalIcons.PersonCircle.painter, onClick = { section = Section.PROFILE }) }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__catalog), label = stringResource(R.string.CipherBusiness__catalog_summary), icon = SignalIcons.Album.painter, onClick = { section = Section.CATALOG }) }
+          item { Dividers.Default() }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__welcome), label = stringResource(R.string.CipherBusiness__welcome_summary), icon = SignalIcons.Chat.painter, onClick = { section = Section.GREETING }) }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__away), label = stringResource(R.string.CipherBusiness__away_summary), icon = SignalIcons.Bell.painter, onClick = { section = Section.AWAY }) }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__quick_replies), label = stringResource(R.string.CipherBusiness__quick_replies_summary), icon = SignalIcons.Chat.painter, onClick = { section = Section.QUICK }) }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__labels), label = stringResource(R.string.CipherBusiness__labels_summary), icon = SignalIcons.Folder.painter, onClick = { section = Section.LABELS }) }
+          item { Dividers.Default() }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__orders), label = stringResource(R.string.CipherBusiness__orders_summary), icon = SignalIcons.Payment.painter, onClick = { section = Section.ORDERS }) }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__stats), label = stringResource(R.string.CipherBusiness__stats_summary), icon = SignalIcons.Trending.painter, onClick = { section = Section.STATS }) }
+          item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__agents), label = stringResource(R.string.CipherBusiness__agents_summary), icon = SignalIcons.Group.painter, onClick = { section = Section.AGENTS }) }
           if (CipherBackend.businessChannelsVisible(context)) {
             item {
               Rows.TextRow(
@@ -494,20 +444,23 @@ private fun CipherBusinessScreen(
           )
         }
 
-        Section.AUTOMATION -> item {
-          AutomationForm(
-            initial = profile,
-            busy = busy,
+        Section.GREETING -> item {
+          AutomationForm(initial = profile, busy = busy, greeting = true,
             onSave = { welcomeOn, welcomeText, awayOn, awayText ->
-              runWrite(
-                block = {
-                  CipherBusiness.setAutomation(context, welcomeOn, welcomeText, awayOn, awayText)
-                  profile = CipherBusiness.myProfile(context)
-                },
-                after = { section = Section.HUB }
-              )
-            }
-          )
+              runWrite(block = {
+                CipherBusiness.setAutomation(context, welcomeOn, welcomeText, awayOn, awayText)
+                profile = CipherBusiness.myProfile(context)
+              }, after = { section = Section.HUB })
+            })
+        }
+        Section.AWAY -> item {
+          AutomationForm(initial = profile, busy = busy, greeting = false,
+            onSave = { welcomeOn, welcomeText, awayOn, awayText ->
+              runWrite(block = {
+                CipherBusiness.setAutomation(context, welcomeOn, welcomeText, awayOn, awayText)
+                profile = CipherBusiness.myProfile(context)
+              }, after = { section = Section.HUB })
+            })
         }
 
         Section.LABELS -> item {
@@ -687,7 +640,7 @@ private fun CipherBusinessScreen(
                 name = peer.name,
                 summary = CipherBusinessFormatting.joinAnnotated(
                   listOf(
-                    AnnotatedString(peer.category),
+                    AnnotatedString(localizedCategories(peer.category)),
                     CipherBusinessFormatting.annotated(peer.description)
                   ),
                   "\n"
@@ -941,6 +894,40 @@ private fun BusinessChannelSection(
   }
 }
 
+
+/** WhatsApp Business fixed categories (canonical value to label). */
+private val BUSINESS_CATEGORIES: List<Pair<String, Int>> = listOf(
+  "Shopping and Retail" to R.string.CipherBusiness__cat_retail,
+  "Clothing and Apparel" to R.string.CipherBusiness__cat_apparel,
+  "Restaurant" to R.string.CipherBusiness__cat_restaurant,
+  "Food and Grocery" to R.string.CipherBusiness__cat_grocery,
+  "Beauty, Spa and Salon" to R.string.CipherBusiness__cat_beauty,
+  "Medical and Health" to R.string.CipherBusiness__cat_health,
+  "Education" to R.string.CipherBusiness__cat_education,
+  "Professional Services" to R.string.CipherBusiness__cat_professional,
+  "Automotive" to R.string.CipherBusiness__cat_automotive,
+  "Travel and Transportation" to R.string.CipherBusiness__cat_travel,
+  "Hotel and Lodging" to R.string.CipherBusiness__cat_hotel,
+  "Entertainment" to R.string.CipherBusiness__cat_entertainment,
+  "Finance and Banking" to R.string.CipherBusiness__cat_finance,
+  "Event Planning and Service" to R.string.CipherBusiness__cat_events,
+  "Electronics" to R.string.CipherBusiness__cat_electronics,
+  "Home Improvement" to R.string.CipherBusiness__cat_home,
+  "Legal" to R.string.CipherBusiness__cat_legal,
+  "Insurance" to R.string.CipherBusiness__cat_insurance,
+  "Real Estate" to R.string.CipherBusiness__cat_realestate,
+  "Public Service" to R.string.CipherBusiness__cat_public,
+  "Non-profit" to R.string.CipherBusiness__cat_nonprofit,
+  "Other Business" to R.string.CipherBusiness__cat_other
+)
+
+@Composable
+private fun localizedCategories(stored: String): String =
+  stored.split(",").map { it.trim() }.filter { it.isNotBlank() }.joinToString(", ") { value ->
+    BUSINESS_CATEGORIES.firstOrNull { it.first == value }
+      ?.let { stringResource(it.second) } ?: value
+  }
+
 @Composable
 private fun BusinessHeader(name: String, summary: AnnotatedString, verified: Boolean) {
   Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
@@ -1064,7 +1051,14 @@ private fun ProfileForm(
 ) {
   var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
   var description by remember(initial) { mutableStateOf(initial?.description ?: "") }
-  var category by remember(initial) { mutableStateOf(initial?.category ?: "") }
+  var categories by remember(initial) {
+    mutableStateOf(
+      (initial?.category ?: "").split(",").map { it.trim() }
+        .filter { it in BUSINESS_CATEGORIES.map { c -> c.first } }
+        .take(3)
+    )
+  }
+  var email by remember(initial) { mutableStateOf(initial?.email ?: "") }
   var hours by remember(initial) { mutableStateOf(initial?.hours ?: "") }
   var address by remember(initial) { mutableStateOf(initial?.address ?: "") }
   var website by remember(initial) { mutableStateOf(initial?.website ?: "") }
@@ -1078,10 +1072,24 @@ private fun ProfileForm(
       )
     }
     Field(R.string.CipherBusiness__business_name, name, { name = it })
+    // WhatsApp Business category picker: choose up to three from
+    // the fixed list, no free text, original multi-select dialog.
+    Rows.MultiSelectRow(
+      text = stringResource(R.string.CipherBusiness__categories),
+      labels = BUSINESS_CATEGORIES.map { stringResource(it.second) }.toTypedArray(),
+      values = BUSINESS_CATEGORIES.map { it.first }.toTypedArray(),
+      selection = categories.toTypedArray(),
+      noSelectionLabel = stringResource(R.string.CipherBusiness__categories_none),
+      onSelectionChanged = { categories = it.toList().take(3) }
+    )
+    Rows.TextRow(
+      text = stringResource(R.string.CipherBusiness__categories_hint),
+      label = stringResource(R.string.CipherBusiness__categories_max)
+    )
     Field(R.string.CipherBusiness__description, description, { description = it }, singleLine = false)
-    Field(R.string.CipherBusiness__category, category, { category = it })
     Field(R.string.CipherBusiness__hours, hours, { hours = it })
     Field(R.string.CipherBusiness__address, address, { address = it })
+    Field(R.string.CipherBusiness__email, email, { email = it }, keyboardType = KeyboardType.Email)
     Field(R.string.CipherBusiness__website, website, { website = it }, keyboardType = KeyboardType.Uri)
     Rows.ToggleRow(
       checked = active,
@@ -1096,11 +1104,11 @@ private fun ProfileForm(
           userId = initial?.userId,
           name = name,
           description = description,
-          category = category,
+          category = categories.joinToString(", "),
           hours = hours,
           address = address,
           website = website,
-          email = initial?.email ?: "",
+          email = email,
           isActive = active,
           isBusinessVerified = initial?.isBusinessVerified == true,
           welcomeEnabled = initial?.welcomeEnabled == true,
@@ -1199,6 +1207,7 @@ private fun QuickRepliesForm(
 private fun AutomationForm(
   initial: CipherBusiness.Profile?,
   busy: Boolean,
+  greeting: Boolean,
   onSave: (Boolean, String, Boolean, String) -> Unit
 ) {
   var welcomeOn by remember(initial) { mutableStateOf(initial?.welcomeEnabled == true) }
@@ -1206,32 +1215,34 @@ private fun AutomationForm(
   var awayOn by remember(initial) { mutableStateOf(initial?.awayEnabled == true) }
   var awayText by remember(initial) { mutableStateOf(initial?.awayMessage ?: "") }
   Column {
-    Rows.ToggleRow(
-      checked = welcomeOn,
-      text = stringResource(R.string.CipherBusiness__welcome),
-      label = stringResource(R.string.CipherBusiness__welcome_summary),
-      onCheckChanged = { welcomeOn = it }
-    )
-    AnimatedVisibility(
-      visible = welcomeOn,
-      enter = fadeIn() + expandVertically(),
-      exit = fadeOut() + shrinkVertically()
-    ) {
-      Field(R.string.CipherBusiness__message, welcomeText, { welcomeText = it }, singleLine = false)
-    }
-    Dividers.Default()
-    Rows.ToggleRow(
-      checked = awayOn,
-      text = stringResource(R.string.CipherBusiness__away),
-      label = stringResource(R.string.CipherBusiness__away_summary),
-      onCheckChanged = { awayOn = it }
-    )
-    AnimatedVisibility(
-      visible = awayOn,
-      enter = fadeIn() + expandVertically(),
-      exit = fadeOut() + shrinkVertically()
-    ) {
-      Field(R.string.CipherBusiness__message, awayText, { awayText = it }, singleLine = false)
+    if (greeting) {
+      Rows.ToggleRow(
+        checked = welcomeOn,
+        text = stringResource(R.string.CipherBusiness__welcome),
+        label = stringResource(R.string.CipherBusiness__welcome_summary),
+        onCheckChanged = { welcomeOn = it }
+      )
+      AnimatedVisibility(
+        visible = welcomeOn,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+      ) {
+        Field(R.string.CipherBusiness__message, welcomeText, { welcomeText = it }, singleLine = false)
+      }
+    } else {
+      Rows.ToggleRow(
+        checked = awayOn,
+        text = stringResource(R.string.CipherBusiness__away),
+        label = stringResource(R.string.CipherBusiness__away_summary),
+        onCheckChanged = { awayOn = it }
+      )
+      AnimatedVisibility(
+        visible = awayOn,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+      ) {
+        Field(R.string.CipherBusiness__message, awayText, { awayText = it }, singleLine = false)
+      }
     }
     SaveButton(busy = busy) { onSave(welcomeOn, welcomeText, awayOn, awayText) }
   }
