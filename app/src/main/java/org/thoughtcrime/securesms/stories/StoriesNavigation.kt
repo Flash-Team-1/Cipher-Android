@@ -156,17 +156,26 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       }
     )
     if (channelsVisible) {
-      HorizontalDivider()
       Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
         Text(
           text = stringResource(R.string.CipherChannel__updates_section),
-          style = MaterialTheme.typography.titleMedium,
+          style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.SemiBold,
           modifier = Modifier.weight(1f)
         )
+        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.surfaceVariant,
+          modifier = Modifier.clickable {
+            context.startActivity(ChannelsActivity.createIntent(context))
+          }) {
+          Text(stringResource(R.string.CipherChannel__explore),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+        }
         Box {
           IconButton(onClick = { menuOpen = true }) {
             Icon(SignalIcons.MoreVertical.imageVector, contentDescription = null)
@@ -189,36 +198,17 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           }
         }
       }
-      myChannels.take(4).forEach { channel ->
+      myChannels.forEach { channel ->
         UpdatesChannelRow(channel) {
           context.startActivity(
             ChannelsActivity.createIntent(context, channel.id))
         }
       }
-      if (myChannels.size > 4) {
-        Row(
-          Modifier.fillMaxWidth()
-            .clickable {
-              context.startActivity(ChannelsActivity.createIntent(context))
-            }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            stringResource(R.string.CipherChannel__see_all),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f)
-          )
-          Icon(SignalIcons.ChevronRight.imageVector, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-      }
       if (trendingChannels.isNotEmpty()) {
         Text(
           text = stringResource(R.string.CipherChannel__find_channels),
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold,
           modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
         )
         trendingChannels.forEach { channel ->
@@ -243,15 +233,6 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
             }
           )
         }
-      }
-      androidx.compose.material3.OutlinedButton(
-        onClick = {
-          context.startActivity(ChannelsActivity.createIntent(context))
-        },
-        modifier = Modifier.fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 12.dp)
-      ) {
-        Text(stringResource(R.string.CipherChannel__explore))
       }
     }
   }
@@ -339,8 +320,14 @@ private fun FindChannelRow(
         maxLines = 1
       )
     }
-    androidx.compose.material3.OutlinedButton(onClick = onFollow) {
-      Text(stringResource(R.string.CipherChannel__follow))
+    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+      color = MaterialTheme.colorScheme.primaryContainer,
+      modifier = Modifier.clickable { onFollow() }) {
+      Text(stringResource(R.string.CipherChannel__follow),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp))
     }
   }
 }
@@ -368,14 +355,14 @@ private fun UpdatesChannelAvatar(channel: CipherBackend.CipherChannel) {
     androidx.compose.foundation.Image(
       loaded, contentDescription = null,
       contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-      modifier = Modifier.size(52.dp)
+      modifier = Modifier.size(49.dp)
         .clip(CircleShape)
     )
   } else {
     Surface(
       shape = CircleShape,
       color = MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.size(52.dp)
+      modifier = Modifier.size(49.dp)
     ) {
       Box(contentAlignment = Alignment.Center) {
         Text(
