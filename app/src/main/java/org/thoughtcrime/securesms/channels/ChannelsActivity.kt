@@ -117,6 +117,14 @@ class ChannelsActivity : PassphraseRequiredActivity() {
     fun createIntent(context: Context): Intent =
       Intent(context, ChannelsActivity::class.java)
 
+    /** Opens straight into the create-channel dialog (Updates menu). */
+    @JvmStatic
+    fun createChannelIntent(context: Context): Intent =
+      Intent(context, ChannelsActivity::class.java)
+        .putExtra(EXTRA_CREATE_CHANNEL, true)
+
+    private const val EXTRA_CREATE_CHANNEL = "cipher_create_channel"
+
     @JvmStatic
     fun createIntent(context: Context, channelId: String): Intent =
       Intent(context, ChannelsActivity::class.java)
@@ -133,7 +141,9 @@ class ChannelsActivity : PassphraseRequiredActivity() {
       ?.lastPathSegment?.takeIf { it.isNotBlank() }
     setContent {
       SignalTheme {
-        ChannelsRoot(deepLinkChannelId, onClose = { finish() })
+        ChannelsRoot(deepLinkChannelId,
+        createChannel = intent?.getBooleanExtra(EXTRA_CREATE_CHANNEL, false) == true,
+        onClose = { finish() })
       }
     }
   }
@@ -197,7 +207,7 @@ private sealed interface ChannelsScreen {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
+private fun ChannelsRoot(deepLinkChannelId: String?, createChannel: Boolean = false, onClose: () -> Unit) {
   val context = LocalContext.current
   var allowed by remember { mutableStateOf<Boolean?>(null) }
   var screen by remember { mutableStateOf<ChannelsScreen>(ChannelsScreen.Home) }
@@ -328,7 +338,8 @@ private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
           val mb = screen as ChannelsScreen.Members
           ChannelMembersScreen(mb.channel, mb.admins)
         }
-        else -> ChannelsHomeScreen(onOpen = { screen = ChannelsScreen.Detail(it) })
+        else -> ChannelsHomeScreen(createChannel = createChannel,
+          onOpen = { screen = ChannelsScreen.Detail(it) })
       }
     }
   }
@@ -382,7 +393,7 @@ private fun ChannelAvatar(name: String) {
 }
 
 @Composable
-private fun ChannelsHomeScreen(onOpen: (CipherBackend.CipherChannel) -> Unit) {
+private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBackend.CipherChannel) -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var mine by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
@@ -390,7 +401,7 @@ private fun ChannelsHomeScreen(onOpen: (CipherBackend.CipherChannel) -> Unit) {
   var query by remember { mutableStateOf("") }
   var loading by remember { mutableStateOf(true) }
   var error by remember { mutableStateOf(false) }
-  var showCreate by remember { mutableStateOf(false) }
+  var showCreate by remember { mutableStateOf(createChannel) }
 
   fun load() {
     scope.launch {
