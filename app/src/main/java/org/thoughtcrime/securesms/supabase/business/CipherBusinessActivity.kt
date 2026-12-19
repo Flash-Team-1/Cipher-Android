@@ -922,11 +922,14 @@ private val BUSINESS_CATEGORIES: List<Pair<String, Int>> = listOf(
 )
 
 @Composable
-private fun localizedCategories(stored: String): String =
-  stored.split(",").map { it.trim() }.filter { it.isNotBlank() }.joinToString(", ") { value ->
-    BUSINESS_CATEGORIES.firstOrNull { it.first == value }
-      ?.let { stringResource(it.second) } ?: value
+private fun localizedCategories(stored: String): String {
+  val parts = mutableListOf<String>()
+  for (value in stored.split(",").map { it.trim() }.filter { it.isNotBlank() }) {
+    val match = BUSINESS_CATEGORIES.firstOrNull { it.first == value }
+    parts += if (match != null) stringResource(match.second) else value
   }
+  return parts.joinToString(", ")
+}
 
 @Composable
 private fun BusinessHeader(name: String, summary: AnnotatedString, verified: Boolean) {
