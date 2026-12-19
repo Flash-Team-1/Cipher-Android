@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ជំនួយទ្រង់ទ្រាយ</string>
+    <string name="CipherFormatting__help_body">ធ្វើទ្រង់ទ្រាយសាររបស់អ្នកដូចនេះ៖\n\n*អត្ថបទ*  _អត្ថបទ_  ~អត្ថបទ~\n`អត្ថបទ`  ```អត្ថបទ```\n\n- អត្ថបទ\n1. អត្ថបទ\n&gt; អត្ថបទ\n\nប្រើ \\* ដើម្បីបង្ហាញ * ជាអក្សរ។</string>
+</resources>

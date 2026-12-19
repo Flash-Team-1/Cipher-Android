@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">အဖွဲ့လိုက် ဖိတ်ကြားခြင်း။</string>
+    <string name="CipherInvite__channel_invite">ချန်နယ် ဖိတ်ကြားချက်</string>
+    <string name="CipherInvite__invite">ဖိတ်ခေါ်ပါတယ်။</string>
+    <string name="CipherInvite__loading">ဖိတ်ကြားချက်ကို ဖွင့်နေသည်...</string>
+    <string name="CipherInvite__join">အဖွဲ့ ဝင်ပါ။</string>
+    <string name="CipherInvite__request_join">ပါဝင်ရန်တောင်းဆိုသည်။</string>
+    <string name="CipherInvite__requested">တောင်းဆိုချက် ပေးပို့ခဲ့သည်။</string>
+    <string name="CipherInvite__open_group">အုပ်စုဖွင့်</string>
+    <string name="CipherInvite__follow">ချန်နယ်ကို လိုက်ကြည့်ပါ။</string>
+    <string name="CipherInvite__following">လိုက်နေသည်။</string>
+    <string name="CipherInvite__open_channel">ချန်နယ်ကိုဖွင့်ပါ။</string>
+    <string name="CipherInvite__approval_required">စီမံခန့်ခွဲသူ၏ ခွင့်ပြုချက် လိုအပ်ပါသည်။</string>
+    <string name="CipherInvite__announcement_only">ကြေငြာအဖွဲ့</string>
+    <string name="CipherInvite__expired_title">ဤဖိတ်ကြားချက်လင့်ခ်သည် သက်တမ်းကုန်သွားပါပြီ။</string>
+    <string name="CipherInvite__expired_body">ဖိတ်ကြားချက်လင့်ခ်အသစ်ကို တောင်းဆိုပါ။</string>
+    <string name="CipherInvite__expired_button">လင့်ခ်သက်တမ်းကုန်သွားပါပြီ။</string>
+    <string name="CipherInvite__unavailable_title">ဤဖိတ်ကြားချက်ကို မရရှိနိုင်ပါ။</string>
+    <string name="CipherInvite__error_title">ဤဖိတ်ကြားချက်ကို တင်၍မရပါ။</string>
+    <string name="CipherInvite__error_body">သင့်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။</string>
+    <string name="CipherInvite__retry">ထပ်ကြိုးစားပါ။</string>
+    <string name="CipherInvite__beta_title">Cipher ချန်နယ်</string>
+    <string name="CipherInvite__beta_body">ချန်နယ်များသည် beta တွင်ရှိသည်။ ဤချန်နယ်ကို ကြည့်ရှုပြီး လိုက်ကြည့်ရန် ဘီတာတွင် ပါဝင်ပါ။</string>
+    <string name="CipherInvite__beta_pending_body">သင်၏ စမ်းသပ်ဆော့ဖ်ဝဲ တောင်းဆိုမှုကို ဆိုင်းငံ့ထားသည်။ သင်လက်ခံပြီးသည်နှင့် ဤချန်နယ်ကို သင် လိုက်ကြည့်နိုင်ပါသည်။</string>
+    <string name="CipherInvite__request_beta">စမ်းသပ်ဆော့ဖ်ဝဲကို တောင်းဆိုပါ။</string>
+    <string name="CipherInvite__beta_pending_button">ဘီတာတောင်းဆိုမှုကို ဆိုင်းငံ့ထားသည်။</string>
+    <string name="CipherInvite__message_request_body">ဖိတ်ကြားချက်ကို ကြည့်ရှုရန် ဤမက်ဆေ့ဂျ် တောင်းဆိုချက်ကို လက်ခံပါ။</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d အဖွဲ့ဝင်</item>
+        <item quantity="other">%1$d အဖွဲ့ဝင်များ</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d နောက်လိုက်</item>
+        <item quantity="other">%1$d နောက်လိုက်များ</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d နောက်ထပ် ဖိတ်ကြားချက်</item>
+        <item quantity="other">+%1$d နောက်ထပ် ဖိတ်ကြားချက်များ</item>
+    </plurals>
+</resources>

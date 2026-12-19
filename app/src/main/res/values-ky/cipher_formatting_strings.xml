@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Форматтоо жардамы</string>
+    <string name="CipherFormatting__help_body">Билдирүүңүздү мындай форматтаңыз:\n\n*текст*  _текст_  ~текст~\n`текст`  ```текст```\n\n- текст\n1. текст\n&gt; текст\n\nТүз * көрсөтүү үчүн \\* колдонуңуз.</string>
+</resources>

@@ -257,6 +257,17 @@
             android:layout_margin="8dp"
             android:layout="@layout/conversation_item_call_to_action" />
 
+        <ViewStub
+            android:id="@+id/cipher_invite_cards_stub"
+            android:inflatedId="@+id/cipher_invite_cards"
+            android:layout="@layout/cipher_invite_cards"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/message_bubble_horizontal_padding"
+            android:layout_marginTop="6dp"
+            android:layout_marginEnd="@dimen/message_bubble_horizontal_padding"
+            android:layout_marginBottom="2dp" />
+
         <org.thoughtcrime.securesms.components.ConversationItemFooter
             android:id="@+id/conversation_item_footer"
             android:layout_width="wrap_content"

@@ -355,7 +355,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       setTypeface(typeface, Typeface.BOLD)
     })
     root.addView(TextView(this).apply {
-      text = t("مرحبًا بك في Cipher\nمراسلة مشفرة من Flash Team. سجل بالإيميل وكلمة السر — من غير رقم موبايل ولا رسائل SMS.", "Welcome to Cipher\nEncrypted messaging by Flash Team. Sign in with email and password — no phone number or SMS.")
+      text = t("مرحبًا بك في Cipher\nمراسلة مشفرة من Flash Team. سجّل بالبريد الإلكتروني وكلمة المرور — من دون رقم هاتف أو رسائل SMS.", "Welcome to Cipher\nEncrypted messaging by Flash Team. Sign in with email and password — no phone number or SMS.")
       textSize = 14f; gravity = Gravity.CENTER; setTextColor(muted())
       setPadding(0, dp(10), 0, dp(20))
     })
@@ -378,15 +378,15 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       status.visibility = if (msg.isNullOrBlank()) View.GONE else View.VISIBLE
     }
 
-    val name = root.field(t("الاسم الظاهر","Profile name"))
+    val name = root.field(t("الاسم المعروض","Profile name"))
     val username = root.field(t("اسم المستخدم (a-z, 0-9, _)","Username (a-z, 0-9, _)"))
-    val email = root.field(t("الإيميل","Email"), email = true)
-    val password = root.field(t("كلمة السر","Password"), password = true)
+    val email = root.field(t("البريد الإلكتروني","Email"), email = true)
+    val password = root.field(t("كلمة المرور","Password"), password = true)
     val mfaCode = root.field(t("كود تطبيق المصادقة (٦ أرقام)","Authenticator code (6 digits)"))
     mfaCode.visibility = View.GONE
     val primary = root.primaryButton(t("تسجيل الدخول","Log in")) {}
     val forgot = TextView(this).apply {
-      text = t("نسيت كلمة السر؟","Forgot password?")
+      text = t("نسيت كلمة المرور؟","Forgot password?")
       textSize = 14f; gravity = Gravity.CENTER; setTextColor(SIGNAL_BLUE)
       setPadding(0, dp(10), 0, dp(4))
     }
@@ -399,7 +399,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     val signedInActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     root.addView(signedInActions)
     root.addView(TextView(this).apply {
-      text = "التشفير بيتم على جهازك، والسيرفر بيخزن الرسائل المشفرة بس.\nCopyright © Flash Team"
+      text = "يتم التشفير على جهازك، ولا يخزن الخادم سوى الرسائل المشفرة.\nCopyright © Flash Team"
       textSize = 12f; gravity = Gravity.CENTER; setTextColor(muted())
       setPadding(0, dp(20), 0, 0)
     })
@@ -409,12 +409,12 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       username.visibility = if (registerMode) View.VISIBLE else View.GONE
       forgot.visibility = if (registerMode) View.GONE else View.VISIBLE
       mfaCode.visibility = if (mfaPending) View.VISIBLE else View.GONE
-      primary.text = if (busy) "جاري التحميل… Loading"
+      primary.text = if (busy) "جارٍ التحميل… Loading"
         else if (mfaPending) t("تأكيد الكود","Verify code")
         else if (registerMode) t("إنشاء حساب","Create account") else t("تسجيل الدخول","Log in")
       primary.isEnabled = !busy
       primary.alpha = if (busy) 0.55f else 1f
-      toggle.text = if (registerMode) t("عندك حساب؟ سجل دخولك","Already have an account? Log in")
+      toggle.text = if (registerMode) t("لديك حساب؟ سجّل دخولك","Already have an account? Log in")
         else t("جديد على Cipher؟ إنشاء حساب","New to Cipher? Create account")
     }
     toggle.setOnClickListener { if (!busy) { registerMode = !registerMode; showStatus(null); render() } }
@@ -438,7 +438,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
           busy = false; render(); openHome()
         }.onFailure {
           busy = false; render()
-          showStatus("خطأ في تجهيز حساب Cipher: ${it.message}\nتقدر تحاول تاني أو تسجل خروج.")
+          showStatus("خطأ في تجهيز حساب Cipher: ${it.message}\nيمكنك المحاولة مرة أخرى أو تسجيل الخروج.")
           renderSignedInActions(signedInActions, ::showStatus)
         }
       }
@@ -447,7 +447,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     // Signed-in cold open: try provision, but the form + retry/sign-out stay visible.
     if (CipherBackend.client(this).isSignedIn) {
       busy = true; render()
-      showStatus("جاري تجهيز حسابك…", error = false)
+      showStatus("جارٍ تجهيز حسابك…", error = false)
       val mail = getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
         .getString("email", "").orEmpty()
       lifecycleScope.launch {
@@ -456,7 +456,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         }.getOrDefault(false)
         if (needsMfa) {
           busy = false; mfaPending = true; render()
-          showStatus(t("اكتب كود تطبيق المصادقة عشان تكمل تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
+          showStatus(t("اكتب كود تطبيق المصادقة لإكمال تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
         } else {
           applyPendingAndProvision(mail)
         }
@@ -466,7 +466,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     forgot.setOnClickListener {
       val mail = email.text.toString().trim()
       if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
-        showStatus("اكتب إيميلك الأول وبعدين اضغط نسيت كلمة السر")
+        showStatus("اكتب بريدك الإلكتروني أولًا ثم اضغط «نسيت كلمة المرور»")
         return@setOnClickListener
       }
       busy = true; render()
@@ -474,7 +474,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         runCatching { CipherBackend.client(this@CipherAuthActivity).requestPasswordReset(mail) }
           .onSuccess {
             busy = false; render()
-            showStatus("بعتنا لك إيميل استعادة كلمة السر على $mail ✅", error = false)
+            showStatus("أرسلنا إليك بريد استعادة كلمة المرور إلى $mail ✅", error = false)
           }
           .onFailure { busy = false; render(); showStatus("خطأ: ${it.message}") }
       }
@@ -492,7 +492,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
               mfaPending = false
               applyPendingAndProvision(email.text.toString().trim().lowercase())
             }
-            .onFailure { busy = false; render(); showStatus(t("الكود غلط أو انتهت صلاحيته، جرب كود جديد","Wrong or expired code, try a new one")) }
+            .onFailure { busy = false; render(); showStatus(t("الكود خاطئ أو انتهت صلاحيته، جرّب كودًا جديدًا","Wrong or expired code, try a new one")) }
         }
         return@setOnClickListener
       }
@@ -501,17 +501,17 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       val user = username.text.toString().trim().lowercase().removePrefix("@")
       when {
         !android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches() -> {
-          showStatus(t("اكتب إيميل صحيح","Enter a valid email")); return@setOnClickListener
+          showStatus(t("اكتب بريدًا إلكترونيًا صحيحًا","Enter a valid email")); return@setOnClickListener
         }
         pass.length < 6 -> {
-          showStatus("كلمة السر لازم تكون ٦ حروف على الأقل"); return@setOnClickListener
+          showStatus("يجب أن تكون كلمة المرور ٦ أحرف على الأقل"); return@setOnClickListener
         }
         registerMode && !CipherBackend.isValidUsername(user) -> {
-          showStatus("اسم المستخدم: ٣-٣٢ حرف، حروف وأرقام و _ و . بس، ويبدأ بحرف أو رقم")
+          showStatus("اسم المستخدم: من ٣ إلى ٣٢ حرفًا، أحرف وأرقام و _ و . فقط، ويبدأ بحرف أو رقم")
           return@setOnClickListener
         }
         registerMode && name.text.toString().trim().isBlank() -> {
-          showStatus("اكتب اسمك الظاهر"); return@setOnClickListener
+          showStatus("اكتب اسمك المعروض"); return@setOnClickListener
         }
       }
       busy = true; showStatus(null); render()
@@ -538,7 +538,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
               }.getOrDefault(false)
               if (needsMfa) {
                 busy = false; mfaPending = true; render()
-                showStatus(t("اكتب كود تطبيق المصادقة عشان تكمل تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
+                showStatus(t("اكتب كود تطبيق المصادقة لإكمال تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
               } else {
                 applyPendingAndProvision(mail)
               }
@@ -547,7 +547,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
             applyPendingAndProvision(mail)
           } else {
             busy = false; registerMode = false; render()
-            showStatus("اتعمل الحساب ✅ أكد إيميلك من الرسالة اللي وصلتك، وبعدين سجل دخولك من هنا.", error = false)
+            showStatus("تم إنشاء الحساب ✅ أكّد بريدك الإلكتروني من الرسالة التي وصلتك، ثم سجّل دخولك من هنا.", error = false)
           }
         }.onFailure {
           busy = false; render()
@@ -561,9 +561,9 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     container: LinearLayout, showStatus: (String?, Boolean) -> Unit
   ) {
     container.removeAllViews()
-    container.primaryButton(t("حاول تاني","Retry")) {
+    container.primaryButton(t("حاول مرة أخرى","Retry")) {
       container.removeAllViews()
-      showStatus("جاري تجهيز حسابك…", false)
+      showStatus("جارٍ تجهيز حسابك…", false)
       lifecycleScope.launch {
         runCatching { CipherBackend.provision(this@CipherAuthActivity, null, null) }
           .onSuccess { openHome() }
@@ -660,7 +660,7 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
               t("حساب Cipher من Flash Team.\n","Cipher by Flash Team.\n") +
                 "Copyright © Flash Team"
             )
-            .setPositiveButton("تمام", null)
+            .setPositiveButton("حسنًا", null)
             .show()
         }
       })
@@ -688,11 +688,11 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
       val now = !mutedPrefs.getBoolean(conversationId, false)
       mutedPrefs.edit().putBoolean(conversationId, now).apply()
       mutePill.text = if (now) "🔕 Muted" else "🔔 Mute"
-      toast(if (now) "اتكتمت المحادثة" else "اتلغى الكتم")
+      toast(if (now) "تم كتم المحادثة" else "تم إلغاء الكتم")
     }
     actions.addView(mutePill)
     actions.addView(actionPill("🔍 Search") {
-      toast("استخدم بحث من قائمة ⋮ جوا المحادثة")
+      toast("استخدم البحث من قائمة ⋮ داخل المحادثة")
       finish()
     })
     root.addView(actions)
@@ -707,13 +707,13 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
     if (official) {
       rows.rowButton(
         t("الأخبار وملاحظات الإصدارات","News & release notes"),
-        t("أخبار Cipher وملاحظات الإصدارات بتوصلك هنا.","Cipher news and release notes arrive here.")
+        t("تصلك أخبار Cipher وملاحظات الإصدارات هنا.","Cipher news and release notes arrive here.")
       ) { finish() }
     }
-    rows.rowButton(t("الأصوات والإشعارات","Sounds & notifications"), t("أصوات وإشعارات المحادثة دي","Sounds and notifications for this chat")) {
+    rows.rowButton(t("الأصوات والإشعارات","Sounds & notifications"), t("أصوات هذه المحادثة وإشعاراتها","Sounds and notifications for this chat")) {
       val now = !mutedPrefs.getBoolean(conversationId, false)
       mutedPrefs.edit().putBoolean(conversationId, now).apply()
-      toast(if (now) "الإشعارات اتكتمت" else "الإشعارات شغالة")
+      toast(if (now) "تم كتم الإشعارات" else "الإشعارات مفعّلة")
       recreate()
     }
     rows.rowButton(t("المساعدة","Help"), t("مساعدة ودعم Cipher من Flash Team","Cipher help and support by Flash Team")) {
@@ -723,17 +723,17 @@ class CipherOfficialProfileActivity : PassphraseRequiredActivity() {
           t("للمساعدة راجع @cipher، أو بلّغ عن أي محادثة من قائمتها.\n\n","For help check @cipher, or report any chat from its menu.\n\n") +
             "Cipher by Flash Team • Copyright © Flash Team"
         )
-        .setPositiveButton("تمام", null)
+        .setPositiveButton("حسنًا", null)
         .show()
     }
     if (!official && username != null) {
-      rows.rowButton("إبلاغ عن @$username", "البلاغ بيوصل لإدارة Cipher") {
+      rows.rowButton("إبلاغ عن @$username", "يصل البلاغ إلى إدارة Cipher") {
         val peerId = intent.getStringExtra("peer_id")
-        if (peerId == null) { toast("مش متاح"); return@rowButton }
+        if (peerId == null) { toast("غير متاح"); return@rowButton }
         lifecycleScope.launch {
           runCatching {
             CipherBackend.report(this@CipherOfficialProfileActivity, "user", peerId, "reported from profile")
-          }.onSuccess { toast("وصل البلاغ لإدارة Cipher ✅") }
+          }.onSuccess { toast("تم إرسال البلاغ إلى إدارة Cipher ✅") }
             .onFailure { toast("خطأ: ${it.message}") }
         }
       }

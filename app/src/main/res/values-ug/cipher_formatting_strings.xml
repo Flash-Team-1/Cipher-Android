@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">فورمات ياردىمى</string>
+    <string name="CipherFormatting__help_body">ئۇچۇرىڭىزنى مۇنداق فورماتلاڭ:\n\n*تېكىست*  _تېكىست_  ~تېكىست~\n`تېكىست`  ```تېكىست```\n\n- تېكىست\n1. تېكىست\n&gt; تېكىست\n\nئەسلى * نى كۆرسىتىش ئۈچۈن \\* ئىشلىتىڭ.</string>
+</resources>

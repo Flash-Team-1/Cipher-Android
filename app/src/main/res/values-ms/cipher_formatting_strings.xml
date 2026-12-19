@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Bantuan pemformatan</string>
+    <string name="CipherFormatting__help_body">Format mesej anda seperti ini:\n\n*teks*  _teks_  ~teks~\n`teks`  ```teks```\n\n- teks\n1. teks\n&gt; teks\n\nGunakan \\* untuk menunjukkan * secara literal.</string>
+</resources>

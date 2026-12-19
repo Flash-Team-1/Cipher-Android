@@ -168,6 +168,13 @@ class StoryReplyComposer @JvmOverloads constructor(
 
     input.setText("")
 
+    // Cipher Beta formatting, same gate/conversion as chat composing.
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.formattingVisible(context)) {
+      val formatted = org.thoughtcrime.securesms.conversation.CipherMarkdown
+        .convertForSend(trimmedText, mentions, bodyRanges)
+      return Input(formatted.body, formatted.mentions, formatted.bodyRanges)
+    }
+
     return Input(trimmedText, mentions, bodyRanges)
   }
 

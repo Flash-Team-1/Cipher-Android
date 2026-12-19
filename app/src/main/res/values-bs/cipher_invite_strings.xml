@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Grupni poziv</string>
+    <string name="CipherInvite__channel_invite">Poziv na kanal</string>
+    <string name="CipherInvite__invite">Pozovi</string>
+    <string name="CipherInvite__loading">Učitavanje pozivnice…</string>
+    <string name="CipherInvite__join">Pridružite se grupi</string>
+    <string name="CipherInvite__request_join">Zahtjev za pridruživanje</string>
+    <string name="CipherInvite__requested">Zahtjev je poslan</string>
+    <string name="CipherInvite__open_group">Otvori grupu</string>
+    <string name="CipherInvite__follow">Pratite kanal</string>
+    <string name="CipherInvite__following">Praćenje</string>
+    <string name="CipherInvite__open_channel">Otvori kanal</string>
+    <string name="CipherInvite__approval_required">Potrebno je odobrenje administratora</string>
+    <string name="CipherInvite__announcement_only">Grupa za najave</string>
+    <string name="CipherInvite__expired_title">Ovaj link za poziv je istekao</string>
+    <string name="CipherInvite__expired_body">Zatražite novi link za poziv.</string>
+    <string name="CipherInvite__expired_button">Link je istekao</string>
+    <string name="CipherInvite__unavailable_title">Ova pozivnica nije dostupna</string>
+    <string name="CipherInvite__error_title">Nije moguće učitati ovu pozivnicu</string>
+    <string name="CipherInvite__error_body">Provjerite vezu i pokušajte ponovo.</string>
+    <string name="CipherInvite__retry">Pokušajte ponovo</string>
+    <string name="CipherInvite__beta_title">Cipher channel</string>
+    <string name="CipherInvite__beta_body">Kanali su u beta fazi. Pridružite se beta verziji da vidite i pratite ovaj kanal.</string>
+    <string name="CipherInvite__beta_pending_body">Vaš beta zahtjev je na čekanju. Možete pratiti ovaj kanal kada budete prihvaćeni.</string>
+    <string name="CipherInvite__request_beta">Zatražite beta verziju</string>
+    <string name="CipherInvite__beta_pending_button">Beta zahtjev na čekanju</string>
+    <string name="CipherInvite__message_request_body">Prihvatite ovaj zahtjev za poruku da vidite pozivnicu.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Član %1$d</item>
+        <item quantity="other">Članovi %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d follower</item>
+        <item quantity="other">%1$d followers</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d više poziva</item>
+        <item quantity="other">+%1$d još pozivnica</item>
+    </plurals>
+</resources>

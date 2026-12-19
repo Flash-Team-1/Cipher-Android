@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">గుంపు ఆహ్వానం</string>
+    <string name="CipherInvite__channel_invite">ఛానెల్ ఆహ్వానం</string>
+    <string name="CipherInvite__invite">ఆహ్వానించండి</string>
+    <string name="CipherInvite__loading">ఆహ్వానం లోడ్ అవుతోంది…</string>
+    <string name="CipherInvite__join">సమూహంలో చేరండి</string>
+    <string name="CipherInvite__request_join">చేరాలని అభ్యర్థన</string>
+    <string name="CipherInvite__requested">అభ్యర్థన పంపబడింది</string>
+    <string name="CipherInvite__open_group">సమూహాన్ని తెరవండి</string>
+    <string name="CipherInvite__follow">ఛానెల్‌ని అనుసరించండి</string>
+    <string name="CipherInvite__following">అనుసరిస్తోంది</string>
+    <string name="CipherInvite__open_channel">ఛానెల్ తెరవండి</string>
+    <string name="CipherInvite__approval_required">అడ్మిన్ ఆమోదం అవసరం</string>
+    <string name="CipherInvite__announcement_only">ప్రకటన సమూహం</string>
+    <string name="CipherInvite__expired_title">ఈ ఆహ్వాన లింక్ గడువు ముగిసింది</string>
+    <string name="CipherInvite__expired_body">కొత్త ఆహ్వాన లింక్ కోసం అడగండి.</string>
+    <string name="CipherInvite__expired_button">లింక్ గడువు ముగిసింది</string>
+    <string name="CipherInvite__unavailable_title">ఈ ఆహ్వానం అందుబాటులో లేదు</string>
+    <string name="CipherInvite__error_title">ఈ ఆహ్వానాన్ని లోడ్ చేయడం సాధ్యపడలేదు</string>
+    <string name="CipherInvite__error_body">మీ కనెక్షన్‌ని తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.</string>
+    <string name="CipherInvite__retry">మళ్లీ ప్రయత్నించండి</string>
+    <string name="CipherInvite__beta_title">సాంకేతికలిపి ఛానెల్</string>
+    <string name="CipherInvite__beta_body">ఛానెల్‌లు బీటాలో ఉన్నాయి. ఈ ఛానెల్‌ని చూడటానికి మరియు అనుసరించడానికి బీటాలో చేరండి.</string>
+    <string name="CipherInvite__beta_pending_body">మీ బీటా అభ్యర్థన పెండింగ్‌లో ఉంది. మీరు ఆమోదించబడిన తర్వాత మీరు ఈ ఛానెల్‌ని అనుసరించవచ్చు.</string>
+    <string name="CipherInvite__request_beta">బీటాను అభ్యర్థించండి</string>
+    <string name="CipherInvite__beta_pending_button">బీటా అభ్యర్థన పెండింగ్‌లో ఉంది</string>
+    <string name="CipherInvite__message_request_body">ఆహ్వానాన్ని చూడటానికి ఈ సందేశ అభ్యర్థనను ఆమోదించండి.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d సభ్యుడు</item>
+        <item quantity="other">%1$d సభ్యులు</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d అనుచరుడు</item>
+        <item quantity="other">%1$d అనుచరులు</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d మరింత ఆహ్వానం</item>
+        <item quantity="other">+%1$d మరిన్ని ఆహ్వానాలు</item>
+    </plurals>
+</resources>

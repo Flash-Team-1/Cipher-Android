@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Pomoč za oblikovanje</string>
+    <string name="CipherFormatting__help_body">Oblikujte sporočilo takole:\n\n*besedilo*  _besedilo_  ~besedilo~\n`besedilo`  ```besedilo```\n\n- besedilo\n1. besedilo\n&gt; besedilo\n\nUporabite \\* za dobesedni *.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Formatlama köməyi</string>
+    <string name="CipherFormatting__help_body">Mesajınızı belə formatlayın:\n\n*mətn*  _mətn_  ~mətn~\n`mətn`  ```mətn```\n\n- mətn\n1. mətn\n&gt; mətn\n\nHərfi * göstərmək üçün \\* istifadə edin.</string>
+</resources>

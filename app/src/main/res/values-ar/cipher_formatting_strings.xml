@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">مساعدة التنسيق</string>
+    <string name="CipherFormatting__help_body">نسّق رسالتك على النحو التالي:\n\n*نص*  _نص_  ~نص~\n`نص`  ```نص```\n\n- نص\n1. نص\n&gt; نص\n\nاستخدم \\* لإظهار * حرفيًا.</string>
+</resources>

@@ -38,6 +38,7 @@ import org.thoughtcrime.securesms.components.emoji.EmojiImageView;
 import org.thoughtcrime.securesms.components.emoji.EmojiTextView;
 import org.thoughtcrime.securesms.components.mention.MentionAnnotation;
 import org.thoughtcrime.securesms.components.quotes.QuoteViewColorTheme;
+import org.thoughtcrime.securesms.conversation.CipherInviteLink;
 import org.thoughtcrime.securesms.conversation.MessageStyler;
 import org.thoughtcrime.securesms.conversation.v2.items.SenderNameWithLabelView;
 import org.thoughtcrime.securesms.database.model.Mention;
@@ -369,7 +370,7 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
             .append(body);
         bodyView.setText(body == null ? "" : builder);
       } else {
-        bodyView.setText(body == null ? "" : body);
+        bodyView.setText(body == null ? "" : replaceInviteLinks(body));
       }
 
       bodyView.setVisibility(VISIBLE);
@@ -403,6 +404,26 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
     } else {
       mediaDescriptionText.setVisibility(GONE);
     }
+  }
+
+  /**
+   * A quoted invite link is shown as a short label, never as the raw
+   * link; the full card lives on the original message bubble.
+   */
+  private CharSequence replaceInviteLinks(@NonNull CharSequence body) {
+    java.util.List<CipherInviteLink.Match> matches = CipherInviteLink.findAll(body);
+    if (matches.isEmpty()) {
+      return body;
+    }
+    SpannableStringBuilder builder = new SpannableStringBuilder(body);
+    for (int i = matches.size() - 1; i >= 0; i--) {
+      CipherInviteLink.Match match = matches.get(i);
+      int label = match.getKind() == CipherInviteLink.Kind.GROUP
+                  ? R.string.CipherInvite__group_invite
+                  : R.string.CipherInvite__channel_invite;
+      builder.replace(match.getStart(), match.getEnd(), getContext().getString(label));
+    }
+    return builder;
   }
 
   private void setQuoteAttachment(@NonNull RequestManager requestManager,

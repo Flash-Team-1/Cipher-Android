@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Opmaakhulp</string>
+    <string name="CipherFormatting__help_body">Maak je bericht zo op:\n\n*tekst*  _tekst_  ~tekst~\n`tekst`  ```tekst```\n\n- tekst\n1. tekst\n&gt; tekst\n\nGebruik \\* om een letterlijke * te tonen.</string>
+</resources>

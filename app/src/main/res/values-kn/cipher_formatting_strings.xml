@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ಫಾರ್ಮ್ಯಾಟಿಂಗ್ ಸಹಾಯ</string>
+    <string name="CipherFormatting__help_body">ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಹೀಗೆ ಫಾರ್ಮ್ಯಾಟ್ ಮಾಡಿ:\n\n*ಪಠ್ಯ*  _ಪಠ್ಯ_  ~ಪಠ್ಯ~\n`ಪಠ್ಯ`  ```ಪಠ್ಯ```\n\n- ಪಠ್ಯ\n1. ಪಠ್ಯ\n&gt; ಪಠ್ಯ\n\nಅಕ್ಷರಶಃ * ತೋರಿಸಲು \\* ಬಳಸಿ.</string>
+</resources>

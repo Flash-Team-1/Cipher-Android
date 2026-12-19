@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Skupinová pozvánka</string>
+    <string name="CipherInvite__channel_invite">Pozvánka kanálu</string>
+    <string name="CipherInvite__invite">Pozvat</string>
+    <string name="CipherInvite__loading">Načítání pozvánky…</string>
+    <string name="CipherInvite__join">Připojte se ke skupině</string>
+    <string name="CipherInvite__request_join">Žádost o připojení</string>
+    <string name="CipherInvite__requested">Žádost odeslána</string>
+    <string name="CipherInvite__open_group">Otevřená skupina</string>
+    <string name="CipherInvite__follow">Sledujte kanál</string>
+    <string name="CipherInvite__following">Sledování</string>
+    <string name="CipherInvite__open_channel">Otevřete kanál</string>
+    <string name="CipherInvite__approval_required">Je vyžadován souhlas administrátora</string>
+    <string name="CipherInvite__announcement_only">Skupina oznámení</string>
+    <string name="CipherInvite__expired_title">Platnost tohoto odkazu s pozvánkou vypršela</string>
+    <string name="CipherInvite__expired_body">Požádejte o nový odkaz na pozvánku.</string>
+    <string name="CipherInvite__expired_button">Platnost odkazu vypršela</string>
+    <string name="CipherInvite__unavailable_title">Tato pozvánka není dostupná</string>
+    <string name="CipherInvite__error_title">Tuto pozvánku se nepodařilo načíst</string>
+    <string name="CipherInvite__error_body">Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="CipherInvite__retry">Zkuste to znovu</string>
+    <string name="CipherInvite__beta_title">Šifrovací kanál</string>
+    <string name="CipherInvite__beta_body">Kanály jsou ve verzi beta. Připojte se k beta verzi, abyste viděli a sledovali tento kanál.</string>
+    <string name="CipherInvite__beta_pending_body">Vaše žádost o beta verzi čeká na vyřízení. Jakmile budete přijati, můžete tento kanál sledovat.</string>
+    <string name="CipherInvite__request_beta">Vyžádejte si beta verzi</string>
+    <string name="CipherInvite__beta_pending_button">Žádost o beta verzi čeká na vyřízení</string>
+    <string name="CipherInvite__message_request_body">Chcete-li zobrazit pozvánku, přijměte tuto žádost o zprávu.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">člen %1$d</item>
+        <item quantity="other">členové %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">následovník %1$d</item>
+        <item quantity="other">Stoupenci %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+ další pozvánka %1$d</item>
+        <item quantity="other">+%1$d další pozvánky</item>
+    </plurals>
+</resources>

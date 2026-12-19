@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">குழு அழைப்பு</string>
+    <string name="CipherInvite__channel_invite">சேனல் அழைப்பு</string>
+    <string name="CipherInvite__invite">அழைக்கவும்</string>
+    <string name="CipherInvite__loading">அழைப்பை ஏற்றுகிறது…</string>
+    <string name="CipherInvite__join">குழுவில் சேரவும்</string>
+    <string name="CipherInvite__request_join">சேர வேண்டுகோள்</string>
+    <string name="CipherInvite__requested">கோரிக்கை அனுப்பப்பட்டது</string>
+    <string name="CipherInvite__open_group">குழுவைத் திறக்கவும்</string>
+    <string name="CipherInvite__follow">சேனலைப் பின்தொடரவும்</string>
+    <string name="CipherInvite__following">தொடர்ந்து</string>
+    <string name="CipherInvite__open_channel">சேனலைத் திறக்கவும்</string>
+    <string name="CipherInvite__approval_required">நிர்வாக அனுமதி தேவை</string>
+    <string name="CipherInvite__announcement_only">அறிவிப்பு குழு</string>
+    <string name="CipherInvite__expired_title">இந்த அழைப்பு இணைப்பு காலாவதியானது</string>
+    <string name="CipherInvite__expired_body">புதிய அழைப்பு இணைப்பைக் கேட்கவும்.</string>
+    <string name="CipherInvite__expired_button">இணைப்பு காலாவதியானது</string>
+    <string name="CipherInvite__unavailable_title">இந்த அழைப்பு கிடைக்கவில்லை</string>
+    <string name="CipherInvite__error_title">இந்த அழைப்பை ஏற்ற முடியவில்லை</string>
+    <string name="CipherInvite__error_body">உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.</string>
+    <string name="CipherInvite__retry">மீண்டும் முயற்சிக்கவும்</string>
+    <string name="CipherInvite__beta_title">சைஃபர் சேனல்</string>
+    <string name="CipherInvite__beta_body">சேனல்கள் பீட்டாவில் உள்ளன. இந்தச் சேனலைப் பார்த்துப் பின்தொடர பீட்டாவில் சேரவும்.</string>
+    <string name="CipherInvite__beta_pending_body">உங்கள் பீட்டா கோரிக்கை நிலுவையில் உள்ளது. நீங்கள் ஏற்றுக்கொண்டவுடன் இந்தச் சேனலைப் பின்தொடரலாம்.</string>
+    <string name="CipherInvite__request_beta">பீட்டாவைக் கோரவும்</string>
+    <string name="CipherInvite__beta_pending_button">பீட்டா கோரிக்கை நிலுவையில் உள்ளது</string>
+    <string name="CipherInvite__message_request_body">அழைப்பைப் பார்க்க இந்த செய்தி கோரிக்கையை ஏற்கவும்.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d உறுப்பினர்</item>
+        <item quantity="other">%1$d உறுப்பினர்கள்</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d பின்பற்றுபவர்</item>
+        <item quantity="other">%1$d பின்தொடர்பவர்கள்</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d மேலும் அழைப்பு</item>
+        <item quantity="other">+%1$d மேலும் அழைப்புகள்</item>
+    </plurals>
+</resources>

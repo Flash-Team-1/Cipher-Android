@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Biçimlendirme yardımı</string>
+    <string name="CipherFormatting__help_body">Mesajınızı şöyle biçimlendirin:\n\n*metin*  _metin_  ~metin~\n`metin`  ```metin```\n\n- metin\n1. metin\n&gt; metin\n\nGerçek bir * göstermek için \\* kullanın.</string>
+</resources>

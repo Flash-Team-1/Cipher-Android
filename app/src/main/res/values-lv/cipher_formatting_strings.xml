@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Formatēšanas palīdzība</string>
+    <string name="CipherFormatting__help_body">Formatējiet ziņu šādi:\n\n*teksts*  _teksts_  ~teksts~\n`teksts`  ```teksts```\n\n- teksts\n1. teksts\n&gt; teksts\n\nIzmantojiet \\*, lai parādītu burtisku *.</string>
+</resources>

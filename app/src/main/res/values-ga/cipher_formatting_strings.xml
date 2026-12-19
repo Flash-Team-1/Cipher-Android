@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Cabhair formáidithe</string>
+    <string name="CipherFormatting__help_body">Formáidigh do theachtaireacht mar seo:\n\n*téacs*  _téacs_  ~téacs~\n`téacs`  ```téacs```\n\n- téacs\n1. téacs\n&gt; téacs\n\nÚsáid \\* chun * litriúil a thaispeáint.</string>
+</resources>

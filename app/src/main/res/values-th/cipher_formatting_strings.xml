@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ความช่วยเหลือการจัดรูปแบบ</string>
+    <string name="CipherFormatting__help_body">จัดรูปแบบข้อความของคุณดังนี้:\n\n*ข้อความ*  _ข้อความ_  ~ข้อความ~\n`ข้อความ`  ```ข้อความ```\n\n- ข้อความ\n1. ข้อความ\n&gt; ข้อความ\n\nใช้ \\* เพื่อแสดง * ตามตัวอักษร</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Formateringshjælp</string>
+    <string name="CipherFormatting__help_body">Formatér din besked sådan:\n\n*tekst*  _tekst_  ~tekst~\n`tekst`  ```tekst```\n\n- tekst\n1. tekst\n&gt; tekst\n\nBrug \\* for at vise et bogstaveligt *.</string>
+</resources>

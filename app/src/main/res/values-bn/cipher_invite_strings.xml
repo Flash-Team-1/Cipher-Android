@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">গ্রুপ আমন্ত্রণ</string>
+    <string name="CipherInvite__channel_invite">চ্যানেলের আমন্ত্রণ</string>
+    <string name="CipherInvite__invite">আমন্ত্রণ জানান</string>
+    <string name="CipherInvite__loading">আমন্ত্রণ লোড হচ্ছে...</string>
+    <string name="CipherInvite__join">গ্রুপে যোগ দিন</string>
+    <string name="CipherInvite__request_join">যোগদানের অনুরোধ</string>
+    <string name="CipherInvite__requested">অনুরোধ পাঠানো হয়েছে</string>
+    <string name="CipherInvite__open_group">গ্রুপ খুলুন</string>
+    <string name="CipherInvite__follow">চ্যানেল ফলো করুন</string>
+    <string name="CipherInvite__following">অনুসরণ করছে</string>
+    <string name="CipherInvite__open_channel">চ্যানেল খুলুন</string>
+    <string name="CipherInvite__approval_required">অ্যাডমিন অনুমোদন প্রয়োজন</string>
+    <string name="CipherInvite__announcement_only">ঘোষণা গ্রুপ</string>
+    <string name="CipherInvite__expired_title">এই আমন্ত্রণ লিঙ্ক মেয়াদ শেষ হয়েছে</string>
+    <string name="CipherInvite__expired_body">একটি নতুন আমন্ত্রণ লিঙ্কের জন্য জিজ্ঞাসা করুন.</string>
+    <string name="CipherInvite__expired_button">লিঙ্কের মেয়াদ শেষ</string>
+    <string name="CipherInvite__unavailable_title">এই আমন্ত্রণটি উপলব্ধ নয়৷</string>
+    <string name="CipherInvite__error_title">এই আমন্ত্রণটি লোড করা যায়নি</string>
+    <string name="CipherInvite__error_body">আপনার সংযোগ পরীক্ষা করুন এবং আবার চেষ্টা করুন.</string>
+    <string name="CipherInvite__retry">আবার চেষ্টা করুন</string>
+    <string name="CipherInvite__beta_title">সাইফার চ্যানেল</string>
+    <string name="CipherInvite__beta_body">চ্যানেলগুলি বিটাতে রয়েছে৷ এই চ্যানেলটি দেখতে এবং অনুসরণ করতে বিটাতে যোগ দিন।</string>
+    <string name="CipherInvite__beta_pending_body">আপনার বিটা অনুরোধ মুলতুবি আছে. আপনি একবার গৃহীত হলে আপনি এই চ্যানেল অনুসরণ করতে পারেন.</string>
+    <string name="CipherInvite__request_beta">অনুরোধ বিটা</string>
+    <string name="CipherInvite__beta_pending_button">বিটা অনুরোধ মুলতুবি আছে</string>
+    <string name="CipherInvite__message_request_body">আমন্ত্রণ দেখতে এই বার্তা অনুরোধ গ্রহণ করুন.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d সদস্য</item>
+        <item quantity="other">%1$d সদস্য</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d অনুসরণকারী</item>
+        <item quantity="other">%1$d অনুগামীরা</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d আরো আমন্ত্রণ</item>
+        <item quantity="other">+%1$d আরো আমন্ত্রণ</item>
+    </plurals>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Trợ giúp định dạng</string>
+    <string name="CipherFormatting__help_body">Định dạng tin nhắn của bạn như sau:\n\n*văn bản*  _văn bản_  ~văn bản~\n`văn bản`  ```văn bản```\n\n- văn bản\n1. văn bản\n&gt; văn bản\n\nDùng \\* để hiển thị dấu * nguyên văn.</string>
+</resources>

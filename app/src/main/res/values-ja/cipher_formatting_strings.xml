@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">書式のヘルプ</string>
+    <string name="CipherFormatting__help_body">メッセージを次のように書式設定できます:\n\n*テキスト*  _テキスト_  ~テキスト~\n`テキスト`  ```テキスト```\n\n- テキスト\n1. テキスト\n&gt; テキスト\n\n文字どおりの * を表示するには \\* を使います。</string>
+</resources>

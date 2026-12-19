@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Groep uitnodiging</string>
+    <string name="CipherInvite__channel_invite">Kanaaluitnodiging</string>
+    <string name="CipherInvite__invite">Nooi</string>
+    <string name="CipherInvite__loading">Laai tans uitnodiging …</string>
+    <string name="CipherInvite__join">Sluit aan by groep</string>
+    <string name="CipherInvite__request_join">Versoek om aan te sluit</string>
+    <string name="CipherInvite__requested">Versoek gestuur</string>
+    <string name="CipherInvite__open_group">Oop groep</string>
+    <string name="CipherInvite__follow">Volg die kanaal</string>
+    <string name="CipherInvite__following">Volgende</string>
+    <string name="CipherInvite__open_channel">Maak kanaal oop</string>
+    <string name="CipherInvite__approval_required">Admin goedkeuring vereis</string>
+    <string name="CipherInvite__announcement_only">Aankondigingsgroep</string>
+    <string name="CipherInvite__expired_title">Hierdie uitnodigingskakel het verval</string>
+    <string name="CipherInvite__expired_body">Vra vir \'n nuwe uitnodigingskakel.</string>
+    <string name="CipherInvite__expired_button">Skakel het verval</string>
+    <string name="CipherInvite__unavailable_title">Hierdie uitnodiging is nie beskikbaar nie</string>
+    <string name="CipherInvite__error_title">Kon nie hierdie uitnodiging laai nie</string>
+    <string name="CipherInvite__error_body">Gaan jou verbinding na en probeer weer.</string>
+    <string name="CipherInvite__retry">Probeer weer</string>
+    <string name="CipherInvite__beta_title">Gesyferde kanaal</string>
+    <string name="CipherInvite__beta_body">Kanale is in beta. Sluit aan by die beta om hierdie kanaal te sien en te volg.</string>
+    <string name="CipherInvite__beta_pending_body">Jou beta-versoek is hangende. Jy kan hierdie kanaal volg sodra jy aanvaar is.</string>
+    <string name="CipherInvite__request_beta">Versoek beta</string>
+    <string name="CipherInvite__beta_pending_button">Beta-versoek hangende</string>
+    <string name="CipherInvite__message_request_body">Aanvaar hierdie boodskapversoek om die uitnodiging te sien.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d lid</item>
+        <item quantity="other">%1$d lede</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d-volger</item>
+        <item quantity="other">%1$d volgelinge</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+ %1$d nog uitnodiging</item>
+        <item quantity="other">+ %1$d meer uitnodigings</item>
+    </plurals>
+</resources>

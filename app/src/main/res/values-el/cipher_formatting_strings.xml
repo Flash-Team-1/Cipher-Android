@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Βοήθεια μορφοποίησης</string>
+    <string name="CipherFormatting__help_body">Μορφοποιήστε το μήνυμά σας έτσι:\n\n*κείμενο*  _κείμενο_  ~κείμενο~\n`κείμενο`  ```κείμενο```\n\n- κείμενο\n1. κείμενο\n&gt; κείμενο\n\nΧρησιμοποιήστε \\* για κυριολεκτικό *.</string>
+</resources>

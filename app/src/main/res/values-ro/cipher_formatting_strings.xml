@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Ajutor pentru formatare</string>
+    <string name="CipherFormatting__help_body">Formatați mesajul astfel:\n\n*text*  _text_  ~text~\n`text`  ```text```\n\n- text\n1. text\n&gt; text\n\nFolosiți \\* pentru a afișa un * literal.</string>
+</resources>

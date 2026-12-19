@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Formatu laguntza</string>
+    <string name="CipherFormatting__help_body">Formateatu mezua honela:\n\n*testua*  _testua_  ~testua~\n`testua`  ```testua```\n\n- testua\n1. testua\n&gt; testua\n\nErabili \\* * literal bat erakusteko.</string>
+</resources>

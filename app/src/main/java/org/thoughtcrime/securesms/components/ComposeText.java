@@ -29,6 +29,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.util.ServiceUtil;
 import org.signal.core.util.StringUtil;
@@ -48,6 +50,7 @@ import org.thoughtcrime.securesms.conversation.ui.inlinequery.InlineQueryReplace
 import org.thoughtcrime.securesms.database.model.Mention;
 import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
+import org.thoughtcrime.securesms.supabase.CipherBackend;
 
 import java.util.List;
 import java.util.Objects;
@@ -349,6 +352,11 @@ public class ComposeText extends EmojiEditText {
 
     addTextChangedListener(new ComposeTextStyleWatcher());
 
+    // Cipher Beta: WhatsApp-style formatting live preview. The watcher
+    // itself enforces the accepted-beta gate on every change, so
+    // non-beta composing is exactly the original behaviour.
+    addTextChangedListener(new ComposeTextMarkdownWatcher(getContext()));
+
     setCustomSelectionActionModeCallback(new ActionMode.Callback() {
       @Override
       public boolean onCreateActionMode(ActionMode mode, Menu menu) {
@@ -366,6 +374,11 @@ public class ComposeText extends EmojiEditText {
         menu.add(0, R.id.edittext_monospace, largestOrder, getContext().getString(R.string.TextFormatting_monospace));
         menu.add(0, R.id.edittext_spoiler, largestOrder, getContext().getString(R.string.TextFormatting_spoiler));
 
+        // Cipher Beta: formatting help, only for accepted beta users.
+        if (CipherBackend.INSTANCE.formattingVisible(getContext())) {
+          menu.add(0, R.id.edittext_formatting_help, largestOrder, getContext().getString(R.string.CipherFormatting__help_title));
+        }
+
         Editable text = getText();
 
         if (text != null) {
@@ -381,6 +394,15 @@ public class ComposeText extends EmojiEditText {
 
       @Override
       public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+        if (item.getItemId() == R.id.edittext_formatting_help) {
+          new MaterialAlertDialogBuilder(getContext())
+              .setTitle(R.string.CipherFormatting__help_title)
+              .setMessage(R.string.CipherFormatting__help_body)
+              .setPositiveButton(android.R.string.ok, null)
+              .show();
+          mode.finish();
+          return true;
+        }
         boolean handled = handleFormatText(item.getItemId());
         if (handled) {
           mode.finish();

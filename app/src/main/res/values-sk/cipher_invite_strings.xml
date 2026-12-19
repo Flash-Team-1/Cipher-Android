@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Skupinová pozvánka</string>
+    <string name="CipherInvite__channel_invite">Pozvánka na kanál</string>
+    <string name="CipherInvite__invite">Pozvať</string>
+    <string name="CipherInvite__loading">Načítava sa pozvánka…</string>
+    <string name="CipherInvite__join">Pripojte sa k skupine</string>
+    <string name="CipherInvite__request_join">Žiadosť o pripojenie</string>
+    <string name="CipherInvite__requested">Žiadosť odoslaná</string>
+    <string name="CipherInvite__open_group">Otvorená skupina</string>
+    <string name="CipherInvite__follow">Sledujte kanál</string>
+    <string name="CipherInvite__following">Sledovanie</string>
+    <string name="CipherInvite__open_channel">Otvorte kanál</string>
+    <string name="CipherInvite__approval_required">Vyžaduje sa schválenie správcu</string>
+    <string name="CipherInvite__announcement_only">Oznamovacia skupina</string>
+    <string name="CipherInvite__expired_title">Platnosť tohto odkazu na pozvánku vypršala</string>
+    <string name="CipherInvite__expired_body">Požiadajte o nový odkaz na pozvánku.</string>
+    <string name="CipherInvite__expired_button">Platnosť odkazu vypršala</string>
+    <string name="CipherInvite__unavailable_title">Táto pozvánka nie je k dispozícii</string>
+    <string name="CipherInvite__error_title">Túto pozvánku sa nepodarilo načítať</string>
+    <string name="CipherInvite__error_body">Skontrolujte pripojenie a skúste to znova.</string>
+    <string name="CipherInvite__retry">Skúste to znova</string>
+    <string name="CipherInvite__beta_title">Šifrovací kanál</string>
+    <string name="CipherInvite__beta_body">Kanály sú v beta verzii. Ak chcete vidieť a sledovať tento kanál, pripojte sa k beta verzii.</string>
+    <string name="CipherInvite__beta_pending_body">Vaša žiadosť o beta verziu čaká na spracovanie. Po prijatí môžete tento kanál sledovať.</string>
+    <string name="CipherInvite__request_beta">Požiadať o beta verziu</string>
+    <string name="CipherInvite__beta_pending_button">Žiadosť o verziu beta čaká na spracovanie</string>
+    <string name="CipherInvite__message_request_body">Ak chcete zobraziť pozvánku, prijmite túto žiadosť o správu.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">člen %1$d</item>
+        <item quantity="other">členovia %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Nasledovník %1$d</item>
+        <item quantity="other">Nasledovníci %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d ďalšia pozvánka</item>
+        <item quantity="other">+%1$d ďalšie pozvánky</item>
+    </plurals>
+</resources>

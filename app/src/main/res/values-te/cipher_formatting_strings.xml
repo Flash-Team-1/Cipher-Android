@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ఫార్మాటింగ్ సహాయం</string>
+    <string name="CipherFormatting__help_body">మీ సందేశాన్ని ఇలా ఫార్మాట్ చేయండి:\n\n*వచనం*  _వచనం_  ~వచనం~\n`వచనం`  ```వచనం```\n\n- వచనం\n1. వచనం\n&gt; వచనం\n\nఅక్షరాలా * చూపడానికి \\* వాడండి.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Помоћ за форматирање</string>
+    <string name="CipherFormatting__help_body">Форматирајте поруку овако:\n\n*текст*  _текст_  ~текст~\n`текст`  ```текст```\n\n- текст\n1. текст\n&gt; текст\n\nКористите \\* за дословни *.</string>
+</resources>

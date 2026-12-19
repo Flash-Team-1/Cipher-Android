@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ફોર્મેટિંગ મદદ</string>
+    <string name="CipherFormatting__help_body">તમારો સંદેશ આ રીતે ફોર્મેટ કરો:\n\n*લખાણ*  _લખાણ_  ~લખાણ~\n`લખાણ`  ```લખાણ```\n\n- લખાણ\n1. લખાણ\n&gt; લખાણ\n\nશાબ્દિક * બતાવવા \\* વાપરો.</string>
+</resources>

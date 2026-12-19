@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">서식 도움말</string>
+    <string name="CipherFormatting__help_body">메시지를 이렇게 서식 지정하세요:\n\n*텍스트*  _텍스트_  ~텍스트~\n`텍스트`  ```텍스트```\n\n- 텍스트\n1. 텍스트\n&gt; 텍스트\n\n문자 그대로의 *를 표시하려면 \\*를 사용하세요.</string>
+</resources>

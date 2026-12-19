@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">دعوة إلى مجموعة</string>
+    <string name="CipherInvite__channel_invite">دعوة قناة</string>
+    <string name="CipherInvite__invite">دعوة</string>
+    <string name="CipherInvite__loading">جارٍ تحميل الدعوة…</string>
+    <string name="CipherInvite__join">انضم إلى المجموعة</string>
+    <string name="CipherInvite__request_join">اطلب الانضمام</string>
+    <string name="CipherInvite__requested">تم إرسال الطلب</string>
+    <string name="CipherInvite__open_group">افتح المجموعة</string>
+    <string name="CipherInvite__follow">تابع القناة</string>
+    <string name="CipherInvite__following">تتابعها</string>
+    <string name="CipherInvite__open_channel">افتح القناة</string>
+    <string name="CipherInvite__approval_required">يتطلب موافقة المشرف</string>
+    <string name="CipherInvite__announcement_only">مجموعة إعلانات</string>
+    <string name="CipherInvite__expired_title">انتهت صلاحية رابط الدعوة هذا</string>
+    <string name="CipherInvite__expired_body">اطلب رابط دعوة جديدًا.</string>
+    <string name="CipherInvite__expired_button">انتهت صلاحية الرابط</string>
+    <string name="CipherInvite__unavailable_title">هذه الدعوة غير متاحة</string>
+    <string name="CipherInvite__error_title">تعذر تحميل هذه الدعوة</string>
+    <string name="CipherInvite__error_body">تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="CipherInvite__retry">حاول مرة أخرى</string>
+    <string name="CipherInvite__beta_title">قناة على Cipher</string>
+    <string name="CipherInvite__beta_body">القنوات ما تزال في Beta. اشترك في Beta لرؤية هذه القناة ومتابعتها.</string>
+    <string name="CipherInvite__beta_pending_body">طلب Beta الخاص بك قيد المراجعة. ستتمكن من متابعة هذه القناة فور قبولك.</string>
+    <string name="CipherInvite__request_beta">اطلب Beta</string>
+    <string name="CipherInvite__beta_pending_button">طلب Beta قيد المراجعة</string>
+    <string name="CipherInvite__message_request_body">اقبل طلب الرسالة لرؤية الدعوة.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="zero">لا أعضاء</item>
+        <item quantity="one">عضو واحد</item>
+        <item quantity="two">عضوان</item>
+        <item quantity="few">%1$d أعضاء</item>
+        <item quantity="many">%1$d عضوًا</item>
+        <item quantity="other">%1$d عضو</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="zero">لا متابعين</item>
+        <item quantity="one">متابع واحد</item>
+        <item quantity="two">متابعان</item>
+        <item quantity="few">%1$d متابعين</item>
+        <item quantity="many">%1$d متابعًا</item>
+        <item quantity="other">%1$d متابع</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="zero">لا دعوات أخرى</item>
+        <item quantity="one">دعوة أخرى واحدة</item>
+        <item quantity="two">دعوتان أخريان</item>
+        <item quantity="few">+%1$d دعوات أخرى</item>
+        <item quantity="many">+%1$d دعوة أخرى</item>
+        <item quantity="other">+%1$d دعوة أخرى</item>
+    </plurals>
+</resources>

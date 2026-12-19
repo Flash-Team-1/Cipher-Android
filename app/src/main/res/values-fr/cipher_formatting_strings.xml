@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Aide au formatage</string>
+    <string name="CipherFormatting__help_body">Formatez votre message ainsi :\n\n*texte*  _texte_  ~texte~\n`texte`  ```texte```\n\n- texte\n1. texte\n&gt; texte\n\nUtilisez \\* pour afficher un * littéral.</string>
+</resources>

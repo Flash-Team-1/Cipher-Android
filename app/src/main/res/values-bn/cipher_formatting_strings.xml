@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ফরম্যাটিং সাহায্য</string>
+    <string name="CipherFormatting__help_body">আপনার বার্তা এভাবে ফরম্যাট করুন:\n\n*লেখা*  _লেখা_  ~লেখা~\n`লেখা`  ```লেখা```\n\n- লেখা\n1. লেখা\n&gt; লেখা\n\nআক্ষরিক * দেখাতে \\* ব্যবহার করুন।</string>
+</resources>
