@@ -105,6 +105,7 @@ import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.conversation.CipherMarkdown
 import org.thoughtcrime.securesms.conversation.CipherMarkdownPreviewTransformation
 import org.thoughtcrime.securesms.conversation.CipherInviteCardsView
 import org.thoughtcrime.securesms.conversation.CipherInviteLink
@@ -443,7 +444,9 @@ private fun ChannelRow(
 
 @Composable
 private fun channelPreviewText(channel: CipherBackend.CipherChannel): String {
-  channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let { return it }
+  channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let {
+    return CipherMarkdown.parse(it).convertedText
+  }
   return stringResource(when (channel.lastPostKind) {
     "photo" -> R.string.CipherChannel__photo
     "video" -> R.string.CipherChannel__video
