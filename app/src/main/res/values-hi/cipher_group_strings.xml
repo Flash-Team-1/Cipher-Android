@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s ने ग्रुप जॉइन किया है।</string>
+    <string name="CipherGroup__member_change_you_joined">आपने ग्रुप जॉइन किया है।</string>
+    <string name="CipherGroup__member_change_joined_via_link">ग्रुप लिंक की मदद से %1$s ने ग्रुप जॉइन किया।</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">ग्रुप लिंक की मदद से आपने ग्रुप जॉइन किया।</string>
+    <string name="CipherGroup__member_change_added">%1$s ने %2$s को जोड़ा।</string>
+    <string name="CipherGroup__member_change_you_added">आपने %1$s को जोड़ा।</string>
+    <string name="CipherGroup__member_change_added_you">%1$s ने आपको ग्रुप में जोड़ा।</string>
+    <string name="CipherGroup__member_change_left">%1$s ने ग्रुप छोड़ दिया है।</string>
+    <string name="CipherGroup__member_change_you_left">आपने ग्रुप छोड़ दिया है।</string>
+    <string name="CipherGroup__member_change_removed">%1$s ने %2$s को निकाल दिया।</string>
+    <string name="CipherGroup__member_change_you_removed">आपने %1$s को निकाल दिया।</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s ने आपको ग्रुप में से निकाल दिया।</string>
+    <string name="CipherGroup__view_member_changes">सदस्य परिवर्तन देखें</string>
+    <string name="CipherGroup__member_changes">सदस्य परिवर्तन</string>
+    <string name="CipherGroup__member_changes_subtitle">शामिल होना, छोड़ना, हटाना और उपयोगकर्ता नाम परिवर्तन</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s ने अपना उपयोगकर्ता नाम %2$s से %3$s में बदला।</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">आपने अपना उपयोगकर्ता नाम %1$s से %2$s में बदला।</string>
+    <string name="CipherGroup__username_changed_to">%1$s ने अपना उपयोगकर्ता नाम %2$s में बदला।</string>
+    <string name="CipherGroup__you_changed_your_username_to">आपने अपना उपयोगकर्ता नाम %1$s में बदला।</string>
+    <string name="CipherGroup__username_removed">%1$s ने अपना उपयोगकर्ता नाम हटाया।</string>
+    <string name="CipherGroup__you_removed_your_username">आपने अपना उपयोगकर्ता नाम हटाया।</string>
+</resources>

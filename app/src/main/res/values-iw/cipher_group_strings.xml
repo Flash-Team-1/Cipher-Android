@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s הצטרף אל הקבוצה.</string>
+    <string name="CipherGroup__member_change_you_joined">הצטרפת אל הקבוצה.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s הצטרפ/ה אל הקבוצה באמצעות קישור הקבוצה.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">הצטרפת אל הקבוצה באמצעות קישור הקבוצה.</string>
+    <string name="CipherGroup__member_change_added">%1$s הוסיף את %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">הוספת את %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s הוסיף אותך אל הקבוצה.</string>
+    <string name="CipherGroup__member_change_left">%1$s עזב את הקבוצה.</string>
+    <string name="CipherGroup__member_change_you_left">עזבת את הקבוצה.</string>
+    <string name="CipherGroup__member_change_removed">%1$s הסיר/ה את %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">הסרת את %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s הסיר/ה אותך מהקבוצה.</string>
+    <string name="CipherGroup__view_member_changes">הצגת שינויי חברים</string>
+    <string name="CipherGroup__member_changes">שינויי חברים</string>
+    <string name="CipherGroup__member_changes_subtitle">הצטרפויות, עזיבות, הסרות ושינויי שם משתמש</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s שינה/תה את שם המשתמש מ-%2$s ל-%3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">שינית את שם המשתמש שלך מ-%1$s ל-%2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s שינה/תה את שם המשתמש ל-%2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">שינית את שם המשתמש שלך ל-%1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s הסיר/ה את שם המשתמש.</string>
+    <string name="CipherGroup__you_removed_your_username">הסרת את שם המשתמש שלך.</string>
+</resources>

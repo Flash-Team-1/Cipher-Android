@@ -518,6 +518,15 @@ public abstract class MessageRecord extends DisplayRecord {
     return UpdateDescription.staticDescription(string, glyph, lightTint, darkTint);
   }
 
+  /** Cipher 8.38.8: profile-change row that is a username change, not a name change. */
+  public boolean isUsernameChange() {
+    if (!isProfileChange()) {
+      return false;
+    }
+    MessageExtras extras = getMessageExtras();
+    return extras != null && extras.profileChangeDetails != null && extras.profileChangeDetails.usernameChange != null;
+  }
+
   private @NonNull UpdateDescription getProfileChangeDescription(@NonNull Context context) {
     ProfileChangeDetails profileChangeDetails = null;
 
@@ -534,7 +543,32 @@ public abstract class MessageRecord extends DisplayRecord {
     }
 
     if (profileChangeDetails != null) {
-      if (profileChangeDetails.profileNameChange != null) {
+      if (profileChangeDetails.usernameChange != null) {
+        // Cipher 8.38.8 group member username change. Usernames are
+        // identifiers; the sentence itself is localized at render time.
+        String previousUsername = profileChangeDetails.usernameChange.previous;
+        String newUsername      = profileChangeDetails.usernameChange.newValue;
+        String updateMessage;
+        if (getFromRecipient().isSelf()) {
+          if (!TextUtils.isEmpty(previousUsername) && !TextUtils.isEmpty(newUsername)) {
+            updateMessage = context.getString(R.string.CipherGroup__you_changed_your_username_from_to, BidiUtil.isolateBidi("@" + previousUsername), BidiUtil.isolateBidi("@" + newUsername));
+          } else if (!TextUtils.isEmpty(newUsername)) {
+            updateMessage = context.getString(R.string.CipherGroup__you_changed_your_username_to, BidiUtil.isolateBidi("@" + newUsername));
+          } else {
+            updateMessage = context.getString(R.string.CipherGroup__you_removed_your_username);
+          }
+        } else {
+          String displayName = getFromRecipient().getDisplayName(context);
+          if (!TextUtils.isEmpty(previousUsername) && !TextUtils.isEmpty(newUsername)) {
+            updateMessage = context.getString(R.string.CipherGroup__username_changed_from_to, displayName, BidiUtil.isolateBidi("@" + previousUsername), BidiUtil.isolateBidi("@" + newUsername));
+          } else if (!TextUtils.isEmpty(newUsername)) {
+            updateMessage = context.getString(R.string.CipherGroup__username_changed_to, displayName, BidiUtil.isolateBidi("@" + newUsername));
+          } else {
+            updateMessage = context.getString(R.string.CipherGroup__username_removed, displayName);
+          }
+        }
+        return staticUpdateDescription(updateMessage, Glyph.PERSON);
+      } else if (profileChangeDetails.profileNameChange != null) {
         String displayName  = getFromRecipient().getDisplayName(context);
         String newName      = BidiUtil.isolateBidi(ProfileName.fromSerialized(profileChangeDetails.profileNameChange.newValue).toString());
         String previousName = BidiUtil.isolateBidi(ProfileName.fromSerialized(profileChangeDetails.profileNameChange.previous).toString());

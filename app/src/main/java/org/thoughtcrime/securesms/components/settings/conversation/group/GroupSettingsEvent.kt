@@ -91,6 +91,9 @@ sealed interface GroupSettingsEvent {
   /** The user tapped "see all" under the collapsed member list. */
   data object RevealAllMembersClicked : GroupSettingsEvent
 
+  /** The user tapped "view member changes" under the member list. */
+  data object MemberChangesClicked : GroupSettingsEvent
+
   /** The user tapped the group link row. */
   data object GroupLinkClicked : GroupSettingsEvent
 

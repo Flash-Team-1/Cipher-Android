@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s prisijungė prie grupės.</string>
+    <string name="CipherGroup__member_change_you_joined">Jūs prisijungėte prie grupės.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s prisijungė prie grupės per grupės nuorodą.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Jūs prisijungėte prie grupės per grupės nuorodą.</string>
+    <string name="CipherGroup__member_change_added">%1$s pridėjo naudotoją %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Jūs pridėjote %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s pridėjo jus į grupę.</string>
+    <string name="CipherGroup__member_change_left">%1$s išėjo iš grupės.</string>
+    <string name="CipherGroup__member_change_you_left">Jūs išėjote iš grupės.</string>
+    <string name="CipherGroup__member_change_removed">%1$s pašalino naudotoją %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Tu pašalinai %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s pašalino tave iš grupės.</string>
+    <string name="CipherGroup__view_member_changes">Peržiūrėti narių pakeitimus</string>
+    <string name="CipherGroup__member_changes">Narių pakeitimai</string>
+    <string name="CipherGroup__member_changes_subtitle">Prisijungimai, išėjimai, pašalinimai ir naudotojo vardo pakeitimai</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s pakeitė naudotojo vardą iš %2$s į %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Pakeitėte savo naudotojo vardą iš %1$s į %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s pakeitė naudotojo vardą į %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Pakeitėte savo naudotojo vardą į %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s pašalino savo naudotojo vardą.</string>
+    <string name="CipherGroup__you_removed_your_username">Pašalinote savo naudotojo vardą.</string>
+</resources>

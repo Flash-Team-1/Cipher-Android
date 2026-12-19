@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s se pridružio/la grupi.</string>
+    <string name="CipherGroup__member_change_you_joined">Pridružili ste se grupi.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s je pristupio/la grupi putem linka za grupu.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Pristupili ste grupi putem linka za grupu.</string>
+    <string name="CipherGroup__member_change_added">%1$s je uvrstio/la %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Uvrstili ste %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s Vas je uvrstio/la u grupu.</string>
+    <string name="CipherGroup__member_change_left">%1$s je napustio grupu.</string>
+    <string name="CipherGroup__member_change_you_left">Napustili ste grupu.</string>
+    <string name="CipherGroup__member_change_removed">%1$s je odstranio/la %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Odstranili ste %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s Vas je odstranio/la iz grupe.</string>
+    <string name="CipherGroup__view_member_changes">Pogledaj promjene članova</string>
+    <string name="CipherGroup__member_changes">Promjene članova</string>
+    <string name="CipherGroup__member_changes_subtitle">Pridruživanja, napuštanja, uklanjanja i promjene korisničkog imena</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s je promijenio/la korisničko ime sa %2$s na %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Promijenili ste korisničko ime sa %1$s na %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s je promijenio/la korisničko ime na %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Promijenili ste korisničko ime na %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s je uklonio/la korisničko ime.</string>
+    <string name="CipherGroup__you_removed_your_username">Uklonili ste korisničko ime.</string>
+</resources>

@@ -145,6 +145,9 @@ sealed interface ConversationSettingsAction {
   /** Open the searchable list of group members. */
   data class NavigateToMemberSearch(val groupId: GroupId, val canAdd: Boolean, val hasGroupLink: Boolean) : ConversationSettingsAction
 
+  /** Open the group's member-changes history (last 60 days). */
+  data class NavigateToMemberChanges(val groupId: GroupId) : ConversationSettingsAction
+
   /** Open the picker for choosing new members to add to the group. */
   data class AddMembersToGroup(val groupId: GroupId, val selectionLimits: SelectionLimits, val groupMembersWithoutSelf: List<RecipientId>) : ConversationSettingsAction {
     override fun toString(): String = "AddMembersToGroup($groupId, memberCount=${groupMembersWithoutSelf.size})"

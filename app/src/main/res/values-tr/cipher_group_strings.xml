@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s gruba katıldı.</string>
+    <string name="CipherGroup__member_change_you_joined">Gruba katıldınız.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s grup bağlantısı aracılığıyla gruba katıldı.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Grup bağlantısı üzerinden gruba katıldınız.</string>
+    <string name="CipherGroup__member_change_added">%1$s, %2$s kişisini ekledi.</string>
+    <string name="CipherGroup__member_change_you_added">%1$s kişisini eklediniz.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s sizi gruba ekledi.</string>
+    <string name="CipherGroup__member_change_left">%1$s gruptan ayrıldı.</string>
+    <string name="CipherGroup__member_change_you_left">Gruptan ayrıldınız.</string>
+    <string name="CipherGroup__member_change_removed">%2$s, %1$s tarafından çıkarıldı.</string>
+    <string name="CipherGroup__member_change_you_removed">%1$s çıkarıldı.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s seni gruptan çıkardı.</string>
+    <string name="CipherGroup__view_member_changes">Üye değişikliklerini görüntüle</string>
+    <string name="CipherGroup__member_changes">Üye değişiklikleri</string>
+    <string name="CipherGroup__member_changes_subtitle">Katılmalar, ayrılmalar, çıkarmalar ve kullanıcı adı değişiklikleri</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s kullanıcı adını %2$s yerine %3$s olarak değiştirdi.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Kullanıcı adınızı %1$s yerine %2$s olarak değiştirdiniz.</string>
+    <string name="CipherGroup__username_changed_to">%1$s kullanıcı adını %2$s olarak değiştirdi.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Kullanıcı adınızı %1$s olarak değiştirdiniz.</string>
+    <string name="CipherGroup__username_removed">%1$s kullanıcı adını kaldırdı.</string>
+    <string name="CipherGroup__you_removed_your_username">Kullanıcı adınızı kaldırdınız.</string>
+</resources>

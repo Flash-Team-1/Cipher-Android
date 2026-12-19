@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">Tá %1$s ina bhall den ghrúpa anois.</string>
+    <string name="CipherGroup__member_change_you_joined">Tá tú i do bhall den ghrúpa anois.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s joined the group via the group link.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">You joined the group via the group link.</string>
+    <string name="CipherGroup__member_change_added">Chuir %1$s %2$s leis an ngrúpa.</string>
+    <string name="CipherGroup__member_change_you_added">Chuir tú %1$s leis an ngrúpa.</string>
+    <string name="CipherGroup__member_change_added_you">Chuir %1$s leis an ngrúpa thú.</string>
+    <string name="CipherGroup__member_change_left">D\'fhág %1$s an grúpa.</string>
+    <string name="CipherGroup__member_change_you_left">D\'fhág tú an grúpa.</string>
+    <string name="CipherGroup__member_change_removed">Bhain %1$s %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Bhain tú %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">Bhain %1$s den ghrúpa thú.</string>
+    <string name="CipherGroup__view_member_changes">Féach ar athruithe ball</string>
+    <string name="CipherGroup__member_changes">Athruithe ball</string>
+    <string name="CipherGroup__member_changes_subtitle">Teacht isteach, imeacht, baint agus athruithe ainm úsáideora</string>
+    <string name="CipherGroup__username_changed_from_to">D\'athraigh %1$s a n-ainm úsáideora ó %2$s go %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">D\'athraigh tú d\'ainm úsáideora ó %1$s go %2$s.</string>
+    <string name="CipherGroup__username_changed_to">D\'athraigh %1$s a n-ainm úsáideora go %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">D\'athraigh tú d\'ainm úsáideora go %1$s.</string>
+    <string name="CipherGroup__username_removed">Bhain %1$s a n-ainm úsáideora.</string>
+    <string name="CipherGroup__you_removed_your_username">Bhain tú d\'ainm úsáideora.</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s liittyi ryhmään.</string>
+    <string name="CipherGroup__member_change_you_joined">Liityit ryhmään.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s liittyi ryhmään ryhmälinkin kautta.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Liityit ryhmään ryhmälinkin kautta.</string>
+    <string name="CipherGroup__member_change_added">%1$s lisäsi käyttäjän %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Lisäsit käyttäjän %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s lisäsi sinut ryhmään.</string>
+    <string name="CipherGroup__member_change_left">%1$s poistui ryhmästä.</string>
+    <string name="CipherGroup__member_change_you_left">Poistuit ryhmästä.</string>
+    <string name="CipherGroup__member_change_removed">%1$s poisti käyttäjän %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Poistit käyttäjän %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s poisti sinut ryhmästä.</string>
+    <string name="CipherGroup__view_member_changes">Näytä jäsenten muutokset</string>
+    <string name="CipherGroup__member_changes">Jäsenten muutokset</string>
+    <string name="CipherGroup__member_changes_subtitle">Liittymiset, poistumiset, poistot ja käyttäjänimen muutokset</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s vaihtoi käyttäjänimensä nimestä %2$s nimeen %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Vaihdoit käyttäjänimesi nimestä %1$s nimeen %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s vaihtoi käyttäjänimensä nimeen %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Vaihdoit käyttäjänimesi nimeen %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s poisti käyttäjänimensä.</string>
+    <string name="CipherGroup__you_removed_your_username">Poistit käyttäjänimesi.</string>
+</resources>

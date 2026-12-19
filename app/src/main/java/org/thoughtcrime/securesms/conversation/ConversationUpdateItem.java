@@ -727,7 +727,7 @@ public final class ConversationUpdateItem extends FrameLayout
           passthroughClickListener.onClick(v);
         }
       });
-    } else if (conversationMessage.getMessageRecord().isProfileChange() && !conversationMessage.getMessageRecord().getFromRecipient().isSelf()) {
+    } else if (conversationMessage.getMessageRecord().isProfileChange() && !conversationMessage.getMessageRecord().isUsernameChange() && !conversationMessage.getMessageRecord().getFromRecipient().isSelf()) {
       actionButton.setText(R.string.ConversationUpdateItem_update);
       actionButton.setVisibility(VISIBLE);
       actionButton.setOnClickListener(v -> {

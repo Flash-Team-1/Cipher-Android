@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">گۇرۇپپىغا %1$s قوشۇلدى.</string>
+    <string name="CipherGroup__member_change_you_joined">گۇرۇپپىغا قوشۇلدىڭىز.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s گۇرۇپپا ئۇلانمىسى ئارقىلىق گۇرۇپپىغا قوشۇلدى.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">گۇرۇپپا ئۇلانمىسى ئارقىلىق گۇرۇپپىغا قوشۇلدىڭىز.</string>
+    <string name="CipherGroup__member_change_added">%2$s نى %1$s قوشتى.</string>
+    <string name="CipherGroup__member_change_you_added">سىز  %1$sنى قوشتىڭىز.</string>
+    <string name="CipherGroup__member_change_added_you">سىزنى %1$s گۇرۇپپىغا قوشتى.</string>
+    <string name="CipherGroup__member_change_left">%1$s گۇرۇپپىدىن ئايرىلدى</string>
+    <string name="CipherGroup__member_change_you_left">گۇرۇپپىدىن چىقىپ كەتتىڭىز.</string>
+    <string name="CipherGroup__member_change_removed">%1$s %2$s نى چىقىرىۋەتتى</string>
+    <string name="CipherGroup__member_change_you_removed">%1$s نى چىقىرىۋەتتىڭىز</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s سىزنى گۇرۇپپىدىن چىقىرىۋەتتى</string>
+    <string name="CipherGroup__view_member_changes">ئەزا ئۆزگىرىشلىرىنى كۆرۈش</string>
+    <string name="CipherGroup__member_changes">ئەزا ئۆزگىرىشلىرى</string>
+    <string name="CipherGroup__member_changes_subtitle">قوشۇلۇش، چىقىش، چىقىرىۋېتىش ۋە ئىشلەتكۈچى نامى ئۆزگىرىشلىرى</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s ئىشلەتكۈچى نامىنى %2$s دىن %3$s غا ئۆزگەرتتى.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">ئىشلەتكۈچى نامىڭىزنى %1$s دىن %2$s غا ئۆزگەرتتىڭىز.</string>
+    <string name="CipherGroup__username_changed_to">%1$s ئىشلەتكۈچى نامىنى %2$s غا ئۆزگەرتتى.</string>
+    <string name="CipherGroup__you_changed_your_username_to">ئىشلەتكۈچى نامىڭىزنى %1$s غا ئۆزگەرتتىڭىز.</string>
+    <string name="CipherGroup__username_removed">%1$s ئىشلەتكۈچى نامىنى ئۆچۈردى.</string>
+    <string name="CipherGroup__you_removed_your_username">ئىشلەتكۈچى نامىڭىزنى ئۆچۈردىڭىز.</string>
+</resources>
