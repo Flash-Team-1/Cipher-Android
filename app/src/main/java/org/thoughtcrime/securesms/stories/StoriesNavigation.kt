@@ -9,10 +9,13 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -60,6 +64,7 @@ import org.thoughtcrime.securesms.stories.my.MyStoriesFragment
 import org.thoughtcrime.securesms.channels.ChannelsActivity
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 fun EntryProviderScope<NavKey>.registerStoriesTabDetailRoutes() {
@@ -84,13 +89,16 @@ fun EntryProviderScope<NavKey>.registerStoriesTabDetailRoutes() {
 
 /**
  * List pane content for the stories tab: WhatsApp Updates layout in
- * Cipher design — Stories on top, Channels below it (accepted Beta
- * only), create channel from the section's top 3-dot menu. Everyone
- * else gets the original stories landing exactly as before.
+ * Cipher design — Status (stories) on top, then Channels rows with
+ * last-post preview, time and unread badge, Find channels with
+ * Follow buttons, and an Explore button. Create channel lives in
+ * the section's top 3-dot menu. Non-beta users get the original
+ * stories landing exactly as before.
  */
 @Composable
 fun StoriesListPane(modifier: Modifier = Modifier) {
   val context = LocalContext.current
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
   var channelsVisible by remember {
     mutableStateOf(CipherBackend.channelsVisible(context))
   }
@@ -111,9 +119,6 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
         runCatching { CipherBackend.myChannels(context) }
           .getOrDefault(emptyList())
       }
-      // Discovery under followed channels shows trending/active
-      // channels only (posted in the last 7 days), never every
-      // channel; the full list stays behind Discover/search.
       val mineIds = myChannels.map { it.id }.toSet()
       val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
       trendingChannels = withContext(Dispatchers.IO) {
@@ -128,11 +133,25 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       ).take(3)
     }
   }
-  Column(modifier = modifier) {
+  // One scrolling Updates page like WhatsApp: Status/stories first,
+  // Channels immediately below it — no full-height gap pushing the
+  // channels to the very bottom. The stories list keeps its own
+  // internal scroll inside its section when there are many stories.
+  Column(
+    modifier = if (channelsVisible) {
+      modifier.verticalScroll(rememberScrollState())
+    } else {
+      modifier
+    }
+  ) {
     AndroidFragment(
       clazz = StoriesLandingFragment::class.java,
       fragmentState = rememberFragmentState(),
-      modifier = Modifier.weight(1f).fillMaxWidth()
+      modifier = if (channelsVisible) {
+        Modifier.fillMaxWidth().height(340.dp)
+      } else {
+        Modifier.weight(1f).fillMaxWidth()
+      }
     )
     if (channelsVisible) {
       HorizontalDivider()
@@ -168,110 +187,237 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           }
         }
       }
-      myChannels.take(3).forEach { channel ->
+      myChannels.take(4).forEach { channel ->
+        UpdatesChannelRow(channel) {
+          context.startActivity(
+            ChannelsActivity.createIntent(context, channel.id))
+        }
+      }
+      if (myChannels.size > 4) {
         Row(
           Modifier.fillMaxWidth()
             .clickable {
-              context.startActivity(
-                ChannelsActivity.createIntent(context, channel.id))
+              context.startActivity(ChannelsActivity.createIntent(context))
             }
             .padding(horizontal = 16.dp, vertical = 10.dp),
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(52.dp)
-          ) {
-            Box(contentAlignment = Alignment.Center) {
-              Text(
-                channel.name.trim().firstOrNull()?.uppercase() ?: "C",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-              )
-            }
-          }
-          Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(channel.name, style = MaterialTheme.typography.bodyLarge,
-              fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(
-              "@${channel.handle} · " + stringResource(
-                R.string.CipherChannel__followers,
-                channel.followerCount.toInt()),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 1
-            )
-          }
+          Text(
+            stringResource(R.string.CipherChannel__see_all),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+          )
           Icon(SignalIcons.ChevronRight.imageVector, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
       if (trendingChannels.isNotEmpty()) {
         Text(
-          text = stringResource(R.string.CipherChannel__discover),
+          text = stringResource(R.string.CipherChannel__find_channels),
           style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
         )
         trendingChannels.forEach { channel ->
-          Row(
-            Modifier.fillMaxWidth()
-              .clickable {
-                context.startActivity(
-                  ChannelsActivity.createIntent(context, channel.id))
-              }
-              .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Surface(
-              shape = CircleShape,
-              color = MaterialTheme.colorScheme.primaryContainer,
-              modifier = Modifier.size(52.dp)
-            ) {
-              Box(contentAlignment = Alignment.Center) {
-                Text(
-                  channel.name.trim().firstOrNull()?.uppercase() ?: "C",
-                  style = MaterialTheme.typography.titleMedium,
-                  color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+          FindChannelRow(
+            channel = channel,
+            onOpen = {
+              context.startActivity(
+                ChannelsActivity.createIntent(context, channel.id))
+            },
+            onFollow = {
+              scope.launch {
+                runCatching {
+                  withContext(Dispatchers.IO) {
+                    CipherBackend.followChannel(context, channel.id)
+                  }
+                }.onSuccess { followed ->
+                  trendingChannels =
+                    trendingChannels.filter { it.id != channel.id }
+                  myChannels = listOf(followed) + myChannels
+                }
               }
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-              Text(channel.name, style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold, maxLines = 1)
-              Text(
-                "@${channel.handle} · " + stringResource(
-                  R.string.CipherChannel__followers,
-                  channel.followerCount.toInt()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-              )
-            }
-            Icon(SignalIcons.ChevronRight.imageVector, contentDescription = null,
-              tint = MaterialTheme.colorScheme.onSurfaceVariant)
+          )
+        }
+      }
+      androidx.compose.material3.OutlinedButton(
+        onClick = {
+          context.startActivity(ChannelsActivity.createIntent(context))
+        },
+        modifier = Modifier.fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 12.dp)
+      ) {
+        Text(stringResource(R.string.CipherChannel__explore))
+      }
+    }
+  }
+}
+
+/** Updates channel row: avatar, name + time, last-post preview and
+ *  unread badge — the conversation-list row pattern in Cipher design. */
+@Composable
+private fun UpdatesChannelRow(
+  channel: CipherBackend.CipherChannel,
+  onOpen: () -> Unit
+) {
+  val unread = channel.unreadCount > 0
+  Row(
+    Modifier.fillMaxWidth().clickable { onOpen() }
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    UpdatesChannelAvatar(channel)
+    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(channel.name, style = MaterialTheme.typography.bodyLarge,
+          fontWeight = FontWeight.SemiBold, maxLines = 1,
+          overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f))
+        if (channel.lastPostAtMillis > 0) {
+          Text(
+            updatesTimeLabel(channel.lastPostAtMillis),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (unread) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal
+          )
+        }
+      }
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          channelPreviewText(channel),
+          style = MaterialTheme.typography.bodyMedium,
+          color = if (unread) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+          fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
+          maxLines = 1,
+          overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f)
+        )
+        if (unread) {
+          Surface(shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary) {
+            Text(
+              if (channel.unreadCount > 99) "99+" else channel.unreadCount.toString(),
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+            )
           }
         }
       }
-      Row(
-        Modifier.fillMaxWidth()
-          .clickable {
-            context.startActivity(ChannelsActivity.createIntent(context))
-          }
-          .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Icon(SignalIcons.Search.imageVector, contentDescription = null,
-          tint = MaterialTheme.colorScheme.primary)
+    }
+  }
+}
+
+/** Find-channels row: avatar, name, followers, Follow pill button. */
+@Composable
+private fun FindChannelRow(
+  channel: CipherBackend.CipherChannel,
+  onOpen: () -> Unit,
+  onFollow: () -> Unit
+) {
+  Row(
+    Modifier.fillMaxWidth().clickable { onOpen() }
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    UpdatesChannelAvatar(channel)
+    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+      Text(channel.name, style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.SemiBold, maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      Text(
+        stringResource(R.string.CipherChannel__followers,
+          channel.followerCount.toInt()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1
+      )
+    }
+    androidx.compose.material3.OutlinedButton(onClick = onFollow) {
+      Text(stringResource(R.string.CipherChannel__follow))
+    }
+  }
+}
+
+@Composable
+private fun UpdatesChannelAvatar(channel: CipherBackend.CipherChannel) {
+  val context = LocalContext.current
+  var bitmap by remember(channel.avatarPath) {
+    mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+  }
+  LaunchedEffect(channel.avatarPath) {
+    bitmap = channel.avatarPath?.let { path ->
+      withContext(Dispatchers.IO) {
+        runCatching {
+          val bytes = CipherBackend.downloadChannelMedia(context, path)
+          android.graphics.BitmapFactory
+            .decodeByteArray(bytes, 0, bytes.size)
+            ?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+        }.getOrNull()
+      }
+    }
+  }
+  val loaded = bitmap
+  if (loaded != null) {
+    androidx.compose.foundation.Image(
+      loaded, contentDescription = null,
+      contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+      modifier = Modifier.size(52.dp)
+        .clip(CircleShape)
+    )
+  } else {
+    Surface(
+      shape = CircleShape,
+      color = MaterialTheme.colorScheme.primaryContainer,
+      modifier = Modifier.size(52.dp)
+    ) {
+      Box(contentAlignment = Alignment.Center) {
         Text(
-          stringResource(R.string.CipherChannel__discover),
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.padding(start = 12.dp)
+          channel.name.trim().firstOrNull()?.uppercase() ?: "C",
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onPrimaryContainer
         )
       }
     }
+  }
+}
+
+@Composable
+private fun channelPreviewText(channel: CipherBackend.CipherChannel): String {
+  channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let { return it }
+  return stringResource(when (channel.lastPostKind) {
+    "photo" -> R.string.CipherChannel__photo
+    "video" -> R.string.CipherChannel__video
+    "poll" -> R.string.CipherChannel__poll
+    "quiz" -> R.string.CipherChannel__quiz
+    "question" -> R.string.CipherChannel__question
+    else -> R.string.CipherChannel__empty_posts
+  })
+}
+
+private fun updatesTimeLabel(millis: Long): String {
+  val date = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+  val today = java.util.Calendar.getInstance()
+  val yesterday = java.util.Calendar.getInstance()
+    .apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+  fun sameDay(a: java.util.Calendar, b: java.util.Calendar) =
+    a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+      a.get(java.util.Calendar.DAY_OF_YEAR) ==
+        b.get(java.util.Calendar.DAY_OF_YEAR)
+  return when {
+    sameDay(date, today) -> java.text.DateFormat
+      .getTimeInstance(java.text.DateFormat.SHORT)
+      .format(java.util.Date(millis))
+    sameDay(date, yesterday) -> java.text.DateFormat
+      .getDateInstance(java.text.DateFormat.SHORT)
+      .format(java.util.Date(millis))
+    else -> java.text.DateFormat
+      .getDateInstance(java.text.DateFormat.SHORT)
+      .format(java.util.Date(millis))
   }
 }
 
