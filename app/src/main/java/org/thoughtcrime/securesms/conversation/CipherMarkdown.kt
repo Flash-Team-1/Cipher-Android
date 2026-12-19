@@ -255,7 +255,19 @@ object CipherMarkdown {
         return i + 2
       }
 
-      // Quote: "> " — the rest of the line is the quote.
+      // Quote: "> text" or ">text" — the rest of the line is the quote.
+      // The no-space form is common in Arabic announcements.
+      if (text[i] == '>' && i + 1 < end && !text[i + 1].isWhitespace() &&
+        text[i + 1] != '>'
+      ) {
+        emitIndent()
+        val lineEnd = lineEnd(i, end)
+        previewMarkers += MarkerRange(start, lineEnd - start, MarkerRange.Kind.QUOTE)
+        val convertedStart = out.length
+        emit(i, '▎')
+        pendingQuotes += convertedStart to lineEnd
+        return i + 1
+      }
       if (text[i] == '>' && i + 2 < end && text[i + 1] == ' ' && !text[i + 2].isWhitespace()) {
         emitIndent()
         val lineEnd = lineEnd(i, end)
@@ -347,10 +359,15 @@ object CipherMarkdown {
     /** `*bold*` / `_italic_` / `~strikethrough~`. Returns next index or [start]. */
     private fun tryInlineStyle(start: Int, end: Int): Int {
       val marker = text[start]
-      if (start + 1 >= end || text[start + 1].isWhitespace() || text[start + 1] == marker) return start
+      // **bold** double-star form, common in official announcements.
+      val markerLength = if (marker == '*' && start + 1 < end &&
+        text[start + 1] == '*') 2 else 1
+      if (start + markerLength >= end ||
+        text[start + markerLength].isWhitespace() ||
+        text[start + markerLength] == marker) return start
       if (start > 0 && (text[start - 1].isLetterOrDigit() || text[start - 1] == marker)) return start
 
-      val close = findClosing(marker, start + 1, end)
+      val close = findClosing(marker, start + markerLength, end, markerLength)
       if (close < 0) return start
 
       val style = when (marker) {
@@ -358,17 +375,18 @@ object CipherMarkdown {
         '_' -> BodyRange.Style.ITALIC
         else -> BodyRange.Style.STRIKETHROUGH
       }
-      previewMarkers += MarkerRange(start, 1, MarkerRange.Kind.MARKER)
-      previewMarkers += MarkerRange(close, 1, MarkerRange.Kind.MARKER)
-      previewRanges += StyleRange(start + 1, close - start - 1, style)
-      drop(start)
+      previewMarkers += MarkerRange(start, markerLength, MarkerRange.Kind.MARKER)
+      previewMarkers += MarkerRange(close, markerLength, MarkerRange.Kind.MARKER)
+      previewRanges += StyleRange(
+        start + markerLength, close - start - markerLength, style)
+      dropRange(start, start + markerLength)
       val convertedStart = out.length
-      parseRange(start + 1, close, allowBlocks = false)
+      parseRange(start + markerLength, close, allowBlocks = false)
       if (out.length > convertedStart) {
         convertedRanges += StyleRange(convertedStart, out.length - convertedStart, style)
       }
-      drop(close)
-      return close + 1
+      dropRange(close, close + markerLength)
+      return close + markerLength
     }
 
     /**
@@ -377,7 +395,7 @@ object CipherMarkdown {
      * punctuation. Escaped markers and code spans are skipped, and a
      * blank line ends the search (formatting does not cross paragraphs).
      */
-    private fun findClosing(marker: Char, from: Int, end: Int): Int {
+    private fun findClosing(marker: Char, from: Int, end: Int, markerLength: Int = 1): Int {
       var i = from
       while (i < end) {
         val char = text[i]
@@ -391,9 +409,13 @@ object CipherMarkdown {
           }
           char == '\n' && i + 1 < end && text[i + 1] == '\n' -> return -1
           char == marker -> {
+            val doubleOk = markerLength == 1 ||
+              (i + 1 < end && text[i + 1] == marker)
             val contentOk = i > from && !text[i - 1].isWhitespace()
-            val afterOk = i + 1 >= end || !text[i + 1].isLetterOrDigit()
-            if (contentOk && afterOk) return i
+            val afterIndex = i + markerLength
+            val afterOk = afterIndex >= end ||
+              !text[afterIndex].isLetterOrDigit()
+            if (doubleOk && contentOk && afterOk) return i
             i++
           }
           else -> i++

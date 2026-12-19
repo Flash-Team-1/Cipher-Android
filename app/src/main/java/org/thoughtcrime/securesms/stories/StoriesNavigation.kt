@@ -63,6 +63,7 @@ import org.thoughtcrime.securesms.stories.archive.StoryArchiveScreen
 import org.thoughtcrime.securesms.stories.landing.StoriesLandingFragment
 import org.thoughtcrime.securesms.stories.my.MyStoriesFragment
 import org.thoughtcrime.securesms.channels.ChannelsActivity
+import org.thoughtcrime.securesms.conversation.CipherMarkdown
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -389,7 +390,9 @@ private fun UpdatesChannelAvatar(channel: CipherBackend.CipherChannel) {
 
 @Composable
 private fun channelPreviewText(channel: CipherBackend.CipherChannel): String {
-  channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let { return it }
+  channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let {
+    return CipherMarkdown.parse(it).convertedText
+  }
   return stringResource(when (channel.lastPostKind) {
     "photo" -> R.string.CipherChannel__photo
     "video" -> R.string.CipherChannel__video
