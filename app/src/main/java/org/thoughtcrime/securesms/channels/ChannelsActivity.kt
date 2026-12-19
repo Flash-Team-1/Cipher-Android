@@ -34,6 +34,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.imePadding
@@ -176,6 +179,12 @@ private fun InviteAwareText(
   Text(cipherMarkdownRendered(text), style = style, color = color,
     maxLines = maxLines)
 }
+
+
+// WhatsApp-channel layout metrics, Cipher colors only.
+@Composable private fun waBubbleColor() = MaterialTheme.colorScheme.surface
+@Composable private fun waWallpaperColor() = MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.55f)
+@Composable private fun waMetaColor() = MaterialTheme.colorScheme.onSurfaceVariant
 
 private sealed interface ChannelsScreen {
   data object Home : ChannelsScreen
@@ -386,10 +395,10 @@ private fun ChannelRow(
   val unread = channel.unreadCount > 0
   Row(
     modifier = Modifier.fillMaxWidth().clickable { onOpen() }
-      .padding(horizontal = 16.dp, vertical = 10.dp),
+      .padding(horizontal = 16.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
-    ChannelAvatarImage(channel, 52)
+    ChannelAvatarImage(channel, 49)
     Column(Modifier.weight(1f).padding(start = 12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(channel.name, style = MaterialTheme.typography.bodyLarge,
@@ -436,9 +445,15 @@ private fun ChannelRow(
       }
     }
     when {
-      onFollow != null -> OutlinedButton(
-        onClick = onFollow, modifier = Modifier.padding(start = 8.dp)
-      ) { Text(stringResource(R.string.CipherChannel__follow)) }
+      onFollow != null -> Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.padding(start = 8.dp).clickable { onFollow() }
+      ) { Text(stringResource(R.string.CipherChannel__follow),
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.SemiBold,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
+          modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp)) }
       channel.isMine || channel.isAdmin -> Text(
         stringResource(
           if (channel.isMine) R.string.CipherChannel__owner
@@ -564,9 +579,9 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
     } else {
       LazyColumn(Modifier.fillMaxSize()) {
         item {
-          Text(stringResource(R.string.CipherChannel__my_channels),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+          Text(stringResource(R.string.CipherChannel__updates_section),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
           if (mine.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_my),
@@ -580,8 +595,8 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
         }
         item {
           Text(stringResource(R.string.CipherChannel__find_channels),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
           if (discover.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_discover),
@@ -723,7 +738,7 @@ private fun ChannelDetailScreen(
     posts = posts.map { if (it.id == updated.id) updated else it }
   }
 
-  Column(Modifier.fillMaxSize()) {
+  Column(Modifier.fillMaxSize().background(waWallpaperColor())) {
     ChannelChatHeader(
       channel = channel,
       onBack = onBack,
@@ -807,17 +822,55 @@ private fun ChannelDetailScreen(
         CircularProgressIndicator()
       }
     } else if (posts.isEmpty()) {
-      Box(Modifier.fillMaxWidth().weight(1f).padding(32.dp),
-        contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          Icon(SignalIcons.Chat.imageVector, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(40.dp))
-          Text(stringResource(R.string.CipherChannel__empty_posts),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Column(Modifier.fillMaxWidth().weight(1f)
+        .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(color = waBubbleColor(),
+          shape = RoundedCornerShape(topStart = 0.dp, topEnd = 8.dp,
+            bottomEnd = 8.dp, bottomStart = 8.dp),
+          shadowElevation = 1.dp,
+          modifier = Modifier.fillMaxWidth(0.92f)) {
+          Text(stringResource(R.string.CipherChannel__public_channel_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = waMetaColor(),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
         }
+        DateDivider(channel.createdAtMillis)
+        Surface(color = waBubbleColor(),
+          shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp,
+          modifier = Modifier.fillMaxWidth()) {
+          Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ChannelAvatarImage(channel, 72)
+            Text(channel.name,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.SemiBold)
+            Surface(shape = RoundedCornerShape(50),
+              color = Color.Transparent,
+              modifier = Modifier.fillMaxWidth()
+                .clickable { shareChannelLink(context, channel) }) {
+              Box(Modifier.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.CipherChannel__share),
+                  color = MaterialTheme.colorScheme.primary,
+                  fontWeight = FontWeight.SemiBold)
+              }
+            }
+            Surface(shape = RoundedCornerShape(50),
+              color = Color.Transparent,
+              modifier = Modifier.fillMaxWidth()
+                .clickable { shareChannelLink(context, channel) }) {
+              Box(Modifier.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.CipherChannel__share),
+                  color = MaterialTheme.colorScheme.primary,
+                  fontWeight = FontWeight.SemiBold)
+              }
+            }
+          }
+        }
+        Spacer(Modifier.weight(1f))
       }
     } else {
       LazyColumn(
@@ -941,7 +994,8 @@ private fun ChannelChatHeader(
 ) {
   var menuOpen by remember { mutableStateOf(false) }
   Row(
-    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+      .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     IconButton(onClick = onBack) {
@@ -980,6 +1034,11 @@ private fun ChannelChatHeader(
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
       }
+    }
+    IconButton(onClick = onCopyLink) {
+      Icon(SignalIcons.Link.imageVector,
+        contentDescription = stringResource(R.string.CipherChannel__copy_link),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Box {
       IconButton(onClick = { menuOpen = true }) {
@@ -1036,8 +1095,15 @@ private fun ChannelFollowBar(
         )
       }
     } else {
-      Button(onClick = onFollow, modifier = Modifier.weight(1f)) {
-        Text(stringResource(R.string.CipherChannel__follow))
+      Surface(shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.weight(1f).height(46.dp).clickable { onFollow() }) {
+        Box(contentAlignment = Alignment.Center) {
+          Text(stringResource(R.string.CipherChannel__follow),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimary)
+        }
       }
     }
   }
@@ -1059,8 +1125,8 @@ private fun DateDivider(millis: Long) {
   }
   Box(Modifier.fillMaxWidth().padding(vertical = 10.dp),
     contentAlignment = Alignment.Center) {
-    Surface(shape = RoundedCornerShape(50),
-      color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(shape = RoundedCornerShape(8.dp),
+      color = MaterialTheme.colorScheme.surface) {
       Text(label, style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
@@ -1125,7 +1191,7 @@ private fun ChannelPostItem(
 
   Column(
     Modifier.fillMaxWidth()
-      .padding(start = 12.dp, end = 44.dp, top = 2.dp, bottom = 2.dp)
+      .padding(start = 10.dp, end = 56.dp, top = 2.dp, bottom = 2.dp)
   ) {
     // Long-press reaction container, same style as normal Cipher chat.
     AnimatedVisibility(
@@ -1173,9 +1239,11 @@ private fun ChannelPostItem(
 
     Box {
       Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.widthIn(max = 340.dp)
+        color = waBubbleColor(),
+        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 8.dp,
+          bottomEnd = 8.dp, bottomStart = 8.dp),
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth()
           .combinedClickable(
             onClick = { if (menuOpen) menuOpen = false },
             onLongClick = {
@@ -1185,8 +1253,8 @@ private fun ChannelPostItem(
           )
       ) {
         Column(
-          Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp)
+          Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
           if (post.kind == "question" || post.kind == "quiz") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1302,8 +1370,8 @@ private fun ChannelPostItem(
           if (post.kind == "question") {
             if (channel.isAdmin) {
               Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(12.dp),
+                color = Color.Transparent,
+                shape = RoundedCornerShape(0.dp),
                 modifier = Modifier.fillMaxWidth().clickable { onOpenResponses() }
               ) {
                 Row(
@@ -1338,7 +1406,7 @@ private fun ChannelPostItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             Icon(SignalIcons.Visible.imageVector, contentDescription = null,
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.size(16.dp))
@@ -1880,7 +1948,7 @@ private fun AttachmentGridItem(
     modifier = Modifier.size(76.dp).clickable { onClick() }
       .padding(vertical = 4.dp)
   ) {
-    Surface(shape = CircleShape,
+    Surface(shape = RoundedCornerShape(16.dp),
       color = MaterialTheme.colorScheme.primaryContainer,
       modifier = Modifier.size(56.dp)) {
       Box(contentAlignment = Alignment.Center) {
@@ -2394,7 +2462,7 @@ private fun ChannelAvatarImage(
     Image(loaded, contentDescription = null, contentScale = ContentScale.Crop,
       modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
   } else {
-    Surface(shape = CircleShape,
+    Surface(shape = RoundedCornerShape(16.dp),
       color = MaterialTheme.colorScheme.primaryContainer,
       modifier = Modifier.size(sizeDp.dp)) {
       Box(contentAlignment = Alignment.Center) {
@@ -2525,7 +2593,7 @@ private fun ChannelInfoScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
-        ChannelAvatarImage(channel, 96)
+        ChannelAvatarImage(channel, 120)
         Text(channel.name, style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.SemiBold)
         Text(
@@ -2817,7 +2885,7 @@ private fun ChannelInfoScreen(
 @Composable
 private fun InfoAction(icon: SignalIcons, labelRes: Int, onClick: () -> Unit) {
   Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Surface(shape = CircleShape,
+    Surface(shape = RoundedCornerShape(16.dp),
       color = MaterialTheme.colorScheme.primaryContainer,
       modifier = Modifier.size(52.dp).clickable { onClick() }) {
       Box(contentAlignment = Alignment.Center) {
