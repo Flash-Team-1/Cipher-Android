@@ -97,6 +97,9 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
   var myChannels by remember {
     mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList())
   }
+  var trendingChannels by remember {
+    mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList())
+  }
   var menuOpen by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) {
     withContext(Dispatchers.IO) {
@@ -108,6 +111,21 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
         runCatching { CipherBackend.myChannels(context) }
           .getOrDefault(emptyList())
       }
+      // Discovery under followed channels shows trending/active
+      // channels only (posted in the last 7 days), never every
+      // channel; the full list stays behind Discover/search.
+      val mineIds = myChannels.map { it.id }.toSet()
+      val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+      trendingChannels = withContext(Dispatchers.IO) {
+        runCatching { CipherBackend.discoverChannels(context, limit = 20) }
+          .getOrDefault(emptyList())
+      }.filter {
+        it.id !in mineIds && !it.following && !it.isMine &&
+          it.lastPostAtMillis >= weekAgo
+      }.sortedWith(
+        compareByDescending<CipherBackend.CipherChannel> { it.followerCount }
+          .thenByDescending { it.lastPostAtMillis }
+      ).take(3)
     }
   }
   Column(modifier = modifier) {
@@ -187,6 +205,53 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           }
           Icon(SignalIcons.ChevronRight.imageVector, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      if (trendingChannels.isNotEmpty()) {
+        Text(
+          text = stringResource(R.string.CipherChannel__discover),
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+        )
+        trendingChannels.forEach { channel ->
+          Row(
+            Modifier.fillMaxWidth()
+              .clickable {
+                context.startActivity(
+                  ChannelsActivity.createIntent(context, channel.id))
+              }
+              .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Surface(
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.primaryContainer,
+              modifier = Modifier.size(52.dp)
+            ) {
+              Box(contentAlignment = Alignment.Center) {
+                Text(
+                  channel.name.trim().firstOrNull()?.uppercase() ?: "C",
+                  style = MaterialTheme.typography.titleMedium,
+                  color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+              }
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+              Text(channel.name, style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
+              Text(
+                "@${channel.handle} · " + stringResource(
+                  R.string.CipherChannel__followers,
+                  channel.followerCount.toInt()),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+              )
+            }
+            Icon(SignalIcons.ChevronRight.imageVector, contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
         }
       }
       Row(
