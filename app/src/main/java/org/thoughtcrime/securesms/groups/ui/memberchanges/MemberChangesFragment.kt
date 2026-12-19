@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.signal.core.ui.compose.ComposeFragment
 import org.signal.core.ui.compose.Rows
@@ -117,7 +118,12 @@ private fun MemberChangesScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text(text = stringResource(R.string.CipherGroup__member_changes)) },
+        title = {
+          Text(
+            text = stringResource(R.string.CipherGroup__member_changes),
+            maxLines = 2, softWrap = true, overflow = TextOverflow.Visible
+          )
+        },
         navigationIcon = {
           IconButton(onClick = { onBackPressedDispatcher?.onBackPressed() }) {
             Icon(
@@ -162,10 +168,15 @@ private fun MemberChangesScreen(
           LazyColumn(modifier = Modifier.fillMaxSize()) {
             item {
               Text(
-                text = stringResource(R.string.CipherGroup__member_changes_subtitle) + " \u00b7 60",
+                text = stringResource(R.string.CipherGroup__member_changes_subtitle) +
+                  " \u00b7 " +
+                  stringResource(R.string.CipherGroup__member_changes_last_60_days),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                maxLines = 3, softWrap = true,
+                overflow = TextOverflow.Visible,
+                modifier = Modifier.fillMaxWidth()
+                  .padding(horizontal = 24.dp, vertical = 12.dp)
               )
             }
 

@@ -77,4 +77,5 @@
     <string name="CipherGroup__you_changed_your_username_to">غيّرت اسم المستخدم إلى %1$s.</string>
     <string name="CipherGroup__username_removed">حذف %1$s اسم المستخدم.</string>
     <string name="CipherGroup__you_removed_your_username">حذفت اسم المستخدم.</string>
+    <string name="CipherGroup__member_changes_last_60_days">آخر 60 يومًا</string>
 </resources>
