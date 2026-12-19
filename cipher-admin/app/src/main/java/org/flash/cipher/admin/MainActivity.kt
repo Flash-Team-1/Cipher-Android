@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -286,18 +288,54 @@ class Api(private val ctx: Context) {
   private fun downloadStickerImageOnce(path: String): Bitmap? {
     val safe = path.split("/").joinToString("/") {
       java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-    val conn = URL(BuildConfig.SUPABASE_URL + "/storage/v1/object/cipher-stickers/$safe")
-      .openConnection() as HttpURLConnection
+    // 1.17 shipped only the direct object route and every cover/sticker
+    // still placeholdered on device (WebP packs included), so try every
+    // authenticated read route Storage offers for a private bucket, in
+    // order, and only give up when all of them fail. A 401 anywhere is
+    // session expiry and goes through the refresh-and-retry path above.
+    val routes = listOf(
+      "/storage/v1/object/authenticated/cipher-stickers/$safe",
+      "/storage/v1/object/cipher-stickers/$safe")
+    for (route in routes) {
+      val bytes = fetchStorageBytes(BuildConfig.SUPABASE_URL + route, auth = true)
+      if (bytes != null && bytes.isNotEmpty()) {
+        decodeStickerBitmap(bytes)?.let { return it }
+      }
+    }
+    // Last resort: ask Storage for a short-lived signed URL (same RLS
+    // read policy), then fetch it. The signed URL carries its own
+    // token, so no Authorization header is sent with that GET.
+    val signed = runCatching {
+      val body = call("POST", "/storage/v1/object/sign/cipher-stickers/$safe",
+        JSONObject().put("expiresIn", 600).toString())
+      JSONObject(body).optString("signedURL").ifBlank { null }
+    }.getOrNull()
+    if (signed != null) {
+      val url = if (signed.startsWith("http")) signed
+        else BuildConfig.SUPABASE_URL + "/storage/v1" +
+          (if (signed.startsWith("/")) signed else "/$signed")
+      val bytes = fetchStorageBytes(url, auth = false)
+      if (bytes != null && bytes.isNotEmpty()) return decodeStickerBitmap(bytes)
+    }
+    return null
+  }
+
+  /** GET bytes from Storage; null on any non-2xx, 401 = session expiry. */
+  private fun fetchStorageBytes(url: String, auth: Boolean): ByteArray? {
+    val conn = URL(url).openConnection() as HttpURLConnection
     conn.requestMethod = "GET"
     conn.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
-    if (accessToken != null) conn.setRequestProperty("Authorization", "Bearer $accessToken")
+    if (auth && accessToken != null) {
+      conn.setRequestProperty("Authorization", "Bearer $accessToken")
+    }
     conn.connectTimeout = 20000; conn.readTimeout = 30000
     val code = conn.responseCode
     if (code == 401) throw AuthExpiredException("JWT expired")
-    if (code !in 200..299) return null
-    val bytes = conn.inputStream.use { it.readBytes() }
-    if (bytes.isEmpty()) return null
-    return decodeStickerBitmap(bytes)
+    if (code !in 200..299) {
+      runCatching { conn.errorStream?.close() }
+      return null
+    }
+    return conn.inputStream.use { it.readBytes() }
   }
 
   /**
@@ -312,6 +350,24 @@ class Api(private val ctx: Context) {
    * a plain static PNG from the APNG first frame and decode that.
    */
   private fun decodeStickerBitmap(bytes: ByteArray): Bitmap? {
+    // ImageDecoder (API 28+) natively decodes animated WebP and APNG
+    // first frames; BitmapFactory alone placeholdered both on device.
+    if (Build.VERSION.SDK_INT >= 28) {
+      val decoded = runCatching {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(
+          java.nio.ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+          decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+          val maxSide = maxOf(info.size.width, info.size.height)
+          if (maxSide > 512) {
+            val scale = 512f / maxSide
+            decoder.setTargetSize(
+              (info.size.width * scale).toInt().coerceAtLeast(1),
+              (info.size.height * scale).toInt().coerceAtLeast(1))
+          }
+        }
+      }.getOrNull()
+      if (decoded != null && !isFullyTransparent(decoded)) return decoded
+    }
     val direct = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     val apngFrames = apngFirstFramePngs(bytes)
     if (apngFrames.isEmpty()) return direct
@@ -1636,7 +1692,8 @@ private fun StickerImage(api: Api, path: String?, size: Int, corner: Int = 12,
   // Loading and failure used to look identical (the placeholder icon),
   // which hid whether a preview was still downloading or truly broken.
   var loading by remember(path) { mutableStateOf(!path.isNullOrBlank()) }
-  LaunchedEffect(path) {
+  var retry by remember(path) { mutableStateOf(0) }
+  LaunchedEffect(path, retry) {
     bitmap = null
     loading = !path.isNullOrBlank()
     if (!path.isNullOrBlank()) {
@@ -1647,7 +1704,12 @@ private fun StickerImage(api: Api, path: String?, size: Int, corner: Int = 12,
   }
   Box(Modifier.size(size.dp).clip(RoundedCornerShape(corner.dp))
       .background(MaterialTheme.colorScheme.surfaceVariant)
-      .then(if (onClick != null && bitmap != null) Modifier.clickable { onClick() } else Modifier),
+      .then(when {
+        onClick != null && bitmap != null -> Modifier.clickable { onClick() }
+        bitmap == null && !loading && !path.isNullOrBlank() ->
+          Modifier.clickable { retry++ }
+        else -> Modifier
+      }),
     contentAlignment = Alignment.Center) {
     val bmp = bitmap
     if (bmp != null) {
