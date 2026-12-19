@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">注文に追加</string>
     <string name="CipherBusiness__cart_empty">注文する製品を選択してください</string>
     <string name="CipherBusiness__send_order">注文を送信する</string>
+    <string name="CipherBusiness__channel_title">ビジネスチャネル</string>
+    <string name="CipherBusiness__channel_summary">チャンネル内のフォロワーと更新情報を共有する</string>
+    <string name="CipherBusiness__channel_note">フォロワーはあなたの投稿を見て反応し、投票します。彼らはお互いを見ることができません。</string>
+    <string name="CipherBusiness__channel_label">ビジネスチャネル</string>
+    <string name="CipherBusiness__channel_followers">%1$d フォロワー</string>
+    <string name="CipherBusiness__channel_no_business">まずアクティブなビジネス プロフィールを作成します</string>
+    <string name="CipherBusiness__channel_open">オープンチャネル</string>
+    <string name="CipherBusiness__channel_open_summary">更新情報を投稿し、フォロワーやインサイトを確認する</string>
+    <string name="CipherBusiness__channel_share">チャンネルリンクを共有する</string>
+    <string name="CipherBusiness__channel_link_copied">チャンネルリンクがコピーされました</string>
+    <string name="CipherBusiness__channel_unlink">チャンネルのリンクを解除する</string>
+    <string name="CipherBusiness__channel_unlink_confirm">もう一度タップしてリンクを解除します</string>
+    <string name="CipherBusiness__channel_unlink_summary">ビジネスバッジなしでチャンネルは維持されます</string>
+    <string name="CipherBusiness__channel_handle">チャンネルハンドル</string>
+    <string name="CipherBusiness__channel_name">チャンネル名</string>
+    <string name="CipherBusiness__channel_create">ビジネスチャネルの作成</string>
+    <string name="CipherBusiness__channel_link_existing">または、すでに所有しているチャンネルをリンクします</string>
+    <string name="CipherBusiness__channel_view">チャンネルを見る</string>
 </resources>

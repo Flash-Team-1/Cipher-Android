@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Sifarişə əlavə edin</string>
     <string name="CipherBusiness__cart_empty">Sifariş vermək üçün məhsulları seçin</string>
     <string name="CipherBusiness__send_order">Sifariş göndərin</string>
+    <string name="CipherBusiness__channel_title">Biznes kanalı</string>
+    <string name="CipherBusiness__channel_summary">Yenilikləri kanaldakı izləyicilərlə paylaşın</string>
+    <string name="CipherBusiness__channel_note">İzləyicilər yazılarınızı görür, reaksiya verir və səs verir. Bir-birlərini görə bilmirlər.</string>
+    <string name="CipherBusiness__channel_label">Biznes kanalı</string>
+    <string name="CipherBusiness__channel_followers">XP1D izləyiciləri</string>
+    <string name="CipherBusiness__channel_no_business">Əvvəlcə aktiv biznes profili yaradın</string>
+    <string name="CipherBusiness__channel_open">Kanalı açın</string>
+    <string name="CipherBusiness__channel_open_summary">Yenilikləri göndərin, izləyicilərə və anlayışlara baxın</string>
+    <string name="CipherBusiness__channel_share">Kanal linkini paylaşın</string>
+    <string name="CipherBusiness__channel_link_copied">Kanal linki kopyalandı</string>
+    <string name="CipherBusiness__channel_unlink">Kanalın əlaqəsini kəsin</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Əlaqəni kəsmək üçün yenidən toxunun</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanal biznes nişanı olmadan qalır</string>
+    <string name="CipherBusiness__channel_handle">Kanal sapı</string>
+    <string name="CipherBusiness__channel_name">Kanal adı</string>
+    <string name="CipherBusiness__channel_create">Biznes kanalı yaradın</string>
+    <string name="CipherBusiness__channel_link_existing">Və ya artıq sahib olduğunuz kanalı əlaqələndirin</string>
+    <string name="CipherBusiness__channel_view">Kanala baxın</string>
 </resources>

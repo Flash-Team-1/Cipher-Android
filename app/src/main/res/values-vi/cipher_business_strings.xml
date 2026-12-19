@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Thêm vào đơn hàng</string>
     <string name="CipherBusiness__cart_empty">Chọn sản phẩm để đặt hàng</string>
     <string name="CipherBusiness__send_order">Gửi đơn đặt hàng</string>
+    <string name="CipherBusiness__channel_title">Kênh kinh doanh</string>
+    <string name="CipherBusiness__channel_summary">Chia sẻ thông tin cập nhật với những người theo dõi trong một kênh</string>
+    <string name="CipherBusiness__channel_note">Người theo dõi xem bài đăng của bạn, phản ứng và bỏ phiếu. Họ không thể nhìn thấy nhau.</string>
+    <string name="CipherBusiness__channel_label">Kênh kinh doanh</string>
+    <string name="CipherBusiness__channel_followers">Người theo dõi %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Trước tiên, hãy tạo hồ sơ doanh nghiệp đang hoạt động</string>
+    <string name="CipherBusiness__channel_open">Mở kênh</string>
+    <string name="CipherBusiness__channel_open_summary">Đăng thông tin cập nhật, xem người theo dõi và thông tin chi tiết</string>
+    <string name="CipherBusiness__channel_share">Chia sẻ liên kết kênh</string>
+    <string name="CipherBusiness__channel_link_copied">Đã sao chép liên kết kênh</string>
+    <string name="CipherBusiness__channel_unlink">Hủy liên kết kênh</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Nhấn lại để hủy liên kết</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kênh vẫn tồn tại mà không có huy hiệu doanh nghiệp</string>
+    <string name="CipherBusiness__channel_handle">Xử lý kênh</string>
+    <string name="CipherBusiness__channel_name">Tên kênh</string>
+    <string name="CipherBusiness__channel_create">Tạo kênh kinh doanh</string>
+    <string name="CipherBusiness__channel_link_existing">Hoặc liên kết kênh bạn đã sở hữu</string>
+    <string name="CipherBusiness__channel_view">Xem kênh</string>
 </resources>

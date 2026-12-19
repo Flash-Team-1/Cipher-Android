@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Hozzáadás a rendeléshez</string>
     <string name="CipherBusiness__cart_empty">Válasszon termékeket a megrendeléshez</string>
     <string name="CipherBusiness__send_order">Rendelés elküldése</string>
+    <string name="CipherBusiness__channel_title">Üzleti csatorna</string>
+    <string name="CipherBusiness__channel_summary">Ossza meg frissítéseit követőivel egy csatornán</string>
+    <string name="CipherBusiness__channel_note">A követők látják a bejegyzéseidet, reagálnak és szavaznak. Nem láthatják egymást.</string>
+    <string name="CipherBusiness__channel_label">Üzleti csatorna</string>
+    <string name="CipherBusiness__channel_followers">%1$d követői</string>
+    <string name="CipherBusiness__channel_no_business">Először hozzon létre egy aktív üzleti profilt</string>
+    <string name="CipherBusiness__channel_open">Csatorna megnyitása</string>
+    <string name="CipherBusiness__channel_open_summary">Frissítések közzététele, követők és betekintések megtekintése</string>
+    <string name="CipherBusiness__channel_share">Csatornalink megosztása</string>
+    <string name="CipherBusiness__channel_link_copied">Csatornalink másolva</string>
+    <string name="CipherBusiness__channel_unlink">Csatorna leválasztása</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Koppintson újra a leválasztáshoz</string>
+    <string name="CipherBusiness__channel_unlink_summary">A csatorna marad, üzleti jelvény nélkül</string>
+    <string name="CipherBusiness__channel_handle">Csatorna fogantyú</string>
+    <string name="CipherBusiness__channel_name">Csatorna neve</string>
+    <string name="CipherBusiness__channel_create">Hozzon létre üzleti csatornát</string>
+    <string name="CipherBusiness__channel_link_existing">Vagy kapcsoljon össze egy már meglévő csatornát</string>
+    <string name="CipherBusiness__channel_view">Csatorna megtekintése</string>
 </resources>

@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">အော်ဒါမှာထည့်ပါ။</string>
     <string name="CipherBusiness__cart_empty">မှာယူရန် ထုတ်ကုန်များကို ရွေးချယ်ပါ။</string>
     <string name="CipherBusiness__send_order">အော်ဒါပို့ပါ။</string>
+    <string name="CipherBusiness__channel_title">စီးပွားရေးလမ်းကြောင်း</string>
+    <string name="CipherBusiness__channel_summary">ချန်နယ်တစ်ခုရှိ နောက်လိုက်များနှင့် အပ်ဒိတ်များကို မျှဝေပါ။</string>
+    <string name="CipherBusiness__channel_note">Followers များက သင့်ပို့စ်များကို မြင်သည်၊ တုံ့ပြန်ပြီး မဲပေးပါ။ တစ်ယောက်နဲ့တစ်ယောက် မမြင်နိုင်ကြဘူး။</string>
+    <string name="CipherBusiness__channel_label">စီးပွားရေးလမ်းကြောင်း</string>
+    <string name="CipherBusiness__channel_followers">%1$d နောက်လိုက်များ</string>
+    <string name="CipherBusiness__channel_no_business">အသက်ဝင်သော လုပ်ငန်းပရိုဖိုင်ကို ဦးစွာဖန်တီးပါ။</string>
+    <string name="CipherBusiness__channel_open">ချန်နယ်ကိုဖွင့်ပါ။</string>
+    <string name="CipherBusiness__channel_open_summary">အပ်ဒိတ်များတင်ပါ၊ နောက်လိုက်များနှင့် ထိုးထွင်းသိမြင်မှုများကို ကြည့်ပါ။</string>
+    <string name="CipherBusiness__channel_share">ချန်နယ်လင့်ခ်ကို မျှဝေပါ။</string>
+    <string name="CipherBusiness__channel_link_copied">ချန်နယ်လင့်ခ်ကို ကူးယူထားသည်။</string>
+    <string name="CipherBusiness__channel_unlink">ချန်နယ်ကို လင့်ခ်ဖြုတ်ပါ။</string>
+    <string name="CipherBusiness__channel_unlink_confirm">လင့်ခ်ဖြုတ်ရန် ထပ်မံနှိပ်ပါ။</string>
+    <string name="CipherBusiness__channel_unlink_summary">လုပ်ငန်းတံဆိပ်မပါသော ချန်နယ်သည် တည်ရှိနေပါသည်။</string>
+    <string name="CipherBusiness__channel_handle">ချန်နယ်လက်ကိုင်</string>
+    <string name="CipherBusiness__channel_name">ချန်နယ်အမည်</string>
+    <string name="CipherBusiness__channel_create">လုပ်ငန်းချန်နယ်ဖန်တီးပါ။</string>
+    <string name="CipherBusiness__channel_link_existing">သို့မဟုတ် သင်ပိုင်ဆိုင်ပြီးသား ချန်နယ်တစ်ခုကို လင့်ခ်ချိတ်ပါ။</string>
+    <string name="CipherBusiness__channel_view">ချန်နယ်ကို ကြည့်ပါ။</string>
 </resources>

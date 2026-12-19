@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Dodaj v naročilo</string>
     <string name="CipherBusiness__cart_empty">Izberite izdelke po naročilu</string>
     <string name="CipherBusiness__send_order">Pošlji naročilo</string>
+    <string name="CipherBusiness__channel_title">Poslovni kanal</string>
+    <string name="CipherBusiness__channel_summary">Delite posodobitve s sledilci v kanalu</string>
+    <string name="CipherBusiness__channel_note">Sledilci vidijo vaše objave, reagirajo in glasujejo. Ne vidijo se.</string>
+    <string name="CipherBusiness__channel_label">Poslovni kanal</string>
+    <string name="CipherBusiness__channel_followers">sledilci %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Najprej ustvarite aktivni poslovni profil</string>
+    <string name="CipherBusiness__channel_open">Odpri kanal</string>
+    <string name="CipherBusiness__channel_open_summary">Objavljajte posodobitve, glejte sledilce in vpoglede</string>
+    <string name="CipherBusiness__channel_share">Delite povezavo kanala</string>
+    <string name="CipherBusiness__channel_link_copied">Povezava kanala je kopirana</string>
+    <string name="CipherBusiness__channel_unlink">Prekini povezavo s kanalom</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Tapnite znova, da prekinete povezavo</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanal ostaja, brez poslovne oznake</string>
+    <string name="CipherBusiness__channel_handle">Ročaj kanala</string>
+    <string name="CipherBusiness__channel_name">Ime kanala</string>
+    <string name="CipherBusiness__channel_create">Ustvarite poslovni kanal</string>
+    <string name="CipherBusiness__channel_link_existing">Ali pa povežite kanal, ki ga že imate</string>
+    <string name="CipherBusiness__channel_view">Ogled kanala</string>
 </resources>

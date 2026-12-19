@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Додати до замовлення</string>
     <string name="CipherBusiness__cart_empty">Виберіть товари на замовлення</string>
     <string name="CipherBusiness__send_order">Відправити замовлення</string>
+    <string name="CipherBusiness__channel_title">Бізнес канал</string>
+    <string name="CipherBusiness__channel_summary">Діліться оновленнями з підписниками на каналі</string>
+    <string name="CipherBusiness__channel_note">Підписники бачать ваші публікації, реагують і голосують. Вони не можуть бачити один одного.</string>
+    <string name="CipherBusiness__channel_label">Бізнес канал</string>
+    <string name="CipherBusiness__channel_followers">Послідовники %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Спершу створіть активний бізнес-профіль</string>
+    <string name="CipherBusiness__channel_open">Відкрити канал</string>
+    <string name="CipherBusiness__channel_open_summary">Публікуйте оновлення, переглядайте підписників і статистику</string>
+    <string name="CipherBusiness__channel_share">Поділитися посиланням на канал</string>
+    <string name="CipherBusiness__channel_link_copied">Посилання на канал скопійовано</string>
+    <string name="CipherBusiness__channel_unlink">Від’єднати канал</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Натисніть знову, щоб від’єднати</string>
+    <string name="CipherBusiness__channel_unlink_summary">Канал залишається, без бізнес бейджу</string>
+    <string name="CipherBusiness__channel_handle">Ручка каналу</string>
+    <string name="CipherBusiness__channel_name">Назва каналу</string>
+    <string name="CipherBusiness__channel_create">Створіть бізнес-канал</string>
+    <string name="CipherBusiness__channel_link_existing">Або пов’яжіть канал, яким ви вже володієте</string>
+    <string name="CipherBusiness__channel_view">Переглянути канал</string>
 </resources>

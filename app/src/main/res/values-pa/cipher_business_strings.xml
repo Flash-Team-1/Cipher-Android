@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">ਆਰਡਰ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰੋ</string>
     <string name="CipherBusiness__cart_empty">ਆਰਡਰ ਕਰਨ ਲਈ ਉਤਪਾਦ ਚੁਣੋ</string>
     <string name="CipherBusiness__send_order">ਆਰਡਰ ਭੇਜੋ</string>
+    <string name="CipherBusiness__channel_title">ਵਪਾਰਕ ਚੈਨਲ</string>
+    <string name="CipherBusiness__channel_summary">ਇੱਕ ਚੈਨਲ ਵਿੱਚ ਪੈਰੋਕਾਰਾਂ ਨਾਲ ਅੱਪਡੇਟ ਸਾਂਝੇ ਕਰੋ</string>
+    <string name="CipherBusiness__channel_note">ਅਨੁਸਰਣ ਕਰਨ ਵਾਲੇ ਤੁਹਾਡੀਆਂ ਪੋਸਟਾਂ ਨੂੰ ਦੇਖਦੇ ਹਨ, ਪ੍ਰਤੀਕਿਰਿਆ ਕਰਦੇ ਹਨ ਅਤੇ ਵੋਟ ਦਿੰਦੇ ਹਨ। ਉਹ ਇੱਕ ਦੂਜੇ ਨੂੰ ਨਹੀਂ ਦੇਖ ਸਕਦੇ।</string>
+    <string name="CipherBusiness__channel_label">ਵਪਾਰਕ ਚੈਨਲ</string>
+    <string name="CipherBusiness__channel_followers">%1$d ਅਨੁਯਾਈ</string>
+    <string name="CipherBusiness__channel_no_business">ਪਹਿਲਾਂ ਇੱਕ ਸਰਗਰਮ ਕਾਰੋਬਾਰੀ ਪ੍ਰੋਫਾਈਲ ਬਣਾਓ</string>
+    <string name="CipherBusiness__channel_open">ਚੈਨਲ ਖੋਲ੍ਹੋ</string>
+    <string name="CipherBusiness__channel_open_summary">ਅੱਪਡੇਟ ਪੋਸਟ ਕਰੋ, ਪੈਰੋਕਾਰ ਅਤੇ ਸੂਝ ਦੇਖੋ</string>
+    <string name="CipherBusiness__channel_share">ਚੈਨਲ ਲਿੰਕ ਸਾਂਝਾ ਕਰੋ</string>
+    <string name="CipherBusiness__channel_link_copied">ਚੈਨਲ ਲਿੰਕ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
+    <string name="CipherBusiness__channel_unlink">ਚੈਨਲ ਨੂੰ ਅਣਲਿੰਕ ਕਰੋ</string>
+    <string name="CipherBusiness__channel_unlink_confirm">ਅਣਲਿੰਕ ਕਰਨ ਲਈ ਦੁਬਾਰਾ ਟੈਪ ਕਰੋ</string>
+    <string name="CipherBusiness__channel_unlink_summary">ਵਪਾਰਕ ਬੈਜ ਤੋਂ ਬਿਨਾਂ, ਚੈਨਲ ਰਹਿੰਦਾ ਹੈ</string>
+    <string name="CipherBusiness__channel_handle">ਚੈਨਲ ਹੈਂਡਲ</string>
+    <string name="CipherBusiness__channel_name">ਚੈਨਲ ਦਾ ਨਾਮ</string>
+    <string name="CipherBusiness__channel_create">ਵਪਾਰਕ ਚੈਨਲ ਬਣਾਓ</string>
+    <string name="CipherBusiness__channel_link_existing">ਜਾਂ ਤੁਹਾਡੇ ਕੋਲ ਪਹਿਲਾਂ ਤੋਂ ਹੀ ਕਿਸੇ ਚੈਨਲ ਨੂੰ ਲਿੰਕ ਕਰੋ</string>
+    <string name="CipherBusiness__channel_view">ਚੈਨਲ ਦੇਖੋ</string>
 </resources>

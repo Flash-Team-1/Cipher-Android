@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Add to order</string>
     <string name="CipherBusiness__cart_empty">Choose products to order</string>
     <string name="CipherBusiness__send_order">Send order</string>
+    <string name="CipherBusiness__channel_title">Business channel</string>
+    <string name="CipherBusiness__channel_summary">Share updates with followers in a channel</string>
+    <string name="CipherBusiness__channel_note">Followers see your posts, react and vote. They cannot see each other.</string>
+    <string name="CipherBusiness__channel_label">Business channel</string>
+    <string name="CipherBusiness__channel_followers">%1$d followers</string>
+    <string name="CipherBusiness__channel_no_business">Create an active business profile first</string>
+    <string name="CipherBusiness__channel_open">Open channel</string>
+    <string name="CipherBusiness__channel_open_summary">Post updates, see followers and insights</string>
+    <string name="CipherBusiness__channel_share">Share channel link</string>
+    <string name="CipherBusiness__channel_link_copied">Channel link copied</string>
+    <string name="CipherBusiness__channel_unlink">Unlink channel</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Tap again to unlink</string>
+    <string name="CipherBusiness__channel_unlink_summary">The channel stays, without the business badge</string>
+    <string name="CipherBusiness__channel_handle">Channel handle</string>
+    <string name="CipherBusiness__channel_name">Channel name</string>
+    <string name="CipherBusiness__channel_create">Create business channel</string>
+    <string name="CipherBusiness__channel_link_existing">Or link a channel you already own</string>
+    <string name="CipherBusiness__channel_view">View channel</string>
 </resources>

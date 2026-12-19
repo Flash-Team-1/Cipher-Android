@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">ఆర్డర్‌కి జోడించండి</string>
     <string name="CipherBusiness__cart_empty">ఆర్డర్ చేయడానికి ఉత్పత్తులను ఎంచుకోండి</string>
     <string name="CipherBusiness__send_order">ఆర్డర్ పంపండి</string>
+    <string name="CipherBusiness__channel_title">వ్యాపార ఛానెల్</string>
+    <string name="CipherBusiness__channel_summary">ఛానెల్‌లో అనుచరులతో అప్‌డేట్‌లను షేర్ చేయండి</string>
+    <string name="CipherBusiness__channel_note">అనుచరులు మీ పోస్ట్‌లను చూసి, స్పందించి ఓటు వేయండి. వారు ఒకరినొకరు చూడలేరు.</string>
+    <string name="CipherBusiness__channel_label">వ్యాపార ఛానెల్</string>
+    <string name="CipherBusiness__channel_followers">%1$d అనుచరులు</string>
+    <string name="CipherBusiness__channel_no_business">ముందుగా సక్రియ వ్యాపార ప్రొఫైల్‌ను సృష్టించండి</string>
+    <string name="CipherBusiness__channel_open">ఛానెల్ తెరవండి</string>
+    <string name="CipherBusiness__channel_open_summary">నవీకరణలను పోస్ట్ చేయండి, అనుచరులు మరియు అంతర్దృష్టులను చూడండి</string>
+    <string name="CipherBusiness__channel_share">ఛానెల్ లింక్‌ను భాగస్వామ్యం చేయండి</string>
+    <string name="CipherBusiness__channel_link_copied">ఛానెల్ లింక్ కాపీ చేయబడింది</string>
+    <string name="CipherBusiness__channel_unlink">ఛానెల్‌ని అన్‌లింక్ చేయండి</string>
+    <string name="CipherBusiness__channel_unlink_confirm">అన్‌లింక్ చేయడానికి మళ్లీ నొక్కండి</string>
+    <string name="CipherBusiness__channel_unlink_summary">వ్యాపార బ్యాడ్జ్ లేకుండా ఛానెల్ ఉంటుంది</string>
+    <string name="CipherBusiness__channel_handle">ఛానెల్ హ్యాండిల్</string>
+    <string name="CipherBusiness__channel_name">ఛానెల్ పేరు</string>
+    <string name="CipherBusiness__channel_create">వ్యాపార ఛానెల్‌ని సృష్టించండి</string>
+    <string name="CipherBusiness__channel_link_existing">లేదా మీరు ఇప్పటికే కలిగి ఉన్న ఛానెల్‌ని లింక్ చేయండి</string>
+    <string name="CipherBusiness__channel_view">ఛానెల్‌ని వీక్షించండి</string>
 </resources>

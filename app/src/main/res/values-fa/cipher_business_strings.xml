@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">به سفارش اضافه کنید</string>
     <string name="CipherBusiness__cart_empty">محصولات را برای سفارش انتخاب کنید</string>
     <string name="CipherBusiness__send_order">ارسال سفارش</string>
+    <string name="CipherBusiness__channel_title">کانال کسب و کار</string>
+    <string name="CipherBusiness__channel_summary">به روز رسانی ها را با دنبال کنندگان در یک کانال به اشتراک بگذارید</string>
+    <string name="CipherBusiness__channel_note">دنبال کنندگان پست های شما را می بینند، واکنش نشان می دهند و رای می دهند. آنها نمی توانند یکدیگر را ببینند.</string>
+    <string name="CipherBusiness__channel_label">کانال کسب و کار</string>
+    <string name="CipherBusiness__channel_followers">دنبال کنندگان %1$d</string>
+    <string name="CipherBusiness__channel_no_business">ابتدا یک نمایه تجاری فعال ایجاد کنید</string>
+    <string name="CipherBusiness__channel_open">کانال را باز کنید</string>
+    <string name="CipherBusiness__channel_open_summary">به روز رسانی ها را پست کنید، دنبال کنندگان و بینش ها را ببینید</string>
+    <string name="CipherBusiness__channel_share">لینک کانال را به اشتراک بگذارید</string>
+    <string name="CipherBusiness__channel_link_copied">لینک کانال کپی شد</string>
+    <string name="CipherBusiness__channel_unlink">لغو پیوند کانال</string>
+    <string name="CipherBusiness__channel_unlink_confirm">برای لغو پیوند دوباره ضربه بزنید</string>
+    <string name="CipherBusiness__channel_unlink_summary">کانال بدون نشان تجاری باقی می ماند</string>
+    <string name="CipherBusiness__channel_handle">دسته کانال</string>
+    <string name="CipherBusiness__channel_name">نام کانال</string>
+    <string name="CipherBusiness__channel_create">ایجاد کانال تجاری</string>
+    <string name="CipherBusiness__channel_link_existing">یا کانالی را که قبلاً مالک آن هستید پیوند دهید</string>
+    <string name="CipherBusiness__channel_view">مشاهده کانال</string>
 </resources>

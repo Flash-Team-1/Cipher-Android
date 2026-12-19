@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Toevoegen aan bestelling</string>
     <string name="CipherBusiness__cart_empty">Kies producten om te bestellen</string>
     <string name="CipherBusiness__send_order">Bestelling verzenden</string>
+    <string name="CipherBusiness__channel_title">Zakelijk kanaal</string>
+    <string name="CipherBusiness__channel_summary">Deel updates met volgers in een kanaal</string>
+    <string name="CipherBusiness__channel_note">Volgers zien je berichten, reageren en stemmen. Ze kunnen elkaar niet zien.</string>
+    <string name="CipherBusiness__channel_label">Zakelijk kanaal</string>
+    <string name="CipherBusiness__channel_followers">%1$d volgers</string>
+    <string name="CipherBusiness__channel_no_business">Maak eerst een actief bedrijfsprofiel aan</string>
+    <string name="CipherBusiness__channel_open">Kanaal openen</string>
+    <string name="CipherBusiness__channel_open_summary">Plaats updates, bekijk volgers en inzichten</string>
+    <string name="CipherBusiness__channel_share">Kanaallink delen</string>
+    <string name="CipherBusiness__channel_link_copied">Kanaallink gekopieerd</string>
+    <string name="CipherBusiness__channel_unlink">Kanaal ontkoppelen</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Tik nogmaals om te ontkoppelen</string>
+    <string name="CipherBusiness__channel_unlink_summary">De zender blijft bestaan, zonder de zakelijke badge</string>
+    <string name="CipherBusiness__channel_handle">Kanaalhandvat</string>
+    <string name="CipherBusiness__channel_name">Kanaalnaam</string>
+    <string name="CipherBusiness__channel_create">Zakelijk kanaal maken</string>
+    <string name="CipherBusiness__channel_link_existing">Of koppel een kanaal dat je al bezit</string>
+    <string name="CipherBusiness__channel_view">Kanaal bekijken</string>
 </resources>

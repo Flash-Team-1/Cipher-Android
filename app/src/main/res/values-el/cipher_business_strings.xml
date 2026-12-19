@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Προσθήκη στην παραγγελία</string>
     <string name="CipherBusiness__cart_empty">Επιλέξτε προϊόντα για παραγγελία</string>
     <string name="CipherBusiness__send_order">Αποστολή παραγγελίας</string>
+    <string name="CipherBusiness__channel_title">Επιχειρηματικό κανάλι</string>
+    <string name="CipherBusiness__channel_summary">Μοιραστείτε ενημερώσεις με τους ακόλουθους σε ένα κανάλι</string>
+    <string name="CipherBusiness__channel_note">Οι ακόλουθοι βλέπουν τις αναρτήσεις σας, αντιδρούν και ψηφίζουν. Δεν μπορούν να δουν ο ένας τον άλλον.</string>
+    <string name="CipherBusiness__channel_label">Επιχειρηματικό κανάλι</string>
+    <string name="CipherBusiness__channel_followers">Οπαδοί %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Δημιουργήστε πρώτα ένα ενεργό επιχειρηματικό προφίλ</string>
+    <string name="CipherBusiness__channel_open">Άνοιγμα καναλιού</string>
+    <string name="CipherBusiness__channel_open_summary">Δημοσιεύστε ενημερώσεις, δείτε ακόλουθους και πληροφορίες</string>
+    <string name="CipherBusiness__channel_share">Κοινή χρήση συνδέσμου καναλιού</string>
+    <string name="CipherBusiness__channel_link_copied">Ο σύνδεσμος καναλιού αντιγράφηκε</string>
+    <string name="CipherBusiness__channel_unlink">Αποσύνδεση καναλιού</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Πατήστε ξανά για αποσύνδεση</string>
+    <string name="CipherBusiness__channel_unlink_summary">Το κανάλι μένει, χωρίς το σήμα της επιχείρησης</string>
+    <string name="CipherBusiness__channel_handle">Λαβή καναλιού</string>
+    <string name="CipherBusiness__channel_name">Όνομα καναλιού</string>
+    <string name="CipherBusiness__channel_create">Δημιουργία επιχειρηματικού καναλιού</string>
+    <string name="CipherBusiness__channel_link_existing">Ή συνδέστε ένα κανάλι που ήδη κατέχετε</string>
+    <string name="CipherBusiness__channel_view">Προβολή καναλιού</string>
 </resources>

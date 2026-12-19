@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Lägg till i beställning</string>
     <string name="CipherBusiness__cart_empty">Välj produkter att beställa</string>
     <string name="CipherBusiness__send_order">Skicka beställning</string>
+    <string name="CipherBusiness__channel_title">Affärskanal</string>
+    <string name="CipherBusiness__channel_summary">Dela uppdateringar med följare i en kanal</string>
+    <string name="CipherBusiness__channel_note">Följare ser dina inlägg, reagerar och röstar. De kan inte se varandra.</string>
+    <string name="CipherBusiness__channel_label">Affärskanal</string>
+    <string name="CipherBusiness__channel_followers">%1$d följare</string>
+    <string name="CipherBusiness__channel_no_business">Skapa en aktiv företagsprofil först</string>
+    <string name="CipherBusiness__channel_open">Öppna kanal</string>
+    <string name="CipherBusiness__channel_open_summary">Lägg upp uppdateringar, se följare och insikter</string>
+    <string name="CipherBusiness__channel_share">Dela kanallänk</string>
+    <string name="CipherBusiness__channel_link_copied">Kanallänk kopierad</string>
+    <string name="CipherBusiness__channel_unlink">Ta bort länken till kanalen</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Tryck igen för att ta bort länken</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanalen stannar, utan företagsmärket</string>
+    <string name="CipherBusiness__channel_handle">Kanalhandtag</string>
+    <string name="CipherBusiness__channel_name">Kanalens namn</string>
+    <string name="CipherBusiness__channel_create">Skapa affärskanal</string>
+    <string name="CipherBusiness__channel_link_existing">Eller länka en kanal du redan äger</string>
+    <string name="CipherBusiness__channel_view">Visa kanal</string>
 </resources>

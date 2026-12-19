@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">تەرتىپكە قوشۇڭ</string>
     <string name="CipherBusiness__cart_empty">زاكاز قىلىدىغان مەھسۇلاتلارنى تاللاڭ</string>
     <string name="CipherBusiness__send_order">زاكاز ئەۋەتىڭ</string>
+    <string name="CipherBusiness__channel_title">سودا قانىلى</string>
+    <string name="CipherBusiness__channel_summary">قانالدىكى ئەگەشكۈچىلەر بىلەن يېڭىلانمىلارنى ھەمبەھىرلەڭ</string>
+    <string name="CipherBusiness__channel_note">ئەگەشكۈچىلەر يازمىلىرىڭىزنى كۆرىدۇ ، ئىنكاس قايتۇرىدۇ ۋە بېلەت تاشلايدۇ. ئۇلار بىر-بىرىنى كۆرەلمەيدۇ.</string>
+    <string name="CipherBusiness__channel_label">سودا قانىلى</string>
+    <string name="CipherBusiness__channel_followers">%1$d ئەگەشكۈچىلىرى</string>
+    <string name="CipherBusiness__channel_no_business">ئالدى بىلەن ئاكتىپ سودا ئارخىپى قۇرۇڭ</string>
+    <string name="CipherBusiness__channel_open">ئوچۇق قانال</string>
+    <string name="CipherBusiness__channel_open_summary">يېڭىلانمىلارنى يوللاڭ ، ئەگەشكۈچىلەر ۋە چۈشەنچىلەرنى كۆرۈڭ</string>
+    <string name="CipherBusiness__channel_share">قانال ئۇلىنىشى</string>
+    <string name="CipherBusiness__channel_link_copied">قانال ئۇلىنىشى كۆچۈرۈلدى</string>
+    <string name="CipherBusiness__channel_unlink">Unlink channel</string>
+    <string name="CipherBusiness__channel_unlink_confirm">قايتا چېكىڭ</string>
+    <string name="CipherBusiness__channel_unlink_summary">قانال سودا بەلگىسى بولماي تۇرۇپ قالىدۇ</string>
+    <string name="CipherBusiness__channel_handle">Channel handle</string>
+    <string name="CipherBusiness__channel_name">قانال ئىسمى</string>
+    <string name="CipherBusiness__channel_create">سودا يولى قۇرۇش</string>
+    <string name="CipherBusiness__channel_link_existing">ياكى ئۆزىڭىز ئىگە بولغان قانالنى ئۇلاڭ</string>
+    <string name="CipherBusiness__channel_view">قانالنى كۆرۈش</string>
 </resources>

@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">បន្ថែមទៅការបញ្ជាទិញ</string>
     <string name="CipherBusiness__cart_empty">ជ្រើសរើសផលិតផលដើម្បីបញ្ជា</string>
     <string name="CipherBusiness__send_order">ផ្ញើការបញ្ជាទិញ</string>
+    <string name="CipherBusiness__channel_title">ឆានែលអាជីវកម្ម</string>
+    <string name="CipherBusiness__channel_summary">ចែករំលែកព័ត៌មានថ្មីៗជាមួយអ្នកតាមដាននៅក្នុងប៉ុស្តិ៍មួយ។</string>
+    <string name="CipherBusiness__channel_note">អ្នកតាមដានមើលឃើញការបង្ហោះរបស់អ្នក ប្រតិកម្ម និងបោះឆ្នោត។ ពួកគេមិនអាចមើលគ្នាទៅវិញទៅមកបានទេ។</string>
+    <string name="CipherBusiness__channel_label">ឆានែលអាជីវកម្ម</string>
+    <string name="CipherBusiness__channel_followers">អ្នកដើរតាម %1$d</string>
+    <string name="CipherBusiness__channel_no_business">បង្កើតកម្រងព័ត៌មានអាជីវកម្មសកម្មជាមុនសិន</string>
+    <string name="CipherBusiness__channel_open">បើកឆានែល</string>
+    <string name="CipherBusiness__channel_open_summary">បង្ហោះព័ត៌មានថ្មីៗ មើលអ្នកតាមដាន និងការយល់ដឹង</string>
+    <string name="CipherBusiness__channel_share">ចែករំលែកតំណឆានែល</string>
+    <string name="CipherBusiness__channel_link_copied">បានចម្លងតំណឆានែល</string>
+    <string name="CipherBusiness__channel_unlink">ផ្តាច់ឆានែល</string>
+    <string name="CipherBusiness__channel_unlink_confirm">ចុចម្តងទៀតដើម្បីផ្ដាច់</string>
+    <string name="CipherBusiness__channel_unlink_summary">ប៉ុស្តិ៍នឹងនៅដដែល ដោយគ្មានផ្លាកសញ្ញាអាជីវកម្ម</string>
+    <string name="CipherBusiness__channel_handle">ចំណុចទាញឆានែល</string>
+    <string name="CipherBusiness__channel_name">ឈ្មោះឆានែល</string>
+    <string name="CipherBusiness__channel_create">បង្កើតឆានែលអាជីវកម្ម</string>
+    <string name="CipherBusiness__channel_link_existing">ឬភ្ជាប់ឆានែលដែលអ្នកមានរួចហើយ</string>
+    <string name="CipherBusiness__channel_view">មើលឆានែល</string>
 </resources>

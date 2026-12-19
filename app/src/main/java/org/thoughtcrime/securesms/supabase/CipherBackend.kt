@@ -408,6 +408,648 @@ object CipherBackend {
       JSONObject().put("p_value", value).toString())
   }
 
+  // ---- Beta program (8.38.9): request/approval, feature flags ----
+  // Beta is NOT instant opt-in: the user requests, an admin accepts /
+  // rejects / removes in Cipher Admin, and only status 'accepted' gets
+  // beta updates, beta feature flags, or beta announcements. Server
+  // state lives in cipher_beta_subscribers / cipher_feature_flags
+  // (migration 202612190002); this device only caches it in backendPrefs
+  // (cleared with the rest of local Cipher state on account switch).
+  // Dormant-safe before the migration: refresh fails soft to the cache,
+  // which defaults to 'none' (stable).
+
+  /** Cached beta status: none | pending | accepted | rejected | removed. */
+  fun cachedBetaStatus(context: Context): String =
+    backendPrefs(context).getString("beta_status", "none") ?: "none"
+
+  /** True only for admin-accepted beta subscribers. Pending/rejected/
+   *  removed users are on the stable channel, exactly like non-members. */
+  fun cachedBetaOptedIn(context: Context): Boolean =
+    cachedBetaStatus(context) == "accepted"
+
+  /** Feature-flag keys the server enabled for this account (already
+   *  audience-filtered server-side: beta/stable/all, beta = accepted). */
+  fun cachedFeatureFlags(context: Context): Set<String> =
+    backendPrefs(context).getStringSet("feature_flags", emptySet()) ?: emptySet()
+
+  /** Gate a feature on a server flag: `if (CipherBackend.isFeatureEnabled(ctx, "my_feature"))`.
+   *  Unknown/absent flags are off, so shipping the gate before creating
+   *  the flag in Cipher Admin keeps the feature hidden for everyone. */
+  fun isFeatureEnabled(context: Context, flagKey: String): Boolean =
+    flagKey in cachedFeatureFlags(context)
+
+  private fun cacheBetaState(context: Context, status: String, flags: Set<String>?) {
+    val edit = backendPrefs(context).edit().putString("beta_status", status)
+    if (flags != null) edit.putStringSet("feature_flags", flags)
+    edit.apply()
+  }
+
+  private suspend fun fetchFeatureFlags(context: Context): Set<String>? =
+    runCatching {
+      val arr = JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_my_feature_flags", "{}"))
+      (0 until arr.length()).mapNotNull { i ->
+        arr.optJSONObject(i)?.optStringOrNull("key")
+      }.toSet()
+    }.getOrNull()
+
+  /** Refresh beta status + feature flags from the server and cache them.
+   *  Returns the status, or null when it could not be read (offline,
+   *  signed out, migration not applied yet) — callers then use
+   *  [cachedBetaStatus]. Never throws. */
+  suspend fun refreshBetaStatus(context: Context): String? {
+    if (client(context).session == null) return null
+    val status = runCatching {
+      JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_my_beta_status", "{}"))
+    }.getOrNull() ?: return null
+    val result = status.optString("status").ifBlank { "none" }
+    cacheBetaState(context, result, fetchFeatureFlags(context))
+    return result
+  }
+
+  /** Send a beta join request (grants nothing until an admin accepts).
+   *  Throws on failure so the settings row can show an error. */
+  suspend fun requestBeta(context: Context): String {
+    val status = JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_request_beta",
+      JSONObject().put("p_locale", java.util.Locale.getDefault().language).toString()))
+    val result = status.optString("status").ifBlank { "pending" }
+    cacheBetaState(context, result, fetchFeatureFlags(context))
+    return result
+  }
+
+  /** Cancel a pending request / leave beta / clear rejected-removed.
+   *  Throws on failure so the settings row can show an error. */
+  suspend fun cancelBeta(context: Context): String {
+    val status = JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_cancel_beta", "{}"))
+    val result = status.optString("status").ifBlank { "none" }
+    cacheBetaState(context, result, fetchFeatureFlags(context))
+    return result
+  }
+
+
+  // ---- Channels (Beta-only): WhatsApp-like one-way channels ----
+  // Server: migration 202612190003 (incl. poll/quiz/question posts). Every channel RPC requires
+  // cipher_beta_subscribers.status = 'accepted' server-side
+  // (private.cipher_require_beta) and the tables have no direct client
+  // access at all, so a non-beta account cannot read or write channels
+  // even with a modified client. The UI gate below (accepted cache +
+  // 'channels' feature flag) only decides whether entry points show.
+  // Channel posts are broadcast content stored server-readable (like
+  // announcements/stories), not E2E; media sits in the private
+  // cipher-channels bucket, readable by accepted beta only.
+
+  /** UI gate for every Channels entry point. Server re-checks on
+   *  every RPC; this only hides the feature from non-beta users. */
+  fun channelsVisible(context: Context): Boolean =
+    cachedBetaOptedIn(context) && isFeatureEnabled(context, "channels")
+
+  /** UI gate for Business Channels entry points (Settings > Business
+   *  hub row, customer catalog row). Same accepted-beta + flag
+   *  pattern; every business-channel RPC re-checks accepted-beta
+   *  server-side (migration 202612190005), so this only hides UI. */
+  fun businessChannelsVisible(context: Context): Boolean =
+    channelsVisible(context) && isFeatureEnabled(context, "business_channels")
+
+  data class CipherChannel(
+    val id: String, val handle: String, val name: String,
+    val description: String?, val avatarPath: String?, val status: String,
+    val ownerId: String, val ownerName: String?,
+    val ownerVerified: Boolean, val ownerOfficialLabel: Boolean,
+    val isMine: Boolean, val followerCount: Long, val following: Boolean,
+    val notify: Boolean, val lastPostAtMillis: Long, val createdAtMillis: Long,
+    // Owner or appointed admin (can post / manage / see insights).
+    val isAdmin: Boolean = false, val adminCount: Long = 1,
+    // Business link (migration 202612190005): set only while the
+    // linked business profile is active. isBusinessVerified is the
+    // admin-granted verified-business flag, distinct from the blue
+    // badge (ownerVerified) and the official label.
+    val isBusinessChannel: Boolean = false,
+    val businessOwnerId: String? = null,
+    val businessName: String? = null,
+    val businessCategory: String? = null,
+    val isBusinessVerified: Boolean = false
+  )
+
+  /** Settings > Business channel state (cipher_business_my_channel). */
+  data class CipherBusinessChannelState(
+    val hasBusiness: Boolean, val businessName: String?,
+    val isBusinessVerified: Boolean, val channel: CipherChannel?
+  )
+
+  /**
+   * A channel member as clients may see them. PRIVACY: display name +
+   * avatar ONLY — no user id, username, phone, email, or contact
+   * field exists here or in the server payload. [refId] is an opaque
+   * follow/admin row reference used only to promote/remove admins.
+   */
+  data class CipherChannelMember(
+    val refId: String?, val displayName: String?, val avatarPath: String?,
+    val badge: String?, val isContact: Boolean, val isYou: Boolean
+  )
+
+  data class CipherChannelInfo(
+    val channel: CipherChannel, val mediaCount: Long, val linksCount: Long,
+    // Admin-only; null for followers.
+    val accountsReached30d: Long?, val netFollows30d: Long?
+  )
+
+  data class CipherChannelReaction(val emoji: String, val count: Long)
+  data class CipherChannelPollOption(val id: String, val text: String, val votes: Long)
+
+  data class CipherChannelPost(
+    val id: String, val channelId: String, val kind: String,
+    val body: String?, val mediaPath: String?, val mediaMime: String?,
+    val mediaSize: Long, val viewCount: Long, val createdAtMillis: Long,
+    val forwardCount: Long = 0,
+    val reactions: List<CipherChannelReaction>, val myReaction: String?,
+    val pollOptions: List<CipherChannelPollOption>, val myVote: String?,
+    // Quiz: correct option position, server-revealed to the owner and
+    // to followers only after they answer. Null otherwise.
+    val quizCorrectPosition: Int? = null,
+    // Question: response count is owner-only (null for followers);
+    // myResponse / myResponseOwnerReply are the caller's own only.
+    val responseCount: Long? = null,
+    val myResponse: String? = null,
+    val myResponseOwnerReply: String? = null
+  )
+
+  /**
+   * One question response as the channel owner may see it. PRIVACY:
+   * display name + avatar ONLY — the server RPC returns no user id,
+   * username, email, phone, or contact field, and this type has no
+   * field that could carry one. Never add one.
+   */
+  data class CipherQuestionResponse(
+    val id: String, val displayName: String?, val avatarPath: String?,
+    val body: String, val starred: Boolean, val isContact: Boolean,
+    val ownerReply: String?, val ownerReplyAtMillis: Long,
+    val createdAtMillis: Long, val updatedAtMillis: Long
+  )
+
+  data class CipherQuestionResponses(
+    val total: Long, val allCount: Long, val contactsCount: Long,
+    val repliedCount: Long, val starredCount: Long,
+    val responses: List<CipherQuestionResponse>
+  )
+
+  private fun channelFromJson(row: JSONObject) = CipherChannel(
+    id = row.optString("id"), handle = row.optString("handle"),
+    name = row.optString("name"), description = row.optStringOrNull("description"),
+    avatarPath = row.optStringOrNull("avatar_path"),
+    status = row.optString("status").ifBlank { "active" },
+    ownerId = row.optString("owner_id"),
+    ownerName = row.optStringOrNull("owner_name"),
+    ownerVerified = row.optBoolean("owner_is_verified"),
+    ownerOfficialLabel = row.optBoolean("owner_is_official_label"),
+    isMine = row.optBoolean("is_mine"),
+    followerCount = row.optLong("follower_count"),
+    following = row.optBoolean("following"), notify = row.optBoolean("notify"),
+    lastPostAtMillis = parseInstantMillis(row.optStringOrNull("last_post_at")),
+    createdAtMillis = parseInstantMillis(row.optStringOrNull("created_at")),
+    isAdmin = row.optBoolean("is_admin"), adminCount = row.optLong("admin_count", 1),
+    isBusinessChannel = row.optBoolean("is_business_channel"),
+    businessOwnerId = row.optStringOrNull("business_owner_id"),
+    businessName = row.optStringOrNull("business_name"),
+    businessCategory = row.optStringOrNull("business_category"),
+    isBusinessVerified = row.optBoolean("is_business_verified")
+  )
+
+  private fun channelMemberFromJson(row: JSONObject) = CipherChannelMember(
+    refId = row.optStringOrNull("ref_id"),
+    displayName = row.optStringOrNull("display_name"),
+    avatarPath = row.optStringOrNull("avatar_path"),
+    badge = row.optStringOrNull("badge"),
+    isContact = row.optBoolean("is_contact"),
+    isYou = row.optBoolean("is_you")
+  )
+
+  private fun channelMembersFromJson(text: String): List<CipherChannelMember> {
+    val arr = JSONArray(text)
+    return (0 until arr.length()).mapNotNull { i ->
+      arr.optJSONObject(i)?.let { channelMemberFromJson(it) }
+    }
+  }
+
+  private fun channelPostFromJson(row: JSONObject): CipherChannelPost {
+    val reactions = row.optJSONArray("reactions") ?: JSONArray()
+    val options = row.optJSONArray("poll_options") ?: JSONArray()
+    return CipherChannelPost(
+      id = row.optString("id"), channelId = row.optString("channel_id"),
+      kind = row.optString("kind"), body = row.optStringOrNull("body"),
+      mediaPath = row.optStringOrNull("media_path"),
+      mediaMime = row.optStringOrNull("media_mime"),
+      mediaSize = row.optLong("media_size"), viewCount = row.optLong("view_count"),
+      forwardCount = row.optLong("forward_count"),
+      createdAtMillis = parseInstantMillis(row.optStringOrNull("created_at")),
+      reactions = (0 until reactions.length()).mapNotNull { i ->
+        reactions.optJSONObject(i)?.let {
+          CipherChannelReaction(it.optString("emoji"), it.optLong("count"))
+        }
+      },
+      myReaction = row.optStringOrNull("my_reaction"),
+      pollOptions = (0 until options.length()).mapNotNull { i ->
+        options.optJSONObject(i)?.let {
+          CipherChannelPollOption(it.optString("id"), it.optString("text"), it.optLong("votes"))
+        }
+      },
+      myVote = row.optStringOrNull("my_vote"),
+      quizCorrectPosition = if (row.isNull("quiz_correct_position")) null
+        else row.optInt("quiz_correct_position"),
+      responseCount = if (row.isNull("response_count")) null
+        else row.optLong("response_count"),
+      myResponse = row.optStringOrNull("my_response"),
+      myResponseOwnerReply = row.optStringOrNull("my_response_owner_reply")
+    )
+  }
+
+  private fun questionResponseFromJson(row: JSONObject) = CipherQuestionResponse(
+    id = row.optString("id"),
+    displayName = row.optStringOrNull("display_name"),
+    avatarPath = row.optStringOrNull("avatar_path"),
+    body = row.optString("body"),
+    starred = row.optBoolean("starred"),
+    isContact = row.optBoolean("is_contact"),
+    ownerReply = row.optStringOrNull("owner_reply"),
+    ownerReplyAtMillis = parseInstantMillis(row.optStringOrNull("owner_reply_at")),
+    createdAtMillis = parseInstantMillis(row.optStringOrNull("created_at")),
+    updatedAtMillis = parseInstantMillis(row.optStringOrNull("updated_at"))
+  )
+
+  private fun channelListFromJson(text: String): List<CipherChannel> {
+    val arr = JSONArray(text)
+    return (0 until arr.length()).mapNotNull { i ->
+      arr.optJSONObject(i)?.let { channelFromJson(it) }
+    }
+  }
+
+  suspend fun myChannels(context: Context): List<CipherChannel> =
+    channelListFromJson(rest(context, "POST", "/rest/v1/rpc/cipher_my_channels", "{}"))
+
+  suspend fun discoverChannels(
+    context: Context, query: String? = null, limit: Int = 50, offset: Int = 0
+  ): List<CipherChannel> = channelListFromJson(rest(
+    context, "POST", "/rest/v1/rpc/cipher_discover_channels",
+    JSONObject().put("p_query", query?.ifBlank { null } ?: JSONObject.NULL)
+      .put("p_limit", limit).put("p_offset", offset).toString()))
+
+  suspend fun createChannel(
+    context: Context, handle: String, name: String, description: String?
+  ): CipherChannel = channelFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_create_channel",
+    JSONObject().put("p_handle", handle.trim().lowercase())
+      .put("p_name", name.trim())
+      .put("p_description", description?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+      .toString())))
+
+  // ---- Business Channels (Beta-only, migration 202612190005) ----
+  // One existing channel linked to the caller's business profile;
+  // posting/following/reactions/views/mute/discover/deep link are
+  // the ordinary channel RPCs above. All of these require accepted
+  // beta server-side, exactly like every other channel RPC.
+
+  suspend fun businessMyChannel(context: Context): CipherBusinessChannelState {
+    val row = JSONObject(rest(context, "POST",
+      "/rest/v1/rpc/cipher_business_my_channel", "{}"))
+    return CipherBusinessChannelState(
+      hasBusiness = row.optBoolean("has_business"),
+      businessName = row.optStringOrNull("business_name"),
+      isBusinessVerified = row.optBoolean("is_business_verified"),
+      channel = row.optJSONObject("channel")?.let { channelFromJson(it) }
+    )
+  }
+
+  /** Create the business channel; blank name/description default to
+   *  the business profile's server-side. */
+  suspend fun createBusinessChannel(
+    context: Context, handle: String, name: String?, description: String?
+  ): CipherChannel = channelFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_business_create_channel",
+    JSONObject().put("p_handle", handle.trim().lowercase())
+      .put("p_name", name?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+      .put("p_description", description?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+      .toString())))
+
+  /** Link an existing own channel as the business channel. */
+  suspend fun linkBusinessChannel(
+    context: Context, channelId: String
+  ): CipherChannel = channelFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_business_link_channel",
+    JSONObject().put("p_channel_id", channelId).toString())))
+
+  suspend fun unlinkBusinessChannel(context: Context) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_business_unlink_channel", "{}")
+  }
+
+  /** Customer view: channel linked to a business, or null (none,
+   *  inactive business, suspended for non-admins, or removed). */
+  suspend fun businessChannelFor(
+    context: Context, businessOwnerId: String
+  ): CipherChannel? {
+    val text = rest(context, "POST", "/rest/v1/rpc/cipher_business_get_channel",
+      JSONObject().put("p_business_owner_id", businessOwnerId).toString())
+    if (text.isBlank() || text.trim() == "null") return null
+    return channelFromJson(JSONObject(text))
+  }
+
+  suspend fun updateChannel(
+    context: Context, channelId: String, name: String, description: String?,
+    avatarPath: String? = null
+  ): CipherChannel = channelFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_update_channel",
+    JSONObject().put("p_channel_id", channelId).put("p_name", name.trim())
+      .put("p_description", description?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+      .put("p_avatar_path", avatarPath ?: JSONObject.NULL)
+      .toString())))
+
+  suspend fun deleteChannel(context: Context, channelId: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_delete_channel",
+      JSONObject().put("p_channel_id", channelId).toString())
+  }
+
+  suspend fun followChannel(context: Context, channelId: String): CipherChannel =
+    channelFromJson(JSONObject(rest(context, "POST",
+      "/rest/v1/rpc/cipher_follow_channel",
+      JSONObject().put("p_channel_id", channelId).toString())))
+
+  suspend fun unfollowChannel(context: Context, channelId: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_unfollow_channel",
+      JSONObject().put("p_channel_id", channelId).toString())
+  }
+
+  suspend fun setChannelNotify(context: Context, channelId: String, notify: Boolean) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_set_channel_notify",
+      JSONObject().put("p_channel_id", channelId).put("p_notify", notify).toString())
+  }
+
+  suspend fun channelPosts(
+    context: Context, channelId: String, beforeMillis: Long? = null,
+    limit: Int = 50, query: String? = null
+  ): List<CipherChannelPost> {
+    val arr = JSONArray(rest(context, "POST",
+      "/rest/v1/rpc/cipher_list_channel_posts",
+      JSONObject().put("p_channel_id", channelId)
+        .put("p_before", beforeMillis?.let {
+          java.time.Instant.ofEpochMilli(it).toString()
+        } ?: JSONObject.NULL)
+        .put("p_limit", limit)
+        .put("p_query", query?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+        .toString()))
+    return (0 until arr.length()).mapNotNull { i ->
+      arr.optJSONObject(i)?.let { channelPostFromJson(it) }
+    }
+  }
+
+  /** Upload post media to the private cipher-channels bucket under
+   *  {my_uid}/{channel_id}/... (storage RLS: accepted beta, own folder).
+   *  Returns the object path for cipher_create_channel_post. */
+  suspend fun uploadChannelMedia(
+    context: Context, channelId: String, bytes: ByteArray, mime: String
+  ): String {
+    val uid = client(context).session?.userId
+      ?: throw IllegalStateException("Not signed in")
+    val ext = when (mime) {
+      "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"
+      "video/quicktime" -> "mov"; "video/webm" -> "webm"
+      "video/mp4" -> "mp4"; else -> "jpg"
+    }
+    val path = "$uid/$channelId/${UUID.randomUUID()}.$ext"
+    val token = client(context).validAccessToken()
+    withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-channels/$path")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token")
+        .header("Content-Type", mime)
+        .post(bytes.toRequestBody(mime.toMediaType()))
+        .build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) {
+          throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        }
+      }
+    }
+    return path
+  }
+
+  /** Download channel media (private bucket: token required, server
+   *  allows accepted beta only). */
+  suspend fun downloadChannelMedia(context: Context, mediaPath: String): ByteArray {
+    require(mediaPath.matches(Regex("[A-Za-z0-9._/-]+")) && !mediaPath.contains("..")) {
+      "Invalid channel media path"
+    }
+    val token = client(context).validAccessToken()
+    return withContext(Dispatchers.IO) {
+      val request = Request.Builder()
+        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-channels/$mediaPath")
+        .header("apikey", CipherSupabaseConfig.publishableKey)
+        .header("Authorization", "Bearer $token")
+        .build()
+      http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) {
+          throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        }
+        response.body?.bytes() ?: throw IllegalStateException("Empty channel media")
+      }
+    }
+  }
+
+  /** kind: text | photo | video | poll | quiz | question. Quiz takes
+   *  pollOptions + quizCorrectPosition (0-based). Question takes body. */
+  suspend fun createChannelPost(
+    context: Context, channelId: String, kind: String, body: String?,
+    mediaPath: String? = null, mediaMime: String? = null,
+    mediaSize: Long? = null, pollOptions: List<String>? = null,
+    quizCorrectPosition: Int? = null
+  ): CipherChannelPost = channelPostFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_create_channel_post",
+    JSONObject().put("p_channel_id", channelId).put("p_kind", kind)
+      .put("p_body", body?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+      .put("p_media_path", mediaPath ?: JSONObject.NULL)
+      .put("p_media_mime", mediaMime ?: JSONObject.NULL)
+      .put("p_media_size", mediaSize ?: JSONObject.NULL)
+      .put("p_poll_options", pollOptions?.let { JSONArray(it) } ?: JSONObject.NULL)
+      .put("p_client_post_id", UUID.randomUUID().toString())
+      .put("p_quiz_correct_position", quizCorrectPosition ?: JSONObject.NULL)
+      .toString())))
+
+  suspend fun deleteChannelPost(context: Context, postId: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_delete_channel_post",
+      JSONObject().put("p_post_id", postId).toString())
+  }
+
+  suspend fun reactChannelPost(
+    context: Context, postId: String, emoji: String?
+  ): CipherChannelPost = channelPostFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_react_channel_post",
+    JSONObject().put("p_post_id", postId)
+      .put("p_emoji", emoji ?: JSONObject.NULL).toString())))
+
+  suspend fun voteChannelPoll(
+    context: Context, postId: String, optionId: String
+  ): CipherChannelPost = channelPostFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_vote_channel_poll",
+    JSONObject().put("p_post_id", postId).put("p_option_id", optionId).toString())))
+
+  suspend fun markChannelPostsViewed(context: Context, postIds: List<String>) {
+    if (postIds.isEmpty()) return
+    rest(context, "POST", "/rest/v1/rpc/cipher_mark_channel_posts_viewed",
+      JSONObject().put("p_post_ids", JSONArray(postIds)).toString())
+  }
+
+  suspend fun reportChannel(
+    context: Context, channelId: String, postId: String?, reason: String
+  ) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_report_channel",
+      JSONObject().put("p_channel_id", channelId)
+        .put("p_post_id", postId ?: JSONObject.NULL)
+        .put("p_reason", reason.trim()).toString())
+  }
+
+  // ---- Question posts (server: answer = follower-only own answer;
+  // list/star/reply = channel-owner only, display name + avatar only) ----
+
+  suspend fun answerChannelQuestion(
+    context: Context, postId: String, body: String
+  ): CipherChannelPost = channelPostFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_answer_channel_question",
+    JSONObject().put("p_post_id", postId).put("p_body", body.trim()).toString())))
+
+  suspend fun deleteChannelQuestionResponse(
+    context: Context, postId: String
+  ): CipherChannelPost = channelPostFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_delete_channel_question_response",
+    JSONObject().put("p_post_id", postId).toString())))
+
+  /** Owner only. filter: all | contacts | replied | starred. */
+  suspend fun listChannelQuestionResponses(
+    context: Context, postId: String, filter: String = "all",
+    query: String? = null, limit: Int = 100, offset: Int = 0
+  ): CipherQuestionResponses {
+    val row = JSONObject(rest(context, "POST",
+      "/rest/v1/rpc/cipher_list_channel_question_responses",
+      JSONObject().put("p_post_id", postId).put("p_filter", filter)
+        .put("p_query", query?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+        .put("p_limit", limit).put("p_offset", offset).toString()))
+    val counts = row.optJSONObject("counts") ?: JSONObject()
+    val arr = row.optJSONArray("responses") ?: JSONArray()
+    return CipherQuestionResponses(
+      total = row.optLong("total"),
+      allCount = counts.optLong("all"),
+      contactsCount = counts.optLong("contacts"),
+      repliedCount = counts.optLong("replied"),
+      starredCount = counts.optLong("starred"),
+      responses = (0 until arr.length()).mapNotNull { i ->
+        arr.optJSONObject(i)?.let { questionResponseFromJson(it) }
+      }
+    )
+  }
+
+  suspend fun starChannelQuestionResponse(
+    context: Context, responseId: String, starred: Boolean
+  ): CipherQuestionResponse = questionResponseFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_star_channel_question_response",
+    JSONObject().put("p_response_id", responseId)
+      .put("p_starred", starred).toString())))
+
+  /** Owner reply to a response; null/blank clears it. */
+  suspend fun replyChannelQuestionResponse(
+    context: Context, responseId: String, body: String?
+  ): CipherQuestionResponse = questionResponseFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_reply_channel_question_response",
+    JSONObject().put("p_response_id", responseId)
+      .put("p_body", body?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+      .toString())))
+
+  /** Avatar bytes for a response row (path already masked server-side
+   *  by the responder's avatar_visibility; null path = initial). */
+  suspend fun downloadAvatarBytes(avatarPath: String): ByteArray? {
+    val url = avatarPublicUrl(avatarPath) ?: return null
+    return withContext(Dispatchers.IO) {
+      runCatching {
+        http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+          if (r.isSuccessful) r.body?.bytes() else null
+        }
+      }.getOrNull()
+    }
+  }
+
+  // ---- Channel info / members / admins (masked name + avatar only) ----
+
+  /** Deep link cipher://channel/<id> target. Server gates accepted
+   *  beta + suspended visibility; throws for everyone else. */
+  suspend fun getChannel(context: Context, channelId: String): CipherChannel =
+    channelFromJson(JSONObject(rest(context, "POST",
+      "/rest/v1/rpc/cipher_get_channel",
+      JSONObject().put("p_channel_id", channelId)
+        .put("p_handle", JSONObject.NULL).toString())))
+
+  fun channelDeepLink(channelId: String): String = "cipher://channel/$channelId"
+
+  suspend fun forwardChannelPost(
+    context: Context, postId: String
+  ): CipherChannelPost = channelPostFromJson(JSONObject(rest(
+    context, "POST", "/rest/v1/rpc/cipher_forward_channel_post",
+    JSONObject().put("p_post_id", postId).toString())))
+
+  suspend fun channelInfo(context: Context, channelId: String): CipherChannelInfo {
+    val row = JSONObject(rest(context, "POST",
+      "/rest/v1/rpc/cipher_get_channel_info",
+      JSONObject().put("p_channel_id", channelId).toString()))
+    val insights = row.optJSONObject("insights")
+    return CipherChannelInfo(
+      channel = channelFromJson(row.getJSONObject("channel")),
+      mediaCount = row.optLong("media_count"),
+      linksCount = row.optLong("links_count"),
+      accountsReached30d = insights?.optLong("accounts_reached_30d"),
+      netFollows30d = insights?.optLong("net_follows_30d")
+    )
+  }
+
+  suspend fun channelAdmins(
+    context: Context, channelId: String, query: String? = null
+  ): List<CipherChannelMember> = channelMembersFromJson(rest(
+    context, "POST", "/rest/v1/rpc/cipher_list_channel_admins",
+    JSONObject().put("p_channel_id", channelId)
+      .put("p_query", query?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+      .toString()))
+
+  /** Visible followers only (caller's contacts + admins, own row
+   *  excluded server-side) plus the total follower count. */
+  suspend fun channelFollowers(
+    context: Context, channelId: String, query: String? = null
+  ): Pair<Long, List<CipherChannelMember>> {
+    val row = JSONObject(rest(context, "POST",
+      "/rest/v1/rpc/cipher_list_channel_followers",
+      JSONObject().put("p_channel_id", channelId)
+        .put("p_query", query?.trim()?.ifBlank { null } ?: JSONObject.NULL)
+        .put("p_limit", 200).put("p_offset", 0).toString()))
+    return row.optLong("follower_count") to
+      channelMembersFromJson((row.optJSONArray("followers") ?: JSONArray()).toString())
+  }
+
+  /** Owner promotes a follower by opaque follow-row reference. */
+  suspend fun addChannelAdmin(
+    context: Context, channelId: String, followRefId: String
+  ): List<CipherChannelMember> = channelMembersFromJson(rest(
+    context, "POST", "/rest/v1/rpc/cipher_add_channel_admin",
+    JSONObject().put("p_channel_id", channelId)
+      .put("p_follow_ref_id", followRefId).toString()))
+
+  suspend fun removeChannelAdmin(
+    context: Context, channelId: String, adminRefId: String
+  ): List<CipherChannelMember> = channelMembersFromJson(rest(
+    context, "POST", "/rest/v1/rpc/cipher_remove_channel_admin",
+    JSONObject().put("p_channel_id", channelId)
+      .put("p_admin_ref_id", adminRefId).toString()))
+
+  suspend fun dismissChannelAdmin(context: Context, channelId: String) {
+    rest(context, "POST", "/rest/v1/rpc/cipher_dismiss_channel_admin",
+      JSONObject().put("p_channel_id", channelId).toString())
+  }
+
+  suspend fun channelOwnerStats(context: Context, channelId: String): JSONObject =
+    JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_channel_owner_stats",
+      JSONObject().put("p_channel_id", channelId).toString()))
+
   /** Update own Cipher profile (display name + about). Username/badges are server-controlled. */
   suspend fun updateMyProfile(context: Context, displayName: String, about: String) {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
@@ -717,6 +1359,9 @@ object CipherBackend {
       markOfficial(context, selfId, false)
       Recipient.self().live().refresh()
     }
+    // Beta status may have been decided by an admin or changed on another device;
+    // keep the update-channel cache current with the profile sync.
+    runCatching { refreshBetaStatus(context) }
     backendPrefs(context).edit()
       .putBoolean("is_official", profile.optBoolean("is_official"))
       .putBoolean("is_verified", profile.optBoolean("is_verified"))

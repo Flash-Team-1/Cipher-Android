@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">أضف إلى الطلب</string>
     <string name="CipherBusiness__cart_empty">اختر منتجات لطلبها</string>
     <string name="CipherBusiness__send_order">إرسال الطلب</string>
+    <string name="CipherBusiness__channel_title">قناة النشاط التجاري</string>
+    <string name="CipherBusiness__channel_summary">شارك تحديثاتك مع المتابعين في قناة</string>
+    <string name="CipherBusiness__channel_note">المتابعون يشوفوا منشوراتك ويتفاعلوا ويصوّتوا، ومحدش فيهم يشوف التاني.</string>
+    <string name="CipherBusiness__channel_label">قناة نشاط تجاري</string>
+    <string name="CipherBusiness__channel_followers">%1$d متابع</string>
+    <string name="CipherBusiness__channel_no_business">اعمل ملف نشاط تجاري مفعّل الأول</string>
+    <string name="CipherBusiness__channel_open">افتح القناة</string>
+    <string name="CipherBusiness__channel_open_summary">انشر تحديثات وشوف المتابعين والإحصائيات</string>
+    <string name="CipherBusiness__channel_share">شارك رابط القناة</string>
+    <string name="CipherBusiness__channel_link_copied">اتنسخ رابط القناة</string>
+    <string name="CipherBusiness__channel_unlink">فك ربط القناة</string>
+    <string name="CipherBusiness__channel_unlink_confirm">اضغط تاني لفك الربط</string>
+    <string name="CipherBusiness__channel_unlink_summary">القناة هتفضل موجودة من غير شارة النشاط التجاري</string>
+    <string name="CipherBusiness__channel_handle">معرّف القناة</string>
+    <string name="CipherBusiness__channel_name">اسم القناة</string>
+    <string name="CipherBusiness__channel_create">إنشاء قناة النشاط التجاري</string>
+    <string name="CipherBusiness__channel_link_existing">أو اربط قناة عندك أصلًا</string>
+    <string name="CipherBusiness__channel_view">عرض القناة</string>
 </resources>

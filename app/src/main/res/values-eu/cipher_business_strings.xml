@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Gehitu eskaerari</string>
     <string name="CipherBusiness__cart_empty">Aukeratu produktuak eskatzeko</string>
     <string name="CipherBusiness__send_order">Bidali eskaera</string>
+    <string name="CipherBusiness__channel_title">Negozio kanala</string>
+    <string name="CipherBusiness__channel_summary">Partekatu eguneraketak jarraitzaileekin kanal batean</string>
+    <string name="CipherBusiness__channel_note">Jarraitzaileek zure mezuak ikusten dituzte, erreakzionatu eta bozkatu. Ezin dute elkar ikusi.</string>
+    <string name="CipherBusiness__channel_label">Negozio kanala</string>
+    <string name="CipherBusiness__channel_followers">%1$d jarraitzaileak</string>
+    <string name="CipherBusiness__channel_no_business">Sortu lehenik negozio-profil aktibo bat</string>
+    <string name="CipherBusiness__channel_open">Kanal irekia</string>
+    <string name="CipherBusiness__channel_open_summary">Argitaratu eguneraketak, ikusi jarraitzaileak eta ikuspegiak</string>
+    <string name="CipherBusiness__channel_share">Partekatu kanalaren esteka</string>
+    <string name="CipherBusiness__channel_link_copied">Kanalaren esteka kopiatu da</string>
+    <string name="CipherBusiness__channel_unlink">Kendu kanala</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Sakatu berriro lotura kentzeko</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanala geratzen da, negozioaren bereizgarririk gabe</string>
+    <string name="CipherBusiness__channel_handle">Kanalaren heldulekua</string>
+    <string name="CipherBusiness__channel_name">Kanalaren izena</string>
+    <string name="CipherBusiness__channel_create">Sortu negozio kanala</string>
+    <string name="CipherBusiness__channel_link_existing">Edo estekatu jada jabea zaren kanal bat</string>
+    <string name="CipherBusiness__channel_view">Ikusi kanala</string>
 </resources>

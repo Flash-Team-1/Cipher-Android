@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">สั่งเพิ่ม</string>
     <string name="CipherBusiness__cart_empty">เลือกสินค้าที่จะสั่งซื้อ</string>
     <string name="CipherBusiness__send_order">ส่งออเดอร์</string>
+    <string name="CipherBusiness__channel_title">ช่องทางธุรกิจ</string>
+    <string name="CipherBusiness__channel_summary">แบ่งปันการอัปเดตกับผู้ติดตามในช่อง</string>
+    <string name="CipherBusiness__channel_note">ผู้ติดตามเห็นโพสต์ของคุณ โต้ตอบ และโหวต พวกเขาไม่สามารถเห็นกันและกัน</string>
+    <string name="CipherBusiness__channel_label">ช่องทางธุรกิจ</string>
+    <string name="CipherBusiness__channel_followers">ผู้ติดตาม %1$d</string>
+    <string name="CipherBusiness__channel_no_business">สร้างโปรไฟล์ธุรกิจที่ใช้งานอยู่ก่อน</string>
+    <string name="CipherBusiness__channel_open">เปิดช่อง</string>
+    <string name="CipherBusiness__channel_open_summary">โพสต์อัปเดต ดูผู้ติดตามและข้อมูลเชิงลึก</string>
+    <string name="CipherBusiness__channel_share">แชร์ลิงค์ช่อง</string>
+    <string name="CipherBusiness__channel_link_copied">คัดลอกลิงก์ช่องแล้ว</string>
+    <string name="CipherBusiness__channel_unlink">ยกเลิกการลิงก์ช่อง</string>
+    <string name="CipherBusiness__channel_unlink_confirm">แตะอีกครั้งเพื่อยกเลิกการเชื่อมโยง</string>
+    <string name="CipherBusiness__channel_unlink_summary">ช่องจะคงอยู่โดยไม่มีตราสัญลักษณ์ธุรกิจ</string>
+    <string name="CipherBusiness__channel_handle">ที่จับช่อง</string>
+    <string name="CipherBusiness__channel_name">ชื่อช่อง</string>
+    <string name="CipherBusiness__channel_create">สร้างช่องทางธุรกิจ</string>
+    <string name="CipherBusiness__channel_link_existing">หรือลิงก์ช่องที่คุณเป็นเจ้าของอยู่แล้ว</string>
+    <string name="CipherBusiness__channel_view">ดูช่อง</string>
 </resources>

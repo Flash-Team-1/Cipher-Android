@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">დაამატე შეკვეთაზე</string>
     <string name="CipherBusiness__cart_empty">შეარჩიეთ პროდუქტები შეკვეთისთვის</string>
     <string name="CipherBusiness__send_order">შეკვეთის გაგზავნა</string>
+    <string name="CipherBusiness__channel_title">ბიზნეს არხი</string>
+    <string name="CipherBusiness__channel_summary">გაუზიარეთ განახლებები მიმდევრებს არხზე</string>
+    <string name="CipherBusiness__channel_note">მიმდევრები ხედავენ თქვენს პოსტებს, რეაგირებენ და ხმას აძლევენ. ისინი ვერ ხედავენ ერთმანეთს.</string>
+    <string name="CipherBusiness__channel_label">ბიზნეს არხი</string>
+    <string name="CipherBusiness__channel_followers">%1$d მიმდევრები</string>
+    <string name="CipherBusiness__channel_no_business">ჯერ შექმენით აქტიური ბიზნეს პროფილი</string>
+    <string name="CipherBusiness__channel_open">გახსენი არხი</string>
+    <string name="CipherBusiness__channel_open_summary">განათავსეთ განახლებები, იხილეთ მიმდევრები და შეხედულებები</string>
+    <string name="CipherBusiness__channel_share">გააზიარე არხის ბმული</string>
+    <string name="CipherBusiness__channel_link_copied">არხის ბმული კოპირებულია</string>
+    <string name="CipherBusiness__channel_unlink">არხის მიბმის გაუქმება</string>
+    <string name="CipherBusiness__channel_unlink_confirm">კვლავ შეეხეთ კავშირის გასაუქმებლად</string>
+    <string name="CipherBusiness__channel_unlink_summary">არხი რჩება ბიზნეს სამკერდე ნიშნის გარეშე</string>
+    <string name="CipherBusiness__channel_handle">არხის სახელური</string>
+    <string name="CipherBusiness__channel_name">არხის სახელი</string>
+    <string name="CipherBusiness__channel_create">შექმენით ბიზნეს არხი</string>
+    <string name="CipherBusiness__channel_link_existing">ან დააკავშირეთ არხი, რომელიც უკვე ფლობთ</string>
+    <string name="CipherBusiness__channel_view">არხის ნახვა</string>
 </resources>

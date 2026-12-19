@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Voeg by bestelling</string>
     <string name="CipherBusiness__cart_empty">Kies produkte om te bestel</string>
     <string name="CipherBusiness__send_order">Stuur bestelling</string>
+    <string name="CipherBusiness__channel_title">Besigheidskanaal</string>
+    <string name="CipherBusiness__channel_summary">Deel opdaterings met volgelinge in \'n kanaal</string>
+    <string name="CipherBusiness__channel_note">Volgers sien jou plasings, reageer en stem. Hulle kan mekaar nie sien nie.</string>
+    <string name="CipherBusiness__channel_label">Besigheidskanaal</string>
+    <string name="CipherBusiness__channel_followers">%1$d volgelinge</string>
+    <string name="CipherBusiness__channel_no_business">Skep eers \'n aktiewe besigheidsprofiel</string>
+    <string name="CipherBusiness__channel_open">Maak kanaal oop</string>
+    <string name="CipherBusiness__channel_open_summary">Plaas opdaterings, sien volgelinge en insigte</string>
+    <string name="CipherBusiness__channel_share">Deel kanaalskakel</string>
+    <string name="CipherBusiness__channel_link_copied">Kanaalskakel is gekopieer</string>
+    <string name="CipherBusiness__channel_unlink">Ontkoppel kanaal</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Tik weer om te ontkoppel</string>
+    <string name="CipherBusiness__channel_unlink_summary">Die kanaal bly, sonder die besigheidskenteken</string>
+    <string name="CipherBusiness__channel_handle">Kanaal handvatsel</string>
+    <string name="CipherBusiness__channel_name">Kanaalnaam</string>
+    <string name="CipherBusiness__channel_create">Skep besigheidskanaal</string>
+    <string name="CipherBusiness__channel_link_existing">Of skakel \'n kanaal wat jy reeds besit</string>
+    <string name="CipherBusiness__channel_view">Bekyk kanaal</string>
 </resources>

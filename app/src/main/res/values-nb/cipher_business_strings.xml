@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Legg til bestilling</string>
     <string name="CipherBusiness__cart_empty">Velg produkter å bestille</string>
     <string name="CipherBusiness__send_order">Send ordre</string>
+    <string name="CipherBusiness__channel_title">Bedriftskanal</string>
+    <string name="CipherBusiness__channel_summary">Del oppdateringer med følgere i en kanal</string>
+    <string name="CipherBusiness__channel_note">Følgere ser innleggene dine, reagerer og stemmer. De kan ikke se hverandre.</string>
+    <string name="CipherBusiness__channel_label">Bedriftskanal</string>
+    <string name="CipherBusiness__channel_followers">%1$d følgere</string>
+    <string name="CipherBusiness__channel_no_business">Opprett en aktiv bedriftsprofil først</string>
+    <string name="CipherBusiness__channel_open">Åpne kanal</string>
+    <string name="CipherBusiness__channel_open_summary">Legg ut oppdateringer, se følgere og innsikt</string>
+    <string name="CipherBusiness__channel_share">Del kanallink</string>
+    <string name="CipherBusiness__channel_link_copied">Kanallinken er kopiert</string>
+    <string name="CipherBusiness__channel_unlink">Fjern tilknytningen til kanalen</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Trykk på nytt for å fjerne tilknytningen</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanalen blir værende, uten bedriftsmerket</string>
+    <string name="CipherBusiness__channel_handle">Kanalhåndtak</string>
+    <string name="CipherBusiness__channel_name">Kanalnavn</string>
+    <string name="CipherBusiness__channel_create">Lag forretningskanal</string>
+    <string name="CipherBusiness__channel_link_existing">Eller koble til en kanal du allerede eier</string>
+    <string name="CipherBusiness__channel_view">Se kanalen</string>
 </resources>

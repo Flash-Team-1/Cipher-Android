@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Додај по нарачка</string>
     <string name="CipherBusiness__cart_empty">Изберете производи за нарачка</string>
     <string name="CipherBusiness__send_order">Испрати нарачка</string>
+    <string name="CipherBusiness__channel_title">Деловен канал</string>
+    <string name="CipherBusiness__channel_summary">Споделете ажурирања со следбениците на канал</string>
+    <string name="CipherBusiness__channel_note">Следбениците ги гледаат вашите објави, реагираат и гласаат. Тие не можат да се видат.</string>
+    <string name="CipherBusiness__channel_label">Деловен канал</string>
+    <string name="CipherBusiness__channel_followers">Следбеници на %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Прво креирајте активен деловен профил</string>
+    <string name="CipherBusiness__channel_open">Отворете го каналот</string>
+    <string name="CipherBusiness__channel_open_summary">Објавувајте ажурирања, видете следбеници и увиди</string>
+    <string name="CipherBusiness__channel_share">Споделете врска со каналот</string>
+    <string name="CipherBusiness__channel_link_copied">Врската на каналот е копирана</string>
+    <string name="CipherBusiness__channel_unlink">Прекинете го каналот</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Допрете повторно за да ја прекинете врската</string>
+    <string name="CipherBusiness__channel_unlink_summary">Каналот останува, без деловната значка</string>
+    <string name="CipherBusiness__channel_handle">Рачка на каналот</string>
+    <string name="CipherBusiness__channel_name">Име на каналот</string>
+    <string name="CipherBusiness__channel_create">Создадете деловен канал</string>
+    <string name="CipherBusiness__channel_link_existing">Или поврзете канал што веќе го поседувате</string>
+    <string name="CipherBusiness__channel_view">Погледнете го каналот</string>
 </resources>

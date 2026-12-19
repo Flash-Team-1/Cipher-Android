@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Lisa tellimusele</string>
     <string name="CipherBusiness__cart_empty">Valige tellimiseks tooted</string>
     <string name="CipherBusiness__send_order">Saada tellimus</string>
+    <string name="CipherBusiness__channel_title">Ärikanal</string>
+    <string name="CipherBusiness__channel_summary">Jagage värskendusi kanali jälgijatega</string>
+    <string name="CipherBusiness__channel_note">Jälgijad näevad teie postitusi, reageerivad ja hääletavad. Nad ei näe üksteist.</string>
+    <string name="CipherBusiness__channel_label">Ärikanal</string>
+    <string name="CipherBusiness__channel_followers">%1$d järgijad</string>
+    <string name="CipherBusiness__channel_no_business">Esmalt looge aktiivne ettevõtte profiil</string>
+    <string name="CipherBusiness__channel_open">Ava kanal</string>
+    <string name="CipherBusiness__channel_open_summary">Postitage värskendusi, vaadake jälgijaid ja teadmisi</string>
+    <string name="CipherBusiness__channel_share">Jaga kanali linki</string>
+    <string name="CipherBusiness__channel_link_copied">Kanali link on kopeeritud</string>
+    <string name="CipherBusiness__channel_unlink">Tühista kanali linkimine</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Linkimise tühistamiseks puudutage uuesti</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanal jääb, ilma ärimärgita</string>
+    <string name="CipherBusiness__channel_handle">Kanali käepide</string>
+    <string name="CipherBusiness__channel_name">Kanali nimi</string>
+    <string name="CipherBusiness__channel_create">Loo ärikanal</string>
+    <string name="CipherBusiness__channel_link_existing">Või linkige kanal, mis teile juba kuulub</string>
+    <string name="CipherBusiness__channel_view">Vaata kanalit</string>
 </resources>

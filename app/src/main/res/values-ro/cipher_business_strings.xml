@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Adăugați la comandă</string>
     <string name="CipherBusiness__cart_empty">Alege produsele pentru a comanda</string>
     <string name="CipherBusiness__send_order">Trimite comanda</string>
+    <string name="CipherBusiness__channel_title">Canal de afaceri</string>
+    <string name="CipherBusiness__channel_summary">Partajați actualizările urmăritorilor dintr-un canal</string>
+    <string name="CipherBusiness__channel_note">Urmatorii văd postările, reacționează și votează. Nu se pot vedea.</string>
+    <string name="CipherBusiness__channel_label">Canal de afaceri</string>
+    <string name="CipherBusiness__channel_followers">adepți %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Creați mai întâi un profil de afaceri activ</string>
+    <string name="CipherBusiness__channel_open">Deschide canalul</string>
+    <string name="CipherBusiness__channel_open_summary">Postați actualizări, vedeți adepții și informații</string>
+    <string name="CipherBusiness__channel_share">Distribuie linkul canalului</string>
+    <string name="CipherBusiness__channel_link_copied">Linkul canalului a fost copiat</string>
+    <string name="CipherBusiness__channel_unlink">Deconectați canalul</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Atingeți din nou pentru a deconecta</string>
+    <string name="CipherBusiness__channel_unlink_summary">Canalul rămâne, fără insigna de afaceri</string>
+    <string name="CipherBusiness__channel_handle">Mâner canal</string>
+    <string name="CipherBusiness__channel_name">Numele canalului</string>
+    <string name="CipherBusiness__channel_create">Creați un canal de afaceri</string>
+    <string name="CipherBusiness__channel_link_existing">Sau conectați un canal pe care îl dețineți deja</string>
+    <string name="CipherBusiness__channel_view">Vizualizați canalul</string>
 </resources>

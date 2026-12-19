@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Shtoni sipas porosisë</string>
     <string name="CipherBusiness__cart_empty">Zgjidhni produktet për të porositur</string>
     <string name="CipherBusiness__send_order">Dërgo porosinë</string>
+    <string name="CipherBusiness__channel_title">Kanali i biznesit</string>
+    <string name="CipherBusiness__channel_summary">Ndani përditësimet me ndjekësit në një kanal</string>
+    <string name="CipherBusiness__channel_note">Ndjekësit shohin postimet tuaja, reagojnë dhe votojnë. Ata nuk mund ta shohin njëri-tjetrin.</string>
+    <string name="CipherBusiness__channel_label">Kanali i biznesit</string>
+    <string name="CipherBusiness__channel_followers">Ndjekësit e %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Fillimisht krijoni një profil aktiv biznesi</string>
+    <string name="CipherBusiness__channel_open">Hap kanalin</string>
+    <string name="CipherBusiness__channel_open_summary">Postoni përditësime, shikoni ndjekësit dhe njohuritë</string>
+    <string name="CipherBusiness__channel_share">Ndani lidhjen e kanalit</string>
+    <string name="CipherBusiness__channel_link_copied">Lidhja e kanalit u kopjua</string>
+    <string name="CipherBusiness__channel_unlink">Shkëput kanalin</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Trokit sërish për ta shkëputur</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanali qëndron, pa distinktivin e biznesit</string>
+    <string name="CipherBusiness__channel_handle">Doreza e kanalit</string>
+    <string name="CipherBusiness__channel_name">Emri i kanalit</string>
+    <string name="CipherBusiness__channel_create">Krijo kanal biznesi</string>
+    <string name="CipherBusiness__channel_link_existing">Ose lidhni një kanal që zotëroni tashmë</string>
+    <string name="CipherBusiness__channel_view">Shikoni kanalin</string>
 </resources>

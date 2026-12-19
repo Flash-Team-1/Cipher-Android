@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Idagdag sa order</string>
     <string name="CipherBusiness__cart_empty">Pumili ng mga produktong i-order</string>
     <string name="CipherBusiness__send_order">Magpadala ng order</string>
+    <string name="CipherBusiness__channel_title">Channel ng negosyo</string>
+    <string name="CipherBusiness__channel_summary">Magbahagi ng mga update sa mga tagasubaybay sa isang channel</string>
+    <string name="CipherBusiness__channel_note">Nakikita ng mga tagasubaybay ang iyong mga post, nagre-react at bumoto. Hindi nila makita ang isa\'t isa.</string>
+    <string name="CipherBusiness__channel_label">Channel ng negosyo</string>
+    <string name="CipherBusiness__channel_followers">Mga tagasunod ng %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Gumawa muna ng aktibong profile ng negosyo</string>
+    <string name="CipherBusiness__channel_open">Buksan ang channel</string>
+    <string name="CipherBusiness__channel_open_summary">Mag-post ng mga update, tingnan ang mga tagasubaybay at mga insight</string>
+    <string name="CipherBusiness__channel_share">Ibahagi ang link ng channel</string>
+    <string name="CipherBusiness__channel_link_copied">Nakopya ang link ng channel</string>
+    <string name="CipherBusiness__channel_unlink">I-unlink ang channel</string>
+    <string name="CipherBusiness__channel_unlink_confirm">I-tap muli para i-unlink</string>
+    <string name="CipherBusiness__channel_unlink_summary">Mananatili ang channel, nang walang business badge</string>
+    <string name="CipherBusiness__channel_handle">Handle ng channel</string>
+    <string name="CipherBusiness__channel_name">Pangalan ng channel</string>
+    <string name="CipherBusiness__channel_create">Lumikha ng channel ng negosyo</string>
+    <string name="CipherBusiness__channel_link_existing">O mag-link ng channel na pagmamay-ari mo na</string>
+    <string name="CipherBusiness__channel_view">Tingnan ang channel</string>
 </resources>

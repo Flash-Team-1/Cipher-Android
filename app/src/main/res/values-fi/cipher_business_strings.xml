@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Lisää tilaukseen</string>
     <string name="CipherBusiness__cart_empty">Valitse tilattavat tuotteet</string>
     <string name="CipherBusiness__send_order">Lähetä tilaus</string>
+    <string name="CipherBusiness__channel_title">Liiketoiminnan kanava</string>
+    <string name="CipherBusiness__channel_summary">Jaa päivitykset seuraajien kanssa kanavalla</string>
+    <string name="CipherBusiness__channel_note">Seuraajat näkevät viestisi, reagoivat ja äänestävät. He eivät voi nähdä toisiaan.</string>
+    <string name="CipherBusiness__channel_label">Liiketoiminnan kanava</string>
+    <string name="CipherBusiness__channel_followers">%1$d seuraajia</string>
+    <string name="CipherBusiness__channel_no_business">Luo ensin aktiivinen yritysprofiili</string>
+    <string name="CipherBusiness__channel_open">Avaa kanava</string>
+    <string name="CipherBusiness__channel_open_summary">Lähetä päivitykset, katso seuraajia ja oivalluksia</string>
+    <string name="CipherBusiness__channel_share">Jaa kanavalinkki</string>
+    <string name="CipherBusiness__channel_link_copied">Kanavan linkki kopioitu</string>
+    <string name="CipherBusiness__channel_unlink">Poista kanavan linkitys</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Poista linkitys napauttamalla uudelleen</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanava pysyy, ilman yritystunnusta</string>
+    <string name="CipherBusiness__channel_handle">Kanavan kahva</string>
+    <string name="CipherBusiness__channel_name">Kanavan nimi</string>
+    <string name="CipherBusiness__channel_create">Luo yrityskanava</string>
+    <string name="CipherBusiness__channel_link_existing">Tai linkitä jo omistamasi kanava</string>
+    <string name="CipherBusiness__channel_view">Katso kanava</string>
 </resources>

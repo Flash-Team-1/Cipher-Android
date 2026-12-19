@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">הוסף להזמנה</string>
     <string name="CipherBusiness__cart_empty">בחר מוצרים להזמנה</string>
     <string name="CipherBusiness__send_order">שלח הזמנה</string>
+    <string name="CipherBusiness__channel_title">ערוץ עסקי</string>
+    <string name="CipherBusiness__channel_summary">שתף עדכונים עם עוקבים בערוץ</string>
+    <string name="CipherBusiness__channel_note">העוקבים רואים את הפוסטים שלך, מגיבים ומצביעים. הם לא יכולים לראות אחד את השני.</string>
+    <string name="CipherBusiness__channel_label">ערוץ עסקי</string>
+    <string name="CipherBusiness__channel_followers">עוקבים %1$d</string>
+    <string name="CipherBusiness__channel_no_business">תחילה צור פרופיל עסקי פעיל</string>
+    <string name="CipherBusiness__channel_open">פתח ערוץ</string>
+    <string name="CipherBusiness__channel_open_summary">פרסם עדכונים, ראה עוקבים ותובנות</string>
+    <string name="CipherBusiness__channel_share">שתף קישור לערוץ</string>
+    <string name="CipherBusiness__channel_link_copied">קישור לערוץ הועתק</string>
+    <string name="CipherBusiness__channel_unlink">בטל קישור לערוץ</string>
+    <string name="CipherBusiness__channel_unlink_confirm">הקש שוב כדי לבטל את הקישור</string>
+    <string name="CipherBusiness__channel_unlink_summary">הערוץ נשאר, ללא תג העסק</string>
+    <string name="CipherBusiness__channel_handle">ידית ערוץ</string>
+    <string name="CipherBusiness__channel_name">שם הערוץ</string>
+    <string name="CipherBusiness__channel_create">יצירת ערוץ עסקי</string>
+    <string name="CipherBusiness__channel_link_existing">או קישור לערוץ שכבר בבעלותך</string>
+    <string name="CipherBusiness__channel_view">צפה בערוץ</string>
 </resources>

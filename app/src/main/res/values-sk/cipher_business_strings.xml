@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Pridať do objednávky</string>
     <string name="CipherBusiness__cart_empty">Vyberte si produkty na objednávku</string>
     <string name="CipherBusiness__send_order">Odoslať objednávku</string>
+    <string name="CipherBusiness__channel_title">Obchodný kanál</string>
+    <string name="CipherBusiness__channel_summary">Zdieľajte aktualizácie s sledovateľmi v kanáli</string>
+    <string name="CipherBusiness__channel_note">Sledovatelia vidia vaše príspevky, reagujú a hlasujú. Nemôžu sa navzájom vidieť.</string>
+    <string name="CipherBusiness__channel_label">Obchodný kanál</string>
+    <string name="CipherBusiness__channel_followers">Nasledovníci %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Najprv vytvorte aktívny obchodný profil</string>
+    <string name="CipherBusiness__channel_open">Otvorte kanál</string>
+    <string name="CipherBusiness__channel_open_summary">Uverejňujte aktualizácie, zobrazujte sledovateľov a štatistiky</string>
+    <string name="CipherBusiness__channel_share">Zdieľať odkaz na kanál</string>
+    <string name="CipherBusiness__channel_link_copied">Odkaz na kanál bol skopírovaný</string>
+    <string name="CipherBusiness__channel_unlink">Odpojiť kanál</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Opätovným klepnutím prepojenie odpojíte</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanál zostane bez obchodného odznaku</string>
+    <string name="CipherBusiness__channel_handle">Rukoväť kanála</string>
+    <string name="CipherBusiness__channel_name">Názov kanála</string>
+    <string name="CipherBusiness__channel_create">Vytvorte obchodný kanál</string>
+    <string name="CipherBusiness__channel_link_existing">Alebo prepojte kanál, ktorý už vlastníte</string>
+    <string name="CipherBusiness__channel_view">Zobraziť kanál</string>
 </resources>

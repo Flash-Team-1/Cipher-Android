@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Afegeix a la comanda</string>
     <string name="CipherBusiness__cart_empty">Trieu els productes per demanar</string>
     <string name="CipherBusiness__send_order">Envia la comanda</string>
+    <string name="CipherBusiness__channel_title">Canal comercial</string>
+    <string name="CipherBusiness__channel_summary">Comparteix actualitzacions amb els seguidors d\'un canal</string>
+    <string name="CipherBusiness__channel_note">Els seguidors veuen les teves publicacions, reaccionen i voten. No es poden veure.</string>
+    <string name="CipherBusiness__channel_label">Canal comercial</string>
+    <string name="CipherBusiness__channel_followers">Seguidors %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Creeu primer un perfil d\'empresa actiu</string>
+    <string name="CipherBusiness__channel_open">Canal obert</string>
+    <string name="CipherBusiness__channel_open_summary">Publica actualitzacions, consulta els seguidors i les estadístiques</string>
+    <string name="CipherBusiness__channel_share">Comparteix l\'enllaç del canal</string>
+    <string name="CipherBusiness__channel_link_copied">S\'ha copiat l\'enllaç del canal</string>
+    <string name="CipherBusiness__channel_unlink">Desenllaça el canal</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Torneu a tocar per desenllaçar</string>
+    <string name="CipherBusiness__channel_unlink_summary">El canal es manté, sense la insígnia de l\'empresa</string>
+    <string name="CipherBusiness__channel_handle">Mànec de canal</string>
+    <string name="CipherBusiness__channel_name">Nom del canal</string>
+    <string name="CipherBusiness__channel_create">Crear un canal comercial</string>
+    <string name="CipherBusiness__channel_link_existing">O enllaça un canal que ja tinguis</string>
+    <string name="CipherBusiness__channel_view">Veure canal</string>
 </resources>

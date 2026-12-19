@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">주문에 추가</string>
     <string name="CipherBusiness__cart_empty">주문할 제품을 선택하세요</string>
     <string name="CipherBusiness__send_order">주문 보내기</string>
+    <string name="CipherBusiness__channel_title">비즈니스 채널</string>
+    <string name="CipherBusiness__channel_summary">채널의 팔로어와 업데이트 공유</string>
+    <string name="CipherBusiness__channel_note">팔로어는 귀하의 게시물을 보고 반응하고 투표합니다. 그들은 서로를 볼 수 없습니다.</string>
+    <string name="CipherBusiness__channel_label">비즈니스 채널</string>
+    <string name="CipherBusiness__channel_followers">%1$d 팔로워</string>
+    <string name="CipherBusiness__channel_no_business">먼저 활성 비즈니스 프로필을 만드세요.</string>
+    <string name="CipherBusiness__channel_open">채널 열기</string>
+    <string name="CipherBusiness__channel_open_summary">업데이트 게시, 팔로어 및 통찰력 보기</string>
+    <string name="CipherBusiness__channel_share">채널 링크 공유</string>
+    <string name="CipherBusiness__channel_link_copied">채널 링크가 복사되었습니다.</string>
+    <string name="CipherBusiness__channel_unlink">채널 연결 해제</string>
+    <string name="CipherBusiness__channel_unlink_confirm">연결을 해제하려면 다시 탭하세요.</string>
+    <string name="CipherBusiness__channel_unlink_summary">비즈니스 배지 없이 채널이 유지됩니다.</string>
+    <string name="CipherBusiness__channel_handle">채널 핸들</string>
+    <string name="CipherBusiness__channel_name">채널 이름</string>
+    <string name="CipherBusiness__channel_create">비즈니스 채널 만들기</string>
+    <string name="CipherBusiness__channel_link_existing">또는 이미 소유한 채널을 연결하세요.</string>
+    <string name="CipherBusiness__channel_view">채널 보기</string>
 </resources>

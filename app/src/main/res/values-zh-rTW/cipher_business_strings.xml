@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">新增到訂單</string>
     <string name="CipherBusiness__cart_empty">選擇要訂購的產品</string>
     <string name="CipherBusiness__send_order">發送訂單</string>
+    <string name="CipherBusiness__channel_title">商務頻道</string>
+    <string name="CipherBusiness__channel_summary">與頻道中的追蹤者分享更新</string>
+    <string name="CipherBusiness__channel_note">追蹤者會看到您的貼文、做出反應並投票。他們看不到對方。</string>
+    <string name="CipherBusiness__channel_label">商務頻道</string>
+    <string name="CipherBusiness__channel_followers">%1$d關注者</string>
+    <string name="CipherBusiness__channel_no_business">首先建立活躍的業務資料</string>
+    <string name="CipherBusiness__channel_open">開放通路</string>
+    <string name="CipherBusiness__channel_open_summary">發布更新、查看追蹤者和見解</string>
+    <string name="CipherBusiness__channel_share">分享頻道連結</string>
+    <string name="CipherBusiness__channel_link_copied">頻道連結已複製</string>
+    <string name="CipherBusiness__channel_unlink">取消連結頻道</string>
+    <string name="CipherBusiness__channel_unlink_confirm">再次點擊即可取消鏈接</string>
+    <string name="CipherBusiness__channel_unlink_summary">頻道保留，但沒有業務徽章</string>
+    <string name="CipherBusiness__channel_handle">通道手柄</string>
+    <string name="CipherBusiness__channel_name">頻道名稱</string>
+    <string name="CipherBusiness__channel_create">創建業務管道</string>
+    <string name="CipherBusiness__channel_link_existing">或連結您已經擁有的頻道</string>
+    <string name="CipherBusiness__channel_view">查看頻道</string>
 </resources>

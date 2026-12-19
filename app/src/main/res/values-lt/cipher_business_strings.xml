@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Pridėti prie užsakymo</string>
     <string name="CipherBusiness__cart_empty">Pasirinkite prekes, kurias norite užsisakyti</string>
     <string name="CipherBusiness__send_order">Siųsti užsakymą</string>
+    <string name="CipherBusiness__channel_title">Verslo kanalas</string>
+    <string name="CipherBusiness__channel_summary">Bendrinkite naujienas su kanalo stebėtojais</string>
+    <string name="CipherBusiness__channel_note">Stebėtojai mato jūsų įrašus, reaguoja ir balsuoja. Jie negali matyti vienas kito.</string>
+    <string name="CipherBusiness__channel_label">Verslo kanalas</string>
+    <string name="CipherBusiness__channel_followers">%1$d sekėjai</string>
+    <string name="CipherBusiness__channel_no_business">Pirmiausia sukurkite aktyvų verslo profilį</string>
+    <string name="CipherBusiness__channel_open">Atidaryti kanalą</string>
+    <string name="CipherBusiness__channel_open_summary">Paskelbkite naujienas, pamatykite pasekėjus ir įžvalgas</string>
+    <string name="CipherBusiness__channel_share">Bendrinti kanalo nuorodą</string>
+    <string name="CipherBusiness__channel_link_copied">Kanalo nuoroda nukopijuota</string>
+    <string name="CipherBusiness__channel_unlink">Atsieti kanalą</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Palieskite dar kartą, kad atsietumėte</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanalas lieka be verslo ženklelio</string>
+    <string name="CipherBusiness__channel_handle">Kanalo rankena</string>
+    <string name="CipherBusiness__channel_name">Kanalo pavadinimas</string>
+    <string name="CipherBusiness__channel_create">Sukurkite verslo kanalą</string>
+    <string name="CipherBusiness__channel_link_existing">Arba susiekite kanalą, kurį jau turite</string>
+    <string name="CipherBusiness__channel_view">Žiūrėti kanalą</string>
 </resources>

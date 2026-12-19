@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Pievienot pasūtījumam</string>
     <string name="CipherBusiness__cart_empty">Izvēlieties preces, lai pasūtītu</string>
     <string name="CipherBusiness__send_order">Nosūtīt pasūtījumu</string>
+    <string name="CipherBusiness__channel_title">Biznesa kanāls</string>
+    <string name="CipherBusiness__channel_summary">Kopīgojiet atjauninājumus ar kanāla sekotājiem</string>
+    <string name="CipherBusiness__channel_note">Sekotāji redz jūsu ziņas, reaģē un balso. Viņi nevar redzēt viens otru.</string>
+    <string name="CipherBusiness__channel_label">Biznesa kanāls</string>
+    <string name="CipherBusiness__channel_followers">%1$d sekotāji</string>
+    <string name="CipherBusiness__channel_no_business">Vispirms izveidojiet aktīvu uzņēmuma profilu</string>
+    <string name="CipherBusiness__channel_open">Atvērt kanālu</string>
+    <string name="CipherBusiness__channel_open_summary">Publicējiet atjauninājumus, skatiet sekotājus un ieskatus</string>
+    <string name="CipherBusiness__channel_share">Kopīgojiet kanāla saiti</string>
+    <string name="CipherBusiness__channel_link_copied">Kanāla saite ir nokopēta</string>
+    <string name="CipherBusiness__channel_unlink">Atsaistīt kanālu</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Pieskarieties vēlreiz, lai atsaistītu</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanāls paliek bez uzņēmuma emblēmas</string>
+    <string name="CipherBusiness__channel_handle">Kanāla rokturis</string>
+    <string name="CipherBusiness__channel_name">Kanāla nosaukums</string>
+    <string name="CipherBusiness__channel_create">Izveidojiet biznesa kanālu</string>
+    <string name="CipherBusiness__channel_link_existing">Vai saistiet kanālu, kas jums jau pieder</string>
+    <string name="CipherBusiness__channel_view">Skatīt kanālu</string>
 </resources>

@@ -49,7 +49,10 @@ import org.signal.core.ui.compose.TextFields
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import org.thoughtcrime.securesms.R
+import androidx.compose.ui.platform.LocalClipboardManager
+import org.thoughtcrime.securesms.channels.ChannelsActivity
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.CipherBackend
 
 /**
  * Cipher Business tools (Flash Team), reached from the original
@@ -108,7 +111,7 @@ class CipherBusinessActivity : PassphraseRequiredActivity() {
   }
 }
 
-private enum class Section { HUB, PROFILE, CATALOG, PRODUCT, QUICK, AUTOMATION, LABELS, STATS, ORDERS, AGENTS, CUSTOMER }
+private enum class Section { HUB, PROFILE, CATALOG, PRODUCT, QUICK, AUTOMATION, LABELS, STATS, ORDERS, AGENTS, CUSTOMER, CHANNEL }
 
 @Composable
 private fun CipherBusinessScreen(
@@ -141,6 +144,9 @@ private fun CipherBusinessScreen(
   var memberships by remember { mutableStateOf<List<CipherBusiness.Membership>>(emptyList()) }
   var stats by remember { mutableStateOf<CipherBusiness.Stats?>(null) }
   var editingProduct by remember { mutableStateOf<CipherBusiness.Product?>(null) }
+  var channelState by remember { mutableStateOf<CipherBackend.CipherBusinessChannelState?>(null) }
+  var ownChannels by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
+  var peerChannel by remember { mutableStateOf<CipherBackend.CipherChannel?>(null) }
   val cart = remember { mutableStateMapOf<String, Int>() }
 
   val recipient = remember(recipientId) {
@@ -166,6 +172,14 @@ private fun CipherBusinessScreen(
       val (peer, catalog) = CipherBusiness.peerBusiness(context, recipient)
       peerProfile = peer
       products = catalog
+      if (CipherBackend.businessChannelsVisible(context)) {
+        val ownerId = recipient.aci.orElse(null)?.toString()
+        if (ownerId != null) {
+          peerChannel = runCatching {
+            CipherBackend.businessChannelFor(context, ownerId)
+          }.getOrNull()
+        }
+      }
     } else {
       val state = CipherBusiness.myState(context)
       profile = state.profile
@@ -177,6 +191,14 @@ private fun CipherBusinessScreen(
       orders = CipherBusiness.myOrders(context)
       stats = CipherBusiness.stats(context)
       CipherBusiness.refreshChatLabels(context)
+      if (CipherBackend.businessChannelsVisible(context)) {
+        channelState = runCatching {
+          CipherBackend.businessMyChannel(context)
+        }.getOrNull()
+        ownChannels = runCatching {
+          CipherBackend.myChannels(context)
+        }.getOrDefault(emptyList())
+      }
     }
     loading = false
   }
@@ -193,6 +215,7 @@ private fun CipherBusinessScreen(
       Section.STATS -> R.string.CipherBusiness__stats
       Section.ORDERS -> R.string.CipherBusiness__orders
       Section.AGENTS -> R.string.CipherBusiness__agents
+      Section.CHANNEL -> R.string.CipherBusiness__channel_title
     }
   )
 
@@ -298,6 +321,23 @@ private fun CipherBusinessScreen(
               icon = SignalIcons.Group.painter,
               onClick = { section = Section.AGENTS }
             )
+          }
+          // Business Channels are Beta-only like main Channels: the
+          // row exists only for accepted beta + the flag, and every
+          // RPC re-checks server-side.
+          if (CipherBackend.businessChannelsVisible(context)) {
+            item {
+              Rows.TextRow(
+                text = stringResource(R.string.CipherBusiness__channel_title),
+                label = channelState?.channel?.let {
+                  "@${it.handle} · " + stringResource(
+                    R.string.CipherBusiness__channel_followers,
+                    it.followerCount.toInt())
+                } ?: stringResource(R.string.CipherBusiness__channel_summary),
+                icon = SignalIcons.Bell.painter,
+                onClick = { section = Section.CHANNEL }
+              )
+            }
           }
         }
 
@@ -529,6 +569,43 @@ private fun CipherBusinessScreen(
           )
         }
 
+        Section.CHANNEL -> item {
+          BusinessChannelSection(
+            profile = profile,
+            state = channelState,
+            ownChannels = ownChannels,
+            busy = busy,
+            onCreate = { handle, name, description ->
+              runWrite(
+                block = {
+                  CipherBackend.createBusinessChannel(
+                    context, handle, name, description)
+                  channelState = CipherBackend.businessMyChannel(context)
+                  ownChannels = CipherBackend.myChannels(context)
+                }
+              )
+            },
+            onLink = { channelId ->
+              runWrite(
+                block = {
+                  CipherBackend.linkBusinessChannel(context, channelId)
+                  channelState = CipherBackend.businessMyChannel(context)
+                  ownChannels = CipherBackend.myChannels(context)
+                }
+              )
+            },
+            onUnlink = {
+              runWrite(
+                block = {
+                  CipherBackend.unlinkBusinessChannel(context)
+                  channelState = CipherBackend.businessMyChannel(context)
+                  ownChannels = CipherBackend.myChannels(context)
+                }
+              )
+            }
+          )
+        }
+
         Section.CUSTOMER -> {
           val peer = peerProfile
           if (!loading && peer == null) {
@@ -555,6 +632,21 @@ private fun CipherBusinessScreen(
             }
             if (peer.website.isNotBlank()) {
               item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__website), label = peer.website, icon = SignalIcons.Link.painter) }
+            }
+            peerChannel?.let { channel ->
+              item {
+                Rows.TextRow(
+                  text = stringResource(R.string.CipherBusiness__channel_view),
+                  label = "@${channel.handle} · " + stringResource(
+                    R.string.CipherBusiness__channel_followers,
+                    channel.followerCount.toInt()),
+                  icon = SignalIcons.Bell.painter,
+                  onClick = {
+                    context.startActivity(
+                      ChannelsActivity.createIntent(context, channel.id))
+                  }
+                )
+              }
             }
             item { Dividers.Default() }
             if (products.isEmpty() && !loading) {
@@ -643,6 +735,133 @@ private fun CipherBusinessScreen(
               )
             }
           }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Business channel (Beta-only): create/link/open/share/unlink the one
+ * channel linked to this business. Posting, followers, reactions,
+ * views and mute live in the ordinary Channels surface; this section
+ * only manages the link, in original Settings rows.
+ */
+@Composable
+private fun BusinessChannelSection(
+  profile: CipherBusiness.Profile?,
+  state: CipherBackend.CipherBusinessChannelState?,
+  ownChannels: List<CipherBackend.CipherChannel>,
+  busy: Boolean,
+  onCreate: (handle: String, name: String?, description: String?) -> Unit,
+  onLink: (channelId: String) -> Unit,
+  onUnlink: () -> Unit
+) {
+  val context = LocalContext.current
+  val clipboard = LocalClipboardManager.current
+  val channel = state?.channel
+  Column {
+    Rows.TextRow(
+      text = stringResource(R.string.CipherBusiness__channel_summary),
+      label = stringResource(R.string.CipherBusiness__channel_note),
+      icon = SignalIcons.Bell.painter
+    )
+    if (profile == null || state?.hasBusiness != true) {
+      Rows.TextRow(
+        text = stringResource(R.string.CipherBusiness__channel_no_business),
+        icon = SignalIcons.Info.painter
+      )
+      return@Column
+    }
+    if (channel != null) {
+      BusinessHeader(
+        name = channel.name,
+        summary = AnnotatedString(
+          "@${channel.handle} · " + stringResource(
+            R.string.CipherBusiness__channel_followers,
+            channel.followerCount.toInt())),
+        verified = channel.isBusinessVerified
+      )
+      Rows.TextRow(
+        text = stringResource(R.string.CipherBusiness__channel_open),
+        label = stringResource(R.string.CipherBusiness__channel_open_summary),
+        icon = SignalIcons.Chat.painter,
+        onClick = {
+          context.startActivity(ChannelsActivity.createIntent(context, channel.id))
+        }
+      )
+      Rows.TextRow(
+        text = stringResource(R.string.CipherBusiness__channel_share),
+        label = CipherBackend.channelDeepLink(channel.id),
+        icon = SignalIcons.Share.painter,
+        onClick = {
+          val link = CipherBackend.channelDeepLink(channel.id)
+          val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, channel.name)
+            putExtra(Intent.EXTRA_TEXT, "${channel.name}\n$link")
+          }
+          context.startActivity(Intent.createChooser(intent, channel.name))
+        },
+        onLongClick = {
+          clipboard.setText(AnnotatedString(
+            CipherBackend.channelDeepLink(channel.id)))
+          Toast.makeText(context,
+            R.string.CipherBusiness__channel_link_copied,
+            Toast.LENGTH_SHORT).show()
+        }
+      )
+      var confirmUnlink by remember(channel.id) { mutableStateOf(false) }
+      Rows.TextRow(
+        text = stringResource(
+          if (confirmUnlink) R.string.CipherBusiness__channel_unlink_confirm
+          else R.string.CipherBusiness__channel_unlink),
+        label = stringResource(R.string.CipherBusiness__channel_unlink_summary),
+        icon = SignalIcons.XCircle.painter,
+        foregroundTint = MaterialTheme.colorScheme.error,
+        onClick = {
+          if (confirmUnlink && !busy) {
+            confirmUnlink = false
+            onUnlink()
+          } else {
+            confirmUnlink = true
+          }
+        }
+      )
+    } else {
+      var handle by remember { mutableStateOf("") }
+      var name by remember(profile) { mutableStateOf(profile.name) }
+      var description by remember(profile) {
+        mutableStateOf(profile.description)
+      }
+      Field(R.string.CipherBusiness__channel_handle, handle, { handle = it })
+      Field(R.string.CipherBusiness__channel_name, name, { name = it })
+      Field(R.string.CipherBusiness__description, description,
+        { description = it }, singleLine = false)
+      SaveButton(
+        busy = busy || handle.isBlank(),
+        labelRes = R.string.CipherBusiness__channel_create
+      ) {
+        onCreate(handle, name.ifBlank { null }, description.ifBlank { null })
+      }
+      val linkable = ownChannels.filter {
+        it.isMine && !it.isBusinessChannel && it.status != "removed"
+      }
+      if (linkable.isNotEmpty()) {
+        Dividers.Default()
+        Rows.TextRow(
+          text = stringResource(R.string.CipherBusiness__channel_link_existing),
+          icon = SignalIcons.Link.painter
+        )
+        linkable.forEach { existing ->
+          Rows.TextRow(
+            text = existing.name,
+            label = "@${existing.handle} · " + stringResource(
+              R.string.CipherBusiness__channel_followers,
+              existing.followerCount.toInt()),
+            icon = SignalIcons.Chat.painter,
+            onClick = { if (!busy) onLink(existing.id) }
+          )
         }
       }
     }

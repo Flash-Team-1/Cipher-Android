@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">添加到订单</string>
     <string name="CipherBusiness__cart_empty">选择要订购的产品</string>
     <string name="CipherBusiness__send_order">发送订单</string>
+    <string name="CipherBusiness__channel_title">商务频道</string>
+    <string name="CipherBusiness__channel_summary">与频道中的关注者分享更新</string>
+    <string name="CipherBusiness__channel_note">关注者会看到您的帖子、做出反应并投票。他们看不到对方。</string>
+    <string name="CipherBusiness__channel_label">商务频道</string>
+    <string name="CipherBusiness__channel_followers">%1$d关注者</string>
+    <string name="CipherBusiness__channel_no_business">首先创建活跃的业务资料</string>
+    <string name="CipherBusiness__channel_open">开放渠道</string>
+    <string name="CipherBusiness__channel_open_summary">发布更新、查看关注者和见解</string>
+    <string name="CipherBusiness__channel_share">分享频道链接</string>
+    <string name="CipherBusiness__channel_link_copied">频道链接已复制</string>
+    <string name="CipherBusiness__channel_unlink">取消链接频道</string>
+    <string name="CipherBusiness__channel_unlink_confirm">再次点击即可取消链接</string>
+    <string name="CipherBusiness__channel_unlink_summary">频道保留，但没有业务徽章</string>
+    <string name="CipherBusiness__channel_handle">通道手柄</string>
+    <string name="CipherBusiness__channel_name">频道名称</string>
+    <string name="CipherBusiness__channel_create">创建业务渠道</string>
+    <string name="CipherBusiness__channel_link_existing">或者链接您已经拥有的频道</string>
+    <string name="CipherBusiness__channel_view">查看频道</string>
 </resources>

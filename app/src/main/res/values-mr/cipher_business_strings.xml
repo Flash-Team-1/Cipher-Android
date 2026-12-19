@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">ऑर्डरमध्ये जोडा</string>
     <string name="CipherBusiness__cart_empty">ऑर्डर करण्यासाठी उत्पादने निवडा</string>
     <string name="CipherBusiness__send_order">ऑर्डर पाठवा</string>
+    <string name="CipherBusiness__channel_title">व्यवसाय चॅनेल</string>
+    <string name="CipherBusiness__channel_summary">चॅनेलमधील फॉलोअर्ससह अपडेट शेअर करा</string>
+    <string name="CipherBusiness__channel_note">अनुयायी तुमच्या पोस्ट पाहतात, प्रतिक्रिया देतात आणि मत देतात. ते एकमेकांना पाहू शकत नाहीत.</string>
+    <string name="CipherBusiness__channel_label">व्यवसाय चॅनेल</string>
+    <string name="CipherBusiness__channel_followers">%1$d अनुयायी</string>
+    <string name="CipherBusiness__channel_no_business">प्रथम एक सक्रिय व्यवसाय प्रोफाइल तयार करा</string>
+    <string name="CipherBusiness__channel_open">चॅनेल उघडा</string>
+    <string name="CipherBusiness__channel_open_summary">अद्यतने पोस्ट करा, अनुयायी आणि अंतर्दृष्टी पहा</string>
+    <string name="CipherBusiness__channel_share">चॅनल लिंक शेअर करा</string>
+    <string name="CipherBusiness__channel_link_copied">चॅनल लिंक कॉपी केली</string>
+    <string name="CipherBusiness__channel_unlink">चॅनल अनलिंक करा</string>
+    <string name="CipherBusiness__channel_unlink_confirm">अनलिंक करण्यासाठी पुन्हा टॅप करा</string>
+    <string name="CipherBusiness__channel_unlink_summary">चॅनेल व्यवसाय बॅजशिवाय राहते</string>
+    <string name="CipherBusiness__channel_handle">चॅनल हँडल</string>
+    <string name="CipherBusiness__channel_name">चॅनेलचे नाव</string>
+    <string name="CipherBusiness__channel_create">व्यवसाय चॅनेल तयार करा</string>
+    <string name="CipherBusiness__channel_link_existing">किंवा तुमच्या मालकीचे चॅनेल लिंक करा</string>
+    <string name="CipherBusiness__channel_view">चॅनेल पहा</string>
 </resources>

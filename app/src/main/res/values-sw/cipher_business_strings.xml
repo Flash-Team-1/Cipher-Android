@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Ongeza kwa agizo</string>
     <string name="CipherBusiness__cart_empty">Chagua bidhaa za kuagiza</string>
     <string name="CipherBusiness__send_order">Tuma agizo</string>
+    <string name="CipherBusiness__channel_title">Kituo cha biashara</string>
+    <string name="CipherBusiness__channel_summary">Shiriki masasisho na wafuasi katika kituo</string>
+    <string name="CipherBusiness__channel_note">Wafuasi wanaona machapisho yako, itikia na upige kura. Hawawezi kuonana.</string>
+    <string name="CipherBusiness__channel_label">Kituo cha biashara</string>
+    <string name="CipherBusiness__channel_followers">Wafuasi wa XP1D</string>
+    <string name="CipherBusiness__channel_no_business">Unda wasifu unaoendelea wa biashara kwanza</string>
+    <string name="CipherBusiness__channel_open">Fungua kituo</string>
+    <string name="CipherBusiness__channel_open_summary">Chapisha masasisho, angalia wafuasi na maarifa</string>
+    <string name="CipherBusiness__channel_share">Shiriki kiungo cha kituo</string>
+    <string name="CipherBusiness__channel_link_copied">Kiungo cha kituo kimenakiliwa</string>
+    <string name="CipherBusiness__channel_unlink">Tenganisha kituo</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Gusa tena ili kutenganisha</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kituo kinasalia, bila beji ya biashara</string>
+    <string name="CipherBusiness__channel_handle">Ncha ya kituo</string>
+    <string name="CipherBusiness__channel_name">Jina la kituo</string>
+    <string name="CipherBusiness__channel_create">Unda kituo cha biashara</string>
+    <string name="CipherBusiness__channel_link_existing">Au unganisha kituo ambacho tayari unamiliki</string>
+    <string name="CipherBusiness__channel_view">Tazama kituo</string>
 </resources>

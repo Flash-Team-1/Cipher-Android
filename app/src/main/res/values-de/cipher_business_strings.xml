@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Zur Bestellung hinzufügen</string>
     <string name="CipherBusiness__cart_empty">Wählen Sie die zu bestellenden Produkte aus</string>
     <string name="CipherBusiness__send_order">Bestellung absenden</string>
+    <string name="CipherBusiness__channel_title">Business-Kanal</string>
+    <string name="CipherBusiness__channel_summary">Teilen Sie Updates mit Followern in einem Kanal</string>
+    <string name="CipherBusiness__channel_note">Follower sehen Ihre Beiträge, reagieren und stimmen ab. Sie können sich nicht sehen.</string>
+    <string name="CipherBusiness__channel_label">Business-Kanal</string>
+    <string name="CipherBusiness__channel_followers">%1$d-Follower</string>
+    <string name="CipherBusiness__channel_no_business">Erstellen Sie zunächst ein aktives Unternehmensprofil</string>
+    <string name="CipherBusiness__channel_open">Offener Kanal</string>
+    <string name="CipherBusiness__channel_open_summary">Veröffentlichen Sie Updates, sehen Sie Follower und Einblicke</string>
+    <string name="CipherBusiness__channel_share">Kanallink teilen</string>
+    <string name="CipherBusiness__channel_link_copied">Kanallink kopiert</string>
+    <string name="CipherBusiness__channel_unlink">Kanalverknüpfung aufheben</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Tippen Sie erneut, um die Verknüpfung aufzuheben</string>
+    <string name="CipherBusiness__channel_unlink_summary">Der Kanal bleibt bestehen, ohne das Business-Logo</string>
+    <string name="CipherBusiness__channel_handle">Kanalhandle</string>
+    <string name="CipherBusiness__channel_name">Kanalname</string>
+    <string name="CipherBusiness__channel_create">Erstellen Sie einen Geschäftskanal</string>
+    <string name="CipherBusiness__channel_link_existing">Oder verlinken Sie einen Kanal, den Sie bereits besitzen</string>
+    <string name="CipherBusiness__channel_view">Kanal ansehen</string>
 </resources>

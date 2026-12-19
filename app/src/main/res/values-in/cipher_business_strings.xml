@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Tambahkan ke pesanan</string>
     <string name="CipherBusiness__cart_empty">Pilih produk yang akan dipesan</string>
     <string name="CipherBusiness__send_order">Kirim pesanan</string>
+    <string name="CipherBusiness__channel_title">Saluran bisnis</string>
+    <string name="CipherBusiness__channel_summary">Bagikan pembaruan dengan pengikut di saluran</string>
+    <string name="CipherBusiness__channel_note">Pengikut melihat postingan Anda, bereaksi, dan memilih. Mereka tidak dapat melihat satu sama lain.</string>
+    <string name="CipherBusiness__channel_label">Saluran bisnis</string>
+    <string name="CipherBusiness__channel_followers">Pengikut %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Buat profil bisnis aktif terlebih dahulu</string>
+    <string name="CipherBusiness__channel_open">Buka saluran</string>
+    <string name="CipherBusiness__channel_open_summary">Posting pembaruan, lihat pengikut dan wawasan</string>
+    <string name="CipherBusiness__channel_share">Bagikan tautan saluran</string>
+    <string name="CipherBusiness__channel_link_copied">Tautan saluran disalin</string>
+    <string name="CipherBusiness__channel_unlink">Putuskan tautan saluran</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Ketuk lagi untuk membatalkan tautan</string>
+    <string name="CipherBusiness__channel_unlink_summary">Saluran tersebut tetap ada, tanpa lencana bisnis</string>
+    <string name="CipherBusiness__channel_handle">Pegangan saluran</string>
+    <string name="CipherBusiness__channel_name">Nama saluran</string>
+    <string name="CipherBusiness__channel_create">Buat saluran bisnis</string>
+    <string name="CipherBusiness__channel_link_existing">Atau tautkan saluran yang sudah Anda miliki</string>
+    <string name="CipherBusiness__channel_view">Lihat saluran</string>
 </resources>

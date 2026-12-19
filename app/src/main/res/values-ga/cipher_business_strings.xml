@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Cuir le hordú</string>
     <string name="CipherBusiness__cart_empty">Roghnaigh táirgí a ordú</string>
     <string name="CipherBusiness__send_order">Seol ordú</string>
+    <string name="CipherBusiness__channel_title">Cainéal gnó</string>
+    <string name="CipherBusiness__channel_summary">Comhroinn nuashonruithe le leantóirí i gcainéal</string>
+    <string name="CipherBusiness__channel_note">Féachann lucht leanúna do phoist, imoibríonn agus vótáil. Ní féidir leo a chéile a fheiceáil.</string>
+    <string name="CipherBusiness__channel_label">Cainéal gnó</string>
+    <string name="CipherBusiness__channel_followers">leantóirí %1$d</string>
+    <string name="CipherBusiness__channel_no_business">Cruthaigh próifíl ghnó gníomhach ar dtús</string>
+    <string name="CipherBusiness__channel_open">Oscail cainéal</string>
+    <string name="CipherBusiness__channel_open_summary">Nuashonruithe post, féach leanúna agus léargais</string>
+    <string name="CipherBusiness__channel_share">Roinn nasc cainéal</string>
+    <string name="CipherBusiness__channel_link_copied">Cóipeáladh nasc cainéal</string>
+    <string name="CipherBusiness__channel_unlink">Dínasc cainéal</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Tapáil arís chun dínascadh</string>
+    <string name="CipherBusiness__channel_unlink_summary">Fanann an cainéal, gan an suaitheantas gnó</string>
+    <string name="CipherBusiness__channel_handle">Láimhseáil cainéal</string>
+    <string name="CipherBusiness__channel_name">Ainm an chainéil</string>
+    <string name="CipherBusiness__channel_create">Cruthaigh cainéal gnó</string>
+    <string name="CipherBusiness__channel_link_existing">Nó nasc cainéal atá agat cheana féin</string>
+    <string name="CipherBusiness__channel_view">Féach ar an gcainéal</string>
 </resources>

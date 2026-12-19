@@ -83,4 +83,22 @@
     <string name="CipherBusiness__add_to_order">Siparişe ekle</string>
     <string name="CipherBusiness__cart_empty">Sipariş edilecek ürünleri seçin</string>
     <string name="CipherBusiness__send_order">Siparişi gönder</string>
+    <string name="CipherBusiness__channel_title">İş kanalı</string>
+    <string name="CipherBusiness__channel_summary">Güncellemeleri bir kanaldaki takipçilerle paylaşın</string>
+    <string name="CipherBusiness__channel_note">Takipçiler gönderilerinizi görür, tepki verir ve oy verir. Birbirlerini göremiyorlar.</string>
+    <string name="CipherBusiness__channel_label">İş kanalı</string>
+    <string name="CipherBusiness__channel_followers">%1$d takipçileri</string>
+    <string name="CipherBusiness__channel_no_business">Öncelikle aktif bir işletme profili oluşturun</string>
+    <string name="CipherBusiness__channel_open">Kanalı aç</string>
+    <string name="CipherBusiness__channel_open_summary">Güncellemeler yayınlayın, takipçileri ve analizleri görün</string>
+    <string name="CipherBusiness__channel_share">Kanal bağlantısını paylaş</string>
+    <string name="CipherBusiness__channel_link_copied">Kanal bağlantısı kopyalandı</string>
+    <string name="CipherBusiness__channel_unlink">Kanalın bağlantısını kaldır</string>
+    <string name="CipherBusiness__channel_unlink_confirm">Bağlantıyı kaldırmak için tekrar dokunun</string>
+    <string name="CipherBusiness__channel_unlink_summary">Kanal, işletme rozeti olmadan kalır</string>
+    <string name="CipherBusiness__channel_handle">Kanal kolu</string>
+    <string name="CipherBusiness__channel_name">Kanal adı</string>
+    <string name="CipherBusiness__channel_create">İş kanalı oluşturun</string>
+    <string name="CipherBusiness__channel_link_existing">Veya zaten sahip olduğunuz bir kanalı bağlayın</string>
+    <string name="CipherBusiness__channel_view">Kanalı görüntüle</string>
 </resources>
