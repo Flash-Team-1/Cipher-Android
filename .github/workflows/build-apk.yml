@@ -1,8 +1,8 @@
-name: Build Signal APK (Ultimate)
+name: Build Cipher Business APK
 
 on:
   push:
-    branches: [cipher-upstream-sync]
+    branches: [cipher-business]
   workflow_dispatch:
     inputs:
       build_type:
@@ -118,80 +118,10 @@ jobs:
         done
 
 
-    - name: نشر تحديث Cipher الرئيسي في Cipher-Updates
-      if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/cipher-supabase-rebrand' }}
-      env:
-        UPDATES_TOKEN: ${{ secrets.CIPHER_UPDATES_TOKEN }}
-        HAS_STABLE_KEY: ${{ secrets.CIPHER_KEYSTORE_BASE64 != '' }}
-      run: |
-        set -e
-        if [ -z "$UPDATES_TOKEN" ] || [ "$HAS_STABLE_KEY" != "true" ]; then
-          echo "::warning::CIPHER_UPDATES_TOKEN and/or stable keystore secret missing; skipping Cipher-Updates publish (ephemeral-signed builds are never published as updates)"
-          exit 0
-        fi
-        VERSION_NAME=$(grep -o 'canonicalVersionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
-        CANONICAL=$(grep -o 'canonicalVersionCode = [0-9]*' app/build.gradle.kts | grep -o '[0-9]*')
-        VERSION_CODE=$((CANONICAL * 100 + 1))
-        TAG="v$VERSION_NAME"
-        mkdir -p /tmp/cipher-update
-        for abi in arm64-v8a armeabi-v7a x86_64; do
-          apk=$(find . -path "*/build/outputs/apk/websiteProd/release/*$abi*.apk" | head -1)
-          if [ -n "$apk" ]; then cp "$apk" "/tmp/cipher-update/Cipher-$VERSION_NAME-$abi.apk"; fi
-        done
-        ls -lh /tmp/cipher-update
-        export VERSION_NAME VERSION_CODE TAG
-        python3 - <<'PYEOF'
-        import hashlib, json, os, pathlib, time
-        version_name = os.environ["VERSION_NAME"]; version_code = int(os.environ["VERSION_CODE"]); tag = os.environ["TAG"]
-        abi_urls = {}; abi_digests = {}
-        for p in sorted(pathlib.Path("/tmp/cipher-update").glob("*.apk")):
-            abi = p.name.rsplit("-", 1)[-1].removesuffix(".apk") if False else None
-            for a in ["arm64-v8a", "armeabi-v7a", "x86_64"]:
-                if p.name.endswith(a + ".apk"):
-                    abi = a
-            digest = hashlib.sha256(p.read_bytes()).hexdigest()
-            url = f"https://github.com/Flash-Team-1/Cipher-Updates/releases/download/{tag}/{p.name}"
-            abi_urls[abi] = url; abi_digests[abi] = digest
-        primary = "arm64-v8a" if "arm64-v8a" in abi_urls else next(iter(abi_urls))
-        manifest = {
-          "versionCode": version_code,
-          "versionName": version_name,
-          "url": abi_urls[primary],
-          "sha256sum": abi_digests[primary],
-          "uploadTimestamp": int(time.time() * 1000),
-          "abiUrls": abi_urls,
-          "abiSha256sums": abi_digests,
-        }
-        pathlib.Path("/tmp/cipher-update/latest.json").write_text(json.dumps(manifest, indent=2))
-        print(json.dumps(manifest, indent=2))
-        PYEOF
-        # create/update release + upload split APKs
-        RELEASE_ID=$(curl -s -H "Authorization: Bearer $UPDATES_TOKEN" -H "Accept: application/vnd.github+json"           "https://api.github.com/repos/Flash-Team-1/Cipher-Updates/releases/tags/$TAG" | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))")
-        if [ -z "$RELEASE_ID" ]; then
-          RELEASE_ID=$(curl -s -X POST -H "Authorization: Bearer $UPDATES_TOKEN" -H "Accept: application/vnd.github+json"             https://api.github.com/repos/Flash-Team-1/Cipher-Updates/releases             -d "{\"tag_name\":\"$TAG\",\"name\":\"Cipher $VERSION_NAME\",\"body\":\"Cipher main update $VERSION_NAME\"}"             | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))")
-        fi
-        for apk in /tmp/cipher-update/*.apk; do
-          name=$(basename "$apk")
-          curl -s -X POST -H "Authorization: Bearer $UPDATES_TOKEN" -H "Content-Type: application/vnd.android.package-archive"             --data-binary @"$apk"             "https://uploads.github.com/repos/Flash-Team-1/Cipher-Updates/releases/$RELEASE_ID/assets?name=$name" > /dev/null
-          echo "uploaded $name"
-        done
-        # commit latest.json to main
-        CONTENT=$(base64 -w0 /tmp/cipher-update/latest.json)
-        SHA=$(curl -s -H "Authorization: Bearer $UPDATES_TOKEN"           "https://api.github.com/repos/Flash-Team-1/Cipher-Updates/contents/latest.json?ref=main"           | python3 -c "import sys,json; print(json.load(sys.stdin).get('sha',''))")
-        python3 - <<PYEOF
-        import json, os
-        body = {"message": "Cipher $VERSION_NAME latest.json", "content": "$CONTENT", "branch": "main"}
-        sha = "$SHA"
-        if sha: body["sha"] = sha
-        open("/tmp/cipher-update/body.json","w").write(json.dumps(body))
-        PYEOF
-        curl -s -X PUT -H "Authorization: Bearer $UPDATES_TOKEN" -H "Accept: application/vnd.github+json"           https://api.github.com/repos/Flash-Team-1/Cipher-Updates/contents/latest.json           -d @/tmp/cipher-update/body.json > /dev/null
-        echo "Cipher-Updates published $TAG"
-
     - name: رفع APK
       uses: actions/upload-artifact@v7
       with:
-        name: signal-${{ github.event.inputs.build_type || 'release' }}-apk
+        name: cipher-business-apk
         path: |
           **/build/outputs/apk/websiteProd/${{ github.event.inputs.build_type || 'release' }}/*.apk
           **/build/outputs/apk/*/debug/*.apk
