@@ -421,19 +421,26 @@ object CipherBusiness {
   }
 
   /**
-   * Send the order as an ordinary Cipher text message in the existing
-   * 1:1 chat (original bubble, ticks, notifications and calls are
-   * untouched). Goes through the original MessageSender, so the Cipher
-   * send job encrypts/mirrors it exactly like a typed message.
+   * Send a business text (order, welcome or away) as an ordinary
+   * Cipher message in the existing 1:1 chat (original bubble, ticks,
+   * notifications and calls are untouched). WhatsApp-style syntax in
+   * [body] (`*bold*`, `_italic_`, `~strike~`, monospace, lists,
+   * quotes) is parsed into original BodyRanges via
+   * [CipherBusinessFormatting], so every receiver renders it through
+   * the original MessageStyler path. Goes through the original
+   * MessageSender, so the Cipher send job encrypts/mirrors it exactly
+   * like a typed message.
    */
   suspend fun sendOrderMessage(context: Context, recipient: Recipient, body: String) {
+    val parsed = CipherBusinessFormatting.parse(body)
     withContext(Dispatchers.IO) {
       val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
       val message = OutgoingMessage(
         threadRecipient = recipient,
-        body = body,
+        body = parsed.text,
         sentTimeMillis = System.currentTimeMillis(),
-        isSecure = true
+        isSecure = true,
+        bodyRanges = parsed.ranges
       )
       MessageSender.send(context, message, threadId, MessageSender.SendType.SIGNAL, null, null)
     }

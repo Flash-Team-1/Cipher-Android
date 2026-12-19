@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -226,8 +227,10 @@ private fun CipherBusinessScreen(
           item {
             BusinessHeader(
               name = profile?.name ?: stringResource(R.string.CipherBusiness__create_profile),
-              summary = profile?.let { stringResource(R.string.CipherBusiness__summary) }
-                ?: stringResource(R.string.CipherBusiness__create_summary),
+              summary = AnnotatedString(
+                profile?.let { stringResource(R.string.CipherBusiness__summary) }
+                  ?: stringResource(R.string.CipherBusiness__create_summary)
+              ),
               verified = profile?.isBusinessVerified == true
             )
           }
@@ -327,9 +330,14 @@ private fun CipherBusinessScreen(
           }
           items(products, key = { it.id ?: it.name }) { product ->
             Rows.TextRow(
-              text = product.name,
-              label = listOf(product.priceLabel(), product.description)
-                .filter { it.isNotBlank() }.joinToString(" · "),
+              text = AnnotatedString(product.name),
+              label = CipherBusinessFormatting.joinAnnotated(
+                listOf(
+                  AnnotatedString(product.priceLabel()),
+                  CipherBusinessFormatting.annotated(product.description)
+                ),
+                " · "
+              ),
               icon = SignalIcons.Album.painter,
               onClick = { editingProduct = product; section = Section.PRODUCT }
             )
@@ -529,7 +537,13 @@ private fun CipherBusinessScreen(
             item {
               BusinessHeader(
                 name = peer.name,
-                summary = listOf(peer.category, peer.description).filter { it.isNotBlank() }.joinToString("\n"),
+                summary = CipherBusinessFormatting.joinAnnotated(
+                  listOf(
+                    AnnotatedString(peer.category),
+                    CipherBusinessFormatting.annotated(peer.description)
+                  ),
+                  "\n"
+                ),
                 verified = peer.isBusinessVerified
               )
             }
@@ -550,13 +564,18 @@ private fun CipherBusinessScreen(
               val key = product.id ?: product.name
               val quantity = cart[key] ?: 0
               Rows.TextRow(
-                text = product.name,
-                label = listOf(
-                  product.priceLabel(),
-                  product.description,
-                  if (quantity > 0) stringResource(R.string.CipherBusiness__quantity, quantity)
-                  else stringResource(R.string.CipherBusiness__add_to_order)
-                ).filter { it.isNotBlank() }.joinToString("\n"),
+                text = AnnotatedString(product.name),
+                label = CipherBusinessFormatting.joinAnnotated(
+                  listOf(
+                    AnnotatedString(product.priceLabel()),
+                    CipherBusinessFormatting.annotated(product.description),
+                    AnnotatedString(
+                      if (quantity > 0) stringResource(R.string.CipherBusiness__quantity, quantity)
+                      else stringResource(R.string.CipherBusiness__add_to_order)
+                    )
+                  ),
+                  "\n"
+                ),
                 icon = SignalIcons.Album.painter,
                 onClick = { cart[key] = quantity + 1 },
                 onLongClick = { if (quantity > 0) cart[key] = quantity - 1 }
@@ -578,15 +597,32 @@ private fun CipherBusinessScreen(
                   val total = chosen.sumOf { it.first.price * it.second }
                   val currency = chosen.first().first.currency
                   val body = buildString {
-                    append(context.getString(R.string.CipherBusiness__order_message_title))
-                    append(" — ").append(peer.name).append("\n")
+                    append("*")
+                    append(
+                      CipherBusinessFormatting.escapeLiteral(
+                        context.getString(R.string.CipherBusiness__order_message_title) +
+                          " — " + peer.name
+                      )
+                    )
+                    append("*\n")
                     for ((product, qty) in chosen) {
-                      append("• ").append(product.name).append(" × ").append(qty)
+                      append("• *")
+                        .append(CipherBusinessFormatting.escapeLiteral(product.name))
+                        .append("* × ").append(qty)
                         .append(" — ")
                         .append(CipherBusiness.formatPrice(product.price * qty, product.currency))
                         .append("\n")
                     }
-                    append(context.getString(R.string.CipherBusiness__total, CipherBusiness.formatPrice(total, currency)))
+                    append("*")
+                    append(
+                      CipherBusinessFormatting.escapeLiteral(
+                        context.getString(
+                          R.string.CipherBusiness__total,
+                          CipherBusiness.formatPrice(total, currency)
+                        )
+                      )
+                    )
+                    append("*")
                     if (note.isNotBlank()) append("\n").append(note.trim())
                   }
                   runWrite(
@@ -614,7 +650,7 @@ private fun CipherBusinessScreen(
 }
 
 @Composable
-private fun BusinessHeader(name: String, summary: String, verified: Boolean) {
+private fun BusinessHeader(name: String, summary: AnnotatedString, verified: Boolean) {
   Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
     Text(text = name, style = MaterialTheme.typography.titleLarge)
     if (verified) {
@@ -632,7 +668,7 @@ private fun BusinessHeader(name: String, summary: String, verified: Boolean) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
     }
-    if (summary.isNotBlank()) {
+    if (summary.isNotEmpty()) {
       Text(
         text = summary,
         style = MaterialTheme.typography.bodyMedium,
@@ -798,8 +834,8 @@ private fun QuickRepliesForm(
     }
     for (reply in replies) {
       Rows.TextRow(
-        text = "/" + reply.shortcut,
-        label = reply.message,
+        text = AnnotatedString("/" + reply.shortcut),
+        label = CipherBusinessFormatting.annotated(reply.message),
         icon = SignalIcons.Chat.painter,
         onLongClick = { onDelete(reply) }
       )

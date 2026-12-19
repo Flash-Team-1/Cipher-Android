@@ -1333,7 +1333,10 @@ class ConversationFragment :
   }
 
   /** Original attachment-menu pattern: pick a saved quick reply and
-   *  drop it into the composer (never auto-sends). */
+   *  drop it into the composer (never auto-sends). WhatsApp-style
+   *  syntax in the reply is inserted as original MessageStyler spans
+   *  (live preview in the composer, BodyRanges on send/draft), and any
+   *  text/styling/mentions already in the composer are preserved. */
   private fun showCipherQuickReplyPicker() {
     val ctx = requireContext()
     lifecycleScope.launch {
@@ -1344,16 +1347,27 @@ class ConversationFragment :
         Toast.makeText(ctx, R.string.CipherBusiness__empty, Toast.LENGTH_SHORT).show()
         return@launch
       }
-      val labels = replies.map { reply ->
-        if (reply.shortcut.isBlank()) reply.message else "/${reply.shortcut} — ${reply.message}"
+      val labels: Array<CharSequence> = replies.map { reply ->
+        val styled = org.thoughtcrime.securesms.supabase.business.CipherBusinessFormatting
+          .spannable(reply.message)
+        if (reply.shortcut.isBlank()) {
+          styled
+        } else {
+          android.text.SpannableStringBuilder("/${reply.shortcut} — ").append(styled)
+        }
       }.toTypedArray()
       MaterialAlertDialogBuilder(ctx)
         .setTitle(R.string.CipherBusiness__quick_replies)
         .setItems(labels) { _, which ->
-          val existing = composeText.textTrimmed.toString()
+          val existing = composeText.textTrimmed
+          val styled = org.thoughtcrime.securesms.supabase.business.CipherBusinessFormatting
+            .spannable(replies[which].message)
           composeText.setText(
-            if (existing.isBlank()) replies[which].message
-            else existing + " " + replies[which].message
+            if (existing.isBlank()) {
+              styled
+            } else {
+              android.text.SpannableStringBuilder(existing).append(" ").append(styled)
+            }
           )
           composeText.setSelection(composeText.text?.length ?: 0)
         }
