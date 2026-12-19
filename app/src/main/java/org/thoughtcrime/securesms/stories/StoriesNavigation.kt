@@ -38,6 +38,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -356,7 +357,7 @@ private fun UpdatesChannelAvatar(channel: CipherBackend.CipherChannel) {
           val bytes = CipherBackend.downloadChannelMedia(context, path)
           android.graphics.BitmapFactory
             .decodeByteArray(bytes, 0, bytes.size)
-            ?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+            ?.asImageBitmap()
         }.getOrNull()
       }
     }
