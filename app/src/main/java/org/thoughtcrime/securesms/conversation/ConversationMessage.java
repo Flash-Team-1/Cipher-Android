@@ -289,16 +289,44 @@ public class ConversationMessage {
       SpannableString      styledAndMentionBody = null;
       MessageStyler.Result styleResult          = MessageStyler.Result.none();
 
-      MentionUtil.UpdatedBodyAndMentions mentionsUpdate = null;
-      if (mentions != null && !mentions.isEmpty()) {
-        mentionsUpdate = MentionUtil.updateBodyAndMentionsWithDisplayNames(context, body, mentions);
+      // WhatsApp-style formatting at render time for bodies that still
+      // carry raw markers (*bold*, _italic_, ~strike~, `code`, > quote,
+      // bullets) — official/announcement and other server-inserted
+      // messages never went through send-time conversion, so their
+      // stars/quotes showed literally, Arabic RTL included. Messages
+      // already converted on send have no markers and parse plain.
+      // Existing ranges (links/buttons) and mention offsets are
+      // remapped through the conversion. This one factory backs chat,
+      // group, official and business message views alike.
+      CharSequence  effectiveBody     = body;
+      List<Mention> effectiveMentions = mentions;
+      BodyRangeList effectiveRanges   = messageRecord.getMessageRanges();
+      String        bodyText          = body.toString();
+      if (bodyText.indexOf('*') >= 0 || bodyText.indexOf('_') >= 0 ||
+          bodyText.indexOf('~') >= 0 || bodyText.indexOf('`') >= 0 ||
+          bodyText.indexOf('>') >= 0)
+      {
+        CipherMarkdown.ConvertedMessage converted = CipherMarkdown.INSTANCE.convertForSend(
+            bodyText,
+            mentions != null ? mentions : Collections.emptyList(),
+            effectiveRanges);
+        if (!converted.getBody().equals(bodyText)) {
+          effectiveBody     = converted.getBody();
+          effectiveMentions = converted.getMentions();
+          effectiveRanges   = converted.getBodyRanges();
+        }
       }
 
-      if (messageRecord.getMessageRanges() != null) {
-        BodyRangeList bodyRanges = mentionsUpdate == null ? messageRecord.getMessageRanges()
-                                                          : BodyRangeUtil.adjustBodyRanges(messageRecord.getMessageRanges(), mentionsUpdate.getBodyAdjustments());
+      MentionUtil.UpdatedBodyAndMentions mentionsUpdate = null;
+      if (effectiveMentions != null && !effectiveMentions.isEmpty()) {
+        mentionsUpdate = MentionUtil.updateBodyAndMentionsWithDisplayNames(context, effectiveBody, effectiveMentions);
+      }
 
-        styledAndMentionBody = SpannableString.valueOf(mentionsUpdate != null ? mentionsUpdate.getBody() : body);
+      if (effectiveRanges != null) {
+        BodyRangeList bodyRanges = mentionsUpdate == null ? effectiveRanges
+                                                          : BodyRangeUtil.adjustBodyRanges(effectiveRanges, mentionsUpdate.getBodyAdjustments());
+
+        styledAndMentionBody = SpannableString.valueOf(mentionsUpdate != null ? mentionsUpdate.getBody() : effectiveBody);
         styleResult          = MessageStyler.style(messageRecord.getDateSent(), bodyRanges, styledAndMentionBody);
       }
 
@@ -329,8 +357,8 @@ public class ConversationMessage {
                                                                                           : resolveSharedContactPresentation(messageRecord);
 
       return new ConversationMessage(messageRecord,
-                                     styledAndMentionBody != null ? styledAndMentionBody : mentionsUpdate != null ? mentionsUpdate.getBody() : body,
-                                     mentionsUpdate != null ? mentionsUpdate.getMentions() : null,
+                                     styledAndMentionBody != null ? styledAndMentionBody : mentionsUpdate != null ? mentionsUpdate.getBody() : effectiveBody,
+                                     mentionsUpdate != null ? mentionsUpdate.getMentions() : mentions != null ? effectiveMentions : null,
                                      hasBeenQuoted,
                                      styleResult,
                                      threadRecipient,
