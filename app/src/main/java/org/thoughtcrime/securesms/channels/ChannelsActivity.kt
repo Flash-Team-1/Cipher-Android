@@ -64,7 +64,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -85,9 +84,7 @@ import org.thoughtcrime.securesms.conversation.CipherMarkdownPreviewTransformati
 import org.thoughtcrime.securesms.conversation.CipherInviteCardsView
 import org.thoughtcrime.securesms.conversation.CipherInviteLink
 import org.thoughtcrime.securesms.conversation.cipherMarkdownRendered
-import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.supabase.CipherBackend
-import org.thoughtcrime.securesms.supabase.business.CipherBusinessActivity
 import java.io.ByteArrayOutputStream
 import java.text.DateFormat
 import java.util.Date
@@ -327,40 +324,6 @@ private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
   }
 }
 
-/**
- * Business identity on a channel (migration 202612190005): the
- * emerald storefront is the verified-business badge, admin-granted
- * server-side and distinct from the blue badge / official label.
- * Unverified business channels get the written label only.
- */
-@Composable
-private fun BusinessChannelLabel(channel: CipherBackend.CipherChannel) {
-  if (!channel.isBusinessChannel) return
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    if (channel.isBusinessVerified) {
-      Icon(
-        painter = painterResource(R.drawable.ic_cipher_business_20),
-        contentDescription = stringResource(
-          R.string.CipherBusiness__verified_badge),
-        tint = Color.Unspecified,
-        modifier = Modifier.size(16.dp)
-      )
-      Spacer(Modifier.size(4.dp))
-    }
-    Text(
-      stringResource(
-        if (channel.isBusinessVerified) {
-          R.string.CipherBusiness__verified_badge
-        } else {
-          R.string.CipherBusiness__channel_label
-        }
-      ) + (channel.businessCategory?.let { " · $it" } ?: ""),
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.primary
-    )
-  }
-}
-
 @Composable
 private fun ChannelRow(
   channel: CipherBackend.CipherChannel,
@@ -381,7 +344,6 @@ private fun ChannelRow(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
-      BusinessChannelLabel(channel)
       channel.description?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
@@ -626,7 +588,6 @@ private fun ChannelDetailScreen(
               R.string.CipherChannel__followers, channel.followerCount.toInt()),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant)
-            BusinessChannelLabel(channel)
             channel.description?.let {
               Text(it, style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2)
@@ -1894,7 +1855,6 @@ private fun ChannelInfoScreen(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
         }
-        BusinessChannelLabel(channel)
         Row(
           Modifier.padding(top = 10.dp),
           horizontalArrangement = Arrangement.spacedBy(28.dp)
@@ -1949,36 +1909,6 @@ private fun ChannelInfoScreen(
               Text(stringResource(
                 if (expandedDesc) R.string.CipherChannel__read_less
                 else R.string.CipherChannel__read_more))
-            }
-          }
-        }
-      }
-    }
-    if (channel.isBusinessChannel) {
-      item {
-        InfoRow(SignalIcons.Payment,
-          channel.businessName
-            ?: stringResource(R.string.CipherBusiness__channel_label),
-          stringResource(
-            if (channel.isBusinessVerified) {
-              R.string.CipherBusiness__verified_badge
-            } else {
-              R.string.CipherBusiness__business_account
-            }
-          ) + (channel.businessCategory?.let { " · $it" } ?: "") +
-            if (channel.isMine) "" else " · " +
-              stringResource(R.string.CipherBusiness__view_catalog)
-        ) {
-          // Customer catalog/order surface for this business; the
-          // business id is the owner account id. Own channel: no-op
-          // (manage it from Settings > Business instead).
-          if (!channel.isMine) {
-            runCatching {
-              val recipient = Recipient.externalPush(
-                org.signal.core.models.ServiceId.ACI.parseOrThrow(
-                  channel.businessOwnerId ?: channel.ownerId))
-              context.startActivity(
-                CipherBusinessActivity.createCustomerIntent(context, recipient.id))
             }
           }
         }
