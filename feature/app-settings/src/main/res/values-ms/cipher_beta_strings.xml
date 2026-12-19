@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Kemas kini beta</string>
+    <string name="CipherBeta__summary">Dapatkan versi dan ciri Cipher baharu lebih awal, sebelum keluaran stabil. Versi beta mungkin mempunyai pepijat. Permintaan anda memerlukan kelulusan.</string>
+    <string name="CipherBeta__subscribe">Langgan beta</string>
+    <string name="CipherBeta__pending_summary">Permintaan beta anda menunggu kelulusan. Anda akan dimaklumkan dalam sembang rasmi Cipher.</string>
+    <string name="CipherBeta__cancel_request">Batalkan permintaan beta</string>
+    <string name="CipherBeta__accepted_summary">Anda berada dalam program beta. Kemas kini dan ciri baharu sampai kepada anda lebih awal.</string>
+    <string name="CipherBeta__leave">Keluar beta</string>
+    <string name="CipherBeta__rejected_summary">Permintaan beta anda tidak diterima kali ini. Anda boleh meminta lagi.</string>
+    <string name="CipherBeta__request_again">Minta beta lagi</string>
+    <string name="CipherBeta__removed_summary">Anda dikeluarkan daripada program beta dan kembali kepada kemas kini stabil. Anda boleh meminta lagi.</string>
+    <string name="CipherBeta__channel">Saluran kemas kini</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stabil</string>
+    <string name="CipherBeta__error">Tidak dapat mengemas kini permintaan beta anda. Semak sambungan dan cuba lagi.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Përditësime beta</string>
+    <string name="CipherBeta__summary">Merr versione dhe veçori të reja të Cipher herët, para publikimit të qëndrueshëm. Versionet beta mund të kenë gabime. Kërkesa juaj ka nevojë për miratim.</string>
+    <string name="CipherBeta__subscribe">Abonohu në beta</string>
+    <string name="CipherBeta__pending_summary">Kërkesa juaj beta pret miratim. Do të njoftoheni në bisedën zyrtare Cipher.</string>
+    <string name="CipherBeta__cancel_request">Anulo kërkesën beta</string>
+    <string name="CipherBeta__accepted_summary">Jeni në programin beta. Përditësimet dhe veçoritë e reja ju arrijnë herët.</string>
+    <string name="CipherBeta__leave">Largohu nga beta</string>
+    <string name="CipherBeta__rejected_summary">Kërkesa juaj beta nuk u pranua këtë herë. Mund të kërkoni përsëri.</string>
+    <string name="CipherBeta__request_again">Kërko beta përsëri</string>
+    <string name="CipherBeta__removed_summary">Jeni hequr nga programi beta dhe jeni kthyer në përditësime të qëndrueshme. Mund të kërkoni përsëri.</string>
+    <string name="CipherBeta__channel">Kanali i përditësimeve</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">I qëndrueshëm</string>
+    <string name="CipherBeta__error">Nuk u përditësua kërkesa juaj beta. Kontrolloni lidhjen dhe provoni përsëri.</string>
+</resources>

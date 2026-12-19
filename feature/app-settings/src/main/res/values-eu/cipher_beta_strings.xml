@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta eguneraketak</string>
+    <string name="CipherBeta__summary">Jaso Cipher bertsio eta funtzio berriak goiz, bertsio egonkorra baino lehen. Beta bertsioek akatsak izan ditzakete. Zure eskaerak onarpena behar du.</string>
+    <string name="CipherBeta__subscribe">Harpidetu betara</string>
+    <string name="CipherBeta__pending_summary">Zure beta eskaera onarpenaren zain dago. Cipher txat ofizialean jakinaraziko zaizu.</string>
+    <string name="CipherBeta__cancel_request">Utzi beta eskaera</string>
+    <string name="CipherBeta__accepted_summary">Beta programan zaude. Eguneraketa eta funtzio berriak goiz iristen zaizkizu.</string>
+    <string name="CipherBeta__leave">Irten betatik</string>
+    <string name="CipherBeta__rejected_summary">Zure beta eskaera ez da onartu oraingoan. Berriro eska dezakezu.</string>
+    <string name="CipherBeta__request_again">Eskatu beta berriro</string>
+    <string name="CipherBeta__removed_summary">Beta programatik kendu zaituzte eta eguneraketa egonkorretara itzuli zara. Berriro eska dezakezu.</string>
+    <string name="CipherBeta__channel">Eguneraketa kanala</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Egonkorra</string>
+    <string name="CipherBeta__error">Ezin izan da zure beta eskaera eguneratu. Egiaztatu konexioa eta saiatu berriro.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">به‌روزرسانی‌های بتا</string>
+    <string name="CipherBeta__summary">نسخه‌ها و قابلیت‌های جدید Cipher را زودتر، پیش از انتشار پایدار دریافت کنید. نسخه‌های بتا ممکن است خطا داشته باشند. درخواست شما نیاز به تأیید دارد.</string>
+    <string name="CipherBeta__subscribe">اشتراک در بتا</string>
+    <string name="CipherBeta__pending_summary">درخواست بتای شما منتظر تأیید است. در گفت‌وگوی رسمی Cipher به شما اطلاع داده می‌شود.</string>
+    <string name="CipherBeta__cancel_request">لغو درخواست بتا</string>
+    <string name="CipherBeta__accepted_summary">شما در برنامه بتا هستید. به‌روزرسانی‌ها و قابلیت‌های جدید زودتر به شما می‌رسند.</string>
+    <string name="CipherBeta__leave">ترک بتا</string>
+    <string name="CipherBeta__rejected_summary">درخواست بتای شما این بار پذیرفته نشد. می‌توانید دوباره درخواست دهید.</string>
+    <string name="CipherBeta__request_again">درخواست دوباره بتا</string>
+    <string name="CipherBeta__removed_summary">شما از برنامه بتا حذف شدید و به به‌روزرسانی‌های پایدار برگشتید. می‌توانید دوباره درخواست دهید.</string>
+    <string name="CipherBeta__channel">کانال به‌روزرسانی</string>
+    <string name="CipherBeta__channel_beta">بتا</string>
+    <string name="CipherBeta__channel_stable">پایدار</string>
+    <string name="CipherBeta__error">به‌روزرسانی درخواست بتای شما ممکن نشد. اتصال خود را بررسی و دوباره تلاش کنید.</string>
+</resources>

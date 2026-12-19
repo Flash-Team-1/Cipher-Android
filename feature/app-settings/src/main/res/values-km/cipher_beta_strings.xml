@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">ការអាប់ដេតបេតា</string>
+    <string name="CipherBeta__summary">ទទួលបានកំណែ និងមុខងារថ្មីរបស់ Cipher មុនគេ មុនពេលចេញផ្សាយស្ថិរភាព។ កំណែបេតាអាចមានកំហុស។ សំណើរបស់អ្នកត្រូវការការអនុម័ត។</string>
+    <string name="CipherBeta__subscribe">ជាវបេតា</string>
+    <string name="CipherBeta__pending_summary">សំណើបេតារបស់អ្នកកំពុងរង់ចាំការអនុម័ត។ អ្នកនឹងត្រូវបានជូនដំណឹងនៅក្នុងការជជែកផ្លូវការ Cipher។</string>
+    <string name="CipherBeta__cancel_request">បោះបង់សំណើបេតា</string>
+    <string name="CipherBeta__accepted_summary">អ្នកនៅក្នុងកម្មវិធីបេតា។ ការអាប់ដេត និងមុខងារថ្មីមកដល់អ្នកមុនគេ។</string>
+    <string name="CipherBeta__leave">ចាកចេញពីបេតា</string>
+    <string name="CipherBeta__rejected_summary">សំណើបេតារបស់អ្នកមិនត្រូវបានទទួលយកលើកនេះទេ។ អ្នកអាចស្នើម្ដងទៀត។</string>
+    <string name="CipherBeta__request_again">ស្នើបេតាម្ដងទៀត</string>
+    <string name="CipherBeta__removed_summary">អ្នកត្រូវបានដកចេញពីកម្មវិធីបេតា ហើយត្រឡប់ទៅការអាប់ដេតស្ថិរភាព។ អ្នកអាចស្នើម្ដងទៀត។</string>
+    <string name="CipherBeta__channel">ឆានែលអាប់ដេត</string>
+    <string name="CipherBeta__channel_beta">បេតា</string>
+    <string name="CipherBeta__channel_stable">ស្ថិរភាព</string>
+    <string name="CipherBeta__error">មិនអាចអាប់ដេតសំណើបេតារបស់អ្នកបានទេ។ ពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។</string>
+</resources>

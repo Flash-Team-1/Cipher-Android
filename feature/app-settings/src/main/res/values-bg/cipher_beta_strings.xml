@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Бета актуализации</string>
+    <string name="CipherBeta__summary">Получавайте нови версии и функции на Cipher рано, преди стабилното издание. Бета версиите може да имат грешки. Заявката ви се нуждае от одобрение.</string>
+    <string name="CipherBeta__subscribe">Абониране за бета</string>
+    <string name="CipherBeta__pending_summary">Заявката ви за бета чака одобрение. Ще бъдете уведомени в официалния чат на Cipher.</string>
+    <string name="CipherBeta__cancel_request">Отмяна на заявката за бета</string>
+    <string name="CipherBeta__accepted_summary">Вие сте в бета програмата. Новите актуализации и функции стигат до вас рано.</string>
+    <string name="CipherBeta__leave">Напускане на бета</string>
+    <string name="CipherBeta__rejected_summary">Заявката ви за бета не беше приета този път. Можете да заявите отново.</string>
+    <string name="CipherBeta__request_again">Заявяване на бета отново</string>
+    <string name="CipherBeta__removed_summary">Бяхте премахнати от бета програмата и се върнахте към стабилни актуализации. Можете да заявите отново.</string>
+    <string name="CipherBeta__channel">Канал за актуализации</string>
+    <string name="CipherBeta__channel_beta">Бета</string>
+    <string name="CipherBeta__channel_stable">Стабилен</string>
+    <string name="CipherBeta__error">Заявката ви за бета не можа да се актуализира. Проверете връзката и опитайте отново.</string>
+</resources>

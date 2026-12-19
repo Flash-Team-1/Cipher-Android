@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Actualizări beta</string>
+    <string name="CipherBeta__summary">Primește versiuni și funcții noi Cipher devreme, înainte de lansarea stabilă. Versiunile beta pot avea erori. Cererea ta necesită aprobare.</string>
+    <string name="CipherBeta__subscribe">Abonează-te la beta</string>
+    <string name="CipherBeta__pending_summary">Cererea ta beta așteaptă aprobarea. Vei fi anunțat în chatul oficial Cipher.</string>
+    <string name="CipherBeta__cancel_request">Anulează cererea beta</string>
+    <string name="CipherBeta__accepted_summary">Ești în programul beta. Actualizările și funcțiile noi ajung devreme la tine.</string>
+    <string name="CipherBeta__leave">Părăsește beta</string>
+    <string name="CipherBeta__rejected_summary">Cererea ta beta nu a fost acceptată de data aceasta. Poți cere din nou.</string>
+    <string name="CipherBeta__request_again">Cere beta din nou</string>
+    <string name="CipherBeta__removed_summary">Ai fost eliminat din programul beta și ai revenit la actualizări stabile. Poți cere din nou.</string>
+    <string name="CipherBeta__channel">Canal de actualizări</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stabil</string>
+    <string name="CipherBeta__error">Nu s-a putut actualiza cererea beta. Verifică conexiunea și încearcă din nou.</string>
+</resources>

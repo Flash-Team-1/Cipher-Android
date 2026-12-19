@@ -8,15 +8,28 @@ package org.thoughtcrime.securesms.stories
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
 import androidx.core.os.bundleOf
 import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.rememberFragmentState
@@ -33,6 +46,10 @@ import org.thoughtcrime.securesms.main.MainDetailRoute
 import org.thoughtcrime.securesms.stories.archive.StoryArchiveScreen
 import org.thoughtcrime.securesms.stories.landing.StoriesLandingFragment
 import org.thoughtcrime.securesms.stories.my.MyStoriesFragment
+import org.thoughtcrime.securesms.channels.ChannelsActivity
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 fun EntryProviderScope<NavKey>.registerStoriesTabDetailRoutes() {
   detailEntry<MainDetailRoute.Stories.Archive>(
@@ -59,11 +76,41 @@ fun EntryProviderScope<NavKey>.registerStoriesTabDetailRoutes() {
  */
 @Composable
 fun StoriesListPane(modifier: Modifier = Modifier) {
-  AndroidFragment(
-    clazz = StoriesLandingFragment::class.java,
-    fragmentState = rememberFragmentState(),
-    modifier = modifier
-  )
+  val context = LocalContext.current
+  // Cipher Channels (Beta-only): entry row exists ONLY for accepted
+  // beta subscribers with the 'channels' flag on. Everyone else gets
+  // the original stories landing exactly as before. The server
+  // re-checks accepted-beta on every channel RPC regardless.
+  var channelsVisible by remember {
+    mutableStateOf(CipherBackend.channelsVisible(context))
+  }
+  LaunchedEffect(Unit) {
+    withContext(Dispatchers.IO) {
+      runCatching { CipherBackend.refreshBetaStatus(context) }
+    }
+    channelsVisible = CipherBackend.channelsVisible(context)
+  }
+  Column(modifier = modifier) {
+    if (channelsVisible) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickable { context.startActivity(ChannelsActivity.createIntent(context)) }
+          .padding(horizontal = 16.dp, vertical = 14.dp)
+      ) {
+        Text(
+          text = stringResource(R.string.CipherChannel__updates_section),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold
+        )
+      }
+    }
+    AndroidFragment(
+      clazz = StoriesLandingFragment::class.java,
+      fragmentState = rememberFragmentState(),
+      modifier = Modifier.weight(1f).fillMaxWidth()
+    )
+  }
 }
 
 @Composable

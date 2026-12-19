@@ -22,6 +22,8 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobmanager.Job
 import org.thoughtcrime.securesms.jobmanager.impl.NetworkConstraint
 import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import kotlinx.coroutines.runBlocking
 import org.thoughtcrime.securesms.util.Environment
 import org.thoughtcrime.securesms.util.FileUtils
 import java.io.FileInputStream
@@ -62,32 +64,37 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
       return
     }
 
-    Log.d(TAG, "Checking for APK update at ${BuildConfig.APK_UPDATE_MANIFEST_URL}")
+    // Update channel: admin-accepted beta subscribers check the beta
+    // manifest (Cipher-Updates/beta.json) in addition to stable;
+    // pending/rejected/removed and everyone else only ever fetch the
+    // stable manifest. Refresh the server status first so an admin
+    // removal / leaving beta on another device takes effect
+    // before any beta download; offline or pre-migration falls back to
+    // the cached state, which defaults to stable.
+    runCatching { runBlocking { CipherBackend.refreshBetaStatus(context) } }
+    val betaAccepted = CipherBackend.cachedBetaOptedIn(context)
+    val stableManifestUrl: String? = BuildConfig.APK_UPDATE_MANIFEST_URL
+    val betaManifestUrl: String? = BuildConfig.APK_UPDATE_BETA_MANIFEST_URL
+    Log.d(TAG, "Checking for APK update (channel: ${if (betaAccepted) "beta" else "stable"})")
 
-    val client = AppDependencies.okHttpClient
-    val request = Request.Builder().url(BuildConfig.APK_UPDATE_MANIFEST_URL).build()
-
-    val rawUpdateDescriptor: String = client.newCall(request).execute().use { response ->
-      if (response.code == 404) {
-        // No update published yet: a successful check with nothing to do,
-        // never a crash or a fake update.
+    val stableDescriptor = stableManifestUrl?.let { fetchUpdateDescriptor(it) }
+    val betaDescriptor = if (betaAccepted && betaManifestUrl != null) {
+      fetchUpdateDescriptor(betaManifestUrl)
+    } else {
+      null
+    }
+    // Beta users get whichever channel is newer, so a stable release that
+    // overtakes the last beta still reaches them; beta wins ties.
+    val updateDescriptor: UpdateDescriptor = listOfNotNull(betaDescriptor, stableDescriptor)
+      .maxWithOrNull(compareBy<UpdateDescriptor> { it.versionCode }
+        .thenBy { if (it === betaDescriptor) 1 else 0 })
+      ?: run {
+        // No manifest published yet on the applicable channel(s): a
+        // successful check with nothing to do, never a crash.
         Log.i(TAG, "No Cipher update manifest published yet")
         SignalStore.apkUpdate.lastSuccessfulCheck = System.currentTimeMillis()
         return
       }
-      if (!response.isSuccessful || response.body == null) {
-        throw IOException("Failed to read update descriptor")
-      }
-      response.body!!.string()
-    }
-
-    val updateDescriptor: UpdateDescriptor = try {
-      JsonUtils.fromJson(rawUpdateDescriptor, UpdateDescriptor::class.java)
-    } catch (e: Exception) {
-      Log.w(TAG, "Invalid Cipher update manifest", e)
-      SignalStore.apkUpdate.lastSuccessfulCheck = System.currentTimeMillis()
-      return
-    }
 
     // ABI split selection: download only this device's split (arm64-v8a
     // primary) instead of the universal APK; fall back to the default url.
@@ -228,6 +235,26 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
     }
   }
 
+  /** Fetch and parse one channel manifest. 404 / invalid JSON mean
+   *  "nothing published on this channel" (null), not a failed check;
+   *  other HTTP/network failures throw so the job retries. */
+  private fun fetchUpdateDescriptor(manifestUrl: String): UpdateDescriptor? {
+    val request = Request.Builder().url(manifestUrl).build()
+    val raw: String = AppDependencies.okHttpClient.newCall(request).execute().use { response ->
+      if (response.code == 404) return null
+      if (!response.isSuccessful || response.body == null) {
+        throw IOException("Failed to read update descriptor")
+      }
+      response.body!!.string()
+    }
+    return try {
+      JsonUtils.fromJson(raw, UpdateDescriptor::class.java)
+    } catch (e: Exception) {
+      Log.w(TAG, "Invalid Cipher update manifest at $manifestUrl", e)
+      null
+    }
+  }
+
   private fun shouldUpdate(currentVersionCode: Int, updateDescriptor: UpdateDescriptor, lastApkUploadTime: Long, isWebsite: Boolean): Boolean {
     return if (isWebsite) {
       return updateDescriptor.versionCode > currentVersionCode
@@ -256,7 +283,13 @@ class ApkUpdateJob private constructor(parameters: Parameters) : BaseJob(paramet
     val abiUrls: Map<String, String>? = null,
 
     @JsonProperty("abiSha256sums")
-    val abiDigests: Map<String, String>? = null
+    val abiDigests: Map<String, String>? = null,
+
+    /** Optional publishing marker: "beta" in beta.json, "stable" (or
+     *  absent) in latest.json. Logged only; the channel is decided by
+     *  which manifest was fetched, never by trusting this field. */
+    @JsonProperty
+    val channel: String? = null
   )
 
   private class DownloadStatus(val status: Status, val downloadId: Long) {

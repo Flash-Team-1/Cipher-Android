@@ -1,0 +1,2505 @@
+/*
+ * Copyright 2026 Flash Team
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package org.thoughtcrime.securesms.channels
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import org.signal.core.ui.compose.Rows
+import org.signal.core.ui.compose.SignalIcons
+import org.signal.core.ui.compose.theme.SignalTheme
+import org.thoughtcrime.securesms.PassphraseRequiredActivity
+import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.supabase.CipherBackend
+import java.io.ByteArrayOutputStream
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * Cipher Channels (Beta-only). Original Cipher design language only:
+ * SignalTheme, the original top bar, Rows list rows like Settings /
+ * conversation lists, original typography and surfaces. No new visual
+ * language is invented here.
+ *
+ * Gating: entry points are hidden unless
+ * [CipherBackend.channelsVisible] (accepted beta + 'channels' flag),
+ * this activity re-checks the server status on launch and finishes for
+ * non-accepted users, and every server RPC re-checks accepted-beta
+ * (migration 202612190003). A non-beta user sees nothing and can call
+ * nothing.
+ */
+class ChannelsActivity : PassphraseRequiredActivity() {
+  companion object {
+    @JvmStatic
+    fun createIntent(context: Context): Intent =
+      Intent(context, ChannelsActivity::class.java)
+
+    @JvmStatic
+    fun createIntent(context: Context, channelId: String): Intent =
+      Intent(context, ChannelsActivity::class.java)
+        .setData(Uri.parse(CipherBackend.channelDeepLink(channelId)))
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
+    super.onCreate(savedInstanceState, ready)
+    // cipher://channel/<id> deep link. Gating is unchanged: the root
+    // re-checks accepted-beta from the server and finishes for
+    // anyone else, and cipher_get_channel re-checks server-side.
+    val deepLinkChannelId = intent?.data
+      ?.takeIf { it.scheme == "cipher" && it.host == "channel" }
+      ?.lastPathSegment?.takeIf { it.isNotBlank() }
+    setContent {
+      SignalTheme {
+        ChannelsRoot(deepLinkChannelId, onClose = { finish() })
+      }
+    }
+  }
+}
+
+private sealed interface ChannelsScreen {
+  data object Home : ChannelsScreen
+  data class Detail(
+    val channel: CipherBackend.CipherChannel, val searchMode: Boolean = false
+  ) : ChannelsScreen
+  data class Responses(
+    val channel: CipherBackend.CipherChannel,
+    val post: CipherBackend.CipherChannelPost
+  ) : ChannelsScreen
+  data class Info(val channel: CipherBackend.CipherChannel) : ChannelsScreen
+  data class Settings(val channel: CipherBackend.CipherChannel) : ChannelsScreen
+  data class Alerts(val channel: CipherBackend.CipherChannel) : ChannelsScreen
+  data class Insights(val channel: CipherBackend.CipherChannel) : ChannelsScreen
+  data class MediaLinks(val channel: CipherBackend.CipherChannel) : ChannelsScreen
+  data class Members(
+    val channel: CipherBackend.CipherChannel, val admins: Boolean
+  ) : ChannelsScreen
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
+  val context = LocalContext.current
+  var allowed by remember { mutableStateOf<Boolean?>(null) }
+  var screen by remember { mutableStateOf<ChannelsScreen>(ChannelsScreen.Home) }
+
+  LaunchedEffect(Unit) {
+    // Server-authoritative re-check: a stale cache or a direct intent
+    // must not let a pending/rejected/removed user in.
+    val status = withContext(Dispatchers.IO) {
+      runCatching { CipherBackend.refreshBetaStatus(context) }.getOrNull()
+    }
+    allowed = (status ?: CipherBackend.cachedBetaStatus(context)) == "accepted" &&
+      CipherBackend.isFeatureEnabled(context, "channels")
+    if (allowed == false) {
+      onClose()
+    } else if (deepLinkChannelId != null) {
+      runCatching {
+        withContext(Dispatchers.IO) {
+          CipherBackend.getChannel(context, deepLinkChannelId)
+        }
+      }.onSuccess { screen = ChannelsScreen.Detail(it) }
+    }
+  }
+
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = {
+          Text(
+            when (val s = screen) {
+              is ChannelsScreen.Detail -> s.channel.name
+              is ChannelsScreen.Responses ->
+                stringResource(R.string.CipherChannel__responses_title)
+              is ChannelsScreen.Info ->
+                stringResource(R.string.CipherChannel__info_title)
+              is ChannelsScreen.Settings ->
+                stringResource(R.string.CipherChannel__settings_title)
+              is ChannelsScreen.Alerts ->
+                stringResource(R.string.CipherChannel__alerts_title)
+              is ChannelsScreen.Insights ->
+                stringResource(R.string.CipherChannel__insights_title)
+              is ChannelsScreen.MediaLinks ->
+                stringResource(R.string.CipherChannel__media_links_title)
+              is ChannelsScreen.Members -> stringResource(
+                if (s.admins) R.string.CipherChannel__admins_title
+                else R.string.CipherChannel__followers_title)
+              else -> stringResource(R.string.CipherChannel__title)
+            },
+            fontWeight = FontWeight.SemiBold
+          )
+        },
+        navigationIcon = {
+          IconButton(onClick = {
+            screen = when (val s = screen) {
+              is ChannelsScreen.Responses -> ChannelsScreen.Detail(s.channel)
+              is ChannelsScreen.Detail -> ChannelsScreen.Home
+              is ChannelsScreen.Info -> ChannelsScreen.Detail(s.channel)
+              is ChannelsScreen.Settings -> ChannelsScreen.Info(s.channel)
+              is ChannelsScreen.Alerts -> ChannelsScreen.Info(s.channel)
+              is ChannelsScreen.Insights -> ChannelsScreen.Info(s.channel)
+              is ChannelsScreen.MediaLinks -> ChannelsScreen.Info(s.channel)
+              is ChannelsScreen.Members -> ChannelsScreen.Info(s.channel)
+              else -> { onClose(); s }
+            }
+          }) {
+            Icon(SignalIcons.ArrowStart.imageVector, contentDescription = null)
+          }
+        }
+      )
+    }
+  ) { padding ->
+    Box(Modifier.fillMaxSize().padding(padding)) {
+      when {
+        allowed == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          CircularProgressIndicator()
+        }
+        allowed == false -> Text(
+          stringResource(R.string.CipherChannel__beta_only),
+          modifier = Modifier.padding(24.dp)
+        )
+        screen is ChannelsScreen.Responses -> {
+          val s = screen as ChannelsScreen.Responses
+          QuestionResponsesScreen(s.channel, s.post)
+        }
+        screen is ChannelsScreen.Detail -> {
+          val detail = screen as ChannelsScreen.Detail
+          ChannelDetailScreen(
+            detail.channel, detail.searchMode,
+            onOpenResponses = { post ->
+              screen = ChannelsScreen.Responses(detail.channel, post)
+            },
+            onOpenInfo = { screen = ChannelsScreen.Info(it) }
+          )
+        }
+        screen is ChannelsScreen.Info -> {
+          val info = screen as ChannelsScreen.Info
+          ChannelInfoScreen(
+            info.channel,
+            onChannelChanged = { screen = ChannelsScreen.Info(it) },
+            onOpenSettings = { screen = ChannelsScreen.Settings(it) },
+            onOpenAlerts = { screen = ChannelsScreen.Alerts(it) },
+            onOpenInsights = { screen = ChannelsScreen.Insights(it) },
+            onOpenMediaLinks = { screen = ChannelsScreen.MediaLinks(it) },
+            onOpenMembers = { ch, admins ->
+              screen = ChannelsScreen.Members(ch, admins)
+            },
+            onSearchPosts = {
+              screen = ChannelsScreen.Detail(it, searchMode = true)
+            },
+            onLeftChannel = { screen = ChannelsScreen.Home }
+          )
+        }
+        screen is ChannelsScreen.Settings -> {
+          val st = screen as ChannelsScreen.Settings
+          ChannelSettingsScreen(st.channel,
+            onSaved = { screen = ChannelsScreen.Info(it) },
+            onLeftChannel = { screen = ChannelsScreen.Home })
+        }
+        screen is ChannelsScreen.Alerts -> {
+          val al = screen as ChannelsScreen.Alerts
+          ChannelAlertsScreen(al.channel) { screen = ChannelsScreen.Info(it) }
+        }
+        screen is ChannelsScreen.Insights ->
+          ChannelInsightsScreen((screen as ChannelsScreen.Insights).channel)
+        screen is ChannelsScreen.MediaLinks ->
+          ChannelMediaLinksScreen((screen as ChannelsScreen.MediaLinks).channel)
+        screen is ChannelsScreen.Members -> {
+          val mb = screen as ChannelsScreen.Members
+          ChannelMembersScreen(mb.channel, mb.admins)
+        }
+        else -> ChannelsHomeScreen(onOpen = { screen = ChannelsScreen.Detail(it) })
+      }
+    }
+  }
+}
+
+@Composable
+private fun ChannelRow(
+  channel: CipherBackend.CipherChannel,
+  onOpen: () -> Unit
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().clickable { onOpen() }
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    ChannelAvatar(channel.name)
+    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+      Text(channel.name, style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.SemiBold)
+      Text(
+        "@${channel.handle} · " +
+          stringResource(R.string.CipherChannel__followers, channel.followerCount.toInt()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+      )
+      channel.description?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+      }
+    }
+    if (channel.isMine || channel.isAdmin) {
+      Text(stringResource(
+        if (channel.isMine) R.string.CipherChannel__owner
+        else R.string.CipherChannel__admin_badge),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary)
+    }
+  }
+}
+
+@Composable
+private fun ChannelAvatar(name: String) {
+  Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer,
+    modifier = Modifier.size(48.dp)) {
+    Box(contentAlignment = Alignment.Center) {
+      Text(name.trim().firstOrNull()?.uppercase() ?: "C",
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+  }
+}
+
+@Composable
+private fun ChannelsHomeScreen(onOpen: (CipherBackend.CipherChannel) -> Unit) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var mine by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
+  var discover by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
+  var query by remember { mutableStateOf("") }
+  var loading by remember { mutableStateOf(true) }
+  var error by remember { mutableStateOf(false) }
+  var showCreate by remember { mutableStateOf(false) }
+
+  fun load() {
+    scope.launch {
+      loading = true; error = false
+      runCatching {
+        withContext(Dispatchers.IO) {
+          mine = CipherBackend.myChannels(context)
+          discover = CipherBackend.discoverChannels(context, query.ifBlank { null })
+        }
+      }.onFailure { error = true }
+      loading = false
+    }
+  }
+  LaunchedEffect(Unit) { load() }
+
+  Column(Modifier.fillMaxSize()) {
+    OutlinedTextField(
+      value = query, onValueChange = { query = it },
+      label = { Text(stringResource(R.string.CipherChannel__search_hint)) },
+      singleLine = true,
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+    Row(Modifier.padding(horizontal = 16.dp)) {
+      OutlinedButton(onClick = { load() }) {
+        Text(stringResource(R.string.CipherChannel__discover))
+      }
+      Spacer(Modifier.size(8.dp))
+      Button(onClick = { showCreate = true }) {
+        Text(stringResource(R.string.CipherChannel__create))
+      }
+    }
+    if (loading) {
+      Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+      }
+    } else if (error) {
+      Text(stringResource(R.string.CipherChannel__error),
+        modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error)
+    } else {
+      LazyColumn(Modifier.fillMaxSize()) {
+        item {
+          Text(stringResource(R.string.CipherChannel__my_channels),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+          if (mine.isEmpty()) {
+            Text(stringResource(R.string.CipherChannel__empty_my),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(horizontal = 16.dp))
+          }
+        }
+        items(mine, key = { "my-${it.id}" }) { channel ->
+          ChannelRow(channel) { onOpen(channel) }
+        }
+        item {
+          Text(stringResource(R.string.CipherChannel__discover),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+          if (discover.isEmpty()) {
+            Text(stringResource(R.string.CipherChannel__empty_discover),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(horizontal = 16.dp))
+          }
+        }
+        items(discover, key = { "discover-${it.id}" }) { channel ->
+          ChannelRow(channel) { onOpen(channel) }
+        }
+      }
+    }
+  }
+
+  if (showCreate) {
+    CreateChannelDialog(
+      onDismiss = { showCreate = false },
+      onCreated = { channel -> showCreate = false; load(); onOpen(channel) }
+    )
+  }
+}
+
+@Composable
+private fun CreateChannelDialog(
+  onDismiss: () -> Unit,
+  onCreated: (CipherBackend.CipherChannel) -> Unit
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var name by remember { mutableStateOf("") }
+  var handle by remember { mutableStateOf("") }
+  var description by remember { mutableStateOf("") }
+  var busy by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf(false) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.CipherChannel__create_title)) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(name, { name = it }, singleLine = true,
+          label = { Text(stringResource(R.string.CipherChannel__name_hint)) })
+        OutlinedTextField(handle, { handle = it.lowercase() }, singleLine = true,
+          label = { Text(stringResource(R.string.CipherChannel__handle_hint)) })
+        OutlinedTextField(description, { description = it },
+          label = { Text(stringResource(R.string.CipherChannel__description_hint)) })
+        if (error) {
+          Text(stringResource(R.string.CipherChannel__handle_taken),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium)
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(enabled = !busy && name.isNotBlank() && handle.isNotBlank(), onClick = {
+        busy = true; error = false
+        scope.launch {
+          runCatching {
+            withContext(Dispatchers.IO) {
+              CipherBackend.createChannel(context, handle, name, description)
+            }
+          }.onSuccess(onCreated).onFailure { error = true }
+          busy = false
+        }
+      }) { Text(stringResource(R.string.CipherChannel__create)) }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.CipherChannel__cancel))
+      }
+    }
+  )
+}
+
+@Composable
+private fun ChannelDetailScreen(
+  initial: CipherBackend.CipherChannel,
+  searchMode: Boolean = false,
+  onOpenResponses: (CipherBackend.CipherChannelPost) -> Unit,
+  onOpenInfo: (CipherBackend.CipherChannel) -> Unit
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var channel by remember { mutableStateOf(initial) }
+  var posts by remember { mutableStateOf<List<CipherBackend.CipherChannelPost>>(emptyList()) }
+  var loading by remember { mutableStateOf(true) }
+  var error by remember { mutableStateOf(false) }
+  var notice by remember { mutableStateOf<String?>(null) }
+  var showReport by remember { mutableStateOf<String?>(null) } // postId or "" = channel
+  var postQuery by remember { mutableStateOf("") }
+  val clipboard = LocalClipboardManager.current
+  val reported = stringResource(R.string.CipherChannel__report_sent)
+  val linkCopied = stringResource(R.string.CipherChannel__link_copied)
+
+  fun load() {
+    scope.launch {
+      loading = true; error = false
+      runCatching {
+        withContext(Dispatchers.IO) {
+          posts = CipherBackend.channelPosts(context, channel.id,
+            query = postQuery.ifBlank { null })
+          // Unique view counts (server ignores owner + repeats).
+          CipherBackend.markChannelPostsViewed(context, posts.map { it.id })
+        }
+      }.onFailure { error = true }
+      loading = false
+    }
+  }
+  LaunchedEffect(channel.id) { load() }
+  LaunchedEffect(postQuery) {
+    if (postQuery.isNotEmpty()) { delay(350); load() }
+  }
+
+  fun act(block: suspend () -> Unit) {
+    scope.launch {
+      runCatching { withContext(Dispatchers.IO) { block() } }
+        .onFailure { error = true }
+    }
+  }
+  fun replacePost(updated: CipherBackend.CipherChannelPost) {
+    posts = posts.map { if (it.id == updated.id) updated else it }
+  }
+
+  Column(Modifier.fillMaxSize()) {
+    // Channel header card (original surfaces/typography): tap opens
+    // Channel info; bell toggles notifications; link copies/shares
+    // cipher://channel/<id>.
+    Surface(
+      color = MaterialTheme.colorScheme.surfaceVariant,
+      shape = RoundedCornerShape(20.dp),
+      modifier = Modifier.fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+      Column(Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+          Modifier.fillMaxWidth().clickable { onOpenInfo(channel) },
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          ChannelAvatarImage(channel, 64)
+          Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(channel.name, style = MaterialTheme.typography.titleLarge,
+              fontWeight = FontWeight.SemiBold)
+            Text("@${channel.handle} · " + stringResource(
+              R.string.CipherChannel__followers, channel.followerCount.toInt()),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant)
+            channel.description?.let {
+              Text(it, style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2)
+            }
+          }
+          Icon(SignalIcons.ChevronRight.imageVector, contentDescription =
+            stringResource(R.string.CipherChannel__info_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          if (!channel.isAdmin) {
+            if (channel.following) {
+              OutlinedButton(onClick = {
+                act {
+                  CipherBackend.unfollowChannel(context, channel.id)
+                  channel = channel.copy(following = false, notify = false,
+                    isAdmin = false,
+                    followerCount = (channel.followerCount - 1).coerceAtLeast(0))
+                }
+              }) { Text(stringResource(R.string.CipherChannel__unfollow)) }
+            } else {
+              Button(onClick = {
+                act { channel = CipherBackend.followChannel(context, channel.id) }
+              }) { Text(stringResource(R.string.CipherChannel__follow)) }
+            }
+          } else {
+            Text(stringResource(
+              if (channel.isMine) R.string.CipherChannel__owner
+              else R.string.CipherChannel__admin_badge),
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.primary)
+          }
+          Spacer(Modifier.weight(1f))
+          if (channel.following || channel.isAdmin) {
+            IconButton(onClick = {
+              val value = !channel.notify
+              act {
+                CipherBackend.setChannelNotify(context, channel.id, value)
+                channel = channel.copy(notify = value)
+              }
+            }) {
+              Icon(
+                if (channel.notify) SignalIcons.Bell.imageVector
+                else SignalIcons.BellSlash.imageVector,
+                contentDescription = stringResource(R.string.CipherChannel__notify),
+                tint = if (channel.notify) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.onSurfaceVariant
+              )
+            }
+          }
+          IconButton(onClick = {
+            clipboard.setText(AnnotatedString(
+              CipherBackend.channelDeepLink(channel.id)))
+            notice = linkCopied
+          }) {
+            Icon(SignalIcons.Link.imageVector,
+              contentDescription = stringResource(R.string.CipherChannel__copy_link))
+          }
+          IconButton(onClick = { shareChannelLink(context, channel) }) {
+            Icon(SignalIcons.Share.imageVector,
+              contentDescription = stringResource(R.string.CipherChannel__share))
+          }
+        }
+      }
+    }
+
+    if (channel.status == "suspended") {
+      Text(stringResource(R.string.CipherChannel__suspended),
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = 16.dp))
+    }
+
+    if (searchMode) {
+      OutlinedTextField(
+        value = postQuery, onValueChange = { postQuery = it },
+        label = { Text(stringResource(R.string.CipherChannel__search_posts_hint)) },
+        singleLine = true,
+        leadingIcon = { Icon(SignalIcons.Search.imageVector, contentDescription = null) },
+        modifier = Modifier.fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 8.dp)
+      )
+    }
+    if (channel.following && !channel.isAdmin) {
+      Rows.ToggleRow(
+        checked = channel.notify,
+        text = stringResource(R.string.CipherChannel__notify),
+        label = stringResource(R.string.CipherChannel__notify_summary),
+        onCheckChanged = { value ->
+          act {
+            CipherBackend.setChannelNotify(context, channel.id, value)
+            channel = channel.copy(notify = value)
+          }
+        }
+      )
+    }
+
+    if (channel.isAdmin) {
+      // 'Write an update' composer: owner/admins only (server also
+      // enforces this in cipher_create_channel_post).
+      Surface(color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 6.dp)) {
+        ChannelComposer(channel.id) { load() }
+      }
+    } else {
+      TextButton(onClick = { showReport = "" },
+        modifier = Modifier.padding(horizontal = 8.dp)) {
+        Text(stringResource(R.string.CipherChannel__report))
+      }
+    }
+
+    notice?.let {
+      Text(it, style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    }
+    if (error) {
+      Text(stringResource(R.string.CipherChannel__error),
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    }
+
+    if (loading) {
+      Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+      }
+    } else if (posts.isEmpty()) {
+      Text(stringResource(R.string.CipherChannel__empty_posts),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(24.dp))
+    } else {
+      LazyColumn(Modifier.fillMaxSize()) {
+        var lastDay: String? = null
+        posts.forEach { post ->
+          val day = DateFormat.getDateInstance(DateFormat.MEDIUM)
+            .format(Date(post.createdAtMillis))
+          if (day != lastDay) {
+            lastDay = day
+            item(key = "day-$day-${post.id}") {
+              DateDivider(post.createdAtMillis)
+            }
+          }
+          item(key = post.id) {
+            ChannelPostItem(
+              channel = channel, post = post,
+              onReact = { emoji ->
+                act { replacePost(CipherBackend.reactChannelPost(context, post.id, emoji)) }
+              },
+              onVote = { optionId ->
+                act { replacePost(CipherBackend.voteChannelPoll(context, post.id, optionId)) }
+              },
+              onDelete = if (channel.isAdmin) {
+                { act { CipherBackend.deleteChannelPost(context, post.id); load() } }
+              } else null,
+              onReport = { showReport = post.id },
+              onAnswer = { body ->
+                act { replacePost(CipherBackend.answerChannelQuestion(context, post.id, body)) }
+              },
+              onDeleteAnswer = {
+                act { replacePost(CipherBackend.deleteChannelQuestionResponse(context, post.id)) }
+              },
+              onOpenResponses = { onOpenResponses(post) },
+              onForward = {
+                shareChannelLink(context, channel)
+                act { replacePost(CipherBackend.forwardChannelPost(context, post.id)) }
+              }
+            )
+          }
+        }
+      }
+    }
+  }
+
+  showReport?.let { postId ->
+    ReportDialog(
+      onDismiss = { showReport = null },
+      onSend = { reason ->
+        showReport = null
+        act {
+          CipherBackend.reportChannel(context, channel.id,
+            postId.ifBlank { null }, reason)
+          notice = reported
+        }
+      }
+    )
+  }
+
+}
+
+@Composable
+private fun DateDivider(millis: Long) {
+  val today = java.util.Calendar.getInstance()
+  val date = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+  val yesterday = java.util.Calendar.getInstance()
+    .apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+  fun sameDay(a: java.util.Calendar, b: java.util.Calendar) =
+    a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+      a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
+  val label = when {
+    sameDay(date, today) -> stringResource(R.string.CipherChannel__today)
+    sameDay(date, yesterday) -> stringResource(R.string.CipherChannel__yesterday)
+    else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
+  }
+  Box(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+    contentAlignment = Alignment.Center) {
+    Surface(shape = RoundedCornerShape(50),
+      color = MaterialTheme.colorScheme.surfaceVariant) {
+      Text(label, style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    }
+  }
+}
+
+@Composable
+private fun ReportDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
+  var reason by remember { mutableStateOf("") }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.CipherChannel__report)) },
+    text = {
+      OutlinedTextField(reason, { reason = it },
+        label = { Text(stringResource(R.string.CipherChannel__report_reason_hint)) })
+    },
+    confirmButton = {
+      TextButton(enabled = reason.isNotBlank(), onClick = { onSend(reason) }) {
+        Text(stringResource(R.string.CipherChannel__send))
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.CipherChannel__cancel))
+      }
+    }
+  )
+}
+
+private val CHANNEL_REACTIONS = listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
+
+@Composable
+private fun ChannelPostItem(
+  channel: CipherBackend.CipherChannel,
+  post: CipherBackend.CipherChannelPost,
+  onReact: (String?) -> Unit,
+  onVote: (String) -> Unit,
+  onDelete: (() -> Unit)?,
+  onReport: () -> Unit,
+  onAnswer: (String) -> Unit,
+  onDeleteAnswer: () -> Unit,
+  onOpenResponses: () -> Unit,
+  onForward: () -> Unit
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceVariant,
+    shape = RoundedCornerShape(16.dp),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+  ) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(channel.name, style = MaterialTheme.typography.bodyMedium,
+          fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+          .format(Date(post.createdAtMillis)),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      if (post.kind == "question" || post.kind == "quiz") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            if (post.kind == "question") SignalIcons.Chat.imageVector
+            else SignalIcons.CheckCircle.imageVector,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+          )
+          Text(
+            stringResource(
+              if (post.kind == "question") R.string.CipherChannel__question
+              else R.string.CipherChannel__quiz),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 6.dp)
+          )
+        }
+      }
+      post.body?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+      if (post.kind == "photo" && post.mediaPath != null) {
+        ChannelPhoto(post.mediaPath)
+      }
+      if (post.kind == "video") {
+        // Inline playback reuses the original media viewer in the
+        // follow-up round (ledgered); the post itself is fully stored.
+        Text("▶ " + stringResource(R.string.CipherChannel__video_post),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.primary)
+      }
+      if (post.kind == "poll" || post.kind == "quiz") {
+        val total = post.pollOptions.sumOf { it.votes }.coerceAtLeast(1)
+        post.pollOptions.forEachIndexed { index, option ->
+          val pct = (option.votes * 100 / total).toInt()
+          // Quiz: the server reveals the correct position to the owner
+          // and to followers only after they answer.
+          val isCorrect = post.kind == "quiz" &&
+            post.quizCorrectPosition == index
+          val answered = post.myVote != null
+          Surface(
+            color = when {
+              isCorrect && (channel.isAdmin || answered) ->
+                MaterialTheme.colorScheme.primaryContainer
+              post.myVote == option.id ->
+                MaterialTheme.colorScheme.secondaryContainer
+              else -> MaterialTheme.colorScheme.surface
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+              .clickable(enabled = post.kind == "poll" || !answered) {
+                onVote(option.id)
+              }
+          ) {
+            Row(
+              Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(option.text, modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge)
+              if (isCorrect && (channel.isAdmin || answered)) {
+                Icon(SignalIcons.Check.imageVector, contentDescription =
+                  stringResource(R.string.CipherChannel__quiz_correct),
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(20.dp).padding(end = 4.dp))
+              } else if (post.kind == "quiz" && answered &&
+                post.myVote == option.id) {
+                Icon(SignalIcons.X.imageVector, contentDescription =
+                  stringResource(R.string.CipherChannel__quiz_wrong),
+                  tint = MaterialTheme.colorScheme.error,
+                  modifier = Modifier.size(20.dp).padding(end = 4.dp))
+              }
+              if (answered || channel.isAdmin) {
+                Text("$pct%", style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+          }
+        }
+        if (post.kind == "quiz" && post.myVote != null &&
+          post.quizCorrectPosition != null) {
+          val correctId = post.pollOptions
+            .getOrNull(post.quizCorrectPosition)?.id
+          Text(
+            stringResource(
+              if (post.myVote == correctId) R.string.CipherChannel__quiz_correct
+              else R.string.CipherChannel__quiz_wrong),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (post.myVote == correctId)
+              MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.error
+          )
+        }
+      }
+      if (post.kind == "question") {
+        if (channel.isAdmin) {
+          // Owner: View responses + count (count is owner-only
+          // server-side; followers never receive it).
+          Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().clickable { onOpenResponses() }
+          ) {
+            Row(
+              Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(stringResource(R.string.CipherChannel__view_responses),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f))
+              Surface(shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer) {
+                Text((post.responseCount ?: 0).toString(),
+                  style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.onPrimaryContainer,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
+              }
+              Icon(SignalIcons.ChevronRight.imageVector,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
+        } else if (channel.following) {
+          QuestionAnswerBox(post, onAnswer, onDeleteAnswer)
+        } else {
+          Text(stringResource(R.string.CipherChannel__follow_to_answer),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        CHANNEL_REACTIONS.forEach { emoji ->
+          val count = post.reactions.firstOrNull { it.emoji == emoji }?.count ?: 0
+          Surface(
+            color = if (post.myReaction == emoji)
+              MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.padding(end = 4.dp)
+              .clickable { onReact(if (post.myReaction == emoji) null else emoji) }
+          ) {
+            Text(if (count > 0) "$emoji $count" else emoji,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+              style = MaterialTheme.typography.bodyMedium)
+          }
+        }
+      }
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(SignalIcons.Visible.imageVector, contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(16.dp))
+        Text(stringResource(R.string.CipherChannel__views, post.viewCount.toInt()),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(start = 4.dp))
+        Icon(SignalIcons.Forward.imageVector, contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(16.dp).padding(start = 2.dp))
+        Text(stringResource(R.string.CipherChannel__forwards_count,
+          post.forwardCount.toInt()),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(start = 4.dp).weight(1f))
+        TextButton(onClick = onForward) {
+          Text(stringResource(R.string.CipherChannel__forward))
+        }
+        if (onDelete != null) {
+          TextButton(onClick = onDelete) {
+            Text(stringResource(R.string.CipherChannel__delete_post))
+          }
+        } else {
+          TextButton(onClick = onReport) {
+            Text(stringResource(R.string.CipherChannel__report))
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Follower's own answer box: type/send, then own answer + the
+ *  owner's reply to them, with edit/delete. Nobody else's answer is
+ *  ever requested or shown here. */
+@Composable
+private fun QuestionAnswerBox(
+  post: CipherBackend.CipherChannelPost,
+  onAnswer: (String) -> Unit,
+  onDeleteAnswer: () -> Unit
+) {
+  var editing by remember(post.id, post.myResponse) {
+    mutableStateOf(post.myResponse == null)
+  }
+  var draft by remember(post.id, post.myResponse) {
+    mutableStateOf(post.myResponse ?: "")
+  }
+  if (!editing && post.myResponse != null) {
+    Surface(color = MaterialTheme.colorScheme.surface,
+      shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+      Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.CipherChannel__your_response),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.primary)
+        Text(post.myResponse, style = MaterialTheme.typography.bodyLarge)
+        post.myResponseOwnerReply?.let { reply ->
+          Text(stringResource(R.string.CipherChannel__owner_reply_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary)
+          Text(reply, style = MaterialTheme.typography.bodyLarge)
+        }
+        Row {
+          TextButton(onClick = { editing = true }) {
+            Text(stringResource(R.string.CipherChannel__edit_response))
+          }
+          TextButton(onClick = onDeleteAnswer) {
+            Text(stringResource(R.string.CipherChannel__delete_response),
+              color = MaterialTheme.colorScheme.error)
+          }
+        }
+      }
+    }
+  } else {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      OutlinedTextField(
+        value = draft, onValueChange = { if (it.length <= 1000) draft = it },
+        label = { Text(stringResource(R.string.CipherChannel__answer_hint)) },
+        modifier = Modifier.weight(1f)
+      )
+      IconButton(enabled = draft.isNotBlank(), onClick = {
+        onAnswer(draft.trim()); editing = false
+      }) {
+        Icon(SignalIcons.Send.imageVector,
+          contentDescription = stringResource(R.string.CipherChannel__send),
+          tint = MaterialTheme.colorScheme.primary)
+      }
+    }
+    if (post.myResponse != null) {
+      TextButton(onClick = { editing = false; draft = post.myResponse }) {
+        Text(stringResource(R.string.CipherChannel__cancel))
+      }
+    }
+  }
+}
+
+@Composable
+private fun ChannelPhoto(mediaPath: String) {
+  val context = LocalContext.current
+  var bitmap by remember(mediaPath) {
+    mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+  }
+  LaunchedEffect(mediaPath) {
+    bitmap = withContext(Dispatchers.IO) {
+      runCatching {
+        val bytes = CipherBackend.downloadChannelMedia(context, mediaPath)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+      }.getOrNull()
+    }
+  }
+  bitmap?.let {
+    Image(it, contentDescription = null, contentScale = ContentScale.FillWidth,
+      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
+  }
+}
+
+private enum class ComposerMode { Text, Poll, Quiz, Question }
+
+/**
+ * Owner composer with the attachment sheet (Camera / Gallery / Poll /
+ * Quiz / Question), mirroring the WhatsApp channel composer pattern in
+ * Cipher's original design language: SignalTheme surfaces, original
+ * SignalIcons, original typography. Media uploads to the private
+ * cipher-channels bucket first; the post RPC validates the path
+ * belongs to this owner + channel before anything is visible.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChannelComposer(channelId: String, onPosted: () -> Unit) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var text by remember { mutableStateOf("") }
+  var busy by remember { mutableStateOf(false) }
+  var mode by remember { mutableStateOf(ComposerMode.Text) }
+  var showSheet by remember { mutableStateOf(false) }
+  var correctIndex by remember { mutableStateOf(0) }
+  val pollOptions = remember { mutableStateListOf("", "") }
+
+  fun postMediaBytes(bytes: ByteArray, mime: String, kind: String) {
+    busy = true
+    scope.launch {
+      runCatching {
+        withContext(Dispatchers.IO) {
+          val path = CipherBackend.uploadChannelMedia(context, channelId, bytes, mime)
+          CipherBackend.createChannelPost(
+            context, channelId, kind, text.ifBlank { null },
+            mediaPath = path, mediaMime = mime, mediaSize = bytes.size.toLong())
+        }
+      }.onSuccess { text = ""; mode = ComposerMode.Text; onPosted() }
+      busy = false
+    }
+  }
+  fun postMedia(uri: Uri) {
+    val mime = context.contentResolver.getType(uri) ?: return
+    val kind = when {
+      mime.startsWith("image/") -> "photo"
+      mime.startsWith("video/") -> "video"
+      else -> return
+    }
+    busy = true
+    scope.launch {
+      val bytes = withContext(Dispatchers.IO) {
+        runCatching {
+          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull()
+      }
+      busy = false
+      if (bytes != null) postMediaBytes(bytes, mime, kind)
+    }
+  }
+  val cameraLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.TakePicturePreview()) { bitmap ->
+    if (bitmap != null) {
+      val out = ByteArrayOutputStream()
+      bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+      postMediaBytes(out.toByteArray(), "image/jpeg", "photo")
+    }
+  }
+  val galleryPicker = rememberLauncherForActivityResult(
+    ActivityResultContracts.GetContent()) { uri -> if (uri != null) postMedia(uri) }
+
+  val filledOptions = pollOptions.map { it.trim() }.filter { it.isNotEmpty() }
+  val canPost = !busy && text.isNotBlank() && when (mode) {
+    ComposerMode.Text, ComposerMode.Question -> true
+    ComposerMode.Poll -> filledOptions.size >= 2
+    ComposerMode.Quiz -> filledOptions.size >= 2 &&
+      correctIndex in pollOptions.indices &&
+      pollOptions[correctIndex].isNotBlank()
+  }
+
+  Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (mode != ComposerMode.Text) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          stringResource(when (mode) {
+            ComposerMode.Poll -> R.string.CipherChannel__poll
+            ComposerMode.Quiz -> R.string.CipherChannel__quiz
+            else -> R.string.CipherChannel__question
+          }),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = { mode = ComposerMode.Text }) {
+          Icon(SignalIcons.X.imageVector,
+            contentDescription = stringResource(R.string.CipherChannel__cancel),
+            modifier = Modifier.size(20.dp))
+        }
+      }
+    }
+    OutlinedTextField(
+      value = text,
+      onValueChange = { if (mode != ComposerMode.Question || it.length <= 500) text = it },
+      label = {
+        Text(stringResource(when (mode) {
+          ComposerMode.Poll -> R.string.CipherChannel__poll_question_hint
+          ComposerMode.Quiz -> R.string.CipherChannel__quiz_question_hint
+          ComposerMode.Question -> R.string.CipherChannel__question_hint
+          ComposerMode.Text -> R.string.CipherChannel__post_hint
+        }))
+      },
+      modifier = Modifier.fillMaxWidth()
+    )
+    if (mode == ComposerMode.Poll || mode == ComposerMode.Quiz) {
+      if (mode == ComposerMode.Quiz) {
+        Text(stringResource(R.string.CipherChannel__quiz_pick_correct),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      pollOptions.forEachIndexed { index, value ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          if (mode == ComposerMode.Quiz) {
+            IconButton(onClick = { correctIndex = index }) {
+              Icon(
+                if (correctIndex == index) SignalIcons.CheckCircle.imageVector
+                else SignalIcons.PersonCircle.imageVector,
+                contentDescription =
+                  stringResource(R.string.CipherChannel__quiz_correct),
+                tint = if (correctIndex == index)
+                  MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+              )
+            }
+          }
+          OutlinedTextField(
+            value = value, onValueChange = { pollOptions[index] = it },
+            singleLine = true,
+            label = { Text(stringResource(R.string.CipherChannel__poll_option_hint, index + 1)) },
+            modifier = Modifier.weight(1f)
+          )
+        }
+      }
+      if (pollOptions.size < 10) {
+        TextButton(onClick = { pollOptions.add("") }) {
+          Text(stringResource(R.string.CipherChannel__add_option))
+        }
+      }
+    }
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+      OutlinedButton(enabled = !busy, onClick = { showSheet = true }) {
+        Icon(SignalIcons.Plus.imageVector, contentDescription = null,
+          modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.CipherChannel__attach),
+          modifier = Modifier.padding(start = 4.dp))
+      }
+      Spacer(Modifier.weight(1f))
+      Button(enabled = canPost, onClick = {
+        busy = true
+        scope.launch {
+          runCatching {
+            withContext(Dispatchers.IO) {
+              when (mode) {
+                ComposerMode.Poll -> CipherBackend.createChannelPost(
+                  context, channelId, "poll", text, pollOptions = filledOptions)
+                ComposerMode.Quiz -> CipherBackend.createChannelPost(
+                  context, channelId, "quiz", text, pollOptions = filledOptions,
+                  quizCorrectPosition = filledOptions.indexOf(
+                    pollOptions[correctIndex].trim()))
+                ComposerMode.Question -> CipherBackend.createChannelPost(
+                  context, channelId, "question", text)
+                ComposerMode.Text -> CipherBackend.createChannelPost(
+                  context, channelId, "text", text)
+              }
+            }
+          }.onSuccess {
+            text = ""; mode = ComposerMode.Text
+            pollOptions.clear(); pollOptions.addAll(listOf("", ""))
+            correctIndex = 0; onPosted()
+          }
+          busy = false
+        }
+      }) { Text(stringResource(R.string.CipherChannel__post)) }
+    }
+  }
+
+  if (showSheet) {
+    ModalBottomSheet(
+      onDismissRequest = { showSheet = false },
+      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+      Column(Modifier.padding(bottom = 24.dp)) {
+        AttachmentRow(SignalIcons.Camera, R.string.CipherChannel__camera) {
+          showSheet = false; cameraLauncher.launch(null)
+        }
+        AttachmentRow(SignalIcons.Photo, R.string.CipherChannel__gallery) {
+          showSheet = false; galleryPicker.launch("*/*")
+        }
+        AttachmentRow(SignalIcons.TextSquare, R.string.CipherChannel__poll) {
+          showSheet = false; mode = ComposerMode.Poll
+        }
+        AttachmentRow(SignalIcons.CheckCircle, R.string.CipherChannel__quiz) {
+          showSheet = false; mode = ComposerMode.Quiz
+        }
+        AttachmentRow(SignalIcons.Chat, R.string.CipherChannel__question) {
+          showSheet = false; mode = ComposerMode.Question
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AttachmentRow(
+  icon: SignalIcons, labelRes: Int, onClick: () -> Unit
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().clickable { onClick() }
+      .padding(horizontal = 20.dp, vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Surface(shape = CircleShape,
+      color = MaterialTheme.colorScheme.primaryContainer,
+      modifier = Modifier.size(48.dp)) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(icon.imageVector, contentDescription = null,
+          tint = MaterialTheme.colorScheme.onPrimaryContainer)
+      }
+    }
+    Text(stringResource(labelRes),
+      style = MaterialTheme.typography.bodyLarge,
+      modifier = Modifier.padding(start = 16.dp))
+  }
+}
+
+/**
+ * Owner-only responses screen for a question post: search + filters
+ * All / Contacts / Replied / Starred, star, reply, read-more expand.
+ * PRIVACY: rows render display name + avatar ONLY. The server returns
+ * no username/phone/email/contact field and this screen has no code
+ * path that could show one, cached or otherwise.
+ */
+@Composable
+private fun QuestionResponsesScreen(
+  channel: CipherBackend.CipherChannel,
+  post: CipherBackend.CipherChannelPost
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var filter by remember { mutableStateOf("all") }
+  var query by remember { mutableStateOf("") }
+  var result by remember {
+    mutableStateOf<CipherBackend.CipherQuestionResponses?>(null)
+  }
+  var loading by remember { mutableStateOf(true) }
+  var error by remember { mutableStateOf(false) }
+  var replyTo by remember {
+    mutableStateOf<CipherBackend.CipherQuestionResponse?>(null)
+  }
+
+  fun load() {
+    scope.launch {
+      loading = true; error = false
+      runCatching {
+        withContext(Dispatchers.IO) {
+          CipherBackend.listChannelQuestionResponses(
+            context, post.id, filter, query.ifBlank { null })
+        }
+      }.onSuccess { result = it }.onFailure { error = true }
+      loading = false
+    }
+  }
+  LaunchedEffect(filter) { load() }
+  LaunchedEffect(query) {
+    if (query.isNotEmpty()) { delay(350); load() }
+  }
+
+  fun act(block: suspend () -> Unit) {
+    scope.launch {
+      runCatching { withContext(Dispatchers.IO) { block() } }
+        .onSuccess { load() }.onFailure { error = true }
+    }
+  }
+
+  Column(Modifier.fillMaxSize()) {
+    post.body?.let {
+      Surface(color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(12.dp)) {
+          Text(channel.name, style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold)
+          Text(it, style = MaterialTheme.typography.bodyLarge)
+        }
+      }
+    }
+    OutlinedTextField(
+      value = query, onValueChange = { query = it },
+      label = { Text(stringResource(R.string.CipherChannel__search_responses_hint)) },
+      singleLine = true,
+      leadingIcon = {
+        Icon(SignalIcons.Search.imageVector, contentDescription = null)
+      },
+      modifier = Modifier.fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+    Row(
+      Modifier.horizontalScroll(rememberScrollState())
+        .padding(horizontal = 16.dp, vertical = 4.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+      val counts = result
+      listOf(
+        "all" to (R.string.CipherChannel__filter_all to counts?.allCount),
+        "contacts" to (R.string.CipherChannel__filter_contacts to counts?.contactsCount),
+        "replied" to (R.string.CipherChannel__filter_replied to counts?.repliedCount),
+        "starred" to (R.string.CipherChannel__filter_starred to counts?.starredCount)
+      ).forEach { (key, labelAndCount) ->
+        val (labelRes, count) = labelAndCount
+        val selected = filter == key
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = if (selected) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant,
+          modifier = Modifier.clickable { filter = key }
+        ) {
+          Text(
+            stringResource(labelRes) + (count?.let { " · $it" } ?: ""),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+              else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+          )
+        }
+      }
+    }
+    when {
+      loading && result == null ->
+        Box(Modifier.fillMaxWidth().padding(24.dp),
+          contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+      error -> Text(stringResource(R.string.CipherChannel__error),
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(24.dp))
+      result == null || result!!.responses.isEmpty() ->
+        Text(stringResource(R.string.CipherChannel__empty_responses),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(24.dp))
+      else -> LazyColumn(Modifier.fillMaxSize()) {
+        items(result!!.responses, key = { it.id }) { response ->
+          QuestionResponseRow(
+            response = response,
+            onStar = {
+              act {
+                CipherBackend.starChannelQuestionResponse(
+                  context, response.id, !response.starred)
+              }
+            },
+            onReply = { replyTo = response }
+          )
+        }
+      }
+    }
+  }
+
+  replyTo?.let { response ->
+    ReplyToResponseDialog(
+      response = response,
+      onDismiss = { replyTo = null },
+      onSend = { body ->
+        replyTo = null
+        act { CipherBackend.replyChannelQuestionResponse(context, response.id, body) }
+      }
+    )
+  }
+}
+
+@Composable
+private fun QuestionResponseRow(
+  response: CipherBackend.CipherQuestionResponse,
+  onStar: () -> Unit,
+  onReply: () -> Unit
+) {
+  var expanded by remember(response.id) { mutableStateOf(false) }
+  val longBody = response.body.length > 180
+  Row(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+  ) {
+    ResponseAvatar(response.displayName, response.avatarPath)
+    Column(Modifier.weight(1f).padding(start = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        // Display name only — never username/phone/email (server
+        // does not send them; see CipherQuestionResponse).
+        Text(
+          response.displayName
+            ?: stringResource(R.string.CipherChannel__response_anonymous_name),
+          style = MaterialTheme.typography.bodyLarge,
+          fontWeight = FontWeight.SemiBold,
+          modifier = Modifier.weight(1f)
+        )
+        Text(
+          DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+            .format(Date(response.createdAtMillis)),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        IconButton(onClick = onStar) {
+          Icon(
+            if (response.starred) SignalIcons.Favorite.imageVector
+            else SignalIcons.FavoriteOff.imageVector,
+            contentDescription = stringResource(
+              if (response.starred) R.string.CipherChannel__unstar_response
+              else R.string.CipherChannel__star_response),
+            tint = if (response.starred) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+      }
+      if (response.isContact) {
+        Text(stringResource(R.string.CipherChannel__filter_contacts),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.primary)
+      }
+      Text(response.body, style = MaterialTheme.typography.bodyLarge,
+        maxLines = if (expanded || !longBody) Int.MAX_VALUE else 3)
+      if (longBody) {
+        TextButton(onClick = { expanded = !expanded }) {
+          Text(stringResource(
+            if (expanded) R.string.CipherChannel__read_less
+            else R.string.CipherChannel__read_more))
+        }
+      }
+      response.ownerReply?.let { reply ->
+        Surface(color = MaterialTheme.colorScheme.primaryContainer,
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+          Column(Modifier.padding(10.dp)) {
+            Text(stringResource(R.string.CipherChannel__your_reply_label),
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(reply, style = MaterialTheme.typography.bodyLarge,
+              color = MaterialTheme.colorScheme.onPrimaryContainer)
+          }
+        }
+      }
+      Row {
+        TextButton(onClick = onReply) {
+          Icon(SignalIcons.Reply.imageVector, contentDescription = null,
+            modifier = Modifier.size(18.dp))
+          Text(
+            stringResource(
+              if (response.ownerReply == null)
+                R.string.CipherChannel__reply_response
+              else R.string.CipherChannel__edit_reply),
+            modifier = Modifier.padding(start = 6.dp))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ResponseAvatar(displayName: String?, avatarPath: String?) {
+  var bitmap by remember(avatarPath) {
+    mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+  }
+  LaunchedEffect(avatarPath) {
+    bitmap = if (avatarPath == null) null else withContext(Dispatchers.IO) {
+      runCatching {
+        CipherBackend.downloadAvatarBytes(avatarPath)?.let { bytes ->
+          BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }
+      }.getOrNull()
+    }
+  }
+  val loaded = bitmap
+  if (loaded != null) {
+    Image(loaded, contentDescription = null, contentScale = ContentScale.Crop,
+      modifier = Modifier.size(48.dp).clip(CircleShape))
+  } else {
+    ChannelAvatar(displayName ?: "?")
+  }
+}
+
+@Composable
+private fun ReplyToResponseDialog(
+  response: CipherBackend.CipherQuestionResponse,
+  onDismiss: () -> Unit,
+  onSend: (String?) -> Unit
+) {
+  var draft by remember(response.id) {
+    mutableStateOf(response.ownerReply ?: "")
+  }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Text(stringResource(R.string.CipherChannel__reply_response_title,
+        response.displayName ?: ""))
+    },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(response.body, style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4)
+        OutlinedTextField(
+          value = draft,
+          onValueChange = { if (it.length <= 1000) draft = it },
+          label = { Text(stringResource(R.string.CipherChannel__reply_hint)) },
+          modifier = Modifier.fillMaxWidth()
+        )
+      }
+    },
+    confirmButton = {
+      TextButton(enabled = draft.isNotBlank(),
+        onClick = { onSend(draft.trim()) }) {
+        Text(stringResource(R.string.CipherChannel__send))
+      }
+    },
+    dismissButton = {
+      Row {
+        if (response.ownerReply != null) {
+          TextButton(onClick = { onSend(null) }) {
+            Text(stringResource(R.string.CipherChannel__delete_reply),
+              color = MaterialTheme.colorScheme.error)
+          }
+        }
+        TextButton(onClick = onDismiss) {
+          Text(stringResource(R.string.CipherChannel__cancel))
+        }
+      }
+    }
+  )
+}
+
+// ---- Channel info / settings / alerts / insights / media-links /
+// members. Cipher original design language only. PRIVACY: member rows
+// render display name + avatar ONLY (server-masked; no username,
+// phone, email, or user id exists in the payload or these types).
+// The caller's own row is excluded from followers server-side and
+// labelled with its Owner/Admin badge in the admins list.
+
+private fun shareChannelLink(context: Context, channel: CipherBackend.CipherChannel) {
+  val link = CipherBackend.channelDeepLink(channel.id)
+  val intent = Intent(Intent.ACTION_SEND).apply {
+    type = "text/plain"
+    putExtra(Intent.EXTRA_SUBJECT, channel.name)
+    putExtra(Intent.EXTRA_TEXT, "${channel.name}\n$link")
+  }
+  context.startActivity(Intent.createChooser(intent, channel.name))
+}
+
+@Composable
+private fun ChannelAvatarImage(
+  channel: CipherBackend.CipherChannel, sizeDp: Int
+) {
+  var bitmap by remember(channel.avatarPath) {
+    mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+  }
+  val context = LocalContext.current
+  LaunchedEffect(channel.avatarPath) {
+    bitmap = channel.avatarPath?.let { path ->
+      withContext(Dispatchers.IO) {
+        runCatching {
+          val bytes = CipherBackend.downloadChannelMedia(context, path)
+          BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
+      }
+    }
+  }
+  val loaded = bitmap
+  if (loaded != null) {
+    Image(loaded, contentDescription = null, contentScale = ContentScale.Crop,
+      modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
+  } else {
+    Surface(shape = CircleShape,
+      color = MaterialTheme.colorScheme.primaryContainer,
+      modifier = Modifier.size(sizeDp.dp)) {
+      Box(contentAlignment = Alignment.Center) {
+        Text(channel.name.trim().firstOrNull()?.uppercase() ?: "C",
+          style = MaterialTheme.typography.titleLarge,
+          color = MaterialTheme.colorScheme.onPrimaryContainer)
+      }
+    }
+  }
+}
+
+@Composable
+private fun InfoRow(
+  icon: SignalIcons, title: String, subtitle: String? = null,
+  onClick: (() -> Unit)? = null
+) {
+  Row(
+    Modifier.fillMaxWidth()
+      .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+      .padding(horizontal = 20.dp, vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Icon(icon.imageVector, contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+      Text(title, style = MaterialTheme.typography.bodyLarge)
+      subtitle?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    if (onClick != null) {
+      Icon(SignalIcons.ChevronRight.imageVector, contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}
+
+@Composable
+private fun MemberRow(
+  member: CipherBackend.CipherChannelMember,
+  trailing: @Composable (() -> Unit)? = null
+) {
+  Row(
+    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    ResponseAvatar(member.displayName, member.avatarPath)
+    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+      // Display name only — never username/phone/email.
+      Text(
+        member.displayName
+          ?: stringResource(R.string.CipherChannel__response_anonymous_name),
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.SemiBold
+      )
+      val labels = listOfNotNull(
+        when (member.badge) {
+          "owner" -> stringResource(R.string.CipherChannel__owner)
+          "admin" -> stringResource(R.string.CipherChannel__admin_badge)
+          else -> null
+        },
+        if (member.isYou) stringResource(R.string.CipherChannel__you_label) else null,
+        if (member.isContact) {
+          stringResource(R.string.CipherChannel__filter_contacts)
+        } else null
+      )
+      if (labels.isNotEmpty()) {
+        Text(labels.joinToString(" · "),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.primary)
+      }
+    }
+    trailing?.invoke()
+  }
+}
+
+@Composable
+private fun ChannelInfoScreen(
+  initial: CipherBackend.CipherChannel,
+  onChannelChanged: (CipherBackend.CipherChannel) -> Unit,
+  onOpenSettings: (CipherBackend.CipherChannel) -> Unit,
+  onOpenAlerts: (CipherBackend.CipherChannel) -> Unit,
+  onOpenInsights: (CipherBackend.CipherChannel) -> Unit,
+  onOpenMediaLinks: (CipherBackend.CipherChannel) -> Unit,
+  onOpenMembers: (CipherBackend.CipherChannel, Boolean) -> Unit,
+  onSearchPosts: (CipherBackend.CipherChannel) -> Unit,
+  onLeftChannel: () -> Unit
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val clipboard = LocalClipboardManager.current
+  var info by remember { mutableStateOf<CipherBackend.CipherChannelInfo?>(null) }
+  var admins by remember { mutableStateOf<List<CipherBackend.CipherChannelMember>>(emptyList()) }
+  var channel by remember { mutableStateOf(initial) }
+  var error by remember { mutableStateOf(false) }
+  var notice by remember { mutableStateOf<String?>(null) }
+  var expandedDesc by remember { mutableStateOf(false) }
+  var showReport by remember { mutableStateOf(false) }
+  var confirmDismiss by remember { mutableStateOf(false) }
+  val linkCopied = stringResource(R.string.CipherChannel__link_copied)
+  val reported = stringResource(R.string.CipherChannel__report_sent)
+
+  fun load() {
+    scope.launch {
+      runCatching {
+        withContext(Dispatchers.IO) {
+          info = CipherBackend.channelInfo(context, channel.id)
+          channel = info!!.channel
+          admins = CipherBackend.channelAdmins(context, channel.id)
+        }
+      }.onFailure { error = true }
+    }
+  }
+  LaunchedEffect(channel.id) { load() }
+  fun act(block: suspend () -> Unit) {
+    scope.launch {
+      runCatching { withContext(Dispatchers.IO) { block() } }
+        .onFailure { error = true }
+    }
+  }
+
+  LazyColumn(Modifier.fillMaxSize()) {
+    item {
+      Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+      ) {
+        ChannelAvatarImage(channel, 96)
+        Text(channel.name, style = MaterialTheme.typography.headlineSmall,
+          fontWeight = FontWeight.SemiBold)
+        Text(
+          "@${channel.handle} · " + stringResource(
+            R.string.CipherChannel__followers, channel.followerCount.toInt()),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (channel.isAdmin) {
+          Text(stringResource(
+            if (channel.isMine) R.string.CipherChannel__owner
+            else R.string.CipherChannel__admin_badge),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary)
+        }
+        Row(
+          Modifier.padding(top = 10.dp),
+          horizontalArrangement = Arrangement.spacedBy(28.dp)
+        ) {
+          InfoAction(SignalIcons.Forward, R.string.CipherChannel__forward) {
+            shareChannelLink(context, channel)
+          }
+          InfoAction(SignalIcons.Share, R.string.CipherChannel__share) {
+            shareChannelLink(context, channel)
+          }
+          InfoAction(SignalIcons.Search, R.string.CipherChannel__search_action) {
+            onSearchPosts(channel)
+          }
+        }
+        if (!channel.isAdmin) {
+          if (channel.following) {
+            OutlinedButton(onClick = {
+              act {
+                CipherBackend.unfollowChannel(context, channel.id)
+                channel = channel.copy(following = false, notify = false,
+                  followerCount = (channel.followerCount - 1).coerceAtLeast(0))
+                onChannelChanged(channel)
+              }
+            }) { Text(stringResource(R.string.CipherChannel__unfollow)) }
+          } else {
+            Button(onClick = {
+              act {
+                channel = CipherBackend.followChannel(context, channel.id)
+                onChannelChanged(channel)
+              }
+            }) { Text(stringResource(R.string.CipherChannel__follow)) }
+          }
+        }
+        notice?.let {
+          Text(it, color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.bodyMedium)
+        }
+        if (error) {
+          Text(stringResource(R.string.CipherChannel__error),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium)
+        }
+      }
+    }
+    channel.description?.let { desc ->
+      item {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+          Text(desc, style = MaterialTheme.typography.bodyLarge,
+            maxLines = if (expandedDesc) Int.MAX_VALUE else 3)
+          if (desc.length > 140) {
+            TextButton(onClick = { expandedDesc = !expandedDesc }) {
+              Text(stringResource(
+                if (expandedDesc) R.string.CipherChannel__read_less
+                else R.string.CipherChannel__read_more))
+            }
+          }
+        }
+      }
+    }
+    item {
+      InfoRow(SignalIcons.Calendar,
+        stringResource(R.string.CipherChannel__created_label),
+        DateFormat.getDateInstance(DateFormat.LONG)
+          .format(Date(channel.createdAtMillis)))
+    }
+    if (channel.isAdmin) {
+      item {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.CipherChannel__insights_title),
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onOpenInsights(channel) }) {
+              Text(stringResource(R.string.CipherChannel__see_all))
+            }
+          }
+          Text(stringResource(R.string.CipherChannel__insights_period),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Row(Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            InsightCard(
+              (info?.accountsReached30d ?: 0).toString(),
+              stringResource(R.string.CipherChannel__accounts_reached),
+              Modifier.weight(1f))
+            InsightCard(
+              (info?.netFollows30d ?: 0).let {
+                if (it > 0) "+$it" else it.toString()
+              },
+              stringResource(R.string.CipherChannel__net_follows),
+              Modifier.weight(1f))
+          }
+        }
+      }
+    }
+    item {
+      InfoRow(SignalIcons.Photo,
+        stringResource(R.string.CipherChannel__media_links_title),
+        stringResource(R.string.CipherChannel__media_links_count,
+          (info?.mediaCount ?: 0).toInt(), (info?.linksCount ?: 0).toInt())
+      ) { onOpenMediaLinks(channel) }
+    }
+    item {
+      Rows.ToggleRow(
+        checked = channel.notify,
+        text = stringResource(R.string.CipherChannel__notify),
+        label = stringResource(R.string.CipherChannel__notify_summary),
+        onCheckChanged = { value ->
+          if (channel.following || channel.isAdmin) {
+            act {
+              CipherBackend.setChannelNotify(context, channel.id, value)
+              channel = channel.copy(notify = value)
+              onChannelChanged(channel)
+            }
+          }
+        }
+      )
+    }
+    item {
+      InfoRow(SignalIcons.Lock,
+        stringResource(R.string.CipherChannel__public_channel),
+        stringResource(R.string.CipherChannel__public_channel_note))
+    }
+    if (channel.isAdmin) {
+      item {
+        InfoRow(SignalIcons.Settings,
+          stringResource(R.string.CipherChannel__settings_title),
+          stringResource(R.string.CipherChannel__settings_summary)
+        ) { onOpenSettings(channel) }
+      }
+    }
+    item {
+      InfoRow(SignalIcons.Bell,
+        stringResource(R.string.CipherChannel__alerts_title),
+        stringResource(R.string.CipherChannel__alerts_summary)
+      ) { onOpenAlerts(channel) }
+    }
+    item {
+      Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.CipherChannel__admins_title) +
+          " · ${channel.adminCount}",
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold)
+      }
+    }
+    items(admins.take(3), key = { "admin-${it.refId}-${it.displayName}" }) {
+      MemberRow(it)
+    }
+    item {
+      TextButton(onClick = { onOpenMembers(channel, true) },
+        modifier = Modifier.padding(horizontal = 12.dp)) {
+        Text(stringResource(R.string.CipherChannel__view_all_admins))
+      }
+    }
+    item {
+      Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.CipherChannel__followers_title) +
+          " · ${channel.followerCount}",
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.CipherChannel__followers_visibility_note),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      InfoRow(SignalIcons.Search,
+        stringResource(R.string.CipherChannel__search_followers)
+      ) { onOpenMembers(channel, false) }
+      InfoRow(SignalIcons.Person,
+        stringResource(R.string.CipherChannel__invite_followers),
+        stringResource(R.string.CipherChannel__invite_followers_summary)
+      ) { shareChannelLink(context, channel) }
+    }
+    item {
+      Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.CipherChannel__channel_link),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold)
+        Text(CipherBackend.channelDeepLink(channel.id),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.primary)
+        Row {
+          TextButton(onClick = {
+            clipboard.setText(AnnotatedString(
+              CipherBackend.channelDeepLink(channel.id)))
+            notice = linkCopied
+          }) {
+            Icon(SignalIcons.Copy.imageVector, contentDescription = null,
+              modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.CipherChannel__copy_link),
+              modifier = Modifier.padding(start = 6.dp))
+          }
+          TextButton(onClick = { shareChannelLink(context, channel) }) {
+            Icon(SignalIcons.Share.imageVector, contentDescription = null,
+              modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.CipherChannel__share),
+              modifier = Modifier.padding(start = 6.dp))
+          }
+        }
+      }
+    }
+    if (channel.isAdmin && !channel.isMine) {
+      item {
+        InfoRow(SignalIcons.XCircle,
+          stringResource(R.string.CipherChannel__dismiss_admin),
+          stringResource(R.string.CipherChannel__dismiss_admin_summary)
+        ) { confirmDismiss = true }
+      }
+    }
+    if (!channel.isAdmin) {
+      item {
+        InfoRow(SignalIcons.ErrorCircleOutline,
+          stringResource(R.string.CipherChannel__report_channel)
+        ) { showReport = true }
+      }
+    }
+    item { Spacer(Modifier.height(28.dp)) }
+  }
+
+  if (showReport) {
+    ReportDialog(
+      onDismiss = { showReport = false },
+      onSend = { reason ->
+        showReport = false
+        act {
+          CipherBackend.reportChannel(context, channel.id, null, reason)
+          notice = reported
+        }
+      }
+    )
+  }
+  if (confirmDismiss) {
+    AlertDialog(
+      onDismissRequest = { confirmDismiss = false },
+      title = { Text(stringResource(R.string.CipherChannel__dismiss_admin)) },
+      text = { Text(stringResource(R.string.CipherChannel__dismiss_admin_confirm)) },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmDismiss = false
+          act {
+            CipherBackend.dismissChannelAdmin(context, channel.id)
+            onLeftChannel()
+          }
+        }) {
+          Text(stringResource(R.string.CipherChannel__dismiss_admin),
+            color = MaterialTheme.colorScheme.error)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmDismiss = false }) {
+          Text(stringResource(R.string.CipherChannel__cancel))
+        }
+      }
+    )
+  }
+}
+
+@Composable
+private fun InfoAction(icon: SignalIcons, labelRes: Int, onClick: () -> Unit) {
+  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Surface(shape = CircleShape,
+      color = MaterialTheme.colorScheme.primaryContainer,
+      modifier = Modifier.size(52.dp).clickable { onClick() }) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(icon.imageVector, contentDescription = stringResource(labelRes),
+          tint = MaterialTheme.colorScheme.onPrimaryContainer)
+      }
+    }
+    Text(stringResource(labelRes),
+      style = MaterialTheme.typography.labelLarge,
+      modifier = Modifier.padding(top = 6.dp))
+  }
+}
+
+@Composable
+private fun InsightCard(value: String, label: String, modifier: Modifier) {
+  Surface(color = MaterialTheme.colorScheme.surfaceVariant,
+    shape = RoundedCornerShape(16.dp), modifier = modifier) {
+    Column(Modifier.padding(14.dp)) {
+      Text(value, style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.SemiBold)
+      Text(label, style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}
+
+@Composable
+private fun ChannelSettingsScreen(
+  initial: CipherBackend.CipherChannel,
+  onSaved: (CipherBackend.CipherChannel) -> Unit,
+  onLeftChannel: () -> Unit
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var channel by remember { mutableStateOf(initial) }
+  var name by remember { mutableStateOf(initial.name) }
+  var description by remember { mutableStateOf(initial.description ?: "") }
+  var busy by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf(false) }
+  var confirmDelete by remember { mutableStateOf(false) }
+  var confirmDismiss by remember { mutableStateOf(false) }
+
+  val avatarPicker = rememberLauncherForActivityResult(
+    ActivityResultContracts.GetContent()) { uri ->
+    if (uri != null) {
+      busy = true
+      scope.launch {
+        runCatching {
+          withContext(Dispatchers.IO) {
+            val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+            val bytes = context.contentResolver.openInputStream(uri)
+              ?.use { it.readBytes() } ?: throw IllegalStateException("Empty")
+            val path = CipherBackend.uploadChannelMedia(
+              context, channel.id, bytes, mime)
+            channel = CipherBackend.updateChannel(
+              context, channel.id, name, description, avatarPath = path)
+          }
+        }.onFailure { error = true }
+        busy = false
+      }
+    }
+  }
+
+  Column(
+    Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp)
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      ChannelAvatarImage(channel, 72)
+      TextButton(onClick = { avatarPicker.launch("image/*") }, enabled = !busy,
+        modifier = Modifier.padding(start = 12.dp)) {
+        Text(stringResource(R.string.CipherChannel__change_avatar))
+      }
+    }
+    OutlinedTextField(name, { name = it }, singleLine = true,
+      label = { Text(stringResource(R.string.CipherChannel__name_hint)) },
+      modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(description, { description = it },
+      label = { Text(stringResource(R.string.CipherChannel__description_hint)) },
+      modifier = Modifier.fillMaxWidth())
+    Text("@${channel.handle}",
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (error) {
+      Text(stringResource(R.string.CipherChannel__error),
+        color = MaterialTheme.colorScheme.error)
+    }
+    Button(enabled = !busy && name.isNotBlank(), onClick = {
+      busy = true; error = false
+      scope.launch {
+        runCatching {
+          withContext(Dispatchers.IO) {
+            CipherBackend.updateChannel(context, channel.id, name, description)
+          }
+        }.onSuccess { onSaved(it) }.onFailure { error = true }
+        busy = false
+      }
+    }) { Text(stringResource(R.string.CipherChannel__save)) }
+    Spacer(Modifier.height(16.dp))
+    if (channel.isAdmin && !channel.isMine) {
+      OutlinedButton(onClick = { confirmDismiss = true }) {
+        Text(stringResource(R.string.CipherChannel__dismiss_admin),
+          color = MaterialTheme.colorScheme.error)
+      }
+    }
+    if (channel.isMine) {
+      OutlinedButton(onClick = { confirmDelete = true }) {
+        Text(stringResource(R.string.CipherChannel__delete_channel),
+          color = MaterialTheme.colorScheme.error)
+      }
+    }
+  }
+
+  if (confirmDelete) {
+    AlertDialog(
+      onDismissRequest = { confirmDelete = false },
+      title = { Text(stringResource(R.string.CipherChannel__delete_channel)) },
+      text = { Text(stringResource(R.string.CipherChannel__delete_channel_confirm)) },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmDelete = false
+          scope.launch {
+            runCatching {
+              withContext(Dispatchers.IO) {
+                CipherBackend.deleteChannel(context, channel.id)
+              }
+            }.onSuccess { onLeftChannel() }.onFailure { error = true }
+          }
+        }) {
+          Text(stringResource(R.string.CipherChannel__delete_channel),
+            color = MaterialTheme.colorScheme.error)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmDelete = false }) {
+          Text(stringResource(R.string.CipherChannel__cancel))
+        }
+      }
+    )
+  }
+  if (confirmDismiss) {
+    AlertDialog(
+      onDismissRequest = { confirmDismiss = false },
+      title = { Text(stringResource(R.string.CipherChannel__dismiss_admin)) },
+      text = { Text(stringResource(R.string.CipherChannel__dismiss_admin_confirm)) },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmDismiss = false
+          scope.launch {
+            runCatching {
+              withContext(Dispatchers.IO) {
+                CipherBackend.dismissChannelAdmin(context, channel.id)
+              }
+            }.onSuccess { onLeftChannel() }.onFailure { error = true }
+          }
+        }) {
+          Text(stringResource(R.string.CipherChannel__dismiss_admin),
+            color = MaterialTheme.colorScheme.error)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmDismiss = false }) {
+          Text(stringResource(R.string.CipherChannel__cancel))
+        }
+      }
+    )
+  }
+}
+
+@Composable
+private fun ChannelAlertsScreen(
+  initial: CipherBackend.CipherChannel,
+  onChanged: (CipherBackend.CipherChannel) -> Unit
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var channel by remember { mutableStateOf(initial) }
+  Column(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
+    Rows.ToggleRow(
+      checked = channel.notify,
+      text = stringResource(R.string.CipherChannel__notify),
+      label = stringResource(R.string.CipherChannel__alerts_summary),
+      onCheckChanged = { value ->
+        scope.launch {
+          runCatching {
+            withContext(Dispatchers.IO) {
+              if (!channel.following && !channel.isAdmin) {
+                channel = CipherBackend.followChannel(context, channel.id)
+              }
+              CipherBackend.setChannelNotify(context, channel.id, value)
+            }
+          }.onSuccess {
+            channel = channel.copy(notify = value, following = true)
+            onChanged(channel)
+          }
+        }
+      }
+    )
+    Text(stringResource(R.string.CipherChannel__alerts_note),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+  }
+}
+
+@Composable
+private fun ChannelInsightsScreen(channel: CipherBackend.CipherChannel) {
+  val context = LocalContext.current
+  var stats by remember { mutableStateOf<JSONObject?>(null) }
+  var error by remember { mutableStateOf(false) }
+  LaunchedEffect(channel.id) {
+    runCatching {
+      withContext(Dispatchers.IO) {
+        CipherBackend.channelOwnerStats(context, channel.id)
+      }
+    }.onSuccess { stats = it }.onFailure { error = true }
+  }
+  val s = stats
+  when {
+    error -> Text(stringResource(R.string.CipherChannel__error),
+      color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(24.dp))
+    s == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      CircularProgressIndicator()
+    }
+    else -> LazyColumn(Modifier.fillMaxSize()) {
+      item {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+          Text(stringResource(R.string.CipherChannel__insights_period),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Row(Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            InsightCard(s.optLong("accounts_reached_30d").toString(),
+              stringResource(R.string.CipherChannel__accounts_reached),
+              Modifier.weight(1f))
+            InsightCard(s.optLong("net_follows_30d").let {
+                if (it > 0) "+$it" else it.toString()
+              },
+              stringResource(R.string.CipherChannel__net_follows),
+              Modifier.weight(1f))
+          }
+        }
+      }
+      val rows = listOf(
+        R.string.CipherChannel__stats_followers to s.optLong("followers"),
+        R.string.CipherChannel__stats_notify to s.optLong("notify_followers"),
+        R.string.CipherChannel__stats_posts to s.optLong("posts"),
+        R.string.CipherChannel__stats_views to s.optLong("views"),
+        R.string.CipherChannel__stats_reactions to s.optLong("reactions"),
+        R.string.CipherChannel__stats_question_responses to
+          s.optLong("question_responses")
+      )
+      items(rows, key = { it.first }) { (labelRes, value) ->
+        Row(Modifier.fillMaxWidth()
+          .padding(horizontal = 20.dp, vertical = 12.dp)) {
+          Text(stringResource(labelRes),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f))
+          Text(value.toString(), style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ChannelMediaLinksScreen(channel: CipherBackend.CipherChannel) {
+  val context = LocalContext.current
+  var posts by remember {
+    mutableStateOf<List<CipherBackend.CipherChannelPost>>(emptyList())
+  }
+  var loading by remember { mutableStateOf(true) }
+  LaunchedEffect(channel.id) {
+    posts = withContext(Dispatchers.IO) {
+      runCatching {
+        CipherBackend.channelPosts(context, channel.id, limit = 100)
+      }.getOrDefault(emptyList())
+    }
+    loading = false
+  }
+  val linkRegex = remember { Regex("https?://\\S+") }
+  val media = posts.filter { it.kind == "photo" || it.kind == "video" }
+  val links = posts.flatMap { post ->
+    linkRegex.findAll(post.body ?: "").map { it.value to post }.toList()
+  }
+  if (loading) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      CircularProgressIndicator()
+    }
+    return
+  }
+  LazyColumn(Modifier.fillMaxSize()) {
+    item {
+      Text(stringResource(R.string.CipherChannel__media_title) +
+        " · ${media.size}",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+      if (media.isEmpty()) {
+        Text(stringResource(R.string.CipherChannel__empty_media),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(horizontal = 20.dp))
+      }
+    }
+    items(media, key = { "media-${it.id}" }) { post ->
+      Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+        if (post.kind == "photo" && post.mediaPath != null) {
+          ChannelPhoto(post.mediaPath)
+        } else {
+          Text("▶ " + stringResource(R.string.CipherChannel__video_post),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary)
+        }
+        post.body?.let {
+          Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+      }
+    }
+    item {
+      Text(stringResource(R.string.CipherChannel__links_title) +
+        " · ${links.size}",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+      if (links.isEmpty()) {
+        Text(stringResource(R.string.CipherChannel__empty_links),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(horizontal = 20.dp))
+      }
+    }
+    items(links, key = { "link-${it.second.id}-${it.first}" }) { (url, _) ->
+      InfoRow(SignalIcons.Link, url) {
+        runCatching {
+          context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+      }
+    }
+    item { Spacer(Modifier.height(28.dp)) }
+  }
+}
+
+@Composable
+private fun ChannelMembersScreen(
+  channel: CipherBackend.CipherChannel, adminsMode: Boolean
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var query by remember { mutableStateOf("") }
+  var members by remember {
+    mutableStateOf<List<CipherBackend.CipherChannelMember>>(emptyList())
+  }
+  var total by remember { mutableStateOf(channel.followerCount) }
+  var loading by remember { mutableStateOf(true) }
+  var error by remember { mutableStateOf(false) }
+
+  fun load() {
+    scope.launch {
+      loading = true; error = false
+      runCatching {
+        withContext(Dispatchers.IO) {
+          if (adminsMode) {
+            members = CipherBackend.channelAdmins(
+              context, channel.id, query.ifBlank { null })
+          } else {
+            val (count, list) = CipherBackend.channelFollowers(
+              context, channel.id, query.ifBlank { null })
+            total = count; members = list
+          }
+        }
+      }.onFailure { error = true }
+      loading = false
+    }
+  }
+  LaunchedEffect(Unit) { load() }
+  LaunchedEffect(query) {
+    if (query.isNotEmpty()) { delay(350); load() }
+  }
+  fun act(block: suspend () -> Unit) {
+    scope.launch {
+      runCatching { withContext(Dispatchers.IO) { block() } }
+        .onSuccess { load() }.onFailure { error = true }
+    }
+  }
+
+  Column(Modifier.fillMaxSize()) {
+    OutlinedTextField(
+      value = query, onValueChange = { query = it },
+      label = {
+        Text(stringResource(
+          if (adminsMode) R.string.CipherChannel__search_admins_hint
+          else R.string.CipherChannel__search_followers))
+      },
+      singleLine = true,
+      leadingIcon = { Icon(SignalIcons.Search.imageVector, contentDescription = null) },
+      modifier = Modifier.fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+    if (!adminsMode) {
+      Text(
+        stringResource(R.string.CipherChannel__followers, total.toInt()) +
+          " · " + stringResource(R.string.CipherChannel__followers_visibility_note),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+      )
+    }
+    when {
+      loading && members.isEmpty() ->
+        Box(Modifier.fillMaxWidth().padding(24.dp),
+          contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+      error -> Text(stringResource(R.string.CipherChannel__error),
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(24.dp))
+      members.isEmpty() -> Text(
+        stringResource(R.string.CipherChannel__empty_members),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(24.dp))
+      else -> LazyColumn(Modifier.fillMaxSize()) {
+        items(members, key = { "${it.refId}-${it.displayName}-${it.badge}" }) { member ->
+          MemberRow(member) {
+            when {
+              // Owner promotes a visible follower (opaque ref only).
+              !adminsMode && channel.isMine && member.badge == null &&
+                member.refId != null -> TextButton(onClick = {
+                  act {
+                    CipherBackend.addChannelAdmin(
+                      context, channel.id, member.refId)
+                  }
+                }) {
+                  Text(stringResource(R.string.CipherChannel__make_admin))
+                }
+              // Owner removes an appointed admin.
+              adminsMode && channel.isMine && member.badge == "admin" &&
+                member.refId != null -> TextButton(onClick = {
+                  act {
+                    CipherBackend.removeChannelAdmin(
+                      context, channel.id, member.refId)
+                  }
+                }) {
+                  Text(stringResource(R.string.CipherChannel__remove_admin),
+                    color = MaterialTheme.colorScheme.error)
+                }
+            }
+          }
+        }
+      }
+    }
+  }
+}

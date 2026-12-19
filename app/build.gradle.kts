@@ -31,8 +31,8 @@ plugins {
 val staticIps = Properties().apply { file("static-ips.properties").reader().use { load(it) } }
 staticIps.stringPropertyNames().forEach { rootProject.extra[it] = staticIps.getProperty(it) }
 
-val canonicalVersionCode = 1851
-val canonicalVersionName = "8.38.8"
+val canonicalVersionCode = 1853
+val canonicalVersionName = "8.38.10"
 val currentHotfixVersion = 0
 val maxHotfixVersions = 100
 
@@ -459,6 +459,7 @@ android {
       isDefault = true
       buildConfigField("boolean", "MANAGES_APP_UPDATES", "false")
       buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "null")
+      buildConfigField("String", "APK_UPDATE_BETA_MANIFEST_URL", "null")
       buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"play\"")
     }
 
@@ -466,6 +467,10 @@ android {
       dimension = "distribution"
       buildConfigField("boolean", "MANAGES_APP_UPDATES", "true")
       buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "\"https://raw.githubusercontent.com/Flash-Team-1/Cipher-Updates/main/latest.json\"")
+      // Beta channel: same Cipher-Updates repo, beta.json next to the
+      // stable latest.json. Only fetched for beta subscribers
+      // (ApkUpdateJob); publishing a beta build = updating beta.json.
+      buildConfigField("String", "APK_UPDATE_BETA_MANIFEST_URL", "\"https://raw.githubusercontent.com/Flash-Team-1/Cipher-Updates/main/beta.json\"")
       buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"website\"")
     }
 
@@ -473,6 +478,7 @@ android {
       dimension = "distribution"
       buildConfigField("boolean", "MANAGES_APP_UPDATES", "false")
       buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "null")
+      buildConfigField("String", "APK_UPDATE_BETA_MANIFEST_URL", "null")
       buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"github\"")
     }
 
@@ -481,6 +487,7 @@ android {
       versionNameSuffix = "-nightly-untagged-${getGitHash()}"
       buildConfigField("boolean", "MANAGES_APP_UPDATES", "false")
       buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "null")
+      buildConfigField("String", "APK_UPDATE_BETA_MANIFEST_URL", "null")
       buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"nightly\"")
       buildConfigField("boolean", "LINK_DEVICE_UX_ENABLED", "true")
     }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">ਬੀਟਾ ਅੱਪਡੇਟ</string>
+    <string name="CipherBeta__summary">ਸਥਿਰ ਰਿਲੀਜ਼ ਤੋਂ ਪਹਿਲਾਂ ਨਵੇਂ Cipher ਵਰਜਨ ਅਤੇ ਫੀਚਰ ਜਲਦੀ ਪ੍ਰਾਪਤ ਕਰੋ। ਬੀਟਾ ਵਰਜਨਾਂ ਵਿੱਚ ਬੱਗ ਹੋ ਸਕਦੇ ਹਨ। ਤੁਹਾਡੀ ਬੇਨਤੀ ਨੂੰ ਮਨਜ਼ੂਰੀ ਚਾਹੀਦੀ ਹੈ।</string>
+    <string name="CipherBeta__subscribe">ਬੀਟਾ ਸਬਸਕ੍ਰਾਈਬ ਕਰੋ</string>
+    <string name="CipherBeta__pending_summary">ਤੁਹਾਡੀ ਬੀਟਾ ਬੇਨਤੀ ਮਨਜ਼ੂਰੀ ਦੀ ਉਡੀਕ ਵਿੱਚ ਹੈ। ਤੁਹਾਨੂੰ ਅਧਿਕਾਰਤ Cipher ਚੈਟ ਵਿੱਚ ਸੂਚਿਤ ਕੀਤਾ ਜਾਵੇਗਾ।</string>
+    <string name="CipherBeta__cancel_request">ਬੀਟਾ ਬੇਨਤੀ ਰੱਦ ਕਰੋ</string>
+    <string name="CipherBeta__accepted_summary">ਤੁਸੀਂ ਬੀਟਾ ਪ੍ਰੋਗਰਾਮ ਵਿੱਚ ਹੋ। ਨਵੇਂ ਅੱਪਡੇਟ ਅਤੇ ਫੀਚਰ ਤੁਹਾਨੂੰ ਜਲਦੀ ਮਿਲਦੇ ਹਨ।</string>
+    <string name="CipherBeta__leave">ਬੀਟਾ ਛੱਡੋ</string>
+    <string name="CipherBeta__rejected_summary">ਤੁਹਾਡੀ ਬੀਟਾ ਬੇਨਤੀ ਇਸ ਵਾਰ ਸਵੀਕਾਰ ਨਹੀਂ ਹੋਈ। ਤੁਸੀਂ ਫਿਰ ਬੇਨਤੀ ਕਰ ਸਕਦੇ ਹੋ।</string>
+    <string name="CipherBeta__request_again">ਫਿਰ ਬੀਟਾ ਬੇਨਤੀ ਕਰੋ</string>
+    <string name="CipherBeta__removed_summary">ਤੁਹਾਨੂੰ ਬੀਟਾ ਪ੍ਰੋਗਰਾਮ ਤੋਂ ਹਟਾ ਦਿੱਤਾ ਗਿਆ ਹੈ ਅਤੇ ਤੁਸੀਂ ਸਥਿਰ ਅੱਪਡੇਟਾਂ \'ਤੇ ਵਾਪਸ ਹੋ। ਫਿਰ ਬੇਨਤੀ ਕਰ ਸਕਦੇ ਹੋ।</string>
+    <string name="CipherBeta__channel">ਅੱਪਡੇਟ ਚੈਨਲ</string>
+    <string name="CipherBeta__channel_beta">ਬੀਟਾ</string>
+    <string name="CipherBeta__channel_stable">ਸਥਿਰ</string>
+    <string name="CipherBeta__error">ਤੁਹਾਡੀ ਬੀਟਾ ਬੇਨਤੀ ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕੀ। ਕਨੈਕਸ਼ਨ ਜਾਂਚ ਕੇ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
+</resources>

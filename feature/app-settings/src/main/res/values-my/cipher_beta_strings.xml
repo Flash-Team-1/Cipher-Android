@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">ဘီတာ အပ်ဒိတ်များ</string>
+    <string name="CipherBeta__summary">တည်ငြိမ်သောထုတ်ဝေမှုမတိုင်မီ Cipher ဗားရှင်းနှင့် အင်္ဂါရပ်အသစ်များကို စောစောရယူပါ။ ဘီတာဗားရှင်းများတွင် ချို့ယွင်းချက်များ ရှိနိုင်သည်။ သင့်တောင်းဆိုမှုအတွက် အတည်ပြုချက် လိုအပ်သည်။</string>
+    <string name="CipherBeta__subscribe">ဘီတာကို စာရင်းသွင်းပါ</string>
+    <string name="CipherBeta__pending_summary">သင့်ဘီတာတောင်းဆိုမှုသည် အတည်ပြုချက်ကို စောင့်ဆိုင်းနေသည်။ တရားဝင် Cipher စကားပြောတွင် အကြောင်းကြားပါမည်။</string>
+    <string name="CipherBeta__cancel_request">ဘီတာတောင်းဆိုမှုကို ပယ်ဖျက်ပါ</string>
+    <string name="CipherBeta__accepted_summary">သင်သည် ဘီတာအစီအစဉ်တွင် ရှိနေသည်။ အပ်ဒိတ်နှင့် အင်္ဂါရပ်အသစ်များ စောစောရောက်ရှိလာသည်။</string>
+    <string name="CipherBeta__leave">ဘီတာမှ ထွက်ပါ</string>
+    <string name="CipherBeta__rejected_summary">သင့်ဘီတာတောင်းဆိုမှုကို ဤအကြိမ်တွင် လက်မခံပါ။ ထပ်မံတောင်းဆိုနိုင်သည်။</string>
+    <string name="CipherBeta__request_again">ဘီတာကို ထပ်မံတောင်းဆိုပါ</string>
+    <string name="CipherBeta__removed_summary">သင့်ကို ဘီတာအစီအစဉ်မှ ဖယ်ရှားခဲ့ပြီး တည်ငြိမ်သောအပ်ဒိတ်များသို့ ပြန်ရောက်နေသည်။ ထပ်မံတောင်းဆိုနိုင်သည်။</string>
+    <string name="CipherBeta__channel">အပ်ဒိတ်ချန်နယ်</string>
+    <string name="CipherBeta__channel_beta">ဘီတာ</string>
+    <string name="CipherBeta__channel_stable">တည်ငြိမ်</string>
+    <string name="CipherBeta__error">ဘီတာတောင်းဆိုမှုကို အပ်ဒိတ်မလုပ်နိုင်ပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။</string>
+</resources>

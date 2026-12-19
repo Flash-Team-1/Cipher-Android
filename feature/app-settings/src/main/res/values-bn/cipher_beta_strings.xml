@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">বেটা আপডেট</string>
+    <string name="CipherBeta__summary">স্থিতিশীল রিলিজের আগেই নতুন Cipher সংস্করণ ও ফিচার পান। বেটা সংস্করণে বাগ থাকতে পারে। আপনার অনুরোধের অনুমোদন প্রয়োজন।</string>
+    <string name="CipherBeta__subscribe">বেটায় সাবস্ক্রাইব করুন</string>
+    <string name="CipherBeta__pending_summary">আপনার বেটা অনুরোধ অনুমোদনের অপেক্ষায় আছে। অফিসিয়াল Cipher চ্যাটে আপনাকে জানানো হবে।</string>
+    <string name="CipherBeta__cancel_request">বেটা অনুরোধ বাতিল করুন</string>
+    <string name="CipherBeta__accepted_summary">আপনি বেটা প্রোগ্রামে আছেন। নতুন আপডেট ও ফিচার আগেই আপনার কাছে পৌঁছায়।</string>
+    <string name="CipherBeta__leave">বেটা ছাড়ুন</string>
+    <string name="CipherBeta__rejected_summary">আপনার বেটা অনুরোধ এবার গৃহীত হয়নি। আপনি আবার অনুরোধ করতে পারেন।</string>
+    <string name="CipherBeta__request_again">আবার বেটা অনুরোধ করুন</string>
+    <string name="CipherBeta__removed_summary">আপনাকে বেটা প্রোগ্রাম থেকে সরানো হয়েছে এবং আপনি স্থিতিশীল আপডেটে ফিরেছেন। আবার অনুরোধ করতে পারেন।</string>
+    <string name="CipherBeta__channel">আপডেট চ্যানেল</string>
+    <string name="CipherBeta__channel_beta">বেটা</string>
+    <string name="CipherBeta__channel_stable">স্থিতিশীল</string>
+    <string name="CipherBeta__error">আপনার বেটা অনুরোধ আপডেট করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</string>
+</resources>

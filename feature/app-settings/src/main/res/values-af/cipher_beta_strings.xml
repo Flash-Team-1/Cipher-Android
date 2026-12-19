@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta-opdaterings</string>
+    <string name="CipherBeta__summary">Kry nuwe Cipher-weergawes en funksies vroeg, voor die stabiele vrystelling. Beta-weergawes kan foute hê. Jou versoek moet goedgekeur word.</string>
+    <string name="CipherBeta__subscribe">Teken in op beta</string>
+    <string name="CipherBeta__pending_summary">Jou beta-versoek wag vir goedkeuring. Jy sal in die amptelike Cipher-klets in kennis gestel word.</string>
+    <string name="CipherBeta__cancel_request">Kanselleer beta-versoek</string>
+    <string name="CipherBeta__accepted_summary">Jy is in die beta-program. Nuwe opdaterings en funksies bereik jou vroeg.</string>
+    <string name="CipherBeta__leave">Verlaat beta</string>
+    <string name="CipherBeta__rejected_summary">Jou beta-versoek is hierdie keer nie aanvaar nie. Jy kan weer versoek.</string>
+    <string name="CipherBeta__request_again">Versoek beta weer</string>
+    <string name="CipherBeta__removed_summary">Jy is uit die beta-program verwyder en is terug op stabiele opdaterings. Jy kan weer versoek.</string>
+    <string name="CipherBeta__channel">Opdateringskanaal</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stabiel</string>
+    <string name="CipherBeta__error">Kon nie jou beta-versoek opdateer nie. Kontroleer jou verbinding en probeer weer.</string>
+</resources>

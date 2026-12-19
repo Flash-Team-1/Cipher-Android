@@ -31,6 +31,9 @@ object AppUpdatesSettingsTestTags {
   const val SCROLLER = "scroller"
   const val ROW_AUTO_UPDATE = "row-auto-update"
   const val ROW_CHECK_FOR_UPDATES = "row-check-for-updates"
+  const val ROW_BETA = "row-beta"
+  const val ROW_BETA_ACTION = "row-beta-action"
+  const val ROW_UPDATE_CHANNEL = "row-update-channel"
 }
 
 /**
@@ -68,6 +71,58 @@ fun AppUpdatesSettingsScreen(
             modifier = Modifier.testTag(AppUpdatesSettingsTestTags.ROW_AUTO_UPDATE)
           )
         }
+      }
+
+      item {
+        Rows.TextRow(
+          text = stringResource(R.string.CipherBeta__title),
+          label = stringResource(
+            when {
+              state.betaError -> R.string.CipherBeta__error
+              state.betaStatus == "pending" -> R.string.CipherBeta__pending_summary
+              state.betaStatus == "accepted" -> R.string.CipherBeta__accepted_summary
+              state.betaStatus == "rejected" -> R.string.CipherBeta__rejected_summary
+              state.betaStatus == "removed" -> R.string.CipherBeta__removed_summary
+              else -> R.string.CipherBeta__summary
+            }
+          ),
+          modifier = Modifier.testTag(AppUpdatesSettingsTestTags.ROW_BETA)
+        )
+      }
+
+      item {
+        Rows.TextRow(
+          text = stringResource(
+            when (state.betaStatus) {
+              "pending" -> R.string.CipherBeta__cancel_request
+              "accepted" -> R.string.CipherBeta__leave
+              "rejected", "removed" -> R.string.CipherBeta__request_again
+              else -> R.string.CipherBeta__subscribe
+            }
+          ),
+          onClick = {
+            onEvent(
+              if (state.betaStatus == "pending" || state.betaStatus == "accepted") {
+                AppUpdatesSettingsEvent.BetaCancelClicked
+              } else {
+                AppUpdatesSettingsEvent.BetaSubscribeClicked
+              }
+            )
+          },
+          enabled = !state.betaBusy,
+          modifier = Modifier.testTag(AppUpdatesSettingsTestTags.ROW_BETA_ACTION)
+        )
+      }
+
+      item {
+        Rows.TextRow(
+          text = stringResource(R.string.CipherBeta__channel),
+          label = stringResource(
+            if (state.betaStatus == "accepted") R.string.CipherBeta__channel_beta
+            else R.string.CipherBeta__channel_stable
+          ),
+          modifier = Modifier.testTag(AppUpdatesSettingsTestTags.ROW_UPDATE_CHANNEL)
+        )
       }
 
       item {

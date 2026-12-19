@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Masasisho ya beta</string>
+    <string name="CipherBeta__summary">Pata matoleo na vipengele vipya vya Cipher mapema, kabla ya toleo thabiti. Matoleo ya beta yanaweza kuwa na hitilafu. Ombi lako linahitaji idhini.</string>
+    <string name="CipherBeta__subscribe">Jiandikishe kwa beta</string>
+    <string name="CipherBeta__pending_summary">Ombi lako la beta linasubiri idhini. Utaarifiwa katika gumzo rasmi la Cipher.</string>
+    <string name="CipherBeta__cancel_request">Ghairi ombi la beta</string>
+    <string name="CipherBeta__accepted_summary">Uko katika programu ya beta. Masasisho na vipengele vipya vinakufikia mapema.</string>
+    <string name="CipherBeta__leave">Ondoka beta</string>
+    <string name="CipherBeta__rejected_summary">Ombi lako la beta halikukubaliwa wakati huu. Unaweza kuomba tena.</string>
+    <string name="CipherBeta__request_again">Omba beta tena</string>
+    <string name="CipherBeta__removed_summary">Umeondolewa katika programu ya beta na umerudi kwenye masasisho thabiti. Unaweza kuomba tena.</string>
+    <string name="CipherBeta__channel">Kituo cha masasisho</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Thabiti</string>
+    <string name="CipherBeta__error">Imeshindwa kusasisha ombi lako la beta. Angalia muunganisho na ujaribu tena.</string>
+</resources>

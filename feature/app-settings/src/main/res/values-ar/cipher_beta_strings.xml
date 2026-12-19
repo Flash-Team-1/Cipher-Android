@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">برنامج Beta التجريبي</string>
+    <string name="CipherBeta__summary">احصل على إصدارات وميزات Cipher الجديدة بدري قبل الإصدار المستقر. نسخ Beta ممكن يكون فيها أخطاء، وطلبك محتاج موافقة.</string>
+    <string name="CipherBeta__subscribe">الاشتراك في Beta</string>
+    <string name="CipherBeta__pending_summary">طلبك للانضمام لـ Beta في انتظار الموافقة. هيوصلك إشعار في شات Cipher الرسمي.</string>
+    <string name="CipherBeta__cancel_request">إلغاء طلب Beta</string>
+    <string name="CipherBeta__accepted_summary">أنت مشترك في برنامج Beta. التحديثات والميزات الجديدة هتوصلك بدري.</string>
+    <string name="CipherBeta__leave">مغادرة Beta</string>
+    <string name="CipherBeta__rejected_summary">طلبك للانضمام لـ Beta لم يُقبل المرة دي. تقدر تطلب تاني.</string>
+    <string name="CipherBeta__request_again">طلب Beta تاني</string>
+    <string name="CipherBeta__removed_summary">تمت إزالتك من برنامج Beta ورجعت للتحديثات المستقرة. تقدر تطلب تاني.</string>
+    <string name="CipherBeta__channel">قناة التحديثات</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">مستقرة</string>
+    <string name="CipherBeta__error">مقدرناش نحدّث طلب Beta. اتأكد من الاتصال وحاول تاني.</string>
+</resources>

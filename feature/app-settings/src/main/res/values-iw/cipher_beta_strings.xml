@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">עדכוני בטא</string>
+    <string name="CipherBeta__summary">קבלו גרסאות ותכונות חדשות של Cipher מוקדם, לפני הגרסה היציבה. בגרסאות בטא עלולים להיות באגים. הבקשה שלכם דורשת אישור.</string>
+    <string name="CipherBeta__subscribe">הרשמה לבטא</string>
+    <string name="CipherBeta__pending_summary">בקשת הבטא שלכם ממתינה לאישור. תקבלו הודעה בצ\'אט הרשמי של Cipher.</string>
+    <string name="CipherBeta__cancel_request">ביטול בקשת בטא</string>
+    <string name="CipherBeta__accepted_summary">אתם בתוכנית הבטא. עדכונים ותכונות חדשות מגיעים אליכם מוקדם.</string>
+    <string name="CipherBeta__leave">עזיבת בטא</string>
+    <string name="CipherBeta__rejected_summary">בקשת הבטא שלכם לא התקבלה הפעם. אפשר לבקש שוב.</string>
+    <string name="CipherBeta__request_again">בקשת בטא שוב</string>
+    <string name="CipherBeta__removed_summary">הוסרתם מתוכנית הבטא וחזרתם לעדכונים יציבים. אפשר לבקש שוב.</string>
+    <string name="CipherBeta__channel">ערוץ עדכונים</string>
+    <string name="CipherBeta__channel_beta">בטא</string>
+    <string name="CipherBeta__channel_stable">יציב</string>
+    <string name="CipherBeta__error">לא ניתן לעדכן את בקשת הבטא. בדקו את החיבור ונסו שוב.</string>
+</resources>

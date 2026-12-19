@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beetavärskendused</string>
+    <string name="CipherBeta__summary">Saage uued Cipheri versioonid ja funktsioonid varakult, enne stabiilset väljalaset. Beetaversioonides võib olla vigu. Teie taotlus vajab kinnitamist.</string>
+    <string name="CipherBeta__subscribe">Telli beeta</string>
+    <string name="CipherBeta__pending_summary">Teie beetataotlus ootab kinnitamist. Teid teavitatakse ametlikus Cipheri vestluses.</string>
+    <string name="CipherBeta__cancel_request">Tühista beetataotlus</string>
+    <string name="CipherBeta__accepted_summary">Olete beetaprogrammis. Uued värskendused ja funktsioonid jõuavad teieni varakult.</string>
+    <string name="CipherBeta__leave">Lahku beetast</string>
+    <string name="CipherBeta__rejected_summary">Teie beetataotlust ei võetud seekord vastu. Saate uuesti taotleda.</string>
+    <string name="CipherBeta__request_again">Taotle beetat uuesti</string>
+    <string name="CipherBeta__removed_summary">Teid eemaldati beetaprogrammist ja olete tagasi stabiilsete värskenduste juures. Saate uuesti taotleda.</string>
+    <string name="CipherBeta__channel">Värskenduskanal</string>
+    <string name="CipherBeta__channel_beta">Beeta</string>
+    <string name="CipherBeta__channel_stable">Stabiilne</string>
+    <string name="CipherBeta__error">Beetataotlust ei õnnestunud värskendada. Kontrollige ühendust ja proovige uuesti.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta-päivitykset</string>
+    <string name="CipherBeta__summary">Saat uudet Cipher-versiot ja ominaisuudet aikaisin, ennen vakaata julkaisua. Beta-versioissa voi olla virheitä. Pyyntösi vaatii hyväksynnän.</string>
+    <string name="CipherBeta__subscribe">Tilaa beta</string>
+    <string name="CipherBeta__pending_summary">Beta-pyyntösi odottaa hyväksyntää. Saat ilmoituksen virallisessa Cipher-keskustelussa.</string>
+    <string name="CipherBeta__cancel_request">Peru beta-pyyntö</string>
+    <string name="CipherBeta__accepted_summary">Olet beta-ohjelmassa. Uudet päivitykset ja ominaisuudet saapuvat sinulle aikaisin.</string>
+    <string name="CipherBeta__leave">Poistu betasta</string>
+    <string name="CipherBeta__rejected_summary">Beta-pyyntöäsi ei hyväksytty tällä kertaa. Voit pyytää uudelleen.</string>
+    <string name="CipherBeta__request_again">Pyydä betaa uudelleen</string>
+    <string name="CipherBeta__removed_summary">Sinut poistettiin beta-ohjelmasta ja olet takaisin vakaissa päivityksissä. Voit pyytää uudelleen.</string>
+    <string name="CipherBeta__channel">Päivityskanava</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Vakaa</string>
+    <string name="CipherBeta__error">Beta-pyyntöäsi ei voitu päivittää. Tarkista yhteys ja yritä uudelleen.</string>
+</resources>
