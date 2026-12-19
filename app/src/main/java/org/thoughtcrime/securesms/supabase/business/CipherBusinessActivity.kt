@@ -9,15 +9,29 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,17 +43,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.signal.core.models.recipients.RecipientId
+import org.signal.core.ui.compose.Animations
 import org.signal.core.ui.compose.Buttons
 import org.signal.core.ui.compose.Dividers
 import org.signal.core.ui.compose.Rows
@@ -112,6 +130,13 @@ class CipherBusinessActivity : PassphraseRequiredActivity() {
 }
 
 private enum class Section { HUB, PROFILE, CATALOG, PRODUCT, QUICK, AUTOMATION, LABELS, STATS, ORDERS, AGENTS, CUSTOMER, CHANNEL }
+
+/** Navigation depth, mirroring the original settings hierarchy. */
+private fun Section.depth(): Int = when (this) {
+  Section.HUB, Section.CUSTOMER -> 0
+  Section.PRODUCT -> 2
+  else -> 1
+}
 
 @Composable
 private fun CipherBusinessScreen(
@@ -219,25 +244,69 @@ private fun CipherBusinessScreen(
     }
   )
 
+  fun navigateBack() {
+    if (section == Section.HUB || section == Section.CUSTOMER) onBack()
+    else section = if (section == Section.PRODUCT) Section.CATALOG else Section.HUB
+  }
+
+  // System back walks the same hierarchy as the toolbar arrow, like
+  // every other original settings surface, instead of leaving at once.
+  BackHandler(enabled = section != Section.HUB && section != Section.CUSTOMER) {
+    navigateBack()
+  }
+
   Scaffolds.Settings(
     title = title,
-    onNavigationClick = {
-      if (section == Section.HUB || section == Section.CUSTOMER) onBack()
-      else section = if (section == Section.PRODUCT) Section.CATALOG else Section.HUB
-    },
+    onNavigationClick = { navigateBack() },
     navigationIcon = SignalIcons.ArrowStart.imageVector,
     expandableTitle = true
   ) { padding ->
-    LazyColumn(
+    // Section changes use the app's own navigation transition
+    // (Animations.navHost*, 200ms slide) with the matching fade, in
+    // the direction of the hierarchy, exactly like original screens.
+    AnimatedContent(
+      targetState = section,
+      transitionSpec = {
+        val forward = targetState.depth() >= initialState.depth()
+        val enter = Animations.navHostSlideInTransition { if (forward) it else -it } +
+          fadeIn(animationSpec = Animations.navHostDefaultAnimationSpec())
+        val exit = Animations.navHostSlideOutTransition { if (forward) -it else it } +
+          fadeOut(animationSpec = Animations.navHostDefaultAnimationSpec())
+        enter togetherWith exit using SizeTransform(clip = false)
+      },
+      label = "cipher-business-section",
       modifier = Modifier
         .fillMaxSize()
         .padding(padding)
+    ) { currentSection ->
+    LazyColumn(
+      modifier = Modifier.fillMaxSize()
     ) {
-      if (loading) {
-        item { Rows.TextRow(text = stringResource(R.string.CipherBusiness__loading)) }
+      item(key = "loading") {
+        AnimatedVisibility(
+          visible = loading,
+          enter = fadeIn() + expandVertically(),
+          exit = fadeOut() + shrinkVertically()
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+          ) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(24.dp))
+            Text(
+              text = stringResource(R.string.CipherBusiness__loading),
+              style = MaterialTheme.typography.bodyLarge
+            )
+          }
+        }
       }
-      if (error) {
-        item {
+      item(key = "error") {
+        AnimatedVisibility(
+          visible = error,
+          enter = fadeIn() + expandVertically(),
+          exit = fadeOut() + shrinkVertically()
+        ) {
           Rows.TextRow(
             text = stringResource(R.string.CipherBusiness__error),
             foregroundTint = MaterialTheme.colorScheme.error
@@ -245,7 +314,7 @@ private fun CipherBusinessScreen(
         }
       }
 
-      when (section) {
+      when (currentSection) {
         Section.HUB -> {
           item {
             BusinessHeader(
@@ -370,6 +439,7 @@ private fun CipherBusinessScreen(
           }
           items(products, key = { it.id ?: it.name }) { product ->
             Rows.TextRow(
+              modifier = Modifier.animateItem(),
               text = AnnotatedString(product.name),
               label = CipherBusinessFormatting.joinAnnotated(
                 listOf(
@@ -501,6 +571,7 @@ private fun CipherBusinessScreen(
           }
           items(orders, key = { it.id ?: it.createdAt + it.itemsSummary }) { order ->
             Rows.TextRow(
+              modifier = Modifier.animateItem(),
               text = listOf(order.customerName, CipherBusiness.formatPrice(order.total, order.currency))
                 .filter { it.isNotBlank() }.joinToString(" · "),
               label = listOf(
@@ -656,6 +727,7 @@ private fun CipherBusinessScreen(
               val key = product.id ?: product.name
               val quantity = cart[key] ?: 0
               Rows.TextRow(
+                modifier = Modifier.animateItem(),
                 text = AnnotatedString(product.name),
                 label = CipherBusinessFormatting.joinAnnotated(
                   listOf(
@@ -737,6 +809,7 @@ private fun CipherBusinessScreen(
           }
         }
       }
+    }
     }
   }
 }
@@ -871,9 +944,25 @@ private fun BusinessChannelSection(
 @Composable
 private fun BusinessHeader(name: String, summary: AnnotatedString, verified: Boolean) {
   Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-    Text(text = name, style = MaterialTheme.typography.titleLarge)
-    if (verified) {
-      Box(modifier = Modifier.padding(top = 6.dp)) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+      AnimatedContent(
+        targetState = name,
+        transitionSpec = {
+          fadeIn(animationSpec = tween(200)) togetherWith
+            fadeOut(animationSpec = tween(200)) using SizeTransform(clip = false)
+        },
+        label = "cipher-business-header-name"
+      ) { currentName ->
+        Text(text = currentName, style = MaterialTheme.typography.titleLarge)
+      }
+      AnimatedVisibility(
+        visible = verified,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+      ) {
         Icon(
           painter = painterResource(R.drawable.ic_cipher_business_20),
           contentDescription = stringResource(R.string.CipherBusiness__verified_badge),
@@ -881,13 +970,24 @@ private fun BusinessHeader(name: String, summary: AnnotatedString, verified: Boo
           modifier = Modifier.size(20.dp)
         )
       }
+    }
+    AnimatedVisibility(
+      visible = verified,
+      enter = fadeIn() + expandVertically(),
+      exit = fadeOut() + shrinkVertically()
+    ) {
       Text(
         text = stringResource(R.string.CipherBusiness__verified_badge),
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp)
       )
     }
-    if (summary.isNotEmpty()) {
+    AnimatedVisibility(
+      visible = summary.isNotEmpty(),
+      enter = fadeIn() + expandVertically(),
+      exit = fadeOut() + shrinkVertically()
+    ) {
       Text(
         text = summary,
         style = MaterialTheme.typography.bodyMedium,
@@ -911,10 +1011,18 @@ private fun Field(
     onValueChange = onValueChange,
     label = { Text(stringResource(labelRes)) },
     singleLine = singleLine,
-    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+    keyboardOptions = KeyboardOptions(
+      keyboardType = keyboardType,
+      capitalization = if (keyboardType == KeyboardType.Text) {
+        KeyboardCapitalization.Sentences
+      } else {
+        KeyboardCapitalization.None
+      },
+      imeAction = if (singleLine) ImeAction.Next else ImeAction.Default
+    ),
     modifier = Modifier
       .fillMaxWidth()
-      .padding(horizontal = 24.dp, vertical = 6.dp)
+      .padding(horizontal = 24.dp, vertical = 8.dp)
   )
 }
 
@@ -927,7 +1035,24 @@ private fun SaveButton(busy: Boolean, labelRes: Int = R.string.CipherBusiness__s
       .fillMaxWidth()
       .padding(horizontal = 24.dp, vertical = 16.dp)
   ) {
-    Text(stringResource(labelRes))
+    AnimatedContent(
+      targetState = busy,
+      transitionSpec = {
+        fadeIn(animationSpec = tween(200)) togetherWith
+          fadeOut(animationSpec = tween(200)) using SizeTransform(clip = false)
+      },
+      label = "cipher-business-save-button"
+    ) { isBusy ->
+      if (isBusy) {
+        CircularProgressIndicator(
+          modifier = Modifier.size(20.dp),
+          color = MaterialTheme.colorScheme.onPrimary,
+          strokeWidth = 2.dp
+        )
+      } else {
+        Text(stringResource(labelRes))
+      }
+    }
   }
 }
 
@@ -1087,7 +1212,13 @@ private fun AutomationForm(
       label = stringResource(R.string.CipherBusiness__welcome_summary),
       onCheckChanged = { welcomeOn = it }
     )
-    Field(R.string.CipherBusiness__message, welcomeText, { welcomeText = it }, singleLine = false)
+    AnimatedVisibility(
+      visible = welcomeOn,
+      enter = fadeIn() + expandVertically(),
+      exit = fadeOut() + shrinkVertically()
+    ) {
+      Field(R.string.CipherBusiness__message, welcomeText, { welcomeText = it }, singleLine = false)
+    }
     Dividers.Default()
     Rows.ToggleRow(
       checked = awayOn,
@@ -1095,7 +1226,13 @@ private fun AutomationForm(
       label = stringResource(R.string.CipherBusiness__away_summary),
       onCheckChanged = { awayOn = it }
     )
-    Field(R.string.CipherBusiness__message, awayText, { awayText = it }, singleLine = false)
+    AnimatedVisibility(
+      visible = awayOn,
+      enter = fadeIn() + expandVertically(),
+      exit = fadeOut() + shrinkVertically()
+    ) {
+      Field(R.string.CipherBusiness__message, awayText, { awayText = it }, singleLine = false)
+    }
     SaveButton(busy = busy) { onSave(welcomeOn, welcomeText, awayOn, awayText) }
   }
 }
@@ -1203,7 +1340,16 @@ private fun OrderFooter(
   }
   Column {
     Dividers.Default()
-    if (chosen.isEmpty()) {
+    AnimatedContent(
+      targetState = chosen.isEmpty(),
+      transitionSpec = {
+        fadeIn(animationSpec = tween(200)) togetherWith
+          fadeOut(animationSpec = tween(200)) using SizeTransform(clip = false)
+      },
+      label = "cipher-business-cart"
+    ) { isEmpty ->
+    Column {
+    if (isEmpty) {
       Rows.TextRow(text = stringResource(R.string.CipherBusiness__cart_empty))
     } else {
       val total = chosen.sumOf { it.first.price * it.second }
@@ -1216,6 +1362,8 @@ private fun OrderFooter(
       )
       Field(R.string.CipherBusiness__order_note, note, { note = it }, singleLine = false)
       SaveButton(busy = busy, labelRes = R.string.CipherBusiness__send_order) { onSend(note) }
+    }
+    }
     }
   }
 }

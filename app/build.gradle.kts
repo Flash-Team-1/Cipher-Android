@@ -31,8 +31,8 @@ plugins {
 val staticIps = Properties().apply { file("static-ips.properties").reader().use { load(it) } }
 staticIps.stringPropertyNames().forEach { rootProject.extra[it] = staticIps.getProperty(it) }
 
-val canonicalVersionCode = 100 // Cipher Business 1.0.0 (own version line; +1 per Business release)
-val canonicalVersionName = "1.0.0"
+val canonicalVersionCode = 101 // Cipher Business 1.0.1 (own version line; +1 per Business release)
+val canonicalVersionName = "1.0.1"
 val currentHotfixVersion = 0
 val maxHotfixVersions = 100
 
