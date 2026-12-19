@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Formatavimo pagalba</string>
+    <string name="CipherFormatting__help_body">Formatuokite žinutę taip:\n\n*tekstas*  _tekstas_  ~tekstas~\n`tekstas`  ```tekstas```\n\n- tekstas\n1. tekstas\n&gt; tekstas\n\nNaudokite \\*, kad parodytumėte pažodinį *.</string>
+</resources>

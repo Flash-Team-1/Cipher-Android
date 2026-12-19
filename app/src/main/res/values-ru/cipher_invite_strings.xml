@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Приглашение в группу</string>
+    <string name="CipherInvite__channel_invite">Приглашение на канал</string>
+    <string name="CipherInvite__invite">Пригласить</string>
+    <string name="CipherInvite__loading">Загрузка приглашения…</string>
+    <string name="CipherInvite__join">Присоединиться к группе</string>
+    <string name="CipherInvite__request_join">Запрос на присоединение</string>
+    <string name="CipherInvite__requested">Запрос отправлен</string>
+    <string name="CipherInvite__open_group">Открытая группа</string>
+    <string name="CipherInvite__follow">Следовать за каналом</string>
+    <string name="CipherInvite__following">Следование</string>
+    <string name="CipherInvite__open_channel">Открытый канал</string>
+    <string name="CipherInvite__approval_required">Требуется одобрение администратора</string>
+    <string name="CipherInvite__announcement_only">Группа объявлений</string>
+    <string name="CipherInvite__expired_title">Срок действия этой ссылки для приглашения истек</string>
+    <string name="CipherInvite__expired_body">Попросите новую ссылку для приглашения.</string>
+    <string name="CipherInvite__expired_button">Срок действия ссылки истек</string>
+    <string name="CipherInvite__unavailable_title">Это приглашение недоступно</string>
+    <string name="CipherInvite__error_title">Не удалось загрузить это приглашение.</string>
+    <string name="CipherInvite__error_body">Проверьте подключение и повторите попытку.</string>
+    <string name="CipherInvite__retry">Попробуйте еще раз</string>
+    <string name="CipherInvite__beta_title">Шифрованный канал</string>
+    <string name="CipherInvite__beta_body">Каналы находятся в стадии бета-тестирования. Присоединяйтесь к бета-тестированию, чтобы видеть и следить за этим каналом.</string>
+    <string name="CipherInvite__beta_pending_body">Ваш запрос на бета-тестирование находится на рассмотрении. Вы сможете подписаться на этот канал, как только вас примут.</string>
+    <string name="CipherInvite__request_beta">Запросить бета-версию</string>
+    <string name="CipherInvite__beta_pending_button">Запрос на бета-тестирование находится на рассмотрении</string>
+    <string name="CipherInvite__message_request_body">Примите этот запрос на сообщение, чтобы увидеть приглашение.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">член %1$d</item>
+        <item quantity="other">Члены %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">последователь %1$d</item>
+        <item quantity="other">Последователи %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d еще приглашение</item>
+        <item quantity="other">+%1$d больше приглашений</item>
+    </plurals>
+</resources>

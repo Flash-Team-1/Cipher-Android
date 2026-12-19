@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">फ़ॉर्मेटिंग सहायता</string>
+    <string name="CipherFormatting__help_body">अपना संदेश इस तरह फ़ॉर्मेट करें:\n\n*पाठ*  _पाठ_  ~पाठ~\n`पाठ`  ```पाठ```\n\n- पाठ\n1. पाठ\n&gt; पाठ\n\nशाब्दिक * दिखाने के लिए \\* का उपयोग करें।</string>
+</resources>

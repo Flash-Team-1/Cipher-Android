@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Qrup dəvəti</string>
+    <string name="CipherInvite__channel_invite">Kanal dəvəti</string>
+    <string name="CipherInvite__invite">dəvət et</string>
+    <string name="CipherInvite__loading">Dəvət yüklənir...</string>
+    <string name="CipherInvite__join">Qrupa qoşulun</string>
+    <string name="CipherInvite__request_join">Qoşulmaq üçün müraciət edin</string>
+    <string name="CipherInvite__requested">Sorğu göndərildi</string>
+    <string name="CipherInvite__open_group">Açıq qrup</string>
+    <string name="CipherInvite__follow">Kanalı izləyin</string>
+    <string name="CipherInvite__following">İzləyir</string>
+    <string name="CipherInvite__open_channel">Kanalı açın</string>
+    <string name="CipherInvite__approval_required">Admin təsdiqi tələb olunur</string>
+    <string name="CipherInvite__announcement_only">Elan qrupu</string>
+    <string name="CipherInvite__expired_title">Bu dəvət linkinin vaxtı keçib</string>
+    <string name="CipherInvite__expired_body">Yeni dəvət linki istəyin.</string>
+    <string name="CipherInvite__expired_button">Linkin vaxtı keçib</string>
+    <string name="CipherInvite__unavailable_title">Bu dəvət əlçatan deyil</string>
+    <string name="CipherInvite__error_title">Bu dəvəti yükləmək mümkün olmadı</string>
+    <string name="CipherInvite__error_body">Bağlantınızı yoxlayın və yenidən cəhd edin.</string>
+    <string name="CipherInvite__retry">Yenidən cəhd edin</string>
+    <string name="CipherInvite__beta_title">Şifrə kanalı</string>
+    <string name="CipherInvite__beta_body">Kanallar beta mərhələsindədir. Bu kanalı görmək və izləmək üçün betaya qoşulun.</string>
+    <string name="CipherInvite__beta_pending_body">Beta sorğunuz gözlənilir. Qəbul edildikdən sonra bu kanalı izləyə bilərsiniz.</string>
+    <string name="CipherInvite__request_beta">Beta tələb edin</string>
+    <string name="CipherInvite__beta_pending_button">Beta sorğusu gözlənilir</string>
+    <string name="CipherInvite__message_request_body">Dəvəti görmək üçün bu mesaj sorğusunu qəbul edin.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">XP1D üzvü</item>
+        <item quantity="other">XP1D üzvləri</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">XP1D izləyicisi</item>
+        <item quantity="other">XP1D izləyiciləri</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d daha çox dəvət</item>
+        <item quantity="other">+%1$d daha çox dəvət</item>
+    </plurals>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ფორმატირების დახმარება</string>
+    <string name="CipherFormatting__help_body">გააფორმეთ შეტყობინება ასე:\n\n*ტექსტი*  _ტექსტი_  ~ტექსტი~\n`ტექსტი`  ```ტექსტი```\n\n- ტექსტი\n1. ტექსტი\n&gt; ტექსტი\n\nგამოიყენეთ \\* პირდაპირი *-ის საჩვენებლად.</string>
+</resources>

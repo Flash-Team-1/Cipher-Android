@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Ftesë në grup</string>
+    <string name="CipherInvite__channel_invite">Ftesë për kanalin</string>
+    <string name="CipherInvite__invite">Fto</string>
+    <string name="CipherInvite__loading">Ftesa po ngarkohet…</string>
+    <string name="CipherInvite__join">Bashkohu në grup</string>
+    <string name="CipherInvite__request_join">Kërkesë për t\'u bashkuar</string>
+    <string name="CipherInvite__requested">Kërkesa u dërgua</string>
+    <string name="CipherInvite__open_group">Hap grupin</string>
+    <string name="CipherInvite__follow">Ndiqni kanalin</string>
+    <string name="CipherInvite__following">Në vijim</string>
+    <string name="CipherInvite__open_channel">Hap kanalin</string>
+    <string name="CipherInvite__approval_required">Kërkohet miratimi i administratorit</string>
+    <string name="CipherInvite__announcement_only">Grupi i njoftimeve</string>
+    <string name="CipherInvite__expired_title">Kjo lidhje ftese ka skaduar</string>
+    <string name="CipherInvite__expired_body">Kërkoni një lidhje të re ftese.</string>
+    <string name="CipherInvite__expired_button">Lidhja ka skaduar</string>
+    <string name="CipherInvite__unavailable_title">Kjo ftesë nuk ofrohet</string>
+    <string name="CipherInvite__error_title">Kjo ftesë nuk mund të ngarkohej</string>
+    <string name="CipherInvite__error_body">Kontrollo lidhjen tënde dhe provo sërish.</string>
+    <string name="CipherInvite__retry">Provo sërish</string>
+    <string name="CipherInvite__beta_title">Kanali shifror</string>
+    <string name="CipherInvite__beta_body">Kanalet janë në beta. Bashkohuni në beta për të parë dhe ndjekur këtë kanal.</string>
+    <string name="CipherInvite__beta_pending_body">Kërkesa juaj beta është në pritje. Ju mund ta ndiqni këtë kanal pasi të jeni pranuar.</string>
+    <string name="CipherInvite__request_beta">Kërkoni beta</string>
+    <string name="CipherInvite__beta_pending_button">Kërkesa beta në pritje</string>
+    <string name="CipherInvite__message_request_body">Pranojeni këtë kërkesë mesazhi për të parë ftesën.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Anëtar %1$d</item>
+        <item quantity="other">Anëtarët e %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Ndjekësi i %1$d</item>
+        <item quantity="other">Ndjekësit e %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d më shumë ftesë</item>
+        <item quantity="other">+%1$d ftesa të tjera</item>
+    </plurals>
+</resources>

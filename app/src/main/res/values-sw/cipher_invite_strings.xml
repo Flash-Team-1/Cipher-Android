@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Mwaliko wa kikundi</string>
+    <string name="CipherInvite__channel_invite">Mwaliko wa kituo</string>
+    <string name="CipherInvite__invite">Alika</string>
+    <string name="CipherInvite__loading">Inapakia mwaliko...</string>
+    <string name="CipherInvite__join">Jiunge na kikundi</string>
+    <string name="CipherInvite__request_join">Ombi la kujiunga</string>
+    <string name="CipherInvite__requested">Ombi limetumwa</string>
+    <string name="CipherInvite__open_group">Fungua kikundi</string>
+    <string name="CipherInvite__follow">Fuata kituo</string>
+    <string name="CipherInvite__following">Kufuatia</string>
+    <string name="CipherInvite__open_channel">Fungua kituo</string>
+    <string name="CipherInvite__approval_required">Idhini ya msimamizi inahitajika</string>
+    <string name="CipherInvite__announcement_only">Kikundi cha matangazo</string>
+    <string name="CipherInvite__expired_title">Kiungo hiki cha mwaliko kimeisha muda</string>
+    <string name="CipherInvite__expired_body">Omba kiungo kipya cha mwaliko.</string>
+    <string name="CipherInvite__expired_button">Muda wa kiungo umekwisha</string>
+    <string name="CipherInvite__unavailable_title">Mwaliko huu haupatikani</string>
+    <string name="CipherInvite__error_title">Haikuweza kupakia mwaliko huu</string>
+    <string name="CipherInvite__error_body">Angalia muunganisho wako na ujaribu tena.</string>
+    <string name="CipherInvite__retry">Jaribu tena</string>
+    <string name="CipherInvite__beta_title">Njia ya cipher</string>
+    <string name="CipherInvite__beta_body">Vituo viko kwenye beta. Jiunge na beta ili kuona na kufuata kituo hiki.</string>
+    <string name="CipherInvite__beta_pending_body">Ombi lako la beta linasubiri. Unaweza kufuata kituo hiki pindi tu utakapokubaliwa.</string>
+    <string name="CipherInvite__request_beta">Omba toleo la beta</string>
+    <string name="CipherInvite__beta_pending_button">Ombi la Beta linasubiri</string>
+    <string name="CipherInvite__message_request_body">Kubali ombi hili la ujumbe ili kuona mwaliko.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Mwanachama wa XP1D</item>
+        <item quantity="other">Wanachama wa XP1D</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Mfuasi wa XP1D</item>
+        <item quantity="other">Wafuasi wa XP1D</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d mwaliko zaidi</item>
+        <item quantity="other">+%1$d mialiko zaidi</item>
+    </plurals>
+</resources>

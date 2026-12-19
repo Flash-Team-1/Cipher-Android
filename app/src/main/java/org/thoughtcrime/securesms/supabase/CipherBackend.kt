@@ -209,7 +209,7 @@ object CipherBackend {
       } catch (e: Exception) {
         val msg = e.message.orEmpty()
         if (msg.contains("duplicate", true) || msg.contains("unique", true) || msg.contains("23505")) {
-          throw IllegalStateException("اسم المستخدم ده محجوز، اختار اسم تاني • Username already taken")
+          throw IllegalStateException("اسم المستخدم هذا محجوز، اختر اسمًا آخر • Username already taken")
         }
         throw e
       }
@@ -238,7 +238,7 @@ object CipherBackend {
         prefs.edit().putBoolean("device_revoked_notice", true).commit()
         runCatching { client(context).signOut() }
         clearLocalCipherState(context)
-        throw IllegalStateException("الجهاز ده اتلغى ربطه من الجهاز الأساسي • This device was unlinked")
+        throw IllegalStateException("تم إلغاء ربط هذا الجهاز من الجهاز الأساسي • This device was unlinked")
       }
     } else if (prefs.getString("published_for", null) != session.userId) {
       // First sign-in of this install. If the account already has a primary
@@ -428,7 +428,17 @@ object CipherBackend {
     cachedBetaStatus(context) == "accepted"
 
   /** Feature-flag keys the server enabled for this account (already
-   *  audience-filtered server-side: beta/stable/all, beta = accepted). */
+   *  audience- AND rollout-filtered server-side: beta/stable/all,
+   *  beta = accepted, plus the flag's rollout (manual percent or
+   *  scheduled percent/users-per-day with cap and pause) bucketed
+   *  deterministically per user on the server -- migration
+   *  202612190004). No client change per schedule step: the launch
+   *  refresh below picks up each day's new eligibility. The client
+   *  only ever sees keys enabled for this
+   *  account, never audiences/percents/buckets. Cached in backendPrefs
+   *  (cleared on account switch); a failed refresh keeps this cache, so
+   *  offline launches keep the last known flags instead of flickering
+   *  features off. */
   fun cachedFeatureFlags(context: Context): Set<String> =
     backendPrefs(context).getStringSet("feature_flags", emptySet()) ?: emptySet()
 
@@ -437,6 +447,19 @@ object CipherBackend {
    *  the flag in Cipher Admin keeps the feature hidden for everyone. */
   fun isFeatureEnabled(context: Context, flagKey: String): Boolean =
     flagKey in cachedFeatureFlags(context)
+
+  /** WhatsApp-style formatting composing gate (round-formatting):
+   *  accepted beta AND the 'formatting' flag (seeded beta/100, so this
+   *  is exactly the old beta-only behaviour until an admin lowers the
+   *  rollout or turns the flag off). Rendering received formatting is
+   *  deliberately NOT gated -- everyone must read a beta author's
+   *  formatting; only composing/preview/help use this. */
+  fun formattingVisible(context: Context): Boolean =
+    cachedBetaOptedIn(context) && isFeatureEnabled(context, "formatting")
+
+  /** Last successful beta-status + feature-flags refresh (process
+   *  local). 0 at cold start, so the first foreground always fetches. */
+  @Volatile private var lastFeatureFlagsRefreshAt = 0L
 
   private fun cacheBetaState(context: Context, status: String, flags: Set<String>?) {
     val edit = backendPrefs(context).edit().putString("beta_status", status)
@@ -462,7 +485,12 @@ object CipherBackend {
       JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_my_beta_status", "{}"))
     }.getOrNull() ?: return null
     val result = status.optString("status").ifBlank { "none" }
-    cacheBetaState(context, result, fetchFeatureFlags(context))
+    val flags = fetchFeatureFlags(context)
+    cacheBetaState(context, result, flags)
+    // Stamp only when flags actually came back: if the flags RPC failed
+    // (offline blip / migration not applied yet) the cache above is the
+    // stale one and the next foreground should retry promptly.
+    if (flags != null) lastFeatureFlagsRefreshAt = System.currentTimeMillis()
     return result
   }
 
@@ -498,7 +526,9 @@ object CipherBackend {
   // cipher-channels bucket, readable by accepted beta only.
 
   /** UI gate for every Channels entry point. Server re-checks on
-   *  every RPC; this only hides the feature from non-beta users. */
+   *  every RPC; this only hides the feature from non-beta users. The
+   *  'channels' flag's audience/rollout can only subdivide the beta
+   *  cohort here (and server-side), never expose channels to stable. */
   fun channelsVisible(context: Context): Boolean =
     cachedBetaOptedIn(context) && isFeatureEnabled(context, "channels")
 
@@ -1348,7 +1378,7 @@ object CipherBackend {
     if (!force && now - lastSyncAt < 25_000) return false
     val profile = syncProfileInternal(context)
     if (profile?.optBoolean("is_banned") == true) {
-      throw IllegalStateException("الحساب ده محظور من إدارة Cipher")
+      throw IllegalStateException("هذا الحساب محظور من إدارة Cipher")
     }
     // Messages first: prekey/contact/resend housekeeping must never sit
     // in front of the mirror that makes new bubbles visible.
@@ -1426,6 +1456,15 @@ object CipherBackend {
         runCatching {
           runBlocking {
             runCatching { client(appContext).validAccessToken() }
+            // Feature flags on launch: refresh beta status + flags on
+            // cold start and on foreground returns at most once a
+            // minute, independent of the profile/message sync throttle
+            // (syncProfileInternal also refreshes, but a throttled or
+            // failed profile sync must not leave rollout/audience
+            // changes unseen). Failure keeps the cached flags.
+            if (System.currentTimeMillis() - lastFeatureFlagsRefreshAt > 60_000) {
+              runCatching { refreshBetaStatus(appContext) }
+            }
             if (conversationCache.isEmpty()) runCatching { listConversations(appContext) }
           }
         }
@@ -2717,7 +2756,7 @@ object CipherBackend {
     }
     val result = rest(context, "POST", "/rest/v1/rpc/cipher_delete_my_account", "{}")
     if (result.trim() == "false") {
-      throw IllegalStateException("الحساب مش موجود على السيرفر")
+      throw IllegalStateException("الحساب غير موجود على الخادم")
     }
     stopRealtime()
     client(context).clearLocalSession()
@@ -2831,7 +2870,7 @@ object CipherBackend {
     val returnedConvIds = (0 until convRows.length())
       .map { convRows.getJSONObject(it).getString("id") }.toSet()
     if (returnedConvIds != convIds.toSet()) {
-      throw IllegalStateException("قائمة المحادثات رجعت ناقصة من السيرفر، هنعيد المزامنة")
+      throw IllegalStateException("عادت قائمة المحادثات ناقصة من الخادم، ستتم إعادة المزامنة")
     }
     val memberRows = JSONArray(rest(context, "GET",
       "/rest/v1/cipher_conversation_members?conversation_id=in.($inList)&select=conversation_id,user_id,role,label_text,label_emoji,joined_at&limit=10000", null))
@@ -2858,7 +2897,7 @@ object CipherBackend {
       allUserIds.add(row.getString("user_id"))
     }
     if (convIds.any { uid !in membersByConv[it].orEmpty() }) {
-      throw IllegalStateException("عضوية محادثة رجعت ناقصة من السيرفر، هنعيد المزامنة")
+      throw IllegalStateException("عادت عضوية محادثة ناقصة من الخادم، ستتم إعادة المزامنة")
     }
     val bannedByConv = mutableMapOf<String, MutableSet<String>>()
     runCatching {
@@ -4843,9 +4882,9 @@ object CipherBackend {
     attachment: org.thoughtcrime.securesms.attachments.Attachment,
     objectName: String
   ): JSONObject {
-    val uri = attachment.uri ?: throw IllegalStateException("مش قادر أقرأ الملف")
+    val uri = attachment.uri ?: throw IllegalStateException("تعذرت قراءة الملف")
     if (attachment.size > 95L * 1024 * 1024) {
-      throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+      throw IllegalStateException("الملف أكبر من ٩٥ ميغابايت")
     }
     val bytes = withContext(Dispatchers.IO) {
       val stream = runCatching { PartAuthority.getAttachmentStream(context, uri) }
@@ -4859,14 +4898,14 @@ object CipherBackend {
           if (read < 0) break
           total += read
           if (total > 95L * 1024 * 1024) {
-            throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+            throw IllegalStateException("الملف أكبر من ٩٥ ميغابايت")
           }
           output.write(buffer, 0, read)
         }
         output.toByteArray()
       }
-    } ?: throw IllegalStateException("مش قادر أقرأ الملف")
-    if (bytes.isEmpty()) throw IllegalStateException("مش قادر أقرأ الملف")
+    } ?: throw IllegalStateException("تعذرت قراءة الملف")
+    if (bytes.isEmpty()) throw IllegalStateException("تعذرت قراءة الملف")
     return JSONObject(uploadAttachment(
       context, conv.id,
       sanitizeFileName(attachment.fileName ?: "file"),
@@ -4899,7 +4938,7 @@ object CipherBackend {
     // on the Cipher server, never as a group attachment message.
     if (outgoing.storyType.isStory) {
       if (!postStory(context, messageId)) {
-        throw IllegalStateException("مش قادر أنشر الاستوري، حاول تاني")
+        throw IllegalStateException("تعذر نشر القصة، حاول مرة أخرى")
       }
       withContext(Dispatchers.IO) { SignalDatabase.messages.markAsSent(messageId) }
       return true
@@ -4943,20 +4982,20 @@ object CipherBackend {
     val conv = resolveFrom(conversations)
       ?: resolveFrom(runCatching { listConversations(context) }.getOrDefault(emptyList()))
       ?: throw IllegalStateException(
-        "مش قادر أحدد المحادثة الصح للإرسال، اقفل الشات وافتحه تاني"
+        "تعذر تحديد المحادثة الصحيحة للإرسال، أغلق المحادثة وافتحها مرة أخرى"
       )
     if (threadRecipient != null && !recipientMatchesConversation(threadRecipient, conv)) {
-      throw IllegalStateException("مش قادر أحدد المحادثة الصح للإرسال، اقفل الشات وافتحه تاني")
+      throw IllegalStateException("تعذر تحديد المحادثة الصحيحة للإرسال، أغلق المحادثة وافتحها مرة أخرى")
     }
     if (conv.kind == "group" && conv.announcementOnly) {
       val uid = client(context).session?.userId
       if (uid == null || (uid !in conv.adminIds && uid != conv.createdBy)) {
-        throw IllegalStateException("الأدمن فقط يقدر يبعت في الجروب ده")
+        throw IllegalStateException("يمكن للمشرف فقط الإرسال في هذه المجموعة")
       }
     }
     if (conv.kind == "group" && (conv.suspendedPermanent || conv.suspendedUntilMillis > System.currentTimeMillis())) {
       // Admin-suspended group: nobody writes (server enforces too).
-      throw IllegalStateException("الجروب ده متوقّف مؤقتًا ومحدش يقدر يكتب فيه دلوقتي")
+      throw IllegalStateException("هذه المجموعة موقوفة مؤقتًا ولا يمكن لأحد الكتابة فيها الآن")
     }
     // Repair the thread map so future sends/syncs resolve directly.
     prefs.edit().putString("thread_${record.threadId}", conv.id)
@@ -4973,7 +5012,7 @@ object CipherBackend {
     } else null
     if (parentStoryServerId != null && (conv.isOfficial || conv.isOfficialLabel)) {
       // No replies to the official account's stories (server enforces too).
-      throw IllegalStateException("لا يمكن الرد على استوري الحساب الرسمي")
+      throw IllegalStateException("لا يمكن الرد على قصة الحساب الرسمي")
     }
     fun wrapStoryReply(text: String): String {
       if (parentStoryServerId == null) return text
@@ -4991,10 +5030,10 @@ object CipherBackend {
       // of receiving a second, separate message.
       val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
       val targetServerId = seenPrefs.getString("l_${outgoing.messageToEdit}", null)
-        ?: throw IllegalStateException("الرسالة الأصلية مش متزامنة مع السيرفر لسه")
+        ?: throw IllegalStateException("الرسالة الأصلية غير متزامنة مع الخادم بعد")
       val targetConv = seenPrefs.getString("c_$targetServerId", null)
       if (targetConv != null && targetConv != conv.id) {
-        throw IllegalStateException("الرسالة دي من محادثة تانية")
+        throw IllegalStateException("هذه الرسالة من محادثة أخرى")
       }
       val payload = JSONObject()
         .put("cipher_edit", true)
@@ -5016,10 +5055,10 @@ object CipherBackend {
     } else if (terminate != null) {
       val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
       val targetServerId = seenPrefs.getString("l_${terminate.messageId}", null)
-        ?: throw IllegalStateException("الاستطلاع مش متزامن مع السيرفر لسه")
+        ?: throw IllegalStateException("الاستطلاع غير متزامن مع الخادم بعد")
       val targetConv = seenPrefs.getString("c_$targetServerId", null)
       if (targetConv != null && targetConv != conv.id) {
-        throw IllegalStateException("الاستطلاع ده من محادثة تانية")
+        throw IllegalStateException("هذا الاستطلاع من محادثة أخرى")
       }
       val payload = JSONObject()
         .put("cipher_poll_terminate", true)
@@ -5048,8 +5087,8 @@ object CipherBackend {
           runCatching { PartAuthority.getAttachmentStream(context, uri).use { it.readBytes() } }
             .getOrNull()
             ?: context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        } ?: throw IllegalStateException("مش قادر أقرأ الملف")
-        if (bytes.size > 95 * 1024 * 1024) throw IllegalStateException("الملف أكبر من ٩٥ ميجا")
+        } ?: throw IllegalStateException("تعذرت قراءة الملف")
+        if (bytes.size > 95 * 1024 * 1024) throw IllegalStateException("الملف أكبر من ٩٥ ميغابايت")
         items.put(JSONObject(uploadAttachment(
           context, conv.id,
           sanitizeFileName(attachment.fileName ?: "file"),
@@ -5062,7 +5101,7 @@ object CipherBackend {
           caption = attachment.caption
         )))
       }
-      if (items.length() == 0) throw IllegalStateException("مش قادر أقرأ الملف")
+      if (items.length() == 0) throw IllegalStateException("تعذرت قراءة الملف")
       val bundle = JSONObject()
         .put("cipher_attachments", true)
         .put("items", items)
@@ -5637,13 +5676,13 @@ object CipherBackend {
     }
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val targetServerId = seenPrefs.getString("l_$messageId", null)
-      ?: throw IllegalStateException("الاستطلاع مش متزامن مع السيرفر لسه")
+      ?: throw IllegalStateException("الاستطلاع غير متزامن مع الخادم بعد")
     val conv = recipient?.let {
       resolveConversationStrict(context, record.threadId, it, cachedConversations(context))
-    } ?: throw IllegalStateException("مش قادر أحدد المحادثة الصح للتصويت")
+    } ?: throw IllegalStateException("تعذر تحديد المحادثة الصحيحة للتصويت")
     val targetConv = seenPrefs.getString("c_$targetServerId", null)
     if (targetConv != null && targetConv != conv.id) {
-      throw IllegalStateException("الاستطلاع ده من محادثة تانية")
+      throw IllegalStateException("هذا الاستطلاع من محادثة أخرى")
     }
     val indexes = withContext(Dispatchers.IO) {
       SignalDatabase.polls.getVotes(poll.id, poll.allowMultipleVotes, voteCount)
@@ -5692,10 +5731,10 @@ object CipherBackend {
     } ?: return false
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val targetServerId = seenPrefs.getString("l_$targetLocalId", null)
-      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+      ?: throw IllegalStateException("الرسالة غير متزامنة مع الخادم بعد")
     val targetConv = seenPrefs.getString("c_$targetServerId", null)
     if (targetConv != null && targetConv != conv.id) {
-      throw IllegalStateException("الرسالة دي من محادثة تانية")
+      throw IllegalStateException("هذه الرسالة من محادثة أخرى")
     }
     val payload = JSONObject()
       .put(if (pin) "cipher_pin" else "cipher_unpin", true)
@@ -5735,10 +5774,10 @@ object CipherBackend {
     ) ?: return false
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val targetServerId = seenPrefs.getString("l_$messageId", null)
-      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+      ?: throw IllegalStateException("الرسالة غير متزامنة مع الخادم بعد")
     val targetConv = seenPrefs.getString("c_$targetServerId", null)
     if (targetConv != null && targetConv != conv.id) {
-      throw IllegalStateException("الرسالة دي من محادثة تانية")
+      throw IllegalStateException("هذه الرسالة من محادثة أخرى")
     }
     val payload = JSONObject()
       .put("cipher_reaction", true)
@@ -5988,7 +6027,7 @@ object CipherBackend {
   ): Boolean = runBlocking {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     val userId = resolveCipherUserId(context, recipientId)
-      ?: throw IllegalStateException("العضو ده مش حساب Cipher")
+      ?: throw IllegalStateException("هذا العضو ليس حساب Cipher")
     rest(context, "POST", "/rest/v1/rpc/cipher_group_set_member_role",
       JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
         .put("p_admin", admin).toString())
@@ -6006,12 +6045,12 @@ object CipherBackend {
     runCatching { syncCipherContacts(context) }
     val conv = groupConversationOrNull(context, groupId)
       ?: if (client(context).session != null) {
-        throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+        throw IllegalStateException("هذه المجموعة غير موجودة على خادم Cipher أو أنت لست عضوًا فيها")
       } else return@runBlocking -1
     val toAdd = mutableListOf<String>()
     for (recipientId in recipientIds) {
       val userId = resolveCipherUserId(context, recipientId)
-        ?: throw IllegalStateException("العضو المختار مش حساب Cipher معروف")
+        ?: throw IllegalStateException("العضو المختار ليس حساب Cipher معروفًا")
       if (userId !in conv.memberIds && userId !in toAdd) toAdd.add(userId)
     }
     for (userId in toAdd) {
@@ -6028,7 +6067,7 @@ object CipherBackend {
       toAdd.count { it in verified.memberIds }
     } else toAdd.size
     if (toAdd.isNotEmpty() && added == 0) {
-      throw IllegalStateException("الإضافة ما اتأكدتش على السيرفر، حاول تاني")
+      throw IllegalStateException("لم يتم تأكيد الإضافة على الخادم، حاول مرة أخرى")
     }
     runCatching { remirrorGroup(context, conv.id) }
     added
@@ -6041,7 +6080,7 @@ object CipherBackend {
   ): Boolean = runBlocking {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     val userId = resolveCipherUserId(context, recipientId)
-      ?: throw IllegalStateException("العضو ده مش حساب Cipher")
+      ?: throw IllegalStateException("هذا العضو ليس حساب Cipher")
     rest(context, "POST", "/rest/v1/rpc/cipher_group_remove_member",
       JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
         .put("p_ban", ban).toString())
@@ -6055,7 +6094,7 @@ object CipherBackend {
   ): Boolean = runBlocking {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     val userId = resolveCipherUserId(context, recipientId)
-      ?: throw IllegalStateException("العضو ده مش حساب Cipher")
+      ?: throw IllegalStateException("هذا العضو ليس حساب Cipher")
     rest(context, "POST", "/rest/v1/rpc/cipher_group_ban",
       JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
         .put("p_ban", ban).toString())
@@ -6105,7 +6144,7 @@ object CipherBackend {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     for (recipientId in newAdmins) {
       val userId = resolveCipherUserId(context, recipientId)
-        ?: throw IllegalStateException("مش قادر أوصل لحساب الأدمن الجديد على سيرفر Cipher")
+        ?: throw IllegalStateException("تعذر الوصول إلى حساب المشرف الجديد على خادم Cipher")
       rest(context, "POST", "/rest/v1/rpc/cipher_group_set_member_role",
         JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
           .put("p_admin", true).toString())
@@ -6240,7 +6279,7 @@ object CipherBackend {
     val conv = groupConversationOrNull(context, groupId) ?: return@runBlocking false
     for (recipientId in recipientIds) {
       val userId = resolveCipherUserId(context, recipientId)
-        ?: throw IllegalStateException("مش قادر أوصل لحساب طالب الانضمام على سيرفر Cipher")
+        ?: throw IllegalStateException("تعذر الوصول إلى حساب طالب الانضمام على خادم Cipher")
       rest(context, "POST", "/rest/v1/rpc/cipher_group_approve_join",
         JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
           .put("p_approve", approve).toString())
@@ -6367,10 +6406,10 @@ object CipherBackend {
     ) ?: return@runBlocking false
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val targetServerId = seenPrefs.getString("l_$messageId", null)
-      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+      ?: throw IllegalStateException("الرسالة غير متزامنة مع الخادم بعد")
     val targetConv = seenPrefs.getString("c_$targetServerId", null)
     if (targetConv != null && targetConv != conv.id) {
-      throw IllegalStateException("الرسالة دي من محادثة تانية")
+      throw IllegalStateException("هذه الرسالة من محادثة أخرى")
     }
     addTombstone(context, "message", targetServerId, conv.id)
     val payload = JSONObject()
@@ -6407,10 +6446,10 @@ object CipherBackend {
     if (conv.kind != "group") return@runBlocking false
     val seenPrefs = context.getSharedPreferences("cipher_thread_seen", Context.MODE_PRIVATE)
     val targetServerId = seenPrefs.getString("l_$messageId", null)
-      ?: throw IllegalStateException("الرسالة مش متزامنة مع السيرفر لسه")
+      ?: throw IllegalStateException("الرسالة غير متزامنة مع الخادم بعد")
     val targetConv = seenPrefs.getString("c_$targetServerId", null)
     if (targetConv != null && targetConv != conv.id) {
-      throw IllegalStateException("الرسالة دي من محادثة تانية")
+      throw IllegalStateException("هذه الرسالة من محادثة أخرى")
     }
     val rowId = rest(context, "POST", "/rest/v1/rpc/cipher_group_admin_delete_message",
       JSONObject().put("p_conversation_id", conv.id)
@@ -7239,7 +7278,7 @@ object CipherBackend {
     runBlocking {
       val convId = groupConversationOrNull(context, groupId)?.id
         ?: if (client(context).session != null) {
-          throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+          throw IllegalStateException("هذه المجموعة غير موجودة على خادم Cipher أو أنت لست عضوًا فيها")
         } else return@runBlocking
       val uid = client(context).session?.userId
         ?: throw IllegalStateException("Not signed in")
@@ -7276,7 +7315,7 @@ object CipherBackend {
     runBlocking {
       val convId = groupConversationOrNull(context, groupId)?.id
         ?: if (client(context).session != null) {
-          throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+          throw IllegalStateException("هذه المجموعة غير موجودة على خادم Cipher أو أنت لست عضوًا فيها")
         } else return@runBlocking
       rest(context, "POST", "/rest/v1/rpc/cipher_set_group_permission",
         JSONObject().put("p_conversation_id", convId)
@@ -7425,7 +7464,7 @@ object CipherBackend {
       // photo+description edits simply refused with a network error.
       val convId = groupConversationOrNull(context, groupId)?.id
         ?: if (client(context).session != null) {
-          throw IllegalStateException("الجروب ده مش موجود على سيرفر Cipher أو انت مش عضو فيه")
+          throw IllegalStateException("هذه المجموعة غير موجودة على خادم Cipher أو أنت لست عضوًا فيها")
         } else return@runBlocking
       saveGroupDetailsInternal(context, convId, name, description, avatar, avatarChanged, descriptionFormatting)
       handled = true
@@ -7982,7 +8021,7 @@ object CipherBackend {
     val memberIds = resolved.toList()
     if (memberIds.isEmpty() && memberRecipientIds.isNotEmpty()) {
       throw IllegalStateException(
-        if (context.resources.configuration.locales[0].language == "ar") "اختار عضو واحد على الأقل عنده حساب Cipher"
+        if (context.resources.configuration.locales[0].language == "ar") "اختر عضوًا واحدًا على الأقل لديه حساب Cipher"
         else "Select at least one member with a Cipher account"
       )
     }
@@ -8021,10 +8060,10 @@ object CipherBackend {
     } catch (e: Exception) {
       // Keep the pending id so the original retry flow reuses this group
       // and reapplies photo/description/timer instead of duplicating it.
-      throw java.io.IOException("الجروب اتعمل بس الصورة/الوصف لسه ما اتحفظوش، حاول تاني", e)
+      throw java.io.IOException("تم إنشاء المجموعة لكن الصورة/الوصف لم يُحفظا بعد، حاول مرة أخرى", e)
     }
     val conv = listConversations(context).firstOrNull { it.id == convId }
-      ?: throw java.io.IOException("الجروب اتعمل بس لسه ما ظهرش في المزامنة، حاول تاني")
+      ?: throw java.io.IOException("تم إنشاء المجموعة لكنها لم تظهر بعد في المزامنة، حاول مرة أخرى")
     mirrorConversations(context, listOf(conv))
     pendingPrefs.edit().remove(pendingKey).commit()
     return withContext(Dispatchers.IO) {
@@ -8930,10 +8969,10 @@ object CipherBackend {
     }
     val bundleJson = client(context).claimPreKeyBundle(peerId, deviceId)
     val device = bundleJson.optJSONObject("device")
-      ?: throw IllegalStateException("الطرف التاني لسه ما سجلش جهازه على Cipher")
+      ?: throw IllegalStateException("لم يسجل الطرف الآخر جهازه على Cipher بعد")
     val oneTime = bundleJson.optJSONObject("one_time_prekey")
     val kyberPublic = device.optString("kyber_prekey_public")
-    if (kyberPublic.isBlank()) throw IllegalStateException("جهاز الطرف التاني محتاج يفتح التطبيق مرة عشان ينشر مفاتيحه")
+    if (kyberPublic.isBlank()) throw IllegalStateException("يحتاج جهاز الطرف الآخر إلى فتح التطبيق مرة واحدة لنشر مفاتيحه")
     val bundle = PreKeyBundle(
       device.getInt("registration_id"), deviceId,
       oneTime?.optInt("prekey_id", PreKeyBundle.NULL_PRE_KEY_ID) ?: PreKeyBundle.NULL_PRE_KEY_ID,
@@ -8979,7 +9018,7 @@ object CipherBackend {
   ): String {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
     if (isPendingLink(context)) {
-      throw IllegalStateException("اربط الجهاز ده من تليفونك الأساسي الأول • Link this device from your primary phone first")
+      throw IllegalStateException("اربط هذا الجهاز من هاتفك الأساسي أولًا • Link this device from your primary phone first")
     }
     runCatching { UUID.fromString(conversation.id) }
       .getOrElse { throw IllegalStateException("محادثة غير صالحة") }
@@ -9008,7 +9047,7 @@ object CipherBackend {
       ids
     }
     if (uid !in currentMemberIds) {
-      throw IllegalStateException("انت مش عضو في المحادثة دي")
+      throw IllegalStateException("أنت لست عضوًا في هذه المحادثة")
     }
     // Cold group send used to pay one serial device-check round trip
     // per member before encryption. Session checks are per-peer
@@ -9072,10 +9111,10 @@ object CipherBackend {
         "/rest/v1/cipher_messages?sender_id=eq.$uid&sender_device_id=eq.${myDeviceId(context)}" +
           "&client_message_id=eq.$clientMessageId&select=id,conversation_id", null))
         .optJSONObject(0)
-        ?: throw IllegalStateException("الرسالة ما اتأكدتش على السيرفر، حاول تاني")
+        ?: throw IllegalStateException("لم يتم تأكيد الرسالة على الخادم، حاول مرة أخرى")
     }
     if (insertedRow.optString("conversation_id") != conversation.id) {
-      throw IllegalStateException("الرسالة اتسجلت في محادثة غلط على السيرفر")
+      throw IllegalStateException("سُجلت الرسالة في محادثة خاطئة على الخادم")
     }
     val messageId = insertedRow.getString("id")
     cachePlaintext(context, messageId, plaintext)
@@ -9799,7 +9838,7 @@ object CipherBackend {
         refreshCipherStickerPackSuspended(context, packId)
       ) {
         throw IllegalStateException(
-          "حزمة الاستيكرات دي موقوفة ومينفعش تتبعت لحد ما الأدمن يفعّلها")
+          "حزمة الملصقات هذه موقوفة ولا يمكن إرسالها حتى يفعّلها المشرف")
       }
     }
   }
@@ -10214,7 +10253,7 @@ object CipherBackend {
   suspend fun downloadAttachment(context: Context, conversationId: String, payload: JSONObject): ByteArray {
     val payloadConv = payload.optString("conversation_id")
     if (payloadConv.isNotBlank() && payloadConv != conversationId) {
-      throw IllegalStateException("المرفق ده من محادثة تانية")
+      throw IllegalStateException("هذا المرفق من محادثة أخرى")
     }
     val objectName = payload.getString("object")
     if (payload.optString("bucket") == "cipher-announcements" && payload.optBoolean("public")) {
@@ -10228,7 +10267,7 @@ object CipherBackend {
           .build()
         http.newCall(request).execute().use { response ->
           if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
-          response.body?.bytes() ?: throw IllegalStateException("الصورة فاضية")
+          response.body?.bytes() ?: throw IllegalStateException("الصورة فارغة")
         }
       }
     }

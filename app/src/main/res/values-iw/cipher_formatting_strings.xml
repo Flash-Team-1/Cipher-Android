@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">עזרה בעיצוב</string>
+    <string name="CipherFormatting__help_body">עצבו את ההודעה כך:\n\n*טקסט*  _טקסט_  ~טקסט~\n`טקסט`  ```טקסט```\n\n- טקסט\n1. טקסט\n&gt; טקסט\n\nהשתמשו ב-\\* כדי להציג * כפשוטו.</string>
+</resources>

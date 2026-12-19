@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Топко чакыруу</string>
+    <string name="CipherInvite__channel_invite">Каналга чакыруу</string>
+    <string name="CipherInvite__invite">Invite</string>
+    <string name="CipherInvite__loading">Чакыруу жүктөлүүдө…</string>
+    <string name="CipherInvite__join">Группага кошул</string>
+    <string name="CipherInvite__request_join">Кошулуу өтүнүчү</string>
+    <string name="CipherInvite__requested">Сурам жөнөтүлдү</string>
+    <string name="CipherInvite__open_group">Ачык топ</string>
+    <string name="CipherInvite__follow">Каналга жазылыңыз</string>
+    <string name="CipherInvite__following">Кийинки</string>
+    <string name="CipherInvite__open_channel">Каналды ачуу</string>
+    <string name="CipherInvite__approval_required">Администратордун уруксаты талап кылынат</string>
+    <string name="CipherInvite__announcement_only">Жарыялоо тобу</string>
+    <string name="CipherInvite__expired_title">Бул чакыруу шилтемесинин мөөнөтү бүттү</string>
+    <string name="CipherInvite__expired_body">Жаңы чакыруу шилтемесин сураңыз.</string>
+    <string name="CipherInvite__expired_button">Шилтеменин мөөнөтү бүттү</string>
+    <string name="CipherInvite__unavailable_title">Бул чакыруу жеткиликтүү эмес</string>
+    <string name="CipherInvite__error_title">Бул чакыруу жүктөлгөн жок</string>
+    <string name="CipherInvite__error_body">Туташууңузду текшерип, кайра аракет кылыңыз.</string>
+    <string name="CipherInvite__retry">Кайра аракет кылыңыз</string>
+    <string name="CipherInvite__beta_title">Шифр каналы</string>
+    <string name="CipherInvite__beta_body">Каналдар бета версиясында. Бул каналды көрүү жана ээрчүү үчүн бета версиясына кошулуңуз.</string>
+    <string name="CipherInvite__beta_pending_body">Бета сурамыңыз күтүлүүдө. Кабыл алынгандан кийин бул каналга жазыла аласыз.</string>
+    <string name="CipherInvite__request_beta">Бета версиясын сураныңыз</string>
+    <string name="CipherInvite__beta_pending_button">Бета сурамы күтүлүүдө</string>
+    <string name="CipherInvite__message_request_body">Чакырууну көрүү үчүн бул билдирүү өтүнүчүн кабыл алыңыз.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">XP1D мүчөсү</item>
+        <item quantity="other">XP1D мүчөлөрү</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">XP1D жолдоочусу</item>
+        <item quantity="other">XP1D жолдоочулары</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d дагы чакыруу</item>
+        <item quantity="other">+%1$d дагы чакыруулар</item>
+    </plurals>
+</resources>

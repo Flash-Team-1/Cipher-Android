@@ -31,7 +31,7 @@
     <string name="CipherAttachment__button_message_hint">نص الرسالة</string>
     <string name="CipherAttachment__button_label_hint">نص الزر</string>
     <string name="CipherAttachment__button_link_hint">رابط الزر https:// أو cipher://</string>
-    <string name="CipherAttachment__button_invalid">اكتب الرسالة ونص الزر ورابط صحيح</string>
+    <string name="CipherAttachment__button_invalid">اكتب الرسالة ونص الزر ورابطًا صحيحًا</string>
     <string name="CipherGroup__edit_link">تعديل الرابط</string>
     <string name="CipherGroup__add_link_helper">أضف معلومات أو مصادر مفيدة ليصل إليها جميع الأعضاء بسرعة.</string>
     <string name="CipherGroup__link_url_label">الرابط</string>
@@ -47,26 +47,26 @@
         <item quantity="many">%1$d إعادة نشر</item>
         <item quantity="other">%1$d إعادة نشر</item>
     </plurals>
-    <string name="CipherStickers__published_packs_description">حزم استيكرات منشورة من مستخدمي Cipher</string>
-    <string name="CipherStickers__share_hint">أي حد معاه الرابط ده يقدر يشوف حزمة الاستيكرات ويثبتها. شاركه مع ناس تثق فيهم.</string>
+    <string name="CipherStickers__published_packs_description">حزم ملصقات منشورة من مستخدمي Cipher</string>
+    <string name="CipherStickers__share_hint">يمكن لأي شخص لديه هذا الرابط رؤية حزمة الملصقات وتثبيتها. شاركه مع أشخاص تثق بهم.</string>
     <string name="CipherStickers__reset_link">إعادة توليد الرابط</string>
-    <string name="CipherStickers__link_reset_done">اتجدد الرابط. الرابط القديم ما بقاش شغال.</string>
-    <string name="CipherStickers__link_reset_failed">ما قدرناش نجدد الرابط. حاول تاني.</string>
-    <string name="CipherStickers__qr_explain">الناس اللي هتمسح الكود ده هتقدر تشوف حزمة الاستيكرات وتثبتها.</string>
+    <string name="CipherStickers__link_reset_done">تم تجديد الرابط. لم يعد الرابط القديم يعمل.</string>
+    <string name="CipherStickers__link_reset_failed">تعذر تجديد الرابط. حاول مرة أخرى.</string>
+    <string name="CipherStickers__qr_explain">سيتمكن الأشخاص الذين يمسحون هذا الكود من رؤية حزمة الملصقات وتثبيتها.</string>
     <string name="CipherStickers__suspended">موقوفة</string>
-    <string name="CipherStickers__more_actions">إجراءات أكتر</string>
+    <string name="CipherStickers__more_actions">المزيد من الإجراءات</string>
     <!-- Cipher 8.38.8 member changes / username system rows -->
-    <string name="CipherGroup__member_change_joined">%1$s انضموا إلى المجموعة.</string>
+    <string name="CipherGroup__member_change_joined">انضم %1$s إلى المجموعة.</string>
     <string name="CipherGroup__member_change_you_joined">انضممتَ إلى المجموعة.</string>
-    <string name="CipherGroup__member_change_joined_via_link">انضم العضو %1$s للمجموعة بواسطة رابط المجموعة.</string>
-    <string name="CipherGroup__member_change_you_joined_via_link">انضمَمتَ للمجموعة بواسطة رابط المجموعة.</string>
+    <string name="CipherGroup__member_change_joined_via_link">انضم %1$s إلى المجموعة بواسطة رابط المجموعة.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">انضممتَ إلى المجموعة بواسطة رابط المجموعة.</string>
     <string name="CipherGroup__member_change_added">%1$s أضاف %2$s.</string>
     <string name="CipherGroup__member_change_you_added">أضفتَ %1$s.</string>
     <string name="CipherGroup__member_change_added_you">%1$s أضافك إلى المجموعة.</string>
     <string name="CipherGroup__member_change_left">%1$s غادرَ المجموعة.</string>
     <string name="CipherGroup__member_change_you_left">غادرتَ المجموعة.</string>
-    <string name="CipherGroup__member_change_removed">%1$s أزالَ %2$s .</string>
-    <string name="CipherGroup__member_change_you_removed">قمتَ بإزالة %1$s .</string>
+    <string name="CipherGroup__member_change_removed">أزال %1$s العضو %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">أزلتَ %1$s.</string>
     <string name="CipherGroup__member_change_removed_you">%1$s أزالك من المجموعة.</string>
     <string name="CipherGroup__view_member_changes">عرض تغييرات الأعضاء</string>
     <string name="CipherGroup__member_changes">تغييرات الأعضاء</string>

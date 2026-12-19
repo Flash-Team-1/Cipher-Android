@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">格式說明</string>
+    <string name="CipherFormatting__help_body">按以下方式格式化訊息：\n\n*文字*  _文字_  ~文字~\n`文字`  ```文字```\n\n- 文字\n1. 文字\n&gt; 文字\n\n使用 \\* 顯示字面上的 *。</string>
+</resources>

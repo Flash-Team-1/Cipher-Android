@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Nápověda k formátování</string>
+    <string name="CipherFormatting__help_body">Formátujte zprávu takto:\n\n*text*  _text_  ~text~\n`text`  ```text```\n\n- text\n1. text\n&gt; text\n\nPro doslovný * použijte \\*.</string>
+</resources>

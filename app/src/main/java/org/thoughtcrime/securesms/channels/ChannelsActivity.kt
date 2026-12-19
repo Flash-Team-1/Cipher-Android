@@ -63,8 +63,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +81,13 @@ import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.conversation.CipherMarkdownPreviewTransformation
+import org.thoughtcrime.securesms.conversation.CipherInviteCardsView
+import org.thoughtcrime.securesms.conversation.CipherInviteLink
+import org.thoughtcrime.securesms.conversation.cipherMarkdownRendered
+import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.business.CipherBusinessActivity
 import java.io.ByteArrayOutputStream
 import java.text.DateFormat
 import java.util.Date
@@ -119,6 +129,43 @@ class ChannelsActivity : PassphraseRequiredActivity() {
       SignalTheme {
         ChannelsRoot(deepLinkChannelId, onClose = { finish() })
       }
+    }
+  }
+}
+
+/**
+ * Channel text with invite links rendered as the same rich invite
+ * card used in chat bubbles: the raw group/channel link is stripped
+ * from the text and the card (avatar, name, count, Join/Follow) is
+ * shown under it. Formatting still renders for the remaining text.
+ */
+@Composable
+private fun InviteAwareText(
+  text: String,
+  style: TextStyle,
+  color: Color = Color.Unspecified,
+  maxLines: Int = Int.MAX_VALUE
+) {
+  val (cleaned, invites) = remember(text) { CipherInviteLink.strip(text) }
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (cleaned.isNotEmpty()) {
+      Text(
+        cipherMarkdownRendered(cleaned),
+        style = style, color = color, maxLines = maxLines
+      )
+    }
+    if (invites.isNotEmpty()) {
+      AndroidView(
+        factory = { ctx -> CipherInviteCardsView(ctx) },
+        update = { view ->
+          val key = invites.joinToString("|") { it.url }
+          if (view.tag != key) {
+            view.tag = key
+            view.bind(invites)
+          }
+        },
+        modifier = Modifier.fillMaxWidth()
+      )
     }
   }
 }
@@ -280,6 +327,40 @@ private fun ChannelsRoot(deepLinkChannelId: String?, onClose: () -> Unit) {
   }
 }
 
+/**
+ * Business identity on a channel (migration 202612190005): the
+ * emerald storefront is the verified-business badge, admin-granted
+ * server-side and distinct from the blue badge / official label.
+ * Unverified business channels get the written label only.
+ */
+@Composable
+private fun BusinessChannelLabel(channel: CipherBackend.CipherChannel) {
+  if (!channel.isBusinessChannel) return
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    if (channel.isBusinessVerified) {
+      Icon(
+        painter = painterResource(R.drawable.ic_cipher_business_20),
+        contentDescription = stringResource(
+          R.string.CipherBusiness__verified_badge),
+        tint = Color.Unspecified,
+        modifier = Modifier.size(16.dp)
+      )
+      Spacer(Modifier.size(4.dp))
+    }
+    Text(
+      stringResource(
+        if (channel.isBusinessVerified) {
+          R.string.CipherBusiness__verified_badge
+        } else {
+          R.string.CipherBusiness__channel_label
+        }
+      ) + (channel.businessCategory?.let { " · $it" } ?: ""),
+      style = MaterialTheme.typography.labelMedium,
+      color = MaterialTheme.colorScheme.primary
+    )
+  }
+}
+
 @Composable
 private fun ChannelRow(
   channel: CipherBackend.CipherChannel,
@@ -300,6 +381,7 @@ private fun ChannelRow(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
+      BusinessChannelLabel(channel)
       channel.description?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
@@ -544,6 +626,7 @@ private fun ChannelDetailScreen(
               R.string.CipherChannel__followers, channel.followerCount.toInt()),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BusinessChannelLabel(channel)
             channel.description?.let {
               Text(it, style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2)
@@ -831,7 +914,7 @@ private fun ChannelPostItem(
           )
         }
       }
-      post.body?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+      post.body?.let { InviteAwareText(it, style = MaterialTheme.typography.bodyLarge) }
       if (post.kind == "photo" && post.mediaPath != null) {
         ChannelPhoto(post.mediaPath)
       }
@@ -1014,12 +1097,12 @@ private fun QuestionAnswerBox(
         Text(stringResource(R.string.CipherChannel__your_response),
           style = MaterialTheme.typography.labelLarge,
           color = MaterialTheme.colorScheme.primary)
-        Text(post.myResponse, style = MaterialTheme.typography.bodyLarge)
+        InviteAwareText(post.myResponse.orEmpty(), style = MaterialTheme.typography.bodyLarge)
         post.myResponseOwnerReply?.let { reply ->
           Text(stringResource(R.string.CipherChannel__owner_reply_label),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
-          Text(reply, style = MaterialTheme.typography.bodyLarge)
+          InviteAwareText(reply, style = MaterialTheme.typography.bodyLarge)
         }
         Row {
           TextButton(onClick = { editing = true }) {
@@ -1036,6 +1119,11 @@ private fun QuestionAnswerBox(
     Row(verticalAlignment = Alignment.CenterVertically) {
       OutlinedTextField(
         value = draft, onValueChange = { if (it.length <= 1000) draft = it },
+        visualTransformation = if (CipherBackend.formattingVisible(LocalContext.current)) {
+          CipherMarkdownPreviewTransformation
+        } else {
+          androidx.compose.ui.text.input.VisualTransformation.None
+        },
         label = { Text(stringResource(R.string.CipherChannel__answer_hint)) },
         modifier = Modifier.weight(1f)
       )
@@ -1172,6 +1260,14 @@ private fun ChannelComposer(channelId: String, onPosted: () -> Unit) {
     }
     OutlinedTextField(
       value = text,
+      // Cipher Beta formatting live preview (channels are already
+      // accepted-beta only; gate kept explicit). Raw text is stored,
+      // rendering happens at display time for every viewer.
+      visualTransformation = if (CipherBackend.formattingVisible(context)) {
+        CipherMarkdownPreviewTransformation
+      } else {
+        androidx.compose.ui.text.input.VisualTransformation.None
+      },
       onValueChange = { if (mode != ComposerMode.Question || it.length <= 500) text = it },
       label = {
         Text(stringResource(when (mode) {
@@ -1365,7 +1461,7 @@ private fun QuestionResponsesScreen(
         Column(Modifier.padding(12.dp)) {
           Text(channel.name, style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold)
-          Text(it, style = MaterialTheme.typography.bodyLarge)
+          InviteAwareText(it, style = MaterialTheme.typography.bodyLarge)
         }
       }
     }
@@ -1497,7 +1593,7 @@ private fun QuestionResponseRow(
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.primary)
       }
-      Text(response.body, style = MaterialTheme.typography.bodyLarge,
+      InviteAwareText(response.body, style = MaterialTheme.typography.bodyLarge,
         maxLines = if (expanded || !longBody) Int.MAX_VALUE else 3)
       if (longBody) {
         TextButton(onClick = { expanded = !expanded }) {
@@ -1514,7 +1610,7 @@ private fun QuestionResponseRow(
             Text(stringResource(R.string.CipherChannel__your_reply_label),
               style = MaterialTheme.typography.labelLarge,
               color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Text(reply, style = MaterialTheme.typography.bodyLarge,
+            InviteAwareText(reply, style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onPrimaryContainer)
           }
         }
@@ -1575,11 +1671,16 @@ private fun ReplyToResponseDialog(
     },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(response.body, style = MaterialTheme.typography.bodyMedium,
+        InviteAwareText(response.body, style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4)
         OutlinedTextField(
           value = draft,
           onValueChange = { if (it.length <= 1000) draft = it },
+          visualTransformation = if (CipherBackend.formattingVisible(LocalContext.current)) {
+            CipherMarkdownPreviewTransformation
+          } else {
+            androidx.compose.ui.text.input.VisualTransformation.None
+          },
           label = { Text(stringResource(R.string.CipherChannel__reply_hint)) },
           modifier = Modifier.fillMaxWidth()
         )
@@ -1793,6 +1894,7 @@ private fun ChannelInfoScreen(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
         }
+        BusinessChannelLabel(channel)
         Row(
           Modifier.padding(top = 10.dp),
           horizontalArrangement = Arrangement.spacedBy(28.dp)
@@ -1847,6 +1949,36 @@ private fun ChannelInfoScreen(
               Text(stringResource(
                 if (expandedDesc) R.string.CipherChannel__read_less
                 else R.string.CipherChannel__read_more))
+            }
+          }
+        }
+      }
+    }
+    if (channel.isBusinessChannel) {
+      item {
+        InfoRow(SignalIcons.Payment,
+          channel.businessName
+            ?: stringResource(R.string.CipherBusiness__channel_label),
+          stringResource(
+            if (channel.isBusinessVerified) {
+              R.string.CipherBusiness__verified_badge
+            } else {
+              R.string.CipherBusiness__business_account
+            }
+          ) + (channel.businessCategory?.let { " · $it" } ?: "") +
+            if (channel.isMine) "" else " · " +
+              stringResource(R.string.CipherBusiness__view_catalog)
+        ) {
+          // Customer catalog/order surface for this business; the
+          // business id is the owner account id. Own channel: no-op
+          // (manage it from Settings > Business instead).
+          if (!channel.isMine) {
+            runCatching {
+              val recipient = Recipient.externalPush(
+                org.signal.core.models.ServiceId.ACI.parseOrThrow(
+                  channel.businessOwnerId ?: channel.ownerId))
+              context.startActivity(
+                CipherBusinessActivity.createCustomerIntent(context, recipient.id))
             }
           }
         }
@@ -2337,7 +2469,11 @@ private fun ChannelMediaLinksScreen(channel: CipherBackend.CipherChannel) {
   val linkRegex = remember { Regex("https?://\\S+") }
   val media = posts.filter { it.kind == "photo" || it.kind == "video" }
   val links = posts.flatMap { post ->
-    linkRegex.findAll(post.body ?: "").map { it.value to post }.toList()
+    // Invite links render as cards on the post itself, never as raw
+    // rows in the links list.
+    linkRegex.findAll(post.body ?: "")
+      .filter { !CipherInviteLink.containsInvite(it.value) }
+      .map { it.value to post }.toList()
   }
   if (loading) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -2368,7 +2504,7 @@ private fun ChannelMediaLinksScreen(channel: CipherBackend.CipherChannel) {
             color = MaterialTheme.colorScheme.primary)
         }
         post.body?.let {
-          Text(it, style = MaterialTheme.typography.bodyMedium)
+          InviteAwareText(it, style = MaterialTheme.typography.bodyMedium)
         }
       }
     }

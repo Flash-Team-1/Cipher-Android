@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Msaada wa uumbizaji</string>
+    <string name="CipherFormatting__help_body">Umbiza ujumbe wako hivi:\n\n*maandishi*  _maandishi_  ~maandishi~\n`maandishi`  ```maandishi```\n\n- maandishi\n1. maandishi\n&gt; maandishi\n\nTumia \\* kuonyesha * halisi.</string>
+</resources>

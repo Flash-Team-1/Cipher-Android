@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Vormindamise abi</string>
+    <string name="CipherFormatting__help_body">Vorminda sõnum nii:\n\n*tekst*  _tekst_  ~tekst~\n`tekst`  ```tekst```\n\n- tekst\n1. tekst\n&gt; tekst\n\nKasuta \\*, et näidata sõnasõnalist *.</string>
+</resources>

@@ -14,6 +14,7 @@ import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
 import org.thoughtcrime.securesms.components.settings.app.subscription.donate.CheckoutFlowActivity
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.blocked.BlockedUsersActivity
+import org.thoughtcrime.securesms.channels.ChannelsActivity
 import org.thoughtcrime.securesms.main.MainListRoute
 import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.profiles.manage.EditProfileActivity
@@ -37,6 +38,23 @@ object CipherDeepLinks {
 
     if (host == "u" && path.size == 1) {
       openUser(context, path[0])
+      return true
+    }
+
+    // Channel invite link. ChannelsActivity re-checks accepted beta
+    // from the server and finishes for anyone else, and every channel
+    // RPC re-checks server-side, so routing the link here exposes
+    // nothing to non-beta users.
+    if (host == "channel" && path.size == 1 && path[0].isNotBlank()) {
+      val started = runCatching {
+        context.startActivity(ChannelsActivity.createIntent(context, path[0]))
+      }.isSuccess
+      if (!started) {
+        runCatching {
+          context.startActivity(
+            MainActivity.clearTopAndOpenTab(context, MainListRoute.Chats))
+        }
+      }
       return true
     }
 

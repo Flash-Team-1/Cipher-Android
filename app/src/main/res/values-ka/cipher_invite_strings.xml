@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">ჯგუფური მოწვევა</string>
+    <string name="CipherInvite__channel_invite">არხის მოწვევა</string>
+    <string name="CipherInvite__invite">მოიწვიე</string>
+    <string name="CipherInvite__loading">მოწვევის ჩატვირთვა…</string>
+    <string name="CipherInvite__join">შეუერთდი ჯგუფს</string>
+    <string name="CipherInvite__request_join">შეერთების მოთხოვნა</string>
+    <string name="CipherInvite__requested">მოთხოვნა გაიგზავნა</string>
+    <string name="CipherInvite__open_group">გახსენით ჯგუფი</string>
+    <string name="CipherInvite__follow">მიჰყევით არხს</string>
+    <string name="CipherInvite__following">მიჰყვება</string>
+    <string name="CipherInvite__open_channel">გახსენი არხი</string>
+    <string name="CipherInvite__approval_required">საჭიროა ადმინისტრატორის დამტკიცება</string>
+    <string name="CipherInvite__announcement_only">განცხადებების ჯგუფი</string>
+    <string name="CipherInvite__expired_title">ამ მოწვევის ბმულს ვადა გაუვიდა</string>
+    <string name="CipherInvite__expired_body">მოითხოვეთ ახალი მოწვევის ბმული.</string>
+    <string name="CipherInvite__expired_button">ლინკი ამოიწურა</string>
+    <string name="CipherInvite__unavailable_title">ეს მოწვევა მიუწვდომელია</string>
+    <string name="CipherInvite__error_title">ამ მოწვევის ჩატვირთვა ვერ მოხერხდა</string>
+    <string name="CipherInvite__error_body">შეამოწმეთ თქვენი კავშირი და სცადეთ ხელახლა.</string>
+    <string name="CipherInvite__retry">სცადეთ ხელახლა</string>
+    <string name="CipherInvite__beta_title">შიფრული არხი</string>
+    <string name="CipherInvite__beta_body">არხები ბეტა რეჟიმშია. შეუერთდით ბეტა პროგრამას, რომ ნახოთ და თვალი ადევნოთ ამ არხს.</string>
+    <string name="CipherInvite__beta_pending_body">თქვენი ბეტა მოთხოვნა მოლოდინშია. თქვენ შეგიძლიათ თვალი ადევნოთ ამ არხს, როგორც კი მიიღებთ მიღებას.</string>
+    <string name="CipherInvite__request_beta">მოითხოვეთ ბეტა</string>
+    <string name="CipherInvite__beta_pending_button">ბეტა მოთხოვნა ელოდება</string>
+    <string name="CipherInvite__message_request_body">დაეთანხმეთ ამ შეტყობინების მოთხოვნას მოწვევის სანახავად.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d წევრი</item>
+        <item quantity="other">%1$d წევრები</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d მიმდევარი</item>
+        <item quantity="other">%1$d მიმდევრები</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d მეტი მოწვევა</item>
+        <item quantity="other">+%1$d მეტი მოწვევა</item>
+    </plurals>
+</resources>

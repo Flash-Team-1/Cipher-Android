@@ -222,6 +222,7 @@ import org.thoughtcrime.securesms.contactshare.SharedContactSource
 import org.thoughtcrime.securesms.contactshare.resolveOrCreateSignalRecipient
 import org.thoughtcrime.securesms.conversation.AttachmentKeyboardButton
 import org.thoughtcrime.securesms.conversation.BadDecryptLearnMoreDialog
+import org.thoughtcrime.securesms.conversation.CipherMarkdown
 import org.thoughtcrime.securesms.conversation.ConversationAdapter
 import org.thoughtcrime.securesms.conversation.ConversationArgs
 import org.thoughtcrime.securesms.conversation.ConversationBottomSheetCallback
@@ -1315,6 +1316,50 @@ class ConversationFragment :
 
     if (SignalStore.rateLimit.needsRecaptcha()) {
       RecaptchaProofBottomSheetFragment.show(childFragmentManager)
+    }
+
+    // Cipher Business welcome/away: client-sent by the owner device
+    // (the server cannot produce E2E ciphertext). No-op for ordinary
+    // accounts and group chats.
+    viewModel.recipientSnapshot?.let { recipient ->
+      if (!recipient.isGroup && !recipient.isSelf) {
+        lifecycleScope.launch {
+          runCatching {
+            org.thoughtcrime.securesms.supabase.business.CipherBusiness
+              .maybeSendAutomation(requireContext(), recipient, args.threadId)
+          }
+        }
+      }
+    }
+  }
+
+  /** Original attachment-menu pattern: pick a saved quick reply and
+   *  drop it into the composer (never auto-sends). */
+  private fun showCipherQuickReplyPicker() {
+    val ctx = requireContext()
+    lifecycleScope.launch {
+      val replies = runCatching {
+        org.thoughtcrime.securesms.supabase.business.CipherBusiness.quickReplies(ctx)
+      }.getOrDefault(emptyList())
+      if (replies.isEmpty()) {
+        Toast.makeText(ctx, R.string.CipherBusiness__empty, Toast.LENGTH_SHORT).show()
+        return@launch
+      }
+      val labels = replies.map { reply ->
+        if (reply.shortcut.isBlank()) reply.message else "/${reply.shortcut} — ${reply.message}"
+      }.toTypedArray()
+      MaterialAlertDialogBuilder(ctx)
+        .setTitle(R.string.CipherBusiness__quick_replies)
+        .setItems(labels) { _, which ->
+          val existing = composeText.textTrimmed.toString()
+          composeText.setText(
+            if (existing.isBlank()) replies[which].message
+            else existing + " " + replies[which].message
+          )
+          composeText.setSelection(composeText.text?.length ?: 0)
+        }
+        .setNegativeButton(android.R.string.cancel, null)
+        .show()
     }
   }
 
@@ -3119,17 +3164,31 @@ class ConversationFragment :
       return
     }
 
+    // Cipher Beta: WhatsApp-style formatting. Accepted beta subscribers
+    // only; markers become ordinary BodyRanges merged with existing
+    // Signal styling (mentions remapped), so every receiver renders the
+    // result through the original path. Non-beta sends are unchanged.
+    // Official button bubbles keep their exact body/ranges.
+    val formatted = if (body.isNotEmpty() &&
+      bodyRanges?.ranges?.none { it.button != null } != false &&
+      org.thoughtcrime.securesms.supabase.CipherBackend.formattingVisible(requireContext())
+    ) {
+      CipherMarkdown.convertForSend(body, mentions, bodyRanges)
+    } else {
+      null
+    }
+
     val metricId = viewModel.recipientSnapshot?.let { if (it.isGroup) SignalLocalMetrics.GroupMessageSend.start() else SignalLocalMetrics.IndividualMessageSend.start() }
 
     val send: Completable = viewModel.sendMessage(
       metricId = metricId,
-      body = body,
+      body = formatted?.body ?: body,
       slideDeck = slideDeck,
       scheduledDate = scheduledDate,
       messageToEdit = messageToEdit,
       quote = quote,
-      mentions = mentions,
-      bodyRanges = bodyRanges,
+      mentions = formatted?.mentions ?: mentions,
+      bodyRanges = if (formatted != null) formatted.bodyRanges else bodyRanges,
       contacts = contacts,
       linkPreviews = linkPreviews ?: linkPreviewViewModel.onSend(),
       preUploadResults = preUploadResults,
@@ -5953,6 +6012,13 @@ class ConversationFragment :
           }
 
           AttachmentKeyboardButton.BUTTON -> showOfficialButtonDialog()
+
+          AttachmentKeyboardButton.QUICK_REPLY -> showCipherQuickReplyPicker()
+
+          AttachmentKeyboardButton.CATALOG -> startActivity(
+            org.thoughtcrime.securesms.supabase.business.CipherBusinessActivity
+              .createCustomerIntent(requireContext(), recipient.id)
+          )
         }
       } else if (media != null) {
         conversationActivityResultContracts.launchMediaEditor(listOf(media), recipient.id, composeText.textTrimmed)

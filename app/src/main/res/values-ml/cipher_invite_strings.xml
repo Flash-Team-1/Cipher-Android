@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">ഗ്രൂപ്പ് ക്ഷണം</string>
+    <string name="CipherInvite__channel_invite">ചാനൽ ക്ഷണം</string>
+    <string name="CipherInvite__invite">ക്ഷണിക്കുക</string>
+    <string name="CipherInvite__loading">ക്ഷണം ലോഡുചെയ്യുന്നു...</string>
+    <string name="CipherInvite__join">ഗ്രൂപ്പിൽ ചേരുക</string>
+    <string name="CipherInvite__request_join">ചേരാൻ അഭ്യർത്ഥിക്കുന്നു</string>
+    <string name="CipherInvite__requested">അഭ്യർത്ഥന അയച്ചു</string>
+    <string name="CipherInvite__open_group">ഗ്രൂപ്പ് തുറക്കുക</string>
+    <string name="CipherInvite__follow">ചാനൽ പിന്തുടരുക</string>
+    <string name="CipherInvite__following">പിന്തുടരുന്നു</string>
+    <string name="CipherInvite__open_channel">ചാനൽ തുറക്കുക</string>
+    <string name="CipherInvite__approval_required">അഡ്മിൻ അംഗീകാരം ആവശ്യമാണ്</string>
+    <string name="CipherInvite__announcement_only">പ്രഖ്യാപന ഗ്രൂപ്പ്</string>
+    <string name="CipherInvite__expired_title">ഈ ക്ഷണ ലിങ്ക് കാലഹരണപ്പെട്ടു</string>
+    <string name="CipherInvite__expired_body">ഒരു പുതിയ ക്ഷണ ലിങ്ക് ആവശ്യപ്പെടുക.</string>
+    <string name="CipherInvite__expired_button">ലിങ്ക് കാലഹരണപ്പെട്ടു</string>
+    <string name="CipherInvite__unavailable_title">ഈ ക്ഷണം ലഭ്യമല്ല</string>
+    <string name="CipherInvite__error_title">ഈ ക്ഷണം ലോഡ് ചെയ്യാനായില്ല</string>
+    <string name="CipherInvite__error_body">നിങ്ങളുടെ കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="CipherInvite__retry">വീണ്ടും ശ്രമിക്കുക</string>
+    <string name="CipherInvite__beta_title">സൈഫർ ചാനൽ</string>
+    <string name="CipherInvite__beta_body">ചാനലുകൾ ബീറ്റയിലാണ്. ഈ ചാനൽ കാണാനും പിന്തുടരാനും ബീറ്റയിൽ ചേരുക.</string>
+    <string name="CipherInvite__beta_pending_body">നിങ്ങളുടെ ബീറ്റ അഭ്യർത്ഥന തീർച്ചപ്പെടുത്തിയിട്ടില്ല. നിങ്ങൾ അംഗീകരിച്ചുകഴിഞ്ഞാൽ നിങ്ങൾക്ക് ഈ ചാനൽ പിന്തുടരാനാകും.</string>
+    <string name="CipherInvite__request_beta">ബീറ്റ അഭ്യർത്ഥിക്കുക</string>
+    <string name="CipherInvite__beta_pending_button">ബീറ്റ അഭ്യർത്ഥന തീർച്ചപ്പെടുത്തിയിട്ടില്ല</string>
+    <string name="CipherInvite__message_request_body">ക്ഷണം കാണുന്നതിന് ഈ സന്ദേശ അഭ്യർത്ഥന സ്വീകരിക്കുക.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d അംഗം</item>
+        <item quantity="other">%1$d അംഗങ്ങൾ</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d അനുയായി</item>
+        <item quantity="other">%1$d അനുയായികൾ</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d കൂടുതൽ ക്ഷണം</item>
+        <item quantity="other">+%1$d കൂടുതൽ ക്ഷണങ്ങൾ</item>
+    </plurals>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Muotoiluohje</string>
+    <string name="CipherFormatting__help_body">Muotoile viestisi näin:\n\n*teksti*  _teksti_  ~teksti~\n`teksti`  ```teksti```\n\n- teksti\n1. teksti\n&gt; teksti\n\nKäytä \\* näyttääksesi kirjaimellisen *.</string>
+</resources>

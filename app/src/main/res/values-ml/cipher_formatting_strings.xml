@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ഫോർമാറ്റിംഗ് സഹായം</string>
+    <string name="CipherFormatting__help_body">നിങ്ങളുടെ സന്ദേശം ഇങ്ങനെ ഫോർമാറ്റ് ചെയ്യുക:\n\n*വാചകം*  _വാചകം_  ~വാചകം~\n`വാചകം`  ```വാചകം```\n\n- വാചകം\n1. വാചകം\n&gt; വാചകം\n\nഅക്ഷരാർത്ഥത്തിലുള്ള * കാണിക്കാൻ \\* ഉപയോഗിക്കുക.</string>
+</resources>

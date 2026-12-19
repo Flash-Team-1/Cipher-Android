@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Formázási súgó</string>
+    <string name="CipherFormatting__help_body">Formázza üzenetét így:\n\n*szöveg*  _szöveg_  ~szöveg~\n`szöveg`  ```szöveg```\n\n- szöveg\n1. szöveg\n&gt; szöveg\n\nHasználja a \\* jelet a szó szerinti * megjelenítéséhez.</string>
+</resources>

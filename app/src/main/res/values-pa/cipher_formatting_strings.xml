@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ਫਾਰਮੈਟਿੰਗ ਮਦਦ</string>
+    <string name="CipherFormatting__help_body">ਆਪਣਾ ਸੁਨੇਹਾ ਇਸ ਤਰ੍ਹਾਂ ਫਾਰਮੈਟ ਕਰੋ:\n\n*ਪਾਠ*  _ਪਾਠ_  ~ਪਾਠ~\n`ਪਾਠ`  ```ਪਾਠ```\n\n- ਪਾਠ\n1. ਪਾਠ\n&gt; ਪਾਠ\n\nਸ਼ਾਬਦਿਕ * ਦਿਖਾਉਣ ਲਈ \\* ਵਰਤੋ।</string>
+</resources>

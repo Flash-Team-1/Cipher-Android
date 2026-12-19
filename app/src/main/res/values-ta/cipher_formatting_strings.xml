@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">வடிவமைப்பு உதவி</string>
+    <string name="CipherFormatting__help_body">உங்கள் செய்தியை இப்படி வடிவமைக்கவும்:\n\n*உரை*  _உரை_  ~உரை~\n`உரை`  ```உரை```\n\n- உரை\n1. உரை\n&gt; உரை\n\nநேரடி * காட்ட \\* பயன்படுத்தவும்.</string>
+</resources>

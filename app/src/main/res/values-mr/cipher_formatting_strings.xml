@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">फॉरमॅटिंग मदत</string>
+    <string name="CipherFormatting__help_body">तुमचा संदेश असा फॉरमॅट करा:\n\n*मजकूर*  _मजकूर_  ~मजकूर~\n`मजकूर`  ```मजकूर```\n\n- मजकूर\n1. मजकूर\n&gt; मजकूर\n\nशब्दशः * दाखवण्यासाठी \\* वापरा.</string>
+</resources>

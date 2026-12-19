@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">Tulong sa pag-format</string>
+    <string name="CipherFormatting__help_body">I-format ang iyong mensahe nang ganito:\n\n*teksto*  _teksto_  ~teksto~\n`teksto`  ```teksto```\n\n- teksto\n1. teksto\n&gt; teksto\n\nGamitin ang \\* para ipakita ang literal na *.</string>
+</resources>

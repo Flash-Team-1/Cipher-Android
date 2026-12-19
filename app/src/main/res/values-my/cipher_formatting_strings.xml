@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">ဖော်မတ်ချခြင်း အကူအညီ</string>
+    <string name="CipherFormatting__help_body">သင့်မက်ဆေ့ခ်ျကို ဤသို့ ဖော်မတ်ချပါ:\n\n*စာသား*  _စာသား_  ~စာသား~\n`စာသား`  ```စာသား```\n\n- စာသား\n1. စာသား\n&gt; စာသား\n\nစာလုံးအတိုင်း * ပြရန် \\* ကို သုံးပါ။</string>
+</resources>

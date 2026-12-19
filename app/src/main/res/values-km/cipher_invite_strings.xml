@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">ការអញ្ជើញជាក្រុម</string>
+    <string name="CipherInvite__channel_invite">ការអញ្ជើញឆានែល</string>
+    <string name="CipherInvite__invite">អញ្ជើញ</string>
+    <string name="CipherInvite__loading">កំពុងផ្ទុកការអញ្ជើញ...</string>
+    <string name="CipherInvite__join">ចូលរួមក្រុម</string>
+    <string name="CipherInvite__request_join">ស្នើសុំចូលរួម</string>
+    <string name="CipherInvite__requested">បានផ្ញើសំណើ</string>
+    <string name="CipherInvite__open_group">បើកក្រុម</string>
+    <string name="CipherInvite__follow">តាមដានឆានែល</string>
+    <string name="CipherInvite__following">កំពុងតាម</string>
+    <string name="CipherInvite__open_channel">បើកឆានែល</string>
+    <string name="CipherInvite__approval_required">តម្រូវឱ្យមានការយល់ព្រមពីអ្នកគ្រប់គ្រង</string>
+    <string name="CipherInvite__announcement_only">ក្រុមប្រកាស</string>
+    <string name="CipherInvite__expired_title">តំណអញ្ជើញនេះបានផុតកំណត់ហើយ។</string>
+    <string name="CipherInvite__expired_body">សុំតំណអញ្ជើញថ្មី។</string>
+    <string name="CipherInvite__expired_button">តំណផុតកំណត់</string>
+    <string name="CipherInvite__unavailable_title">ការអញ្ជើញនេះមិនមានទេ។</string>
+    <string name="CipherInvite__error_title">មិនអាចផ្ទុកការអញ្ជើញនេះបានទេ។</string>
+    <string name="CipherInvite__error_body">ពិនិត្យការតភ្ជាប់របស់អ្នក ហើយព្យាយាមម្តងទៀត។</string>
+    <string name="CipherInvite__retry">ព្យាយាមម្តងទៀត</string>
+    <string name="CipherInvite__beta_title">ឆានែល Cipher</string>
+    <string name="CipherInvite__beta_body">ប៉ុស្តិ៍ស្ថិតនៅក្នុងបេតា។ ចូលរួមកម្មវិធីបេតា ដើម្បីមើល និងតាមដានប៉ុស្តិ៍នេះ។</string>
+    <string name="CipherInvite__beta_pending_body">សំណើបេតារបស់អ្នកកំពុងរង់ចាំ។ អ្នកអាចតាមដានប៉ុស្តិ៍នេះនៅពេលដែលអ្នកត្រូវបានទទួលយក។</string>
+    <string name="CipherInvite__request_beta">ស្នើសុំបេតា</string>
+    <string name="CipherInvite__beta_pending_button">សំណើបេតាកំពុងរង់ចាំ</string>
+    <string name="CipherInvite__message_request_body">ទទួលយកការស្នើសុំសារនេះ ដើម្បីមើលការអញ្ជើញ។</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">សមាជិក %1$d</item>
+        <item quantity="other">សមាជិក %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">អ្នកដើរតាម %1$d</item>
+        <item quantity="other">អ្នកដើរតាម %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d អញ្ជើញបន្ថែមទៀត</item>
+        <item quantity="other">+%1$d ការអញ្ជើញបន្ថែមទៀត</item>
+    </plurals>
+</resources>

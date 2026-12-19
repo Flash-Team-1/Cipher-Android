@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Gruppeinvitasjon</string>
+    <string name="CipherInvite__channel_invite">Kanalinvitasjon</string>
+    <string name="CipherInvite__invite">Inviter</string>
+    <string name="CipherInvite__loading">Laster invitasjon …</string>
+    <string name="CipherInvite__join">Bli med i gruppen</string>
+    <string name="CipherInvite__request_join">Forespørsel om å bli med</string>
+    <string name="CipherInvite__requested">Forespørsel sendt</string>
+    <string name="CipherInvite__open_group">Åpen gruppe</string>
+    <string name="CipherInvite__follow">Følg kanalen</string>
+    <string name="CipherInvite__following">Følger</string>
+    <string name="CipherInvite__open_channel">Åpne kanal</string>
+    <string name="CipherInvite__approval_required">Administratorgodkjenning kreves</string>
+    <string name="CipherInvite__announcement_only">Kunngjøringsgruppe</string>
+    <string name="CipherInvite__expired_title">Denne invitasjonslenken er utløpt</string>
+    <string name="CipherInvite__expired_body">Be om en ny invitasjonslenke.</string>
+    <string name="CipherInvite__expired_button">Linken er utløpt</string>
+    <string name="CipherInvite__unavailable_title">Denne invitasjonen er ikke tilgjengelig</string>
+    <string name="CipherInvite__error_title">Kunne ikke laste denne invitasjonen</string>
+    <string name="CipherInvite__error_body">Sjekk tilkoblingen og prøv igjen.</string>
+    <string name="CipherInvite__retry">Prøv igjen</string>
+    <string name="CipherInvite__beta_title">Chifferkanal</string>
+    <string name="CipherInvite__beta_body">Kanaler er i beta. Bli med i betaversjonen for å se og følge denne kanalen.</string>
+    <string name="CipherInvite__beta_pending_body">Betaforespørselen din venter. Du kan følge denne kanalen når du er akseptert.</string>
+    <string name="CipherInvite__request_beta">Be om beta</string>
+    <string name="CipherInvite__beta_pending_button">Beta-forespørsel venter</string>
+    <string name="CipherInvite__message_request_body">Godta denne meldingsforespørselen for å se invitasjonen.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d-medlem</item>
+        <item quantity="other">%1$d medlemmer</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d-følger</item>
+        <item quantity="other">%1$d følgere</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+ %1$d mer invitasjon</item>
+        <item quantity="other">+%1$d flere invitasjoner</item>
+    </plurals>
+</resources>

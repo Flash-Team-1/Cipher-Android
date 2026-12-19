@@ -257,6 +257,8 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
   private                Stub<GiftMessageView>                   giftViewStub;
   private                Stub<PaymentMessageView>                paymentViewStub;
   private                Stub<ComposeView>                       pollView;
+  private                Stub<CipherInviteCardsView>             inviteCardsStub;
+  private                List<CipherInviteLink.Match>            currentInvites = Collections.emptyList();
   private @Nullable      EventListener                           eventListener;
   private @Nullable      GestureDetector                         gestureDetector;
 
@@ -381,6 +383,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
     this.paymentViewStub           = new Stub<>(findViewById(R.id.payment_view_stub), CachedStubInflater.INSTANCE);
     this.scheduledIndicator        = findViewById(R.id.scheduled_indicator);
     this.pollView                  = new Stub<>(findViewById(R.id.poll));
+    this.inviteCardsStub           = ViewUtil.findStubById(this, R.id.cipher_invite_cards_stub);
     this.goToPinnedIndicator       = findViewById(R.id.go_to_pinned_indicator);
 
     setOnClickListener(new ClickListener(null));
@@ -440,6 +443,21 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
     lastFooterDecisionLineWidth = -1;
     lastFooterWasCollapsed      = false;
 
+    // Cipher invite cards: a group/channel invite link in the body is
+    // rendered as a rich card inside the bubble, never as raw link
+    // text. Deleted/gift/payment/story-reaction bodies and the message
+    // details screen (where the exact text stays inspectable/copyable)
+    // keep their original rendering.
+    currentInvites = (conversationMessage.getDeletedByRecipient() != null ||
+                      messageRecord.isRemoteDelete() ||
+                      isStoryReaction(messageRecord) ||
+                      isGiftMessage(messageRecord) ||
+                      messageRecord.isPaymentNotification() ||
+                      messageRecord.isPaymentTombstone() ||
+                      displayMode == ConversationItemDisplayMode.Detailed.INSTANCE)
+                     ? Collections.emptyList()
+                     : CipherInviteLink.findAll(messageRecord.getBody());
+
     setGutterSizes(messageRecord, groupThread);
     setMessageShape(messageRecord, previousMessageRecord, nextMessageRecord, groupThread);
     setMediaAttributes(messageRecord, previousMessageRecord, nextMessageRecord, groupThread, hasWallpaper, isMessageRequestAccepted, allowedToPlayInline);
@@ -449,6 +467,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       showStill();
     }
     setBodyText(messageRecord, searchQuery, isMessageRequestAccepted, hasWallpaper);
+    setInviteCards(isMessageRequestAccepted);
     setBubbleState(messageRecord, messageRecord.getFromRecipient(), hasWallpaper, colorizer);
     setInteractionState(conversationMessage, pulse);
     setStatusIcons(messageRecord, hasWallpaper);
@@ -857,6 +876,11 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
 
     bodyBubble.setQuoteViewProjection(null);
 
+    if (inviteCardsStub != null && inviteCardsStub.resolved()) {
+      inviteCardsStub.get().unbind();
+    }
+    currentInvites = Collections.emptyList();
+
     requestManager = null;
   }
 
@@ -1172,11 +1196,36 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
   }
 
   private boolean hasLinkPreview(MessageRecord messageRecord) {
-    return MessageRecordUtil.shouldDisplayLinkPreview(messageRecord);
+    // An invite link gets the invite card, not a generic link preview
+    // of the same link. A preview for a different link in the same
+    // message is untouched.
+    return MessageRecordUtil.shouldDisplayLinkPreview(messageRecord) && !isInviteLinkPreview(messageRecord);
+  }
+
+  private boolean isInviteLinkPreview(MessageRecord messageRecord) {
+    if (currentInvites.isEmpty() || !(messageRecord instanceof MmsMessageRecord)) {
+      return false;
+    }
+    List<LinkPreview> previews = ((MmsMessageRecord) messageRecord).getLinkPreviews();
+    return !previews.isEmpty() && CipherInviteLink.containsInvite(previews.get(0).getUrl());
   }
 
   private boolean hasBigImageLinkPreview(MessageRecord messageRecord) {
-    return MessageRecordUtil.hasBigImageLinkPreview(messageRecord, context) && !isContentCondensed();
+    return MessageRecordUtil.hasBigImageLinkPreview(messageRecord, context) && !isContentCondensed() && !isInviteLinkPreview(messageRecord);
+  }
+
+  private void setInviteCards(boolean messageRequestAccepted) {
+    if (inviteCardsStub == null || !inviteCardsStub.present() || currentInvites.isEmpty()) {
+      if (inviteCardsStub != null && inviteCardsStub.resolved()) {
+        inviteCardsStub.get().unbind();
+      }
+      return;
+    }
+    CipherInviteCardsView inviteCards = inviteCardsStub.get();
+    inviteCards.setCardLongClickListener(passthroughClickListener);
+    // No preview is fetched for an unaccepted message request (the
+    // card renders generically), and taps are inert while selecting.
+    inviteCards.bind(currentInvites, messageRequestAccepted, batchSelected.isEmpty());
   }
 
   private boolean isViewOnceMessage(MessageRecord messageRecord) {
@@ -1243,6 +1292,20 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       if (MessageRecordUtil.hasPoll(messageRecord)) {
         styledText.setSpan(new StyleSpan(Typeface.BOLD), 0, styledText.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
       }
+      if (!currentInvites.isEmpty()) {
+        // Remove the raw invite link(s); the card below the body takes
+        // their place. Deleting from a SpannableStringBuilder keeps
+        // formatting/mention spans on the remaining text aligned.
+        List<CipherInviteLink.Match> displayMatches = CipherInviteLink.findAll(styledText);
+        if (!displayMatches.isEmpty()) {
+          SpannableStringBuilder builder = new SpannableStringBuilder(styledText);
+          for (int i = displayMatches.size() - 1; i >= 0; i--) {
+            CipherInviteLink.Match match = displayMatches.get(i);
+            builder.delete(match.getStart(), match.getEnd());
+          }
+          styledText = builder;
+        }
+      }
       styledText = SearchUtil.getHighlightedSpan(locale, STYLE_FACTORY, styledText, searchQuery, SearchUtil.STRICT);
 
       if (hasExtraText(messageRecord)) {
@@ -1265,8 +1328,10 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
         bodyText.setMaxLines(Integer.MAX_VALUE);
       }
 
-      bodyText.setTextAsync(StringUtil.trim(styledText));
-      bodyText.setVisibility(View.VISIBLE);
+      CharSequence trimmedBody = StringUtil.trim(styledText);
+      bodyText.setTextAsync(trimmedBody);
+      // A message that was only an invite link shows just the card.
+      bodyText.setVisibility(!currentInvites.isEmpty() && TextUtils.isEmpty(trimmedBody) ? View.GONE : View.VISIBLE);
 
       if (conversationMessage.getBottomButton() != null && callToActionStub.present()) {
         callToActionStub.get().setVisibility(View.VISIBLE);

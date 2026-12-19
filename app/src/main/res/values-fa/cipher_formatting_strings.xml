@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Beta: WhatsApp-style formatting help -->
+    <string name="CipherFormatting__help_title">راهنمای قالب‌بندی</string>
+    <string name="CipherFormatting__help_body">پیام خود را این‌گونه قالب‌بندی کنید:\n\n*متن*  _متن_  ~متن~\n`متن`  ```متن```\n\n- متن\n1. متن\n&gt; متن\n\nبرای نمایش * به‌صورت حرفی از \\* استفاده کنید.</string>
+</resources>
