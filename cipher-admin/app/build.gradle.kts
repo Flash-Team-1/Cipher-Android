@@ -4,7 +4,7 @@ android {
   compileSdk = 35
   defaultConfig {
     applicationId = "org.flash.cipher.admin"
-    minSdk = 26; targetSdk = 35; versionCode = 15; versionName = "1.14"
+    minSdk = 26; targetSdk = 35; versionCode = 17; versionName = "1.16"
     buildConfigField("String", "SUPABASE_URL", "\"https://eeupzggcyoivbgnzpfwm.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_9woIwFggXaLeKnC_4lb3dQ_RRL0pjTA\"")
   }

@@ -185,6 +185,12 @@ class Api(private val ctx: Context) {
       "/rest/v1/cipher_backup_plans?select=user_id,plan", null)) }.getOrDefault(JSONArray())
     val badges = runCatching { JSONArray(call("GET",
       "/rest/v1/cipher_supporter_badges?select=user_id,badge,expires_at,featured", null)) }.getOrDefault(JSONArray())
+    // Beta request/approval state (admin RLS read); empty before the
+    // 8.38.9 migration is applied, so old servers degrade to "none".
+    val beta = runCatching { JSONArray(call("GET",
+      "/rest/v1/cipher_beta_subscribers?select=user_id,status,requested_at,decided_at", null)) }.getOrDefault(JSONArray())
+    val betaById = (0 until beta.length()).associate {
+      beta.getJSONObject(it).optString("user_id") to beta.getJSONObject(it) }
     val planById = (0 until plans.length()).associate {
       plans.getJSONObject(it).optString("user_id") to plans.getJSONObject(it).optString("plan") }
     val badgesById = (0 until badges.length()).map { badges.getJSONObject(it) }
@@ -198,6 +204,9 @@ class Api(private val ctx: Context) {
         it.optString("badge") to it.optString("expires_at") }))
       u.put("supporter_featured", mine.firstOrNull { it.optBoolean("featured") }
         ?.optString("badge") ?: "")
+      val betaRow = betaById[u.optString("user_id")]
+      u.put("beta_status", betaRow?.optString("status") ?: "none")
+      u.put("beta_requested_at", betaRow?.optString("requested_at") ?: "")
     }
     return arr
   }
@@ -284,6 +293,48 @@ class Api(private val ctx: Context) {
       .put("p_badge", badge))
   fun setCanContact(userId: String, v: Boolean) =
     rpc("cipher_admin_set_can_contact_official", JSONObject().put("p_user_id", userId).put("p_allowed", v))
+  // Beta is request/approval: only admins accept/reject/remove, and
+  // the server notifies the user in the official chat on each decision.
+  fun betaRequests(): JSONArray = JSONArray(rpc("cipher_admin_list_beta_requests",
+    JSONObject().put("p_status", JSONObject.NULL).put("p_limit", 500)))
+  fun decideBeta(userId: String, decision: String) =
+    rpc("cipher_admin_decide_beta", JSONObject().put("p_user_id", userId)
+      .put("p_decision", decision))
+  fun featureFlags(): JSONArray = JSONArray(rpc("cipher_admin_list_feature_flags",
+    JSONObject()))
+  fun upsertFeatureFlag(key: String, title: String, audience: String) =
+    rpc("cipher_admin_upsert_feature_flag", JSONObject().put("p_flag_key", key)
+      .put("p_title", title).put("p_description", JSONObject.NULL)
+      .put("p_audience", audience))
+  fun deleteFeatureFlag(key: String) =
+    rpc("cipher_admin_delete_feature_flag", JSONObject().put("p_flag_key", key))
+  // Channels (Beta-only): moderation only; these RPCs require
+  // is_cipher_admin and grant no main-app channel access.
+  fun channels(): JSONArray = JSONArray(rpc("cipher_admin_list_channels",
+    JSONObject().put("p_query", JSONObject.NULL).put("p_status", JSONObject.NULL)
+      .put("p_limit", 200)))
+  fun channelReports(): JSONArray = JSONArray(rpc("cipher_admin_list_channel_reports",
+    JSONObject().put("p_status", "open").put("p_limit", 200)))
+  fun moderateChannel(channelId: String, action: String) =
+    rpc("cipher_admin_moderate_channel", JSONObject().put("p_channel_id", channelId)
+      .put("p_action", action).put("p_reason", "Cipher Admin")
+      .put("p_minutes", JSONObject.NULL))
+  fun channelPosts(channelId: String): JSONArray =
+    JSONArray(rpc("cipher_admin_list_channel_posts",
+      JSONObject().put("p_channel_id", channelId).put("p_limit", 100)))
+  fun removeChannelPost(postId: String) =
+    rpc("cipher_admin_remove_channel_post", JSONObject().put("p_post_id", postId))
+  // Question responses: server-masked display name + avatar only,
+  // no username/phone/email even in Admin.
+  fun channelQuestionResponses(postId: String): JSONArray =
+    JSONArray(rpc("cipher_admin_list_channel_question_responses",
+      JSONObject().put("p_post_id", postId).put("p_limit", 200)))
+  fun removeChannelQuestionResponse(responseId: String) =
+    rpc("cipher_admin_remove_channel_question_response",
+      JSONObject().put("p_response_id", responseId))
+  fun resolveChannelReport(reportId: String, status: String) =
+    rpc("cipher_admin_resolve_channel_report",
+      JSONObject().put("p_report_id", reportId).put("p_status", status))
   fun setReportStatus(id: String, status: String) =
     rpc("cipher_admin_set_report_status", JSONObject().put("p_report_id", id).put("p_status", status))
   fun announce(text: String): Int =
@@ -337,13 +388,30 @@ class Api(private val ctx: Context) {
   }
 
   fun announceV3(text: String, ranges: JSONArray, photos: List<JSONObject>, poll: JSONObject?,
-                 buttonLabel: String, buttonAction: String, clientId: String): Int {
+                 buttonLabel: String, buttonAction: String, clientId: String,
+                 audience: String = "all"): Int {
     val body = JSONObject().put("p_text", text).put("p_ranges", ranges)
       .put("p_client_id", clientId)
     if (buttonLabel.isNotBlank()) body.put("p_button_label", buttonLabel).put("p_button_action", buttonAction)
     if (photos.isNotEmpty()) body.put("p_photos", JSONArray(photos))
     if (poll != null) body.put("p_poll", poll)
-    return rpc("cipher_official_announce_v3", body).trim().toIntOrNull() ?: 0
+    // v4 adds the audience (all/beta/stable; beta = accepted only).
+    // Before the 8.38.9 migration, v4 does not exist: fall back to v3
+    // only for 'all' — a beta/stable announcement must never silently
+    // go to everyone.
+    return try {
+      rpc("cipher_official_announce_v4",
+        JSONObject(body.toString()).put("p_audience", audience))
+        .trim().toIntOrNull() ?: 0
+    } catch (e: IllegalStateException) {
+      val missing = e.message.orEmpty().let {
+        it.contains("cipher_official_announce_v4") || it.contains("PGRST202") ||
+          it.contains("Could not find the function", ignoreCase = true)
+      }
+      if (audience == "all" && missing) {
+        rpc("cipher_official_announce_v3", body).trim().toIntOrNull() ?: 0
+      } else throw e
+    }
   }
   fun moderatePack(id: String, action: String) =
     rpc("cipher_admin_moderate_sticker_pack", JSONObject()
@@ -365,7 +433,7 @@ private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { get
 data class AnnounceDraft(
   val text: String, val ranges: JSONArray, val photoUris: List<Uri>,
   val poll: JSONObject?, val buttonLabel: String, val buttonAction: String,
-  val clientId: String
+  val clientId: String, val audience: String = "all"
 )
 
 class MainActivity : ComponentActivity() {
@@ -390,7 +458,7 @@ private fun CipherAdminTheme(content: @Composable () -> Unit) {
   MaterialTheme(colorScheme = colors, content = content)
 }
 
-private enum class Screen { Loading, Login, Home, Users, UserDetail, Groups, GroupDetail, Reports, ReportDetail, StickerReports, Packs, PackDetail, Announce }
+private enum class Screen { Loading, Login, Home, Users, UserDetail, Groups, GroupDetail, Reports, ReportDetail, StickerReports, Packs, PackDetail, Announce, Beta, Channels }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -409,6 +477,10 @@ private fun AdminApp() {
   var packFromReport by remember { mutableStateOf(false) }
   var reportFromStickerReports by remember { mutableStateOf(false) }
   var groups by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var betaRequests by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var featureFlags by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var channels by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var channelReports by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
   var selectedUser by remember { mutableStateOf<JSONObject?>(null) }
   var selectedReport by remember { mutableStateOf<JSONObject?>(null) }
   var selectedGroup by remember { mutableStateOf<JSONObject?>(null) }
@@ -443,6 +515,10 @@ private fun AdminApp() {
         it.optString("id") == sel.optString("id") } ?: sel
     }
     groups = runCatching { api.groups().objects() }.getOrDefault(emptyList())
+    betaRequests = runCatching { api.betaRequests().objects() }.getOrDefault(emptyList())
+    featureFlags = runCatching { api.featureFlags().objects() }.getOrDefault(emptyList())
+    channels = runCatching { api.channels().objects() }.getOrDefault(emptyList())
+    channelReports = runCatching { api.channelReports().objects() }.getOrDefault(emptyList())
     freshUsers
   }
 
@@ -493,6 +569,8 @@ private fun AdminApp() {
     Screen.Packs -> t("حزم الملصقات", "Sticker packs")
     Screen.PackDetail -> selectedPack?.optString("title")?.ifBlank { "Cipher" } ?: t("حزمة ملصقات", "Sticker pack")
     Screen.Announce -> t("إعلان", "Announcement")
+    Screen.Beta -> t("برنامج Beta", "Beta program")
+    Screen.Channels -> t("القنوات", "Channels")
     else -> "Cipher Admin"
   }
   val showBack = screen !in listOf(Screen.Loading, Screen.Login, Screen.Home)
@@ -536,6 +614,7 @@ private fun AdminApp() {
         }
         Screen.Home -> HomeScreen(me, users.size, reports.count { it.optString("status") == "open" },
           stickerReports.size, packs.size + blessedPacks.size, groups.size,
+          betaRequests.count { it.optString("status") == "pending" }, channelReports.size,
           onOpen = { screen = it },
           onSignOut = { act { withContext(Dispatchers.IO) { api.signOut() }; me = null; screen = Screen.Login } })
         Screen.Users -> UsersScreen(users) { selectedUser = it; screen = Screen.UserDetail }
@@ -548,6 +627,7 @@ private fun AdminApp() {
             onAdmin = { v -> act { withContext(Dispatchers.IO) { api.setAdmin(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
+            onBetaDecision = { decision -> act { withContext(Dispatchers.IO) { api.decideBeta(user.optString("user_id"), decision) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") }; notice = t("اتحدثت حالة Beta واتبلغ المستخدم في الشات الرسمي", "Beta status updated; the user was notified in the official chat") } },
             onBackupPaid = { v -> act { withContext(Dispatchers.IO) { api.setBackupPaid(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onSupporterBadge = { badge, days -> act { withContext(Dispatchers.IO) {
               if (badge.startsWith("-")) api.revokeSupporterBadge(user.optString("user_id"), badge.drop(1))
@@ -616,12 +696,62 @@ private fun AdminApp() {
                 api.uploadAnnouncementPhoto(uri, draft.clientId, index)
               }
               api.announceV3(draft.text, draft.ranges, photos, draft.poll,
-                draft.buttonLabel, draft.buttonAction, draft.clientId)
+                draft.buttonLabel, draft.buttonAction, draft.clientId, draft.audience)
             }
             notice = t("الإعلان اتبعت لـ $count محادثة", "Announcement sent to $count chats")
             screen = Screen.Home
           }
         }
+        Screen.Beta -> BetaScreen(betaRequests, featureFlags, busy,
+          onOpenUser = { userId ->
+            selectedUser = users.firstOrNull { it.optString("user_id") == userId }
+            if (selectedUser != null) screen = Screen.UserDetail
+          },
+          onDecision = { userId, decision -> act {
+            withContext(Dispatchers.IO) { api.decideBeta(userId, decision) }
+            loadAll()
+            notice = t("اتحدثت حالة Beta واتبلغ المستخدم في الشات الرسمي",
+              "Beta status updated; the user was notified in the official chat")
+          } },
+          onFlagAudience = { flag, audience -> act {
+            withContext(Dispatchers.IO) {
+              api.upsertFeatureFlag(flag.optString("flag_key"),
+                flag.optString("title"), audience)
+            }
+            loadAll()
+          } },
+          onCreateFlag = { key, title -> act {
+            withContext(Dispatchers.IO) { api.upsertFeatureFlag(key, title, "beta") }
+            loadAll()
+            notice = t("اتعملت الميزة التجريبية لأعضاء Beta بس، غيّر الجمهور من القائمة",
+              "Feature flag created for beta members only; change its audience in the list")
+          } },
+          onDeleteFlag = { key -> act {
+            withContext(Dispatchers.IO) { api.deleteFeatureFlag(key) }
+            loadAll()
+          } })
+        Screen.Channels -> ChannelsScreen(api, channels, channelReports, busy,
+          onModerate = { channelId, action -> act {
+            withContext(Dispatchers.IO) { api.moderateChannel(channelId, action) }
+            loadAll()
+            notice = t("اتحدثت حالة القناة", "Channel status updated")
+          } },
+          onRemovePost = { postId -> act {
+            withContext(Dispatchers.IO) { api.removeChannelPost(postId) }
+            loadAll()
+            notice = t("اتحذف المنشور", "Post removed")
+          } },
+          onResolveReport = { reportId, status -> act {
+            withContext(Dispatchers.IO) { api.resolveChannelReport(reportId, status) }
+            loadAll()
+          } },
+          onRemoveQuestionResponse = { responseId -> act {
+            withContext(Dispatchers.IO) {
+              api.removeChannelQuestionResponse(responseId)
+            }
+            notice = t("اتحذف الرد", "Response removed")
+          } },
+          onNotice = { notice = it })
       }
       if (busy && screen != Screen.Login) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
     }
@@ -724,6 +854,7 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
                        stickerReportCount: Int, packCount: Int, groupCount: Int,
+                       betaPendingCount: Int = 0, channelReportCount: Int = 0,
                        onOpen: (Screen) -> Unit, onSignOut: () -> Unit) {
   LazyColumn(Modifier.fillMaxSize()) {
     item {
@@ -760,6 +891,16 @@ private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
       SectionLabel("Cipher")
       SettingsRow(R.drawable.ic_campaign, t("إعلان", "Announcement"),
         t("يتبعت في الشات الرسمي", "Sent in the official chat")) { onOpen(Screen.Announce) }
+      SettingsRow(R.drawable.ic_verified, t("برنامج Beta", "Beta program"),
+        t("طلبات الانضمام والميزات التجريبية", "Join requests and beta feature flags"),
+        trailing = if (betaPendingCount > 0) betaPendingCount.toString() else null) {
+        onOpen(Screen.Beta)
+      }
+      SettingsRow(R.drawable.ic_campaign, t("القنوات", "Channels"),
+        t("إشراف قنوات Beta والبلاغات", "Beta channel moderation and reports"),
+        trailing = if (channelReportCount > 0) channelReportCount.toString() else null) {
+        onOpen(Screen.Channels)
+      }
       SettingsRow(R.drawable.ic_logout, t("تسجيل الخروج", "Sign out")) { onSignOut() }
       Spacer(Modifier.height(24.dp))
       Text("Copyright © Flash Team", Modifier.padding(horizontal = 20.dp),
@@ -816,6 +957,10 @@ private fun UsersScreen(users: List<JSONObject>, onOpen: (JSONObject) -> Unit) {
               if (user.optBoolean("is_admin")) append(" · Admin")
               if (user.optBoolean("is_banned")) append(" · ").append(t("محظور", "Banned"))
               if (user.optBoolean("can_contact_official")) append(" · ").append(t("يقدر يتواصل", "Can contact"))
+              when (user.optString("beta_status")) {
+                "pending" -> append(" · ").append(t("طلب Beta", "Beta pending"))
+                "accepted" -> append(" · Beta")
+              }
             }
             Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
           }
@@ -1004,7 +1149,8 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
                              onAdmin: (Boolean) -> Unit, onCanContact: (Boolean) -> Unit,
                              onBanned: (Boolean) -> Unit,
                              onBackupPaid: (Boolean) -> Unit = {},
-                             onSupporterBadge: (String, Int?) -> Unit = { _, _ -> }) {
+                             onSupporterBadge: (String, Int?) -> Unit = { _, _ -> },
+                             onBetaDecision: (String) -> Unit = {}) {
   var badgeDays by remember { mutableStateOf<Int?>(null) }
   val badgeDaysLabel = when (badgeDays) {
     30 -> t("30 يوم", "30 days"); 90 -> t("90 يوم", "90 days")
@@ -1081,6 +1227,42 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
             (0 until arr.length()).any { arr.optString(it) == badgeId } } ?: false),
           enabled = !busy && (!isSelf || canSelfGrant),
           onChange = { v -> onSupporterBadge(if (v) badgeId else "-" + badgeId, badgeDays) })
+      }
+      // Beta is request/approval: pending can be accepted/rejected,
+      // accepted can be removed, anyone else can be added directly.
+      // The server notifies the user in the official chat.
+      run {
+        val betaStatus = user.optString("beta_status").ifBlank { "none" }
+        val betaLabel = when (betaStatus) {
+          "pending" -> t("طلب الانضمام لـ Beta في انتظار قرارك", "Beta join request waiting for your decision")
+          "accepted" -> t("مشترك في Beta: تحديثات وميزات بدري", "In beta: early updates and features")
+          "rejected" -> t("طلب Beta اترفض قبل كده", "Beta request was rejected before")
+          "removed" -> t("اتشال من Beta قبل كده", "Was removed from beta before")
+          else -> t("مش مشترك في Beta", "Not in beta")
+        }
+        SettingsRow(R.drawable.ic_verified, t("برنامج Beta", "Beta program"), betaLabel)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          if (betaStatus != "accepted") {
+            Button(onClick = { onBetaDecision("accept") }, enabled = !busy && !isSelf,
+              modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(23.dp)) {
+              Text(if (betaStatus == "pending") t("قبول في Beta", "Accept into beta")
+                   else t("إضافة لـ Beta", "Add to beta"))
+            }
+          }
+          if (betaStatus == "pending") {
+            OutlinedButton(onClick = { onBetaDecision("reject") }, enabled = !busy && !isSelf,
+              modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(23.dp)) {
+              Text(t("رفض الطلب", "Reject request"))
+            }
+          }
+          if (betaStatus == "accepted") {
+            OutlinedButton(onClick = { onBetaDecision("remove") }, enabled = !busy && !isSelf,
+              modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(23.dp)) {
+              Text(t("إزالة من Beta", "Remove from beta"))
+            }
+          }
+        }
       }
       SwitchRow(R.drawable.ic_block, t("محظور", "Banned"),
         t("يمنعه من الإرسال", "Block from sending"),
@@ -1777,6 +1959,7 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
   var sentFingerprint by remember { mutableStateOf("") }
   val options = remember { mutableStateListOf("", "") }
   var multiple by remember { mutableStateOf(false) }
+  var audience by remember { mutableStateOf("all") } // all | beta | stable
   var buttonLabel by remember { mutableStateOf("") }
   var buttonAction by remember { mutableStateOf("") }
   val picker = rememberLauncherForActivityResult(
@@ -1826,11 +2009,27 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
           Spacer(Modifier.width(5.dp))
           VerifiedBadge(18)
         }
-        Text(t("هيتبعت في الشات الرسمي لكل المستخدمين", "Sent in the official chat to all users"),
+        Text(when (audience) {
+            "beta" -> t("هيتبعت في الشات الرسمي لأعضاء Beta المقبولين بس",
+              "Sent in the official chat to accepted beta members only")
+            "stable" -> t("هيتبعت في الشات الرسمي لمستخدمي الإصدار المستقر بس",
+              "Sent in the official chat to stable users only")
+            else -> t("هيتبعت في الشات الرسمي لكل المستخدمين",
+              "Sent in the official chat to all users")
+          },
           color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
       }
     }
     Spacer(Modifier.height(16.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      FilterChip(selected = audience == "all", onClick = { audience = "all" },
+        label = { Text(t("الكل", "Everyone")) })
+      FilterChip(selected = audience == "beta", onClick = { audience = "beta" },
+        label = { Text("Beta") })
+      FilterChip(selected = audience == "stable", onClick = { audience = "stable" },
+        label = { Text(t("المستقر", "Stable")) })
+    }
+    Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       FilterChip(selected = mode == 0, onClick = { mode = 0 },
         label = { Text(t("نص", "Text")) })
@@ -1961,7 +2160,7 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
       val poll = if (mode == 2) JSONObject()
         .put("options", JSONArray(options.map { it.trim() }.filter { it.isNotEmpty() }))
         .put("allow_multiple", multiple) else null
-      val fingerprint = listOf(mode.toString(), text.text.trim(),
+      val fingerprint = listOf(mode.toString(), audience, text.text.trim(),
         photoUris.joinToString(",") { it.toString() },
         poll?.toString().orEmpty(), buttonLabel.trim(), buttonAction.trim())
         .joinToString("|")
@@ -1971,10 +2170,340 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
       }
       onSend(AnnounceDraft(text.text.trim(), rangesJson,
         if (mode == 1) photoUris.toList() else emptyList(), poll,
-        buttonLabel.trim(), buttonAction.trim(), clientId))
+        buttonLabel.trim(), buttonAction.trim(), clientId, audience))
     }, enabled = canSend,
       modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
       Text(t("نشر الإعلان", "Post announcement"), fontSize = 16.sp)
     }
+  }
+}
+
+
+private fun betaStatusLabel(status: String): String = when (status) {
+  "pending" -> t("في انتظار القرار", "Pending approval")
+  "accepted" -> t("مشترك في Beta", "Beta member")
+  "rejected" -> t("اترفض", "Rejected")
+  "removed" -> t("اتشال من Beta", "Removed from beta")
+  else -> status
+}
+
+private fun flagAudienceLabel(audience: String): String = when (audience) {
+  "beta" -> t("أعضاء Beta بس", "Beta members only")
+  "stable" -> t("المستقر بس", "Stable only")
+  "all" -> t("كل المستخدمين", "Everyone")
+  else -> t("مقفولة", "Off")
+}
+
+/** Beta requests (pending first) + feature-flag audiences, in the same
+ *  original row style as Users/Packs. Decisions notify the user in the
+ *  official chat (server-side). */
+@Composable
+private fun BetaScreen(requests: List<JSONObject>, flags: List<JSONObject>, busy: Boolean,
+                       onOpenUser: (String) -> Unit,
+                       onDecision: (String, String) -> Unit,
+                       onFlagAudience: (JSONObject, String) -> Unit,
+                       onCreateFlag: (String, String) -> Unit,
+                       onDeleteFlag: (String) -> Unit) {
+  var newKey by remember { mutableStateOf("") }
+  var newTitle by remember { mutableStateOf("") }
+  val keyValid = newKey.matches(Regex("^[a-z][a-z0-9_]{2,63}$"))
+  LazyColumn(Modifier.fillMaxSize()) {
+    item { SectionLabel(t("طلبات ومشتركي Beta", "Beta requests & members")) }
+    if (requests.isEmpty()) item {
+      Text(t("مفيش طلبات Beta لسه. المستخدم بيطلب من الإعدادات > تحديثات التطبيق.",
+             "No beta requests yet. Users request from Settings > App updates."),
+        Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    items(requests, key = { it.optString("user_id") }) { req ->
+      val status = req.optString("status")
+      Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { onOpenUser(req.optString("user_id")) },
+          verticalAlignment = Alignment.CenterVertically) {
+          Avatar(req.optString("display_name"), req.optBoolean("is_official"))
+          Spacer(Modifier.width(14.dp))
+          Column(Modifier.weight(1f)) {
+            Text(req.optString("display_name").ifBlank { "Cipher" }, fontSize = 17.sp)
+            Text("@" + fullUsername(req) + " · " + betaStatusLabel(status) +
+              req.optString("requested_at").take(10).takeIf { it.isNotBlank() }
+                ?.let { " · $it" }.orEmpty(),
+              color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+          }
+          Icon(painterResource(R.drawable.ic_chevron), contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (status == "pending" || status == "accepted") {
+          Spacer(Modifier.height(8.dp))
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (status == "pending") {
+              Button(onClick = { onDecision(req.optString("user_id"), "accept") },
+                enabled = !busy, modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(22.dp)) {
+                Text(t("قبول", "Accept"))
+              }
+              OutlinedButton(onClick = { onDecision(req.optString("user_id"), "reject") },
+                enabled = !busy, modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(22.dp)) {
+                Text(t("رفض", "Reject"))
+              }
+            } else {
+              OutlinedButton(onClick = { onDecision(req.optString("user_id"), "remove") },
+                enabled = !busy, modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(22.dp)) {
+                Text(t("إزالة من Beta", "Remove from beta"))
+              }
+            }
+          }
+        }
+      }
+      HorizontalDivider(Modifier.padding(start = 82.dp))
+    }
+    item {
+      SectionLabel(t("الميزات التجريبية (Feature flags)", "Feature flags"))
+      Text(t("اضغط على الميزة لتغيير جمهورها: مقفولة، Beta بس، المستقر بس، الكل. المفاتيح اللي التطبيق بيستخدمها في الكود بس هي اللي ليها تأثير.",
+             "Tap a flag to change its audience: off, beta only, stable only, everyone. Only keys the app code actually checks have an effect."),
+        Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    }
+    if (flags.isEmpty()) item {
+      Text(t("مفيش ميزات تجريبية لسه", "No feature flags yet"),
+        Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    items(flags, key = { it.optString("flag_key") }) { flag ->
+      Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).clickable(enabled = !busy) {
+          val next = when (flag.optString("audience")) {
+            "off" -> "beta"; "beta" -> "stable"; "stable" -> "all"; else -> "off"
+          }
+          onFlagAudience(flag, next)
+        }) {
+          Text(flag.optString("title").ifBlank { flag.optString("flag_key") }, fontSize = 17.sp)
+          Text(flag.optString("flag_key") + " · " + flagAudienceLabel(flag.optString("audience")),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+        TextButton(onClick = { onDeleteFlag(flag.optString("flag_key")) }, enabled = !busy) {
+          Text(t("حذف", "Delete"), color = MaterialTheme.colorScheme.error)
+        }
+      }
+      HorizontalDivider(Modifier.padding(start = 20.dp))
+    }
+    item {
+      Spacer(Modifier.height(12.dp))
+      OutlinedTextField(newKey, { newKey = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' }.take(64) },
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), singleLine = true,
+        label = { Text(t("مفتاح الميزة (مثال: new_stories)", "Flag key (e.g. new_stories)")) },
+        isError = newKey.isNotEmpty() && !keyValid, shape = RoundedCornerShape(16.dp))
+      OutlinedTextField(newTitle, { newTitle = it.take(120) },
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), singleLine = true,
+        label = { Text(t("اسم الميزة", "Flag title")) }, shape = RoundedCornerShape(16.dp))
+      Spacer(Modifier.height(8.dp))
+      Button(onClick = { onCreateFlag(newKey, newTitle.trim()); newKey = ""; newTitle = "" },
+        enabled = !busy && keyValid && newTitle.isNotBlank(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(50.dp),
+        shape = RoundedCornerShape(25.dp)) {
+        Text(t("إنشاء ميزة لأعضاء Beta", "Create flag for beta members"))
+      }
+      Spacer(Modifier.height(28.dp))
+    }
+  }
+}
+
+// ---- Channels moderation (Beta-only feature; admin RPCs require
+// is_cipher_admin, not beta acceptance, and grant no main-app access) ----
+@Composable
+private fun ChannelsScreen(
+  api: Api,
+  channels: List<JSONObject>,
+  reports: List<JSONObject>,
+  busy: Boolean,
+  onModerate: (String, String) -> Unit,
+  onRemovePost: (String) -> Unit,
+  onResolveReport: (String, String) -> Unit,
+  onRemoveQuestionResponse: (String) -> Unit,
+  onNotice: (String) -> Unit
+) {
+  val scope = rememberCoroutineScope()
+  var query by remember { mutableStateOf("") }
+  var openChannel by remember { mutableStateOf<JSONObject?>(null) }
+  var posts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var openResponsesPost by remember { mutableStateOf<String?>(null) }
+  var questionResponses by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  val filtered = channels.filter {
+    query.isBlank() || it.optString("name").contains(query, true) ||
+      it.optString("handle").contains(query, true) ||
+      it.optString("owner_name").contains(query, true)
+  }
+  LazyColumn(Modifier.fillMaxSize()) {
+    item {
+      SearchField(query, t("ابحث عن قناة أو مالك", "Search channel or owner")) { query = it }
+      SectionLabel(t("بلاغات القنوات", "Channel reports") + " (${reports.size})")
+      if (reports.isEmpty()) {
+        Text(t("مفيش بلاغات مفتوحة", "No open reports"),
+          Modifier.padding(horizontal = 20.dp),
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    items(reports) { report ->
+      Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Text("@" + report.optString("channel_handle") + " · " +
+          report.optString("channel_name"), fontSize = 17.sp,
+          fontWeight = FontWeight.SemiBold)
+        Text(report.optString("reason"),
+          color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        report.optString("post_body").ifBlank { null }?.let {
+          Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+        Row {
+          val postId = report.optString("post_id")
+          if (postId.isNotBlank() && report.optString("post_status") == "active") {
+            TextButton(onClick = { onRemovePost(postId) }, enabled = !busy) {
+              Text(t("حذف المنشور", "Remove post"), color = MaterialTheme.colorScheme.error)
+            }
+          }
+          TextButton(onClick = { onResolveReport(report.optString("id"), "resolved") },
+            enabled = !busy) { Text(t("اتحل", "Resolved")) }
+          TextButton(onClick = { onResolveReport(report.optString("id"), "dismissed") },
+            enabled = !busy) { Text(t("تجاهل", "Dismiss")) }
+        }
+      }
+      HorizontalDivider(Modifier.padding(start = 20.dp))
+    }
+    item { SectionLabel(t("القنوات", "Channels") + " (${filtered.size})") }
+    items(filtered) { channel ->
+      Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Avatar(channel.optString("name"), false)
+          Spacer(Modifier.width(14.dp))
+          Column(Modifier.weight(1f)) {
+            Text(channel.optString("name"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("@" + channel.optString("handle") + " · " +
+              channel.optString("owner_name").ifBlank {
+                t("مستخدم Cipher", "Cipher user")
+              } + " · " +
+              channel.optLong("follower_count") + " " + t("متابع", "followers") +
+              " · " + channel.optLong("post_count") + " " + t("منشور", "posts") +
+              " · " + channel.optLong("admin_count", 1) + " " + t("أدمن", "admins") +
+              if (channel.optLong("open_reports") > 0)
+                " · " + channel.optLong("open_reports") + " " + t("بلاغ", "reports") else "",
+              color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(when (channel.optString("status")) {
+              "suspended" -> t("موقوفة", "Suspended")
+              "removed" -> t("محذوفة", "Removed")
+              else -> t("شغالة", "Active")
+            }, color = if (channel.optString("status") == "active")
+              MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+              fontSize = 14.sp)
+          }
+        }
+        Row {
+          TextButton(onClick = {
+            openChannel = channel
+            scope.launch {
+              posts = withContext(Dispatchers.IO) {
+                runCatching {
+                  api.channelPosts(channel.optString("id")).objects()
+                }.getOrDefault(emptyList())
+              }
+            }
+          }, enabled = !busy) { Text(t("المنشورات", "Posts")) }
+          when (channel.optString("status")) {
+            "active" -> {
+              TextButton(onClick = { onModerate(channel.optString("id"), "suspend") },
+                enabled = !busy) {
+                Text(t("إيقاف", "Suspend"), color = MaterialTheme.colorScheme.error)
+              }
+              TextButton(onClick = { onModerate(channel.optString("id"), "remove") },
+                enabled = !busy) {
+                Text(t("حذف القناة", "Remove channel"), color = MaterialTheme.colorScheme.error)
+              }
+            }
+            "suspended" -> {
+              TextButton(onClick = { onModerate(channel.optString("id"), "unsuspend") },
+                enabled = !busy) { Text(t("رفع الإيقاف", "Unsuspend")) }
+              TextButton(onClick = { onModerate(channel.optString("id"), "remove") },
+                enabled = !busy) {
+                Text(t("حذف القناة", "Remove channel"), color = MaterialTheme.colorScheme.error)
+              }
+            }
+          }
+        }
+        if (openChannel?.optString("id") == channel.optString("id")) {
+          posts.forEach { post ->
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp),
+              verticalAlignment = Alignment.CenterVertically) {
+              Column(Modifier.weight(1f)) {
+                Text(post.optString("body").ifBlank { post.optString("kind") },
+                  fontSize = 15.sp)
+                Text(post.optString("kind") + " · " + post.optLong("view_count") +
+                  " " + t("مشاهدة", "views") + " · " + post.optString("status") +
+                  if (post.optString("kind") == "question")
+                    " · " + post.optLong("response_count") + " " +
+                      t("رد", "responses") else "",
+                  color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                if (post.optString("kind") == "question") {
+                  TextButton(onClick = {
+                    openResponsesPost = post.optString("id")
+                    scope.launch {
+                      questionResponses = withContext(Dispatchers.IO) {
+                        runCatching {
+                          api.channelQuestionResponses(post.optString("id")).objects()
+                        }.getOrDefault(emptyList())
+                      }
+                    }
+                  }, enabled = !busy) {
+                    Text(t("ردود السؤال", "Question responses"))
+                  }
+                  if (openResponsesPost == post.optString("id")) {
+                    questionResponses.forEach { response ->
+                      Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                          // Display name only (server-masked).
+                          Text(response.optString("display_name")
+                            .ifBlank { t("مستخدم Cipher", "Cipher user") },
+                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                          Text(response.optString("body"), fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (response.optString("status") == "active") {
+                          TextButton(onClick = {
+                            onRemoveQuestionResponse(response.optString("id"))
+                            questionResponses = questionResponses.filter {
+                              it.optString("id") != response.optString("id")
+                            }
+                          }, enabled = !busy) {
+                            Text(t("حذف الرد", "Remove"),
+                              color = MaterialTheme.colorScheme.error)
+                          }
+                        }
+                      }
+                    }
+                    if (questionResponses.isEmpty()) {
+                      Text(t("مفيش ردود", "No responses"),
+                        Modifier.padding(start = 12.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp)
+                    }
+                  }
+                }
+              }
+              if (post.optString("status") == "active") {
+                TextButton(onClick = { onRemovePost(post.optString("id")) },
+                  enabled = !busy) {
+                  Text(t("حذف", "Remove"), color = MaterialTheme.colorScheme.error)
+                }
+              }
+            }
+          }
+          if (posts.isEmpty()) {
+            Text(t("مفيش منشورات", "No posts"),
+              Modifier.padding(start = 12.dp, top = 6.dp),
+              color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+      }
+      HorizontalDivider(Modifier.padding(start = 20.dp))
+    }
+    item { Spacer(Modifier.height(28.dp)) }
   }
 }
