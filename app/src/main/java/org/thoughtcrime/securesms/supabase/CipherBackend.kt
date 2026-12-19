@@ -540,7 +540,13 @@ object CipherBackend {
     val isMine: Boolean, val followerCount: Long, val following: Boolean,
     val notify: Boolean, val lastPostAtMillis: Long, val createdAtMillis: Long,
     // Owner or appointed admin (can post / manage / see insights).
-    val isAdmin: Boolean = false, val adminCount: Long = 1
+    val isAdmin: Boolean = false, val adminCount: Long = 1,
+    // Updates-row preview + unread (migration 202612190008).
+    val lastPostPreview: String? = null, val lastPostKind: String? = null,
+    val unreadCount: Long = 0,
+    val reactionsEnabled: Boolean = true,
+    val allowedReactions: List<String> =
+      listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
   )
 
   /**
@@ -613,7 +619,15 @@ object CipherBackend {
     following = row.optBoolean("following"), notify = row.optBoolean("notify"),
     lastPostAtMillis = parseInstantMillis(row.optStringOrNull("last_post_at")),
     createdAtMillis = parseInstantMillis(row.optStringOrNull("created_at")),
-    isAdmin = row.optBoolean("is_admin"), adminCount = row.optLong("admin_count", 1)
+    isAdmin = row.optBoolean("is_admin"), adminCount = row.optLong("admin_count", 1),
+    lastPostPreview = row.optStringOrNull("last_post_preview"),
+    lastPostKind = row.optStringOrNull("last_post_kind"),
+    unreadCount = row.optLong("unread_count"),
+    reactionsEnabled = row.optBoolean("reactions_enabled", true),
+    allowedReactions = row.optStringOrNull("allowed_reactions")
+      ?.split(",")?.filter { it.isNotBlank() }
+      ?.takeIf { it.isNotEmpty() }
+      ?: listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
   )
 
   private fun channelMemberFromJson(row: JSONObject) = CipherChannelMember(
@@ -727,6 +741,15 @@ object CipherBackend {
     rest(context, "POST", "/rest/v1/rpc/cipher_unfollow_channel",
       JSONObject().put("p_channel_id", channelId).toString())
   }
+
+  /** Owner/admin reaction settings (server-enforced in react RPC). */
+  suspend fun setChannelReactions(
+    context: Context, channelId: String, enabled: Boolean,
+    emojis: List<String>
+  ): CipherChannel = channelFromJson(JSONObject(rest(context, "POST",
+    "/rest/v1/rpc/cipher_set_channel_reactions",
+    JSONObject().put("p_channel_id", channelId).put("p_enabled", enabled)
+      .put("p_emojis", emojis.joinToString(",")).toString())))
 
   suspend fun setChannelNotify(context: Context, channelId: String, notify: Boolean) {
     rest(context, "POST", "/rest/v1/rpc/cipher_set_channel_notify",

@@ -135,4 +135,20 @@
     <string name="CipherChannel__empty_members">لا يوجد أحد للعرض هنا.</string>
     <string name="CipherChannel__today">اليوم</string>
     <string name="CipherChannel__yesterday">أمس</string>
+    <string name="CipherChannel__explore">استكشاف</string>
+    <string name="CipherChannel__find_channels">ابحث عن قنوات لمتابعتها</string>
+    <string name="CipherChannel__create_poll">إنشاء استطلاع</string>
+    <string name="CipherChannel__create_quiz">إنشاء اختبار</string>
+    <string name="CipherChannel__create_question">إنشاء سؤال</string>
+    <string name="CipherChannel__respond">الرد</string>
+    <string name="CipherChannel__reactions_title">التفاعلات</string>
+    <string name="CipherChannel__reactions_summary">اختر التفاعلات التي يمكن للمتابعين استخدامها</string>
+    <string name="CipherChannel__allow_reactions">السماح بالتفاعلات</string>
+    <string name="CipherChannel__allowed_reactions">التفاعلات المسموح بها</string>
+    <string name="CipherChannel__reactions_off_note">التفاعلات متوقفة في هذه القناة.</string>
+    <string name="CipherChannel__share_link">مشاركة الرابط</string>
+    <string name="CipherChannel__qr_code">رمز الاستجابة السريعة</string>
+    <string name="CipherChannel__emoji">الرموز التعبيرية</string>
+    <string name="CipherChannel__edit_channel">تعديل القناة</string>
+    <string name="CipherChannel__description_label">وصف القناة</string>
 </resources>
