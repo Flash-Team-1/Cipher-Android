@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">ბეტა განახლებები</string>
+    <string name="CipherBeta__summary">მიიღეთ Cipher-ის ახალი ვერსიები და ფუნქციები ადრე, სტაბილურ გამოშვებამდე. ბეტა ვერსიებში შეიძლება იყოს შეცდომები. თქვენს მოთხოვნას დამტკიცება სჭირდება.</string>
+    <string name="CipherBeta__subscribe">ბეტაზე გამოწერა</string>
+    <string name="CipherBeta__pending_summary">თქვენი ბეტა მოთხოვნა დამტკიცებას ელოდება. შეტყობინებას მიიღებთ Cipher-ის ოფიციალურ ჩატში.</string>
+    <string name="CipherBeta__cancel_request">ბეტა მოთხოვნის გაუქმება</string>
+    <string name="CipherBeta__accepted_summary">თქვენ ბეტა პროგრამაში ხართ. ახალი განახლებები და ფუნქციები ადრე გეწვდებათ.</string>
+    <string name="CipherBeta__leave">ბეტადან გასვლა</string>
+    <string name="CipherBeta__rejected_summary">თქვენი ბეტა მოთხოვნა ამჯერად არ მიიღეს. შეგიძლიათ ხელახლა მოითხოვოთ.</string>
+    <string name="CipherBeta__request_again">ბეტა ხელახლა მოთხოვნა</string>
+    <string name="CipherBeta__removed_summary">თქვენ ამოგიღეს ბეტა პროგრამიდან და სტაბილურ განახლებებზე დაბრუნდით. შეგიძლიათ ხელახლა მოითხოვოთ.</string>
+    <string name="CipherBeta__channel">განახლების არხი</string>
+    <string name="CipherBeta__channel_beta">ბეტა</string>
+    <string name="CipherBeta__channel_stable">სტაბილური</string>
+    <string name="CipherBeta__error">ბეტა მოთხოვნის განახლება ვერ მოხერხდა. შეამოწმეთ კავშირი და სცადეთ ხელახლა.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">బీటా నవీకరణలు</string>
+    <string name="CipherBeta__summary">స్థిర విడుదలకు ముందే కొత్త Cipher వెర్షన్‌లు మరియు ఫీచర్‌లను ముందుగా పొందండి. బీటా వెర్షన్‌లలో బగ్‌లు ఉండవచ్చు. మీ అభ్యర్థనకు ఆమోదం అవసరం.</string>
+    <string name="CipherBeta__subscribe">బీటాకు సబ్‌స్క్రయిబ్ చేయండి</string>
+    <string name="CipherBeta__pending_summary">మీ బీటా అభ్యర్థన ఆమోదం కోసం వేచి ఉంది. అధికారిక Cipher చాట్‌లో మీకు తెలియజేస్తారు.</string>
+    <string name="CipherBeta__cancel_request">బీటా అభ్యర్థనను రద్దు చేయండి</string>
+    <string name="CipherBeta__accepted_summary">మీరు బీటా ప్రోగ్రామ్‌లో ఉన్నారు. కొత్త నవీకరణలు మరియు ఫీచర్‌లు ముందుగా చేరుతాయి.</string>
+    <string name="CipherBeta__leave">బీటాను వదిలివేయండి</string>
+    <string name="CipherBeta__rejected_summary">మీ బీటా అభ్యర్థన ఈసారి అంగీకరించబడలేదు. మళ్లీ అభ్యర్థించవచ్చు.</string>
+    <string name="CipherBeta__request_again">మళ్లీ బీటా అభ్యర్థించండి</string>
+    <string name="CipherBeta__removed_summary">మిమ్మల్ని బీటా ప్రోగ్రామ్ నుండి తొలగించారు, స్థిర నవీకరణలకు తిరిగి వచ్చారు. మళ్లీ అభ్యర్థించవచ్చు.</string>
+    <string name="CipherBeta__channel">నవీకరణ ఛానల్</string>
+    <string name="CipherBeta__channel_beta">బీటా</string>
+    <string name="CipherBeta__channel_stable">స్థిరం</string>
+    <string name="CipherBeta__error">బీటా అభ్యర్థనను నవీకరించలేకపోయాము. కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>
+</resources>

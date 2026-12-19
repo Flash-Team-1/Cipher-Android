@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Mga update sa beta</string>
+    <string name="CipherBeta__summary">Makuha nang maaga ang mga bagong bersyon at feature ng Cipher, bago ang stable na release. Maaaring may bug ang mga beta na bersyon. Kailangan ng approval ang iyong kahilingan.</string>
+    <string name="CipherBeta__subscribe">Mag-subscribe sa beta</string>
+    <string name="CipherBeta__pending_summary">Naghihintay ng approval ang iyong kahilingan sa beta. Aabisuhan ka sa opisyal na chat ng Cipher.</string>
+    <string name="CipherBeta__cancel_request">Kanselahin ang kahilingan sa beta</string>
+    <string name="CipherBeta__accepted_summary">Nasa beta program ka. Maagang dumarating sa iyo ang mga bagong update at feature.</string>
+    <string name="CipherBeta__leave">Umalis sa beta</string>
+    <string name="CipherBeta__rejected_summary">Hindi tinanggap ang iyong kahilingan sa beta sa pagkakataong ito. Maaari kang humiling muli.</string>
+    <string name="CipherBeta__request_again">Humiling muli ng beta</string>
+    <string name="CipherBeta__removed_summary">Inalis ka sa beta program at bumalik sa stable na mga update. Maaari kang humiling muli.</string>
+    <string name="CipherBeta__channel">Channel ng update</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stable</string>
+    <string name="CipherBeta__error">Hindi ma-update ang iyong kahilingan sa beta. Suriin ang koneksyon at subukan muli.</string>
+</resources>

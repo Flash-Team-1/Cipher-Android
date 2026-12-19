@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Cập nhật beta</string>
+    <string name="CipherBeta__summary">Nhận các phiên bản và tính năng Cipher mới sớm, trước bản phát hành ổn định. Phiên bản beta có thể có lỗi. Yêu cầu của bạn cần được phê duyệt.</string>
+    <string name="CipherBeta__subscribe">Đăng ký beta</string>
+    <string name="CipherBeta__pending_summary">Yêu cầu beta của bạn đang chờ phê duyệt. Bạn sẽ được thông báo trong cuộc trò chuyện chính thức của Cipher.</string>
+    <string name="CipherBeta__cancel_request">Hủy yêu cầu beta</string>
+    <string name="CipherBeta__accepted_summary">Bạn đang ở trong chương trình beta. Các cập nhật và tính năng mới đến với bạn sớm.</string>
+    <string name="CipherBeta__leave">Rời beta</string>
+    <string name="CipherBeta__rejected_summary">Yêu cầu beta của bạn không được chấp nhận lần này. Bạn có thể yêu cầu lại.</string>
+    <string name="CipherBeta__request_again">Yêu cầu beta lại</string>
+    <string name="CipherBeta__removed_summary">Bạn đã bị loại khỏi chương trình beta và trở lại cập nhật ổn định. Bạn có thể yêu cầu lại.</string>
+    <string name="CipherBeta__channel">Kênh cập nhật</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Ổn định</string>
+    <string name="CipherBeta__error">Không thể cập nhật yêu cầu beta của bạn. Kiểm tra kết nối và thử lại.</string>
+</resources>

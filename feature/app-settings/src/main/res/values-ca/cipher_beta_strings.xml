@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Actualitzacions beta</string>
+    <string name="CipherBeta__summary">Rebeu les noves versions i funcions de Cipher aviat, abans de la versió estable. Les versions beta poden tenir errors. La vostra sol·licitud necessita aprovació.</string>
+    <string name="CipherBeta__subscribe">Subscriviu-vos a la beta</string>
+    <string name="CipherBeta__pending_summary">La vostra sol·licitud beta espera aprovació. Se us avisarà al xat oficial de Cipher.</string>
+    <string name="CipherBeta__cancel_request">Cancel·la la sol·licitud beta</string>
+    <string name="CipherBeta__accepted_summary">Sou al programa beta. Les noves actualitzacions i funcions us arriben aviat.</string>
+    <string name="CipherBeta__leave">Sortiu de la beta</string>
+    <string name="CipherBeta__rejected_summary">La vostra sol·licitud beta no s\'ha acceptat aquest cop. Podeu tornar a sol·licitar-la.</string>
+    <string name="CipherBeta__request_again">Torna a sol·licitar la beta</string>
+    <string name="CipherBeta__removed_summary">Us han eliminat del programa beta i heu tornat a les actualitzacions estables. Podeu tornar a sol·licitar-la.</string>
+    <string name="CipherBeta__channel">Canal d\'actualitzacions</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Estable</string>
+    <string name="CipherBeta__error">No s\'ha pogut actualitzar la vostra sol·licitud beta. Comproveu la connexió i torneu-ho a provar.</string>
+</resources>

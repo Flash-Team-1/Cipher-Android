@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Actualizaciones beta</string>
+    <string name="CipherBeta__summary">Recibe las nuevas versiones y funciones de Cipher antes, antes del lanzamiento estable. Las versiones beta pueden tener errores. Tu solicitud necesita aprobación.</string>
+    <string name="CipherBeta__subscribe">Suscribirse a la beta</string>
+    <string name="CipherBeta__pending_summary">Tu solicitud beta espera aprobación. Se te avisará en el chat oficial de Cipher.</string>
+    <string name="CipherBeta__cancel_request">Cancelar solicitud beta</string>
+    <string name="CipherBeta__accepted_summary">Estás en el programa beta. Las nuevas actualizaciones y funciones te llegan antes.</string>
+    <string name="CipherBeta__leave">Salir de la beta</string>
+    <string name="CipherBeta__rejected_summary">Tu solicitud beta no se aceptó esta vez. Puedes solicitarla de nuevo.</string>
+    <string name="CipherBeta__request_again">Solicitar beta de nuevo</string>
+    <string name="CipherBeta__removed_summary">Te eliminaron del programa beta y volviste a las actualizaciones estables. Puedes solicitarla de nuevo.</string>
+    <string name="CipherBeta__channel">Canal de actualizaciones</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Estable</string>
+    <string name="CipherBeta__error">No se pudo actualizar tu solicitud beta. Revisa tu conexión e inténtalo de nuevo.</string>
+</resources>

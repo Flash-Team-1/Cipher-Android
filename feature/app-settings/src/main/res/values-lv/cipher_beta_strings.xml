@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta atjauninājumi</string>
+    <string name="CipherBeta__summary">Saņemiet jaunas Cipher versijas un funkcijas agri, pirms stabilās izlaišanas. Beta versijās var būt kļūdas. Jūsu pieprasījumam nepieciešams apstiprinājums.</string>
+    <string name="CipherBeta__subscribe">Abonēt beta</string>
+    <string name="CipherBeta__pending_summary">Jūsu beta pieprasījums gaida apstiprinājumu. Jūs tiksiet informēts oficiālajā Cipher tērzēšanā.</string>
+    <string name="CipherBeta__cancel_request">Atcelt beta pieprasījumu</string>
+    <string name="CipherBeta__accepted_summary">Jūs esat beta programmā. Jauni atjauninājumi un funkcijas jūs sasniedz agri.</string>
+    <string name="CipherBeta__leave">Pamest beta</string>
+    <string name="CipherBeta__rejected_summary">Jūsu beta pieprasījums šoreiz netika pieņemts. Varat pieprasīt vēlreiz.</string>
+    <string name="CipherBeta__request_again">Pieprasīt beta vēlreiz</string>
+    <string name="CipherBeta__removed_summary">Jūs tikāt izņemts no beta programmas un esat atpakaļ pie stabiliem atjauninājumiem. Varat pieprasīt vēlreiz.</string>
+    <string name="CipherBeta__channel">Atjauninājumu kanāls</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stabils</string>
+    <string name="CipherBeta__error">Neizdevās atjaunināt beta pieprasījumu. Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
+</resources>

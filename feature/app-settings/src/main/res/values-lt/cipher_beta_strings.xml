@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta atnaujinimai</string>
+    <string name="CipherBeta__summary">Gaukite naujas Cipher versijas ir funkcijas anksčiau, prieš stabilų leidimą. Beta versijose gali būti klaidų. Jūsų prašymui reikia patvirtinimo.</string>
+    <string name="CipherBeta__subscribe">Prenumeruoti beta</string>
+    <string name="CipherBeta__pending_summary">Jūsų beta prašymas laukia patvirtinimo. Būsite informuoti oficialiame Cipher pokalbyje.</string>
+    <string name="CipherBeta__cancel_request">Atšaukti beta prašymą</string>
+    <string name="CipherBeta__accepted_summary">Esate beta programoje. Nauji atnaujinimai ir funkcijos jus pasiekia anksčiau.</string>
+    <string name="CipherBeta__leave">Palikti beta</string>
+    <string name="CipherBeta__rejected_summary">Jūsų beta prašymas šį kartą nebuvo priimtas. Galite prašyti dar kartą.</string>
+    <string name="CipherBeta__request_again">Prašyti beta dar kartą</string>
+    <string name="CipherBeta__removed_summary">Buvote pašalinti iš beta programos ir grįžote prie stabilių atnaujinimų. Galite prašyti dar kartą.</string>
+    <string name="CipherBeta__channel">Atnaujinimų kanalas</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stabilus</string>
+    <string name="CipherBeta__error">Nepavyko atnaujinti beta prašymo. Patikrinkite ryšį ir bandykite dar kartą.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">ബീറ്റാ അപ്‌ഡേറ്റുകൾ</string>
+    <string name="CipherBeta__summary">സ്ഥിരതയുള്ള റിലീസിന് മുമ്പ് പുതിയ Cipher പതിപ്പുകളും ഫീച്ചറുകളും നേരത്തെ നേടുക. ബീറ്റാ പതിപ്പുകളിൽ ബഗുകൾ ഉണ്ടാകാം. നിങ്ങളുടെ അഭ്യർത്ഥനയ്ക്ക് അംഗീകാരം ആവശ്യമാണ്.</string>
+    <string name="CipherBeta__subscribe">ബീറ്റാ സബ്‌സ്‌ക്രൈബ് ചെയ്യുക</string>
+    <string name="CipherBeta__pending_summary">നിങ്ങളുടെ ബീറ്റാ അഭ്യർത്ഥന അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു. ഔദ്യോഗിക Cipher ചാറ്റിൽ നിങ്ങളെ അറിയിക്കും.</string>
+    <string name="CipherBeta__cancel_request">ബീറ്റാ അഭ്യർത്ഥന റദ്ദാക്കുക</string>
+    <string name="CipherBeta__accepted_summary">നിങ്ങൾ ബീറ്റാ പ്രോഗ്രാമിലാണ്. പുതിയ അപ്‌ഡേറ്റുകളും ഫീച്ചറുകളും നേരത്തെ എത്തുന്നു.</string>
+    <string name="CipherBeta__leave">ബീറ്റാ വിടുക</string>
+    <string name="CipherBeta__rejected_summary">നിങ്ങളുടെ ബീറ്റാ അഭ്യർത്ഥന ഇത്തവണ സ്വീകരിച്ചില്ല. വീണ്ടും അഭ്യർത്ഥിക്കാം.</string>
+    <string name="CipherBeta__request_again">വീണ്ടും ബീറ്റാ അഭ്യർത്ഥിക്കുക</string>
+    <string name="CipherBeta__removed_summary">നിങ്ങളെ ബീറ്റാ പ്രോഗ്രാമിൽ നിന്ന് നീക്കം ചെയ്തു, സ്ഥിരതയുള്ള അപ്‌ഡേറ്റുകളിലേക്ക് മടങ്ങി. വീണ്ടും അഭ്യർത്ഥിക്കാം.</string>
+    <string name="CipherBeta__channel">അപ്‌ഡേറ്റ് ചാനൽ</string>
+    <string name="CipherBeta__channel_beta">ബീറ്റാ</string>
+    <string name="CipherBeta__channel_stable">സ്ഥിരം</string>
+    <string name="CipherBeta__error">ബീറ്റാ അഭ്യർത്ഥന അപ്‌ഡേറ്റ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
+</resources>

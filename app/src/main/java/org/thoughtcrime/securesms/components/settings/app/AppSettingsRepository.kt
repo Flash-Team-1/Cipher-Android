@@ -24,7 +24,6 @@ import org.thoughtcrime.securesms.database.model.InAppPaymentSubscriberRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
-import org.thoughtcrime.securesms.util.Environment
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.supabase.business.CipherBusiness
@@ -79,7 +78,10 @@ object AppSettingsRepository {
 
   fun showPayments(): Boolean = !CipherMode.isCipherAccount() && SignalStore.payments.paymentsAvailability.showPaymentsMenu()
 
-  fun showAppUpdates(): Boolean = Environment.IS_NIGHTLY
+  // Cipher: the Beta request lives in Settings > App updates, so that
+  // entry must be visible in every flavor (it was nightly-only upstream,
+  // which hid Beta from real users).
+  fun showAppUpdates(): Boolean = true
 
   /** A quick guess at whether the user can manage donations in the app, before [canManageDonations] has an answer. */
   fun likelyCanManageDonations(): Boolean = SignalStore.inAppPayments.isLikelyASustainer() || InAppDonations.hasAtLeastOnePaymentMethodAvailable()

@@ -18,5 +18,11 @@ data class AppUpdatesSettingsState(
   /** Whether updates are downloaded and installed without asking. */
   val autoUpdateEnabled: Boolean = false,
   /** Whether this device can install updates without user interaction, which is what makes automatic updates possible. */
-  val isAutoUpdateSupported: Boolean = false
+  val isAutoUpdateSupported: Boolean = false,
+  /** Beta program status: none | pending | accepted | rejected | removed (server state, cached locally). */
+  val betaStatus: String = "none",
+  /** Whether a beta request/cancel/leave change is in flight. */
+  val betaBusy: Boolean = false,
+  /** Whether the last beta change failed (row label shows the error). */
+  val betaError: Boolean = false
 )

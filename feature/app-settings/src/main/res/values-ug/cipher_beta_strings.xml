@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">بېتا يېڭىلاشلىرى</string>
+    <string name="CipherBeta__summary">مۇقىم نەشرىدىن بۇرۇن Cipher نىڭ يېڭى نەشرلىرى ۋە ئىقتىدارلىرىنى بالدۇر ئېلىڭ. بېتا نەشرلىرىدە خاتالىق بولۇشى مۇمكىن. تەلىپىڭىز تەستىقلىنىشى كېرەك.</string>
+    <string name="CipherBeta__subscribe">بېتاغا مۇشتەرى بولۇڭ</string>
+    <string name="CipherBeta__pending_summary">بېتا تەلىپىڭىز تەستىقنى كۈتۈۋاتىدۇ. رەسمىي Cipher پاراڭلىشىشىدا ئۇقتۇرۇلىسىز.</string>
+    <string name="CipherBeta__cancel_request">بېتا تەلىپىنى ئەمەلدىن قالدۇرۇڭ</string>
+    <string name="CipherBeta__accepted_summary">سىز بېتا پىروگراممىسىدا. يېڭى يېڭىلاش ۋە ئىقتىدارلار بالدۇر يېتىپ كېلىدۇ.</string>
+    <string name="CipherBeta__leave">بېتادىن ئايرىلىڭ</string>
+    <string name="CipherBeta__rejected_summary">بېتا تەلىپىڭىز بۇ قېتىم قوبۇل قىلىنمىدى. قايتا تەلەپ قىلالايسىز.</string>
+    <string name="CipherBeta__request_again">قايتا بېتا تەلەپ قىلىڭ</string>
+    <string name="CipherBeta__removed_summary">سىز بېتا پىروگراممىسىدىن چىقىرىۋېتىلدىڭىز ۋە مۇقىم يېڭىلاشلارغا قايتتىڭىز. قايتا تەلەپ قىلالايسىز.</string>
+    <string name="CipherBeta__channel">يېڭىلاش قانىلى</string>
+    <string name="CipherBeta__channel_beta">بېتا</string>
+    <string name="CipherBeta__channel_stable">مۇقىم</string>
+    <string name="CipherBeta__error">بېتا تەلىپىڭىزنى يېڭىلىغىلى بولمىدى. ئۇلىنىشنى تەكشۈرۈپ قايتا سىناڭ.</string>
+</resources>

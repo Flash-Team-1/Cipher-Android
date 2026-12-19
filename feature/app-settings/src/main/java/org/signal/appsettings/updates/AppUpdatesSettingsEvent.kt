@@ -21,4 +21,10 @@ sealed interface AppUpdatesSettingsEvent {
 
   /** The user tapped the row to check for updates. */
   data object CheckForUpdatesClicked : AppUpdatesSettingsEvent
+
+  /** The user tapped Subscribe / Request again for the beta program. */
+  data object BetaSubscribeClicked : AppUpdatesSettingsEvent
+
+  /** The user tapped Cancel request / Leave beta. */
+  data object BetaCancelClicked : AppUpdatesSettingsEvent
 }
