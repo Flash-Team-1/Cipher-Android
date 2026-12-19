@@ -1494,11 +1494,8 @@ private fun ChannelComposer(channelId: String, onPosted: () -> Unit) {
               // Cipher Beta formatting live preview (channels are
               // already accepted-beta only). Raw text is stored,
               // rendering happens at display time for every viewer.
-              visualTransformation = if (CipherBackend.formattingVisible(context)) {
-                CipherMarkdownPreviewTransformation
-              } else {
-                androidx.compose.ui.text.input.VisualTransformation.None
-              },
+              // Business formatting is always on (no Beta gate here).
+              visualTransformation = CipherMarkdownPreviewTransformation,
               onValueChange = {
                 if (mode != ComposerMode.Question || it.length <= 500) text = it
               },
