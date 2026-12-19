@@ -335,16 +335,22 @@ object Stories {
         return emptyList()
       }
 
-      val clipCount = (durationUs / storyDurationUs) + (if (durationUs.mod(storyDurationUs) == 0L) 0L else 1L)
-      return (0 until clipCount).map { clipIndex ->
+      // Merge a tiny tail (<2s) into the previous clip: a near-empty
+      // final clip made the transcoder fail on split story videos.
+      var clipCount = (durationUs / storyDurationUs) + (if (durationUs.mod(storyDurationUs) == 0L) 0L else 1L)
+      if (clipCount > 1 && durationUs.mod(storyDurationUs) in 1 until 2_000_000L) {
+        clipCount -= 1
+      }
+      return (0 until clipCount).mapNotNull { clipIndex ->
         val startTimeUs = clipIndex * storyDurationUs + startOffsetUs
-        val endTimeUs = min(startTimeUs + storyDurationUs, endOffsetUs)
+        val endTimeUs = if (clipIndex == clipCount - 1) endOffsetUs
+          else min(startTimeUs + storyDurationUs, endOffsetUs)
+        if (startTimeUs >= endTimeUs) {
+          null
+        } else {
 
-        if (startTimeUs > endTimeUs) {
-          error("Illegal clip: $startTimeUs > $endTimeUs for clip $clipIndex")
+          TransformProperties(false, true, startTimeUs, endTimeUs, media.transformProperties?.sentMediaQuality ?: SentMediaQuality.STANDARD.code, false)
         }
-
-        TransformProperties(false, true, startTimeUs, endTimeUs, media.transformProperties?.sentMediaQuality ?: SentMediaQuality.STANDARD.code, false)
       }.map { transformMedia(media, it) }
     }
 
