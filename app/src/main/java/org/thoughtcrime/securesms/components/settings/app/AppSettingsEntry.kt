@@ -34,6 +34,7 @@ import org.thoughtcrime.securesms.recipients.rememberRecipientField
 import org.thoughtcrime.securesms.supabase.CipherAuthActivity
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherMode
+import org.thoughtcrime.securesms.supabase.business.CipherBusinessActivity
 import org.thoughtcrime.securesms.stickers.manage.StickerManagementActivity
 import org.thoughtcrime.securesms.util.CommunicationActions
 import android.content.Intent
@@ -74,6 +75,8 @@ fun AppSettingsEntry(
       AppSettingsAction.OpenDonateUrl -> CommunicationActions.openBrowserLink(context, donateUrl)
       AppSettingsAction.OpenCipherStickers -> context.startActivity(
         StickerManagementActivity.createIntent(context))
+      AppSettingsAction.OpenCipherBusiness -> context.startActivity(
+        CipherBusinessActivity.createIntent(context))
       AppSettingsAction.CipherLogout -> scope.launch {
         runCatching { CipherBackend.logout(context) }
         context.startActivity(Intent(context, CipherAuthActivity::class.java)

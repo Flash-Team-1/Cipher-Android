@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">podnikání</string>
+    <string name="CipherBusiness__summary">Obchodní profil, katalog, objednávky a nástroje na Cipher</string>
+    <string name="CipherBusiness__verified_badge">Ověřená firma</string>
+</resources>

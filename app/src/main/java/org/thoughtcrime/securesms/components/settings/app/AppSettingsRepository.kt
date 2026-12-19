@@ -27,6 +27,7 @@ import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.util.Environment
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherMode
+import org.thoughtcrime.securesms.supabase.business.CipherBusiness
 import org.thoughtcrime.securesms.util.SignalE164Util
 
 /**
@@ -48,7 +49,8 @@ object AppSettingsRepository {
           username = CipherBackend.cachedUsername(app)?.let { "@$it" } ?: self.username.orElse(""),
           about = self.combinedAboutAndEmoji,
           isOfficial = CipherBackend.cachedOfficial(app),
-          isVerified = CipherBackend.cachedVerified(app)
+          isVerified = CipherBackend.cachedVerified(app),
+          isBusinessVerified = CipherBusiness.cachedMyBusinessVerified(app)
         )
       } else {
         AppSettingsState.Profile(

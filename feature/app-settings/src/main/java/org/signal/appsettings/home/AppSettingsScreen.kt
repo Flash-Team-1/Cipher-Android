@@ -65,6 +65,7 @@ object AppSettingsTestTags {
   const val TEXT_ABOUT = "text-about"
   const val ROW_BACKUP_WARNING = "row-backup-warning"
   const val ROW_ACCOUNT = "row-account"
+  const val ROW_CIPHER_BUSINESS = "row-cipher-business"
   const val ROW_LINKED_DEVICES = "row-linked-devices"
   const val ROW_DONATE = "row-donate"
   const val ROW_APPEARANCE = "row-appearance"
@@ -165,6 +166,19 @@ fun AppSettingsScreen(
               .selectionHighlight(selectedRoute.isAccount())
               .testTag(AppSettingsTestTags.ROW_ACCOUNT)
           )
+        }
+
+        if (state.showCipher) {
+          item {
+            Rows.TextRow(
+              text = stringResource(R.string.CipherBusiness__title),
+              label = stringResource(R.string.CipherBusiness__summary),
+              icon = SignalIcons.Payment.painter,
+              onClick = { onEvent(AppSettingsEvent.CipherBusinessClicked) },
+              enabled = state.isRegisteredAndUpToDate,
+              modifier = Modifier.testTag(AppSettingsTestTags.ROW_CIPHER_BUSINESS)
+            )
+          }
         }
 
         if (state.isPrimaryDevice && !state.showCipher) {
@@ -537,6 +551,15 @@ private fun ProfileRow(
         Icon(
           painter = painterResource(R.drawable.ic_official_20),
           contentDescription = null,
+          tint = Color.Unspecified,
+          modifier = Modifier.size(20.dp)
+        )
+      }
+
+      if (profile.isBusinessVerified) {
+        Icon(
+          painter = painterResource(R.drawable.ic_cipher_business_20),
+          contentDescription = stringResource(R.string.CipherBusiness__verified_badge),
           tint = Color.Unspecified,
           modifier = Modifier.size(20.dp)
         )

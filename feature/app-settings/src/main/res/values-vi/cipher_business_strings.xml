@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">Kinh doanh</string>
+    <string name="CipherBusiness__summary">Hồ sơ doanh nghiệp, catalog, đơn hàng và công cụ trên Cipher</string>
+    <string name="CipherBusiness__verified_badge">Doanh nghiệp đã được xác minh</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">Üzleti</string>
+    <string name="CipherBusiness__summary">Üzleti profil, katalógus, megrendelések és eszközök a Cipheren</string>
+    <string name="CipherBusiness__verified_badge">Ellenőrzött vállalkozás</string>
+</resources>

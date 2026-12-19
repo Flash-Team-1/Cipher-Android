@@ -31,8 +31,8 @@ plugins {
 val staticIps = Properties().apply { file("static-ips.properties").reader().use { load(it) } }
 staticIps.stringPropertyNames().forEach { rootProject.extra[it] = staticIps.getProperty(it) }
 
-val canonicalVersionCode = 1851
-val canonicalVersionName = "8.38.8"
+val canonicalVersionCode = 100 // Cipher Business 1.0.0 (own version line; +1 per Business release)
+val canonicalVersionName = "1.0.0"
 val currentHotfixVersion = 0
 val maxHotfixVersions = 100
 
@@ -261,12 +261,12 @@ android {
       applicationIdSuffix = ".test_run"
     }
 
-    applicationId = "org.flash.cipher"
+    applicationId = "org.flash.cipher.business"
     minSdk = libs.versions.minSdk.get().toInt()
     targetSdk = libs.versions.targetSdk.get().toInt()
 
     vectorDrawables.useSupportLibrary = true
-    project.ext.set("archivesBaseName", "Cipher")
+    project.ext.set("archivesBaseName", "CipherBusiness")
 
     manifestPlaceholders["mapsKey"] = "AIzaSyCSx9xea86GwDKGznCAULE9Y5a8b-TfN9U"
 
@@ -308,6 +308,7 @@ android {
     buildConfigField("String[]", "LANGUAGES", "new String[]{ ${languagesForBuildConfigProvider.get()} }")
     buildConfigField("boolean", "LANGUAGE_SPLITS", "$languageSplits")
     buildConfigField("int", "CANONICAL_VERSION_CODE", "$canonicalVersionCode")
+    buildConfigField("boolean", "CIPHER_BUSINESS", "true")
     buildConfigField("String", "DEFAULT_CURRENCIES", "\"EUR,AUD,GBP,CAD,CNY\"")
     buildConfigField("String", "GIPHY_API_KEY", "\"3o6ZsYH6U6Eri53TXy\"")
     buildConfigField("String", "SIGNAL_CAPTCHA_URL", "\"https://signalcaptchas.org/registration/generate.html\"")
@@ -464,8 +465,8 @@ android {
 
     create("website") {
       dimension = "distribution"
-      buildConfigField("boolean", "MANAGES_APP_UPDATES", "true")
-      buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "\"https://raw.githubusercontent.com/Flash-Team-1/Cipher-Updates/main/latest.json\"")
+      buildConfigField("boolean", "MANAGES_APP_UPDATES", "false") // Business: never offer main Cipher updates
+      buildConfigField("String", "APK_UPDATE_MANIFEST_URL", "null") // Business update channel TBD
       buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"website\"")
     }
 

@@ -251,6 +251,31 @@ public final class ConversationListItem extends ConstraintLayout implements Bind
       SpanUtil.appendCenteredImageSpan(suffix, drawable, 16, 16);
     }
 
+    // Cipher Business: distinct green business badge + chat label chip
+    // after the name (cached; filled by profile/catalog/label fetches).
+    if (!recipient.get().isSelf()) {
+      boolean businessVerified = org.thoughtcrime.securesms.supabase.business.CipherBusiness
+          .cachedPeerBusinessVerified(getContext(), recipient.get().getId());
+      String chatLabel = org.thoughtcrime.securesms.supabase.business.CipherBusiness
+          .cachedChatLabel(getContext(), recipient.get().getId());
+      if (businessVerified || chatLabel != null) {
+        if (suffix == null) suffix = new SpannableStringBuilder();
+        if (businessVerified) {
+          Drawable badge = ContextUtil.requireDrawable(getContext(), R.drawable.ic_cipher_business_20);
+          SpanUtil.appendCenteredImageSpan(suffix, badge, 16, 16);
+        }
+        if (chatLabel != null) {
+          suffix.append("  ");
+          int start = suffix.length();
+          suffix.append(chatLabel);
+          suffix.setSpan(new android.text.style.BackgroundColorSpan(0x1A0E9F6E),
+              start, suffix.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+          suffix.setSpan(new ForegroundColorSpan(0xFF0B7A55),
+              start, suffix.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+      }
+    }
+
     if (highlightSubstring != null) {
       String name = recipient.get().isSelf() ? getContext().getString(R.string.note_to_self) : recipient.get().getDisplayName(getContext());
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">negosyo</string>
+    <string name="CipherBusiness__summary">Business profile, catalog, order at tool sa Cipher</string>
+    <string name="CipherBusiness__verified_badge">Na-verify na negosyo</string>
+</resources>

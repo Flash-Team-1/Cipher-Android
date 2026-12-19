@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">Gnó</string>
+    <string name="CipherBusiness__summary">próifíl Gnó, catalóg, orduithe agus uirlisí ar Cipher....</string>
+    <string name="CipherBusiness__verified_badge">Gnó deimhnithe</string>
+</resources>

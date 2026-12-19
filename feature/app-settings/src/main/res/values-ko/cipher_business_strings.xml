@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">비즈니스</string>
+    <string name="CipherBusiness__summary">Cipher의 비즈니스 프로필, 카탈로그, 주문 및 도구</string>
+    <string name="CipherBusiness__verified_badge">검증된 업체</string>
+</resources>

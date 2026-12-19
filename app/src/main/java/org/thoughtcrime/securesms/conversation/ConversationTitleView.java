@@ -23,6 +23,7 @@ import org.thoughtcrime.securesms.avatar.view.AvatarView;
 import org.thoughtcrime.securesms.badges.BadgeImageView;
 import org.thoughtcrime.securesms.database.model.StoryViewState;
 import org.thoughtcrime.securesms.recipients.Recipient;
+import org.thoughtcrime.securesms.supabase.business.CipherBusiness;
 import org.signal.core.util.DrawableUtil;
 import org.signal.core.ui.util.ExpirationUtil;
 import org.signal.core.ui.util.ViewUtil;
@@ -138,6 +139,12 @@ public class ConversationTitleView extends ConstraintLayout {
 
     if (recipient != null && !recipient.isSelf() && recipient.getShowVerified()) {
       endDrawable = ContextUtil.requireDrawable(getContext(), R.drawable.ic_official_24);
+    } else if (recipient != null && !recipient.isSelf()
+        && CipherBusiness.cachedPeerBusinessVerified(getContext(), recipient.getId())) {
+      // Distinct green Cipher Business badge; blue verified above wins
+      // the single compound-drawable slot when both apply, and the
+      // business state still shows in the subtitle below.
+      endDrawable = ContextUtil.requireDrawable(getContext(), R.drawable.ic_cipher_business_24);
     }
 
     title.setCompoundDrawablesRelativeWithIntrinsicBounds(startDrawable, null, endDrawable, null);
@@ -213,7 +220,16 @@ public class ConversationTitleView extends ConstraintLayout {
   private void setIndividualRecipientTitle(@NonNull Recipient recipient) {
     final String displayName = recipient.getDisplayName(getContext());
     this.title.setText(displayName);
-    this.subtitle.setText(null);
+    // Cipher Business: chat label chip in the header, else the
+    // business-account marker for a business peer.
+    String label = CipherBusiness.cachedChatLabel(getContext(), recipient.getId());
+    if (label != null) {
+      this.subtitle.setText(label);
+    } else if (CipherBusiness.cachedPeerIsBusiness(getContext(), recipient.getId())) {
+      this.subtitle.setText(R.string.CipherBusiness__business_account);
+    } else {
+      this.subtitle.setText(null);
+    }
     updateSubtitleVisibility();
   }
 

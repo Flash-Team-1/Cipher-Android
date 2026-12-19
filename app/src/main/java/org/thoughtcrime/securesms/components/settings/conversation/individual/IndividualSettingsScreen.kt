@@ -17,6 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -53,6 +58,8 @@ import org.thoughtcrime.securesms.components.settings.conversation.shared.previe
 import org.thoughtcrime.securesms.components.settings.conversation.shared.sharedMediaSection
 import org.thoughtcrime.securesms.profiles.ProfileName
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.business.CipherBusiness
+import org.thoughtcrime.securesms.supabase.business.CipherBusinessActivity
 import org.signal.core.ui.R as CoreUiR
 
 private val BADGE_SIZE = 64.dp
@@ -69,6 +76,25 @@ fun IndividualSettingsScreen(
   modifier: Modifier = Modifier
 ) {
   val context = LocalContext.current
+
+  // Cipher Business: peer profile/catalog row appears only when this
+  // account really has an active business (server-checked, cached for
+  // the attachment keyboard and header badge). Label row only for a
+  // business owner organizing customer chats.
+  var peerBusiness by remember(state.recipient.id) {
+    mutableStateOf<CipherBusiness.Profile?>(null)
+  }
+  LaunchedEffect(state.recipient.id) {
+    if (!state.recipient.isSelf && !state.recipient.isGroup) {
+      peerBusiness = runCatching {
+        CipherBusiness.peerBusiness(context, state.recipient).first
+      }.getOrNull()
+    }
+  }
+  val myBusiness = remember { CipherBusiness.cachedMyIsBusiness(context) }
+  val chatLabel = remember(state.recipient.id) {
+    CipherBusiness.cachedChatLabel(context, state.recipient.id)
+  }
 
   ConversationSettingsScaffold(
     title = state.recipient.getDisplayName(context),
@@ -120,6 +146,43 @@ fun IndividualSettingsScreen(
     }
 
     item { Dividers.Default() }
+
+    peerBusiness?.let { business ->
+      item {
+        Rows.TextRow(
+          text = business.name.ifBlank { stringResource(R.string.CipherBusiness__profile) },
+          label = listOf(
+            if (business.isBusinessVerified) stringResource(R.string.CipherBusiness__verified_badge)
+            else stringResource(R.string.CipherBusiness__business_account),
+            stringResource(R.string.CipherBusiness__view_catalog)
+          ).joinToString(" · "),
+          icon = painterResource(
+            if (business.isBusinessVerified) R.drawable.ic_cipher_business_24
+            else CoreUiR.drawable.symbol_album_24
+          ),
+          onClick = {
+            context.startActivity(
+              CipherBusinessActivity.createCustomerIntent(context, state.recipient.id)
+            )
+          }
+        )
+      }
+    }
+
+    if (myBusiness && !state.recipient.isSelf) {
+      item {
+        Rows.TextRow(
+          text = stringResource(R.string.CipherBusiness__assign_label),
+          label = chatLabel ?: stringResource(R.string.CipherBusiness__no_label),
+          icon = painterResource(CoreUiR.drawable.symbol_folder_24),
+          onClick = {
+            context.startActivity(
+              CipherBusinessActivity.createLabelsIntent(context, state.recipient.id)
+            )
+          }
+        )
+      }
+    }
 
     callLogSection(state.calls)
 

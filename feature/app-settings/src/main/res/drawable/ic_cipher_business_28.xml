@@ -1,0 +1,19 @@
+<!-- Cipher Business verified badge (Flash Team): emerald storefront,
+     deliberately distinct from the blue verified seal (ic_official),
+     the written official label and supporter badges. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:pathData="M4,4h16a1,1 0,0 1,1 1v3.2a3,3 0,0 1,-1.5 2.6V19a2,2 0,0 1,-2 2h-11a2,2 0,0 1,-2 -2v-8.2A3,3 0,0 1,3 8.2V5a1,1 0,0 1,1 -1z"
+      android:fillColor="#0E9F6E"/>
+  <path
+      android:pathData="M5.2,6.2h13.6v1.6a1.7,1.7 0,0 1,-3.4 0,1.7 1.7,0 0,1 -3.4,0 1.7,1.7 0,0 1,-3.4 0,1.7 1.7,0 0,1 -3.4,0z"
+      android:fillColor="#ffffff"
+      android:fillAlpha="0.35"/>
+  <path
+      android:pathData="M16.6,12.6l-5.1,5.1 -2.6,-2.6 1.4,-1.4 1.2,1.2 3.7,-3.7z"
+      android:fillColor="#ffffff"/>
+</vector>

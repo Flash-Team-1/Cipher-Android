@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">商務</string>
+    <string name="CipherBusiness__summary">Cipher 上的業務簡介、目錄、訂單和工具</string>
+    <string name="CipherBusiness__verified_badge">已驗證業務</string>
+</resources>

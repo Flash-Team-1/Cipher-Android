@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">வணிகம்</string>
+    <string name="CipherBusiness__summary">சைஃபரில் வணிக சுயவிவரம், பட்டியல், ஆர்டர்கள் மற்றும் கருவிகள்</string>
+    <string name="CipherBusiness__verified_badge">சரிபார்க்கப்பட்ட வணிகம்</string>
+</resources>

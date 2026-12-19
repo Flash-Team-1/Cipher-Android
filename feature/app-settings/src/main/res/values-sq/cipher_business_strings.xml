@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">Biznesi</string>
+    <string name="CipherBusiness__summary">Profili i biznesit, katalogu, porositë dhe mjetet në Cipher</string>
+    <string name="CipherBusiness__verified_badge">Biznes i verifikuar</string>
+</resources>

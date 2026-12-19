@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">ธุรกิจ</string>
+    <string name="CipherBusiness__summary">ข้อมูลธุรกิจ แค็ตตาล็อก คำสั่งซื้อ และเครื่องมือบน Cipher</string>
+    <string name="CipherBusiness__verified_badge">ยืนยันธุรกิจแล้ว</string>
+</resources>

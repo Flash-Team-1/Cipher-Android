@@ -13,7 +13,12 @@ public enum AttachmentKeyboardButton {
   CONTACT(R.string.AttachmentKeyboard_contact, org.signal.core.ui.R.drawable.symbol_person_circle_24),
   LOCATION(R.string.AttachmentKeyboard_location, R.drawable.symbol_location_circle_24),
   POLL(R.string.AttachmentKeyboard_poll, R.drawable.symbol_poll_24),
-  BUTTON(R.string.CipherAttachment__button, R.drawable.symbol_open_24);
+  BUTTON(R.string.CipherAttachment__button, R.drawable.symbol_open_24),
+  // Cipher Business: quick replies for the business owner, catalog for
+  // a customer chatting with a business. Filtered in
+  // AttachmentKeyboardFragment so ordinary chats never see them.
+  QUICK_REPLY(R.string.CipherBusiness__quick_replies, org.signal.core.ui.R.drawable.symbol_chat_24),
+  CATALOG(R.string.CipherBusiness__view_catalog, org.signal.core.ui.R.drawable.symbol_album_24);
 
   private final int titleRes;
   private final int iconRes;

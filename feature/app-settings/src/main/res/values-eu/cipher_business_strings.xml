@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">Negozioak</string>
+    <string name="CipherBusiness__summary">Enpresa-profila, katalogoa, eskaerak eta tresnak Cipher-en</string>
+    <string name="CipherBusiness__verified_badge">Egiaztatutako negozioa</string>
+</resources>

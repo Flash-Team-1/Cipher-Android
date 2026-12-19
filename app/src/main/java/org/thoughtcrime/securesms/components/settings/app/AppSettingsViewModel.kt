@@ -105,6 +105,7 @@ class AppSettingsViewModel(
       AppSettingsEvent.LabsClicked -> parentEventEmitter.openSection(AppSettingsRoute.LabsRoute.Labs)
       AppSettingsEvent.InternalClicked -> parentEventEmitter.openSection(AppSettingsRoute.InternalRoute.Internal)
       AppSettingsEvent.CipherStickersClicked -> _actions.send(AppSettingsAction.OpenCipherStickers)
+      AppSettingsEvent.CipherBusinessClicked -> _actions.send(AppSettingsAction.OpenCipherBusiness)
       AppSettingsEvent.CipherLogoutClicked -> _actions.send(AppSettingsAction.CipherLogout)
       AppSettingsEvent.SnackbarDismissed -> _state.update { it.copy(snackbar = Snackbar.None) }
     }
@@ -132,6 +133,13 @@ class AppSettingsViewModel(
       // Fresh server check (official/verified/name/about/ban) on settings resume.
       viewModelScope.launch {
         runCatching { CipherBackend.syncProfile(AppDependencies.application, force = true) }
+        // Cipher Business cache (badge, attachment buttons, labels).
+        runCatching {
+          org.thoughtcrime.securesms.supabase.business.CipherBusiness
+            .myState(AppDependencies.application)
+          org.thoughtcrime.securesms.supabase.business.CipherBusiness
+            .refreshChatLabels(AppDependencies.application)
+        }
         _state.update {
           it.copy(
             showCipher = CipherMode.isCipherAccount()

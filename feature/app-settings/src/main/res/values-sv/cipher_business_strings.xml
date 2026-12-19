@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">Business</string>
+    <string name="CipherBusiness__summary">Företagsprofil, katalog, beställningar och verktyg på Cipher</string>
+    <string name="CipherBusiness__verified_badge">Verifierat företag</string>
+</resources>

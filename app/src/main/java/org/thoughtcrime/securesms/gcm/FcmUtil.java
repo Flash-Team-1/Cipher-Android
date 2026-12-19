@@ -25,8 +25,17 @@ public final class FcmUtil {
   public static Optional<String> getToken(Context context) {
     String token = null;
 
-    // Must be called manually if running outside of main process
-    FirebaseApp.initializeApp(context);
+    // Cipher Business: org.flash.cipher.business is not yet registered in
+    // Firebase project cipher-898f2, so FCM init/token may fail. Never crash
+    // for push: realtime/poll notifications still work while the app is alive;
+    // killed-app push needs the Firebase console registration (see NOTES).
+    try {
+      // Must be called manually if running outside of main process
+      FirebaseApp.initializeApp(context);
+    } catch (Throwable e) {
+      Log.w(TAG, "Firebase unavailable (Business package not registered?), skipping FCM token.", e);
+      return Optional.empty();
+    }
 
     try {
       token = Tasks.await(FirebaseMessaging.getInstance().getToken());
@@ -34,6 +43,8 @@ public final class FcmUtil {
       Log.w(TAG, "Was interrupted while waiting for the token.");
     } catch (ExecutionException e) {
       Log.w(TAG, "Failed to get the token.", e.getCause());
+    } catch (Throwable e) {
+      Log.w(TAG, "FCM token unavailable, continuing without push.", e);
     }
 
     return Optional.ofNullable(TextUtils.isEmpty(token) ? null : token);

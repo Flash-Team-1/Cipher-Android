@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">کاروبار</string>
+    <string name="CipherBusiness__summary">سائفر پر بزنس پروفائل، کیٹلاگ، آرڈرز اور ٹولز</string>
+    <string name="CipherBusiness__verified_badge">تصدیق شدہ کاروبار</string>
+</resources>

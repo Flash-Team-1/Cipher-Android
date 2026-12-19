@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">Afaceri</string>
+    <string name="CipherBusiness__summary">Profil de afaceri, catalog, comenzi și instrumente pe Cipher</string>
+    <string name="CipherBusiness__verified_badge">Companie verificată</string>
+</resources>

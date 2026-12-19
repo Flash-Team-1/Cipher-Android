@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">વ્યાપાર</string>
+    <string name="CipherBusiness__summary">સાયફર પર બિઝનેસ પ્રોફાઇલ, કેટલોગ, ઓર્ડર અને ટૂલ્સ</string>
+    <string name="CipherBusiness__verified_badge">ચકાસાયેલ વ્યવસાય</string>
+</resources>

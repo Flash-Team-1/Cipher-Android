@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher Business (Flash Team) -->
+    <string name="CipherBusiness__title">ವ್ಯಾಪಾರ</string>
+    <string name="CipherBusiness__summary">ಸೈಫರ್‌ನಲ್ಲಿ ವ್ಯಾಪಾರ ಪ್ರೊಫೈಲ್, ಕ್ಯಾಟಲಾಗ್, ಆರ್ಡರ್‌ಗಳು ಮತ್ತು ಪರಿಕರಗಳು</string>
+    <string name="CipherBusiness__verified_badge">ಪರಿಶೀಲಿಸಿದ ವ್ಯಾಪಾರ</string>
+</resources>
