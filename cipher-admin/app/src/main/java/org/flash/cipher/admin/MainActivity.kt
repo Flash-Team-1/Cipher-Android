@@ -1,5 +1,7 @@
 package org.flash.cipher.admin
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -53,10 +55,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.util.Calendar
 import java.util.Locale
+import java.util.zip.CRC32
 
 private val SignalBlue = Color(0xFF2C58C3)
 private val SignalBlueDark = Color(0xFFB6C5FA)
@@ -74,7 +82,7 @@ class Api(private val ctx: Context) {
   private class AuthExpiredException(message: String) : IllegalStateException(message)
 
   private fun sessionExpiredMessage(): String =
-    t("انتهت الجلسة، سجّل دخولك تاني", "Your session expired. Please sign in again.")
+    t("انتهت الجلسة، سجّل دخولك مرة أخرى", "Your session expired. Please sign in again.")
 
   private fun refreshSessionLocked(): Boolean {
     val refresh = prefs.getString("refresh", null)?.ifBlank { null } ?: return false
@@ -233,15 +241,46 @@ class Api(private val ctx: Context) {
     else rpc("cipher_admin_set_sticker_pack_verified",
       JSONObject().put("p_pack_id", id).put("p_verified", v))
 
+  // Decoded sticker previews, keyed by object path. A pack detail grid
+  // can hold 89 stickers; without this every recompose/reopen re-downloads
+  // and re-decodes all of them.
+  private val stickerImageCache =
+    object : LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
+      override fun removeEldestEntry(
+        eldest: MutableMap.MutableEntry<String, Bitmap>?
+      ): Boolean = size > 96
+    }
+
   /** Sticker/cover image from the private cipher-stickers bucket. */
   fun downloadStickerImage(path: String): Bitmap? {
+    val objectPath = normalizeStickerPath(path)
+    if (objectPath.isBlank()) return null
+    synchronized(stickerImageCache) { stickerImageCache[objectPath] }
+      ?.let { return it }
     ensureFreshSession()
-    return try {
-      downloadStickerImageOnce(path)
+    val bitmap = try {
+      downloadStickerImageOnce(objectPath)
     } catch (e: AuthExpiredException) {
       if (!refreshSession()) throw IllegalStateException(sessionExpiredMessage())
-      downloadStickerImageOnce(path)
+      downloadStickerImageOnce(objectPath)
     }
+    if (bitmap != null) {
+      synchronized(stickerImageCache) { stickerImageCache[objectPath] = bitmap }
+    }
+    return bitmap
+  }
+
+  // Catalog/report rows store bare object paths ("blessed/<pack>/s0.png"
+  // for built-in packs, "<uid>/<pack>/<file>" for user packs), but accept
+  // a bucket-prefixed path or a full storage URL too, so a path-format
+  // drift can never silently turn every preview into a placeholder icon.
+  private fun normalizeStickerPath(path: String): String {
+    var p = path.trim()
+    val marker = "/cipher-stickers/"
+    val idx = p.indexOf(marker)
+    if (idx >= 0) p = p.substring(idx + marker.length)
+    if (p.startsWith("cipher-stickers/")) p = p.removePrefix("cipher-stickers/")
+    return p.trimStart('/').substringBefore('?')
   }
 
   private fun downloadStickerImageOnce(path: String): Bitmap? {
@@ -258,8 +297,167 @@ class Api(private val ctx: Context) {
     if (code !in 200..299) return null
     val bytes = conn.inputStream.use { it.readBytes() }
     if (bytes.isEmpty()) return null
-    // Animated WebP decodes to its first frame, which is fine for preview.
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    return decodeStickerBitmap(bytes)
+  }
+
+  /**
+   * Decode a sticker preview. Static stickers are WebP and animated ones
+   * are APNG (image/png) in both built-in and user packs. BitmapFactory
+   * decodes WebP to its first frame, but on APNG it returns null or a
+   * blank default image on many devices — that is why every Rocky Talk
+   * (and other PNG built-in pack) cover/sticker showed the placeholder
+   * icon even though the objects, paths, bucket and read policy are all
+   * correct on the server. The main app never hits this because Glide
+   * has a dedicated APNG decoder; Admin has no image library, so rebuild
+   * a plain static PNG from the APNG first frame and decode that.
+   */
+  private fun decodeStickerBitmap(bytes: ByteArray): Bitmap? {
+    val direct = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    val apngFrames = apngFirstFramePngs(bytes)
+    if (apngFrames.isEmpty()) return direct
+    var fallback: Bitmap? = null
+    for (frame in apngFrames) {
+      val bitmap = BitmapFactory.decodeByteArray(frame, 0, frame.size)
+        ?: continue
+      if (!isFullyTransparent(bitmap)) return bitmap
+      if (fallback == null) fallback = bitmap
+    }
+    if (direct != null && !isFullyTransparent(direct)) return direct
+    return fallback ?: direct
+  }
+
+  private fun isFullyTransparent(bitmap: Bitmap): Boolean {
+    if (!bitmap.hasAlpha()) return false
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    return pixels.all { it ushr 24 == 0 }
+  }
+
+  /**
+   * Static-PNG candidates for an APNG's first frame, or empty if [bytes]
+   * is not an APNG. First candidate: the IDAT image with the animation
+   * chunks (acTL/fcTL/fdAT) stripped and IHDR resized to the first
+   * frame's fcTL dimensions when that fcTL precedes IDAT (optimized
+   * APNGs store a sub-rectangle first frame, so the raw file is not a
+   * valid static PNG at canvas size). Second candidate, when present:
+   * the first fdAT frame converted to IDAT, for APNGs whose IDAT is a
+   * blank default image outside the animation. Palette/transparency
+   * and other pre-IDAT chunks are preserved verbatim.
+   */
+  private fun apngFirstFramePngs(bytes: ByteArray): List<ByteArray> {
+    val signature = byteArrayOf(
+      0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    if (bytes.size < signature.size + 8 ||
+        !bytes.copyOfRange(0, signature.size).contentEquals(signature)) {
+      return emptyList()
+    }
+    fun intAt(offset: Int): Int =
+      ((bytes[offset].toInt() and 0xFF) shl 24) or
+        ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
+        ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
+        (bytes[offset + 3].toInt() and 0xFF)
+
+    var ihdr: ByteArray? = null
+    val preIdatChunks = mutableListOf<ByteArray>()
+    val idatChunks = mutableListOf<ByteArray>()
+    var firstFrameSize: Pair<Int, Int>? = null
+    var currentFrameSize: Pair<Int, Int>? = null
+    var fdatFrameSize: Pair<Int, Int>? = null
+    val fdatChunks = mutableListOf<ByteArray>()
+    var collectingFdat = false
+    var seenActl = false
+    var seenIdat = false
+
+    var pos = signature.size
+    while (pos + 8 <= bytes.size) {
+      val length = intAt(pos)
+      if (length < 0 || pos + 12 + length > bytes.size) return emptyList()
+      val type = String(bytes, pos + 4, 4, Charsets.US_ASCII)
+      val payloadStart = pos + 8
+      val rawChunk = bytes.copyOfRange(pos, pos + 12 + length)
+      when (type) {
+        "IHDR" -> ihdr = bytes.copyOfRange(payloadStart, payloadStart + length)
+        "acTL" -> seenActl = true
+        "fcTL" -> {
+          if (length >= 20) {
+            currentFrameSize = intAt(payloadStart + 4) to intAt(payloadStart + 8)
+            if (!seenIdat && firstFrameSize == null) {
+              firstFrameSize = currentFrameSize
+            }
+          }
+          // A new frame control after fdAT data ends the first fdAT frame.
+          if (fdatChunks.isNotEmpty()) collectingFdat = false
+        }
+        "IDAT" -> {
+          seenIdat = true
+          idatChunks += rawChunk
+        }
+        "fdAT" -> {
+          // fdAT payload is a 4-byte sequence number + IDAT-style data.
+          if (length > 4 && currentFrameSize != null &&
+              (fdatChunks.isEmpty() || collectingFdat)) {
+            collectingFdat = true
+            if (fdatFrameSize == null) fdatFrameSize = currentFrameSize
+            fdatChunks += pngChunk(
+              "IDAT", bytes.copyOfRange(payloadStart + 4, payloadStart + length))
+          }
+        }
+        "IEND" -> pos = bytes.size
+        else -> if (!seenIdat) preIdatChunks += rawChunk
+      }
+      if (type == "IEND") break
+      pos += 12 + length
+    }
+    val ihdrPayload = ihdr ?: return emptyList()
+    if (!seenActl || idatChunks.isEmpty() || ihdrPayload.size < 8) {
+      return emptyList()
+    }
+
+    fun build(frameSize: Pair<Int, Int>?, dataChunks: List<ByteArray>): ByteArray {
+      val header = ihdrPayload.copyOf()
+      if (frameSize != null && frameSize.first > 0 && frameSize.second > 0) {
+        fun putInt(offset: Int, value: Int) {
+          header[offset] = (value ushr 24).toByte()
+          header[offset + 1] = (value ushr 16).toByte()
+          header[offset + 2] = (value ushr 8).toByte()
+          header[offset + 3] = value.toByte()
+        }
+        putInt(0, frameSize.first)
+        putInt(4, frameSize.second)
+      }
+      val out = ByteArrayOutputStream()
+      out.write(signature)
+      out.write(pngChunk("IHDR", header))
+      preIdatChunks.forEach { out.write(it) }
+      dataChunks.forEach { out.write(it) }
+      out.write(pngChunk("IEND", ByteArray(0)))
+      return out.toByteArray()
+    }
+
+    val candidates = mutableListOf(build(firstFrameSize, idatChunks))
+    if (fdatChunks.isNotEmpty()) {
+      candidates += build(fdatFrameSize, fdatChunks)
+    }
+    return candidates
+  }
+
+  private fun pngChunk(type: String, payload: ByteArray): ByteArray {
+    val typeBytes = type.toByteArray(Charsets.US_ASCII)
+    val crc = CRC32()
+    crc.update(typeBytes)
+    crc.update(payload)
+    val out = ByteArrayOutputStream(payload.size + 12)
+    fun writeInt(value: Int) {
+      out.write(value ushr 24)
+      out.write(value ushr 16)
+      out.write(value ushr 8)
+      out.write(value)
+    }
+    writeInt(payload.size)
+    out.write(typeBytes)
+    out.write(payload)
+    writeInt(crc.value.toInt())
+    return out.toByteArray()
   }
 
   fun groups(): JSONArray = JSONArray(rpc("cipher_admin_list_groups",
@@ -302,10 +500,33 @@ class Api(private val ctx: Context) {
       .put("p_decision", decision))
   fun featureFlags(): JSONArray = JSONArray(rpc("cipher_admin_list_feature_flags",
     JSONObject()))
-  fun upsertFeatureFlag(key: String, title: String, audience: String) =
+  // rolloutPercent null = keep the stored percent server-side (100 for
+  // a new flag); description is passed through so changing audience /
+  // rollout never wipes it.
+  fun upsertFeatureFlag(key: String, title: String, audience: String,
+                        rolloutPercent: Int? = null,
+                        description: String? = null) =
     rpc("cipher_admin_upsert_feature_flag", JSONObject().put("p_flag_key", key)
-      .put("p_title", title).put("p_description", JSONObject.NULL)
-      .put("p_audience", audience))
+      .put("p_title", title)
+      .put("p_description", description ?: JSONObject.NULL)
+      .put("p_audience", audience)
+      .put("p_rollout_percent", rolloutPercent ?: JSONObject.NULL))
+  // Scheduled gradual rollout: server computes eligibility from the
+  // start date on every flags fetch (no cron). mode manual clears the
+  // schedule and freezes the current effective percent server-side.
+  fun setFeatureFlagSchedule(key: String, mode: String, startAtIso: String?,
+                             percentPerDay: Double?, usersPerDay: Int?,
+                             capPercent: Int, capUsers: Int?) =
+    rpc("cipher_admin_set_feature_flag_schedule",
+      JSONObject().put("p_flag_key", key).put("p_mode", mode)
+        .put("p_start_at", startAtIso ?: JSONObject.NULL)
+        .put("p_percent_per_day", percentPerDay ?: JSONObject.NULL)
+        .put("p_users_per_day", usersPerDay ?: JSONObject.NULL)
+        .put("p_cap_percent", capPercent)
+        .put("p_cap_users", capUsers ?: JSONObject.NULL))
+  fun pauseFeatureFlagRollout(key: String, paused: Boolean) =
+    rpc("cipher_admin_pause_feature_flag_rollout",
+      JSONObject().put("p_flag_key", key).put("p_paused", paused))
   fun deleteFeatureFlag(key: String) =
     rpc("cipher_admin_delete_feature_flag", JSONObject().put("p_flag_key", key))
   // Channels (Beta-only): moderation only; these RPCs require
@@ -358,10 +579,10 @@ class Api(private val ctx: Context) {
   private fun uploadAnnouncementPhotoOnce(uri: Uri, clientId: String, index: Int): JSONObject {
     val resolver = ctx.contentResolver
     val mime = resolver.getType(uri) ?: "image/jpeg"
-    require(mime in listOf("image/jpeg", "image/png", "image/webp", "image/gif")) { "الصورة لازم JPEG أو PNG أو WebP أو GIF" }
+    require(mime in listOf("image/jpeg", "image/png", "image/webp", "image/gif")) { "يجب أن تكون الصورة بصيغة JPEG أو PNG أو WebP أو GIF" }
     val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-      ?: throw IllegalStateException("مش قادر أقرأ الصورة")
-    require(bytes.isNotEmpty() && bytes.size <= 15 * 1024 * 1024) { "الصورة أكبر من 15 ميجا" }
+      ?: throw IllegalStateException("تعذرت قراءة الصورة")
+    require(bytes.isNotEmpty() && bytes.size <= 15 * 1024 * 1024) { "الصورة أكبر من 15 ميغابايت" }
     val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"; else -> "jpg" }
     val name = "announcement-${index + 1}.$ext"
     // Deterministic per announcement + position: retrying after a partial
@@ -488,7 +709,7 @@ private fun AdminApp() {
   var error by remember { mutableStateOf<String?>(null) }
   var notice by remember { mutableStateOf<String?>(null) }
 
-  fun fail(e: Throwable) { error = e.message ?: t("حصل خطأ", "Something went wrong") }
+  fun fail(e: Throwable) { error = e.message ?: t("حدث خطأ", "Something went wrong") }
 
   suspend fun loadAll(): List<JSONObject> = withContext(Dispatchers.IO) {
     val freshUsers = api.users().objects()
@@ -531,7 +752,7 @@ private fun AdminApp() {
       (profile.optBoolean("is_official") || profile.optBoolean("is_admin"))
     if (!authorized) {
       withContext(Dispatchers.IO) { api.signOut() }
-      error = t("الحساب ده مش مصرح له بدخول Cipher Admin. التوثيق الرسمي المكتوب لوحده مش صلاحية إدارة؛ فعّل Admin access من حساب cipher.81",
+      error = t("هذا الحساب غير مصرّح له بدخول Cipher Admin. التوثيق الرسمي المكتوب وحده ليس صلاحية إدارة؛ فعّل Admin access من حساب cipher.81",
         "This account is not authorized for Cipher Admin. The official label alone is not admin access; turn on Admin access from cipher.81")
       screen = Screen.Login
       return false
@@ -559,9 +780,9 @@ private fun AdminApp() {
   }
 
   val title = when (screen) {
-    Screen.Users -> t("المستخدمين", "Users")
+    Screen.Users -> t("المستخدمون", "Users")
     Screen.UserDetail -> selectedUser?.optString("display_name")?.ifBlank { "Cipher" } ?: "Cipher"
-    Screen.Groups -> t("الجروبات", "Groups")
+    Screen.Groups -> t("المجموعات", "Groups")
     Screen.GroupDetail -> selectedGroup?.optString("title")?.ifBlank { "Cipher" } ?: "Cipher"
     Screen.Reports -> t("البلاغات", "Reports")
     Screen.ReportDetail -> t("بلاغ", "Report")
@@ -593,7 +814,7 @@ private fun AdminApp() {
             }) { Icon(painterResource(R.drawable.ic_back), contentDescription = t("رجوع", "Back")) }
           },
           actions = {
-            if (screen == Screen.Home) IconButton(onClick = { act { loadAll(); notice = t("اتحدثت البيانات", "Refreshed") } }) {
+            if (screen == Screen.Home) IconButton(onClick = { act { loadAll(); notice = t("تم تحديث البيانات", "Refreshed") } }) {
               Icon(painterResource(R.drawable.ic_refresh), contentDescription = t("تحديث", "Refresh"))
             }
           }
@@ -627,7 +848,7 @@ private fun AdminApp() {
             onAdmin = { v -> act { withContext(Dispatchers.IO) { api.setAdmin(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
-            onBetaDecision = { decision -> act { withContext(Dispatchers.IO) { api.decideBeta(user.optString("user_id"), decision) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") }; notice = t("اتحدثت حالة Beta واتبلغ المستخدم في الشات الرسمي", "Beta status updated; the user was notified in the official chat") } },
+            onBetaDecision = { decision -> act { withContext(Dispatchers.IO) { api.decideBeta(user.optString("user_id"), decision) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") }; notice = t("تم تحديث حالة Beta وإبلاغ المستخدم في المحادثة الرسمية", "Beta status updated; the user was notified in the official chat") } },
             onBackupPaid = { v -> act { withContext(Dispatchers.IO) { api.setBackupPaid(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onSupporterBadge = { badge, days -> act { withContext(Dispatchers.IO) {
               if (badge.startsWith("-")) api.revokeSupporterBadge(user.optString("user_id"), badge.drop(1))
@@ -641,8 +862,8 @@ private fun AdminApp() {
               withContext(Dispatchers.IO) { api.setGroupSuspension(group.optString("conversation_id"), minutes, reason) }
               loadAll()
               selectedGroup = groups.firstOrNull { it.optString("conversation_id") == group.optString("conversation_id") }
-              notice = if (minutes == null) t("اترفع تبنيد الجروب", "Group ban lifted")
-                       else t("الجروب اتبنّد مؤقتًا", "Group suspended")
+              notice = if (minutes == null) t("تم إلغاء إيقاف المجموعة", "Group ban lifted")
+                       else t("تم إيقاف المجموعة مؤقتًا", "Group suspended")
             } })
         }
         Screen.Reports -> ReportsScreen(reports, users) {
@@ -657,7 +878,7 @@ private fun AdminApp() {
             onOpenGroup = { group -> selectedGroup = group; screen = Screen.GroupDetail },
             onBanUser = { userId -> act {
               withContext(Dispatchers.IO) { api.setBanned(userId, true) }; loadAll()
-              notice = t("الحساب اتحظر", "Account banned") } },
+              notice = t("تم حظر الحساب", "Account banned") } },
             onPackAction = { pack, action -> act {
               withContext(Dispatchers.IO) {
                 when (action) {
@@ -698,7 +919,7 @@ private fun AdminApp() {
               api.announceV3(draft.text, draft.ranges, photos, draft.poll,
                 draft.buttonLabel, draft.buttonAction, draft.clientId, draft.audience)
             }
-            notice = t("الإعلان اتبعت لـ $count محادثة", "Announcement sent to $count chats")
+            notice = t("تم إرسال الإعلان إلى $count محادثة", "Announcement sent to $count chats")
             screen = Screen.Home
           }
         }
@@ -710,20 +931,47 @@ private fun AdminApp() {
           onDecision = { userId, decision -> act {
             withContext(Dispatchers.IO) { api.decideBeta(userId, decision) }
             loadAll()
-            notice = t("اتحدثت حالة Beta واتبلغ المستخدم في الشات الرسمي",
+            notice = t("تم تحديث حالة Beta وإبلاغ المستخدم في المحادثة الرسمية",
               "Beta status updated; the user was notified in the official chat")
           } },
-          onFlagAudience = { flag, audience -> act {
+          onFlagChange = { flag, audience, rolloutPercent -> act {
             withContext(Dispatchers.IO) {
               api.upsertFeatureFlag(flag.optString("flag_key"),
-                flag.optString("title"), audience)
+                flag.optString("title"), audience, rolloutPercent,
+                jsonStringOrNull(flag, "description"))
             }
             loadAll()
+            notice = t("تم تحديث الميزة: " + flag.optString("flag_key") +
+                " · " + flagAudienceLabel(audience) + " · " + rolloutPercent + "%",
+              "Feature updated: " + flag.optString("flag_key") +
+                " · " + flagAudienceLabel(audience) + " · " + rolloutPercent + "%")
+          } },
+          onFlagSchedule = { flag, mode, startAtIso, percentPerDay,
+                             usersPerDay, capPercent, capUsers -> act {
+            withContext(Dispatchers.IO) {
+              api.setFeatureFlagSchedule(flag.optString("flag_key"), mode,
+                startAtIso, percentPerDay, usersPerDay, capPercent, capUsers)
+            }
+            loadAll()
+            notice = t("تم تحديث جدول الإطلاق التدريجي: " + flag.optString("flag_key"),
+              "Gradual rollout schedule updated: " + flag.optString("flag_key"))
+          } },
+          onFlagPause = { flag, paused -> act {
+            withContext(Dispatchers.IO) {
+              api.pauseFeatureFlagRollout(flag.optString("flag_key"), paused)
+            }
+            loadAll()
+            notice = if (paused)
+              t("أُوقف الإطلاق التدريجي مؤقتًا: " + flag.optString("flag_key"),
+                "Gradual rollout paused: " + flag.optString("flag_key"))
+            else
+              t("استؤنف الإطلاق التدريجي: " + flag.optString("flag_key"),
+                "Gradual rollout resumed: " + flag.optString("flag_key"))
           } },
           onCreateFlag = { key, title -> act {
             withContext(Dispatchers.IO) { api.upsertFeatureFlag(key, title, "beta") }
             loadAll()
-            notice = t("اتعملت الميزة التجريبية لأعضاء Beta بس، غيّر الجمهور من القائمة",
+            notice = t("تم إنشاء الميزة التجريبية لأعضاء Beta فقط، غيّر الجمهور من القائمة",
               "Feature flag created for beta members only; change its audience in the list")
           } },
           onDeleteFlag = { key -> act {
@@ -734,12 +982,12 @@ private fun AdminApp() {
           onModerate = { channelId, action -> act {
             withContext(Dispatchers.IO) { api.moderateChannel(channelId, action) }
             loadAll()
-            notice = t("اتحدثت حالة القناة", "Channel status updated")
+            notice = t("تم تحديث حالة القناة", "Channel status updated")
           } },
           onRemovePost = { postId -> act {
             withContext(Dispatchers.IO) { api.removeChannelPost(postId) }
             loadAll()
-            notice = t("اتحذف المنشور", "Post removed")
+            notice = t("تم حذف المنشور", "Post removed")
           } },
           onResolveReport = { reportId, status -> act {
             withContext(Dispatchers.IO) { api.resolveChannelReport(reportId, status) }
@@ -749,7 +997,7 @@ private fun AdminApp() {
             withContext(Dispatchers.IO) {
               api.removeChannelQuestionResponse(responseId)
             }
-            notice = t("اتحذف الرد", "Response removed")
+            notice = t("تم حذف الرد", "Response removed")
           } },
           onNotice = { notice = it })
       }
@@ -759,12 +1007,12 @@ private fun AdminApp() {
 
   error?.takeIf { screen != Screen.Login }?.let { msg ->
     AlertDialog(onDismissRequest = { error = null }, confirmButton = {
-      TextButton(onClick = { error = null }) { Text(t("تمام", "OK")) }
+      TextButton(onClick = { error = null }) { Text(t("حسنًا", "OK")) }
     }, title = { Text("Cipher Admin") }, text = { Text(msg) })
   }
   notice?.let { msg ->
     AlertDialog(onDismissRequest = { notice = null }, confirmButton = {
-      TextButton(onClick = { notice = null }) { Text(t("تمام", "OK")) }
+      TextButton(onClick = { notice = null }) { Text(t("حسنًا", "OK")) }
     }, title = { Text("Cipher Admin") }, text = { Text(msg) })
   }
 }
@@ -794,7 +1042,7 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
     Spacer(Modifier.height(20.dp))
     Text("Cipher Admin", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(8.dp))
-    Text(t("سجل دخول بحساب مصرح له بالإدارة", "Sign in with an authorized admin account"),
+    Text(t("سجّل الدخول بحساب مصرّح له بالإدارة", "Sign in with an authorized admin account"),
       color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(32.dp))
     OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), singleLine = true,
@@ -803,7 +1051,7 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
       shape = RoundedCornerShape(12.dp))
     Spacer(Modifier.height(14.dp))
     OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-      label = { Text(t("كلمة السر", "Password")) },
+      label = { Text(t("كلمة المرور", "Password")) },
       visualTransformation = PasswordVisualTransformation(),
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
       shape = RoundedCornerShape(12.dp))
@@ -874,11 +1122,11 @@ private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
       }
       HorizontalDivider()
       SectionLabel(t("الإدارة", "Administration"))
-      SettingsRow(R.drawable.ic_person, t("المستخدمين", "Users"),
+      SettingsRow(R.drawable.ic_person, t("المستخدمون", "Users"),
         t("التوثيق والحظر والتواصل", "Verification, bans and contact"),
         trailing = userCount.toString()) { onOpen(Screen.Users) }
-      SettingsRow(R.drawable.ic_chat, t("الجروبات", "Groups"),
-        t("تبنيد الجروب مؤقتًا بمدة", "Temporarily suspend a group"),
+      SettingsRow(R.drawable.ic_chat, t("المجموعات", "Groups"),
+        t("إيقاف المجموعة مؤقتًا لمدة محددة", "Temporarily suspend a group"),
         trailing = groupCount.toString()) { onOpen(Screen.Groups) }
       SettingsRow(R.drawable.ic_flag, t("البلاغات", "Reports"),
         t("بلاغات المستخدمين والمحتوى", "User and content reports"),
@@ -890,7 +1138,7 @@ private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
       HorizontalDivider(Modifier.padding(top = 10.dp))
       SectionLabel("Cipher")
       SettingsRow(R.drawable.ic_campaign, t("إعلان", "Announcement"),
-        t("يتبعت في الشات الرسمي", "Sent in the official chat")) { onOpen(Screen.Announce) }
+        t("يُرسل في المحادثة الرسمية", "Sent in the official chat")) { onOpen(Screen.Announce) }
       SettingsRow(R.drawable.ic_verified, t("برنامج Beta", "Beta program"),
         t("طلبات الانضمام والميزات التجريبية", "Join requests and beta feature flags"),
         trailing = if (betaPendingCount > 0) betaPendingCount.toString() else null) {
@@ -956,7 +1204,7 @@ private fun UsersScreen(users: List<JSONObject>, onOpen: (JSONObject) -> Unit) {
               append("@").append(fullUsername(user))
               if (user.optBoolean("is_admin")) append(" · Admin")
               if (user.optBoolean("is_banned")) append(" · ").append(t("محظور", "Banned"))
-              if (user.optBoolean("can_contact_official")) append(" · ").append(t("يقدر يتواصل", "Can contact"))
+              if (user.optBoolean("can_contact_official")) append(" · ").append(t("يمكنه التواصل", "Can contact"))
               when (user.optString("beta_status")) {
                 "pending" -> append(" · ").append(t("طلب Beta", "Beta pending"))
                 "accepted" -> append(" · Beta")
@@ -969,7 +1217,7 @@ private fun UsersScreen(users: List<JSONObject>, onOpen: (JSONObject) -> Unit) {
         }
       }
       if (filtered.isEmpty()) item {
-        Text(t("مفيش مستخدمين", "No users"), Modifier.padding(24.dp),
+        Text(t("لا يوجد مستخدمون", "No users"), Modifier.padding(24.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
@@ -998,10 +1246,10 @@ private fun GroupsScreen(groups: List<JSONObject>, onOpen: (JSONObject) -> Unit)
       it.optString("owner_display_name").contains(query, true)
   }
   LazyColumn(Modifier.fillMaxSize()) {
-    item { SearchField(query, t("ابحث باسم الجروب أو صاحبه", "Search by group or owner")) { query = it } }
+    item { SearchField(query, t("ابحث باسم المجموعة أو مالكها", "Search by group or owner")) { query = it } }
     if (filtered.isEmpty()) {
       item {
-        Text(t("مفيش جروبات مطابقة", "No matching groups"),
+        Text(t("لا توجد مجموعات مطابقة", "No matching groups"),
           Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
@@ -1013,7 +1261,7 @@ private fun GroupsScreen(groups: List<JSONObject>, onOpen: (JSONObject) -> Unit)
         Avatar(group.optString("title").ifBlank { "?" }, false)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-          Text(group.optString("title").ifBlank { t("جروب بدون اسم", "Untitled group") },
+          Text(group.optString("title").ifBlank { t("مجموعة بلا اسم", "Untitled group") },
             fontSize = 17.sp, fontWeight = FontWeight.Medium)
           Text(
             t("${group.optLong("member_count")} عضو", "${group.optLong("member_count")} members") +
@@ -1023,9 +1271,9 @@ private fun GroupsScreen(groups: List<JSONObject>, onOpen: (JSONObject) -> Unit)
           if (suspended) {
             Text(
               if (group.optBoolean("suspended_permanent"))
-                t("متبنّد دائمًا لحد ما يترفع يدويًا", "Suspended until manually lifted")
+                t("موقوفة دائمًا حتى يُلغى الإيقاف يدويًا", "Suspended until manually lifted")
               else
-                t("متبنّد لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)}",
+                t("موقوفة حتى ${groupSuspendedUntil(group).replace('T', ' ').take(16)}",
                   "Suspended until ${groupSuspendedUntil(group).replace('T', ' ').take(16)}"),
               color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
           }
@@ -1043,7 +1291,7 @@ private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
                               onSuspend: (Int?, String) -> Unit) {
   val suspended = isGroupSuspended(group)
   val presets = listOf(
-    10 to t("10 دقايق", "10 minutes"),
+    10 to t("10 دقائق", "10 minutes"),
     30 to t("30 دقيقة", "30 minutes"),
     60 to t("ساعة", "1 hour"),
     360 to t("6 ساعات", "6 hours"),
@@ -1051,8 +1299,8 @@ private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
     1440 to t("يوم", "1 day"),
     4320 to t("3 أيام", "3 days"),
     10080 to t("7 أيام", "7 days"),
-    43200 to t("30 يوم", "30 days"),
-    -1 to t("دائم لحد ما يترفع يدويًا", "Permanent until manually lifted")
+    43200 to t("30 يومًا", "30 days"),
+    -1 to t("دائم حتى يُلغى يدويًا", "Permanent until manually lifted")
   )
   var presetIndex by remember(group.optString("conversation_id")) { mutableStateOf(5) }
   var customHours by remember(group.optString("conversation_id")) { mutableStateOf("") }
@@ -1068,7 +1316,7 @@ private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
         Avatar(group.optString("title").ifBlank { "?" }, false)
         Spacer(Modifier.width(16.dp))
         Column {
-          Text(group.optString("title").ifBlank { t("جروب بدون اسم", "Untitled group") },
+          Text(group.optString("title").ifBlank { t("مجموعة بلا اسم", "Untitled group") },
             fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
           Text(t("${group.optLong("member_count")} عضو", "${group.optLong("member_count")} members") +
               (group.optString("owner_username").takeIf { it.isNotBlank() }
@@ -1077,21 +1325,21 @@ private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
         }
       }
       HorizontalDivider()
-      SectionLabel(t("تبنيد الجروب", "Group suspension"))
+      SectionLabel(t("إيقاف المجموعة", "Group suspension"))
       if (suspended) {
-        SettingsRow(R.drawable.ic_block, t("الجروب متبنّد حاليًا", "Group is suspended"),
+        SettingsRow(R.drawable.ic_block, t("المجموعة موقوفة حاليًا", "Group is suspended"),
           if (group.optBoolean("suspended_permanent"))
-            t("دائم لحد ما ترفعه يدويًا — محدش يقدر يكتب",
+            t("دائم حتى تلغيه يدويًا — لا يمكن لأحد الكتابة",
               "Permanent until you lift it — nobody can write")
           else
-            t("لحد ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — محدش يقدر يكتب",
+            t("حتى ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — لا يمكن لأحد الكتابة",
               "Until ${groupSuspendedUntil(group).replace('T', ' ').take(16)} — nobody can write"))
       } else {
-        SettingsRow(R.drawable.ic_chat, t("الجروب شغال", "Group is active"),
-          t("الأعضاء يقدروا يكتبوا عادي", "Members can write normally"))
+        SettingsRow(R.drawable.ic_chat, t("المجموعة نشطة", "Group is active"),
+          t("يمكن للأعضاء الكتابة بشكل طبيعي", "Members can write normally"))
       }
-      SettingsRow(R.drawable.ic_flag, t("مدة التبنيد", "Suspension duration"),
-        if (customMinutes != null) t("$customHours ساعة (مخصصة)", "$customHours hours (custom)")
+      SettingsRow(R.drawable.ic_flag, t("مدة الإيقاف", "Suspension duration"),
+        if (customMinutes != null) t("$customHours ساعة (مدة مخصصة)", "$customHours hours (custom)")
         else presets[presetIndex].second,
         trailing = t("غيّر", "Change")) {
         customHours = ""
@@ -1111,15 +1359,15 @@ private fun GroupDetailScreen(group: JSONObject, busy: Boolean,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
         shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-        Text(if (suspended) t("مدّد التبنيد", "Extend suspension")
-             else t("بنّد الجروب مؤقتًا", "Suspend group"))
+        Text(if (suspended) t("تمديد الإيقاف", "Extend suspension")
+             else t("إيقاف المجموعة مؤقتًا", "Suspend group"))
       }
       if (suspended) {
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { onSuspend(null, "") }, enabled = !busy,
           modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
           shape = RoundedCornerShape(26.dp)) {
-          Text(t("ارفع التبنيد دلوقتي", "Lift suspension now"))
+          Text(t("إلغاء الإيقاف الآن", "Lift suspension now"))
         }
       }
       Spacer(Modifier.height(24.dp))
@@ -1153,7 +1401,7 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
                              onBetaDecision: (String) -> Unit = {}) {
   var badgeDays by remember { mutableStateOf<Int?>(null) }
   val badgeDaysLabel = when (badgeDays) {
-    30 -> t("30 يوم", "30 days"); 90 -> t("90 يوم", "90 days")
+    30 -> t("30 يومًا", "30 days"); 90 -> t("90 يوم", "90 days")
     365 -> t("سنة", "1 year"); else -> t("دائم", "Permanent")
   }
   LazyColumn(Modifier.fillMaxSize()) {
@@ -1182,30 +1430,30 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
           badgeDays = when (badgeDays) { null -> 30; 30 -> 90; 90 -> 365; else -> null }
         })
       SwitchRow(R.drawable.ic_verified, t("موثق", "Verified"),
-        t("توثيق بالعلامة الزرقا", "Blue-badge verification") +
+        t("توثيق بالعلامة الزرقاء", "Blue-badge verification") +
           user.optString("verified_expires_at").takeIf { it.isNotBlank() && it != "null" }
             ?.let { " · " + t("ينتهي ", "expires ") + it.take(10) }.orEmpty(),
         user.optBoolean("is_verified"), enabled = !busy && (!isSelf || canSelfGrant),
         onChange = { v -> onVerified(v, badgeDays) })
       SwitchRow(R.drawable.ic_verified, t("حساب رسمي", "Official account"),
-        t("دي المحادثة الرسمية والوحيدة من Cipher", "This is the official and only chat from Cipher"),
+        t("هذه هي المحادثة الرسمية والوحيدة من Cipher", "This is the official and only chat from Cipher"),
         user.optBoolean("is_official_label"), enabled = !busy && (!isSelf || canSelfGrant), onChange = onOfficialLabel)
       if (user.optBoolean("is_official_label")) {
         HorizontalDivider(Modifier.padding(start = 64.dp))
         SettingsRow(R.drawable.ic_verified,
-          t("دي المحادثة الرسمية والوحيدة من Cipher", "This is the official and only chat from Cipher"))
+          t("هذه هي المحادثة الرسمية والوحيدة من Cipher", "This is the official and only chat from Cipher"))
       }
       SwitchRow(R.drawable.ic_verified, "Admin access",
-        t("يقدر يدخل Cipher Admin ويدير. منفصلة عن التوثيق الرسمي، ومالك الحساب الرسمي بس يقدر يغيّرها",
+        t("يمكنه دخول Cipher Admin والإدارة. منفصلة عن التوثيق الرسمي، ولا يمكن تغييرها إلا من مالك الحساب الرسمي",
           "Can sign in to Cipher Admin. Separate from the official label; only the official account owner can change it"),
         user.optBoolean("is_admin"),
-        enabled = !busy && !isSelf && canManageAdmin && !user.optBoolean("is_official"),
+        enabled = !busy && canManageAdmin && !user.optBoolean("is_official"),
         onChange = onAdmin)
-      SwitchRow(R.drawable.ic_chat, t("يقدر يتواصل مع Cipher", "Can contact Cipher"),
-        t("يسمح له يبعت في الشات الرسمي", "Allow sending in the official chat"),
-        user.optBoolean("can_contact_official"), enabled = !busy && !isSelf, onChange = onCanContact)
+      SwitchRow(R.drawable.ic_chat, t("يمكنه التواصل مع Cipher", "Can contact Cipher"),
+        t("يسمح له بالإرسال في المحادثة الرسمية", "Allow sending in the official chat"),
+        user.optBoolean("can_contact_official"), enabled = !busy, onChange = onCanContact)
       SwitchRow(R.drawable.ic_chat, t("نسخ احتياطي مدفوع", "Paid backup"),
-        t("منح من الأدمن: نص وكل الميديا لحد 100GB. من غير منح الخطة مجانية (ميديا 45 يوم)",
+        t("منح من المشرف: النص وجميع الوسائط حتى 100GB. من دون منح، الخطة مجانية (الوسائط 45 يومًا)",
           "Admin grant: text + all media up to 100GB. Without a grant the plan is free (45 days of media)"),
         user.optString("backup_plan") == "paid_granted",
         enabled = !busy && (!isSelf || canSelfGrant), onChange = onBackupPaid)
@@ -1216,7 +1464,7 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
         "sun" to t("شارة Sun", "Sun badge")
       ).forEach { (badgeId, badgeTitle) ->
         SwitchRow(R.drawable.ic_verified, badgeTitle,
-          t("شارة داعم أصلية تظهر في البروفايل والشات، يقدر يملك أكتر من واحدة ويختار المميزة. منفصلة عن التوثيق والرسمي والأدمن",
+          t("شارة داعم أصلية تظهر في الملف الشخصي والمحادثة، يمكنه امتلاك أكثر من واحدة واختيار المميزة. منفصلة عن التوثيق والحساب الرسمي والإشراف",
             "Original supporter badge on profile and chat; can own several and pick the featured one. Separate from verified/official/admin") +
             (user.optJSONObject("supporter_expiries")?.optString(badgeId) ?: "")
               .takeIf { it.isNotBlank() && it != "null" }
@@ -1236,28 +1484,28 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
         val betaLabel = when (betaStatus) {
           "pending" -> t("طلب الانضمام لـ Beta في انتظار قرارك", "Beta join request waiting for your decision")
           "accepted" -> t("مشترك في Beta: تحديثات وميزات بدري", "In beta: early updates and features")
-          "rejected" -> t("طلب Beta اترفض قبل كده", "Beta request was rejected before")
-          "removed" -> t("اتشال من Beta قبل كده", "Was removed from beta before")
-          else -> t("مش مشترك في Beta", "Not in beta")
+          "rejected" -> t("رُفض طلب Beta من قبل", "Beta request was rejected before")
+          "removed" -> t("أُزيل من Beta من قبل", "Was removed from beta before")
+          else -> t("غير مشترك في Beta", "Not in beta")
         }
         SettingsRow(R.drawable.ic_verified, t("برنامج Beta", "Beta program"), betaLabel)
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
           horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           if (betaStatus != "accepted") {
-            Button(onClick = { onBetaDecision("accept") }, enabled = !busy && !isSelf,
+            Button(onClick = { onBetaDecision("accept") }, enabled = !busy,
               modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(23.dp)) {
               Text(if (betaStatus == "pending") t("قبول في Beta", "Accept into beta")
-                   else t("إضافة لـ Beta", "Add to beta"))
+                   else t("إضافة إلى Beta", "Add to beta"))
             }
           }
           if (betaStatus == "pending") {
-            OutlinedButton(onClick = { onBetaDecision("reject") }, enabled = !busy && !isSelf,
+            OutlinedButton(onClick = { onBetaDecision("reject") }, enabled = !busy,
               modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(23.dp)) {
               Text(t("رفض الطلب", "Reject request"))
             }
           }
           if (betaStatus == "accepted") {
-            OutlinedButton(onClick = { onBetaDecision("remove") }, enabled = !busy && !isSelf,
+            OutlinedButton(onClick = { onBetaDecision("remove") }, enabled = !busy,
               modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(23.dp)) {
               Text(t("إزالة من Beta", "Remove from beta"))
             }
@@ -1266,7 +1514,7 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
       }
       SwitchRow(R.drawable.ic_block, t("محظور", "Banned"),
         t("يمنعه من الإرسال", "Block from sending"),
-        user.optBoolean("is_banned"), enabled = !busy && !isSelf, onChange = onBanned)
+        user.optBoolean("is_banned"), enabled = !busy, onChange = onBanned)
     }
   }
 }
@@ -1309,7 +1557,7 @@ private fun ReportsScreen(reports: List<JSONObject>, users: List<JSONObject>,
         }
       }
       if (filtered.isEmpty()) item {
-        Text(t("مفيش بلاغات", "No reports"), Modifier.padding(24.dp),
+        Text(t("لا توجد بلاغات", "No reports"), Modifier.padding(24.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
@@ -1320,17 +1568,17 @@ private fun reportTypeLabel(type: String): String = when (type) {
   "message" -> t("رسالة", "Message")
   "sticker" -> t("ملصق", "Sticker")
   "pack", "sticker_pack" -> t("حزمة ملصقات", "Sticker pack")
-  "group" -> t("جروب", "Group")
+  "group" -> t("مجموعة", "Group")
   "user" -> t("مستخدم", "User")
-  "story" -> t("ستوري", "Story")
+  "story" -> t("قصة", "Story")
   "poll" -> t("استطلاع", "Poll")
-  "media" -> t("ميديا", "Media")
+  "media" -> t("وسائط", "Media")
   else -> type
 }
 
 private fun reportStatusLabel(status: String): String = when (status) {
   "open" -> t("مفتوح", "Open")
-  "reviewed" -> t("اتراچع", "Reviewed")
+  "reviewed" -> t("تمت المراجعة", "Reviewed")
   "dismissed" -> t("مرفوض", "Dismissed")
   "actioned" -> t("اتخذ إجراء", "Actioned")
   else -> status
@@ -1385,11 +1633,16 @@ private fun RowIcon(icon: Int) {
 private fun StickerImage(api: Api, path: String?, size: Int, corner: Int = 12,
                          onClick: (() -> Unit)? = null) {
   var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+  // Loading and failure used to look identical (the placeholder icon),
+  // which hid whether a preview was still downloading or truly broken.
+  var loading by remember(path) { mutableStateOf(!path.isNullOrBlank()) }
   LaunchedEffect(path) {
     bitmap = null
+    loading = !path.isNullOrBlank()
     if (!path.isNullOrBlank()) {
       bitmap = withContext(Dispatchers.IO) {
         runCatching { api.downloadStickerImage(path) }.getOrNull() }
+      loading = false
     }
   }
   Box(Modifier.size(size.dp).clip(RoundedCornerShape(corner.dp))
@@ -1400,6 +1653,9 @@ private fun StickerImage(api: Api, path: String?, size: Int, corner: Int = 12,
     if (bmp != null) {
       Image(bmp.asImageBitmap(), contentDescription = null,
         Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    } else if (loading) {
+      CircularProgressIndicator(
+        Modifier.size((size / 3).coerceAtLeast(16).dp))
     } else {
       Icon(painterResource(R.drawable.ic_sticker), contentDescription = null,
         Modifier.size((size / 2).dp),
@@ -1416,7 +1672,7 @@ private fun LargeStickerDialog(api: Api, path: String?, onDismiss: () -> Unit) {
       Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         StickerImage(api, path, 280, corner = 16)
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onDismiss) { Text(t("قفل", "Close")) }
+        TextButton(onClick = onDismiss) { Text(t("إغلاق", "Close")) }
       }
     }
   }
@@ -1489,7 +1745,7 @@ private fun ReportDetailScreen(api: Api, report: JSONObject, users: List<JSONObj
         SettingsRow(R.drawable.ic_chat,
           jsonStringOrNull(conversation, "title")
             ?: if (report.optString("conversation_kind") == "group")
-              t("جروب", "Group") else t("محادثة مباشرة", "Direct chat"),
+              t("مجموعة", "Group") else t("محادثة مباشرة", "Direct chat"),
           (jsonStringOrNull(conversation, "id") ?: "") + " · " +
             report.optString("conversation_kind"))
       }
@@ -1530,7 +1786,7 @@ private fun ReportDetailScreen(api: Api, report: JSONObject, users: List<JSONObj
             jsonStringOrNull(stickerInfo, "id")?.let {
               Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
             jsonStringOrNull(stickerInfo, "emoji")?.let { Text(it, fontSize = 18.sp) }
-            Text(t("دوس على الملصق عشان تشوفه كبير", "Tap the sticker to view it larger"),
+            Text(t("انقر على الملصق لعرضه بحجم أكبر", "Tap the sticker to view it larger"),
               color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
           }
         }
@@ -1555,7 +1811,7 @@ private fun ReportDetailScreen(api: Api, report: JSONObject, users: List<JSONObj
             }.getOrDefault(false)
             if (!opened) {
               if (reportedUser != null) onOpenUser(reportedUser)
-              else onNotice(t("مش قادر أفتح Cipher، الحساب مش موجود في قائمة الأدمن",
+              else onNotice(t("تعذر فتح Cipher، الحساب غير موجود في قائمة المشرفين",
                 "Could not open Cipher; account is not in the Admin list"))
             }
           }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -1567,7 +1823,7 @@ private fun ReportDetailScreen(api: Api, report: JSONObject, users: List<JSONObj
           OutlinedButton(onClick = { onOpenUser(reportedUser) }, enabled = !busy,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(25.dp)) {
-            Text(t("افتح الحساب في الأدمن", "Open account in Admin"))
+            Text(t("افتح الحساب في الإدارة", "Open account in Admin"))
           }
           if (!reportedUser.optBoolean("is_banned") &&
               !reportedUser.optBoolean("is_official")) {
@@ -1610,14 +1866,14 @@ private fun ReportDetailScreen(api: Api, report: JSONObject, users: List<JSONObj
           OutlinedButton(onClick = { onOpenGroup(group) }, enabled = !busy,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(25.dp)) {
-            Text(t("افتح الجروب في الأدمن", "Open group in Admin"))
+            Text(t("افتح المجموعة في الإدارة", "Open group in Admin"))
           }
         }
         HorizontalDivider()
         Button(onClick = { onStatus("reviewed") }, enabled = !busy,
           modifier = Modifier.fillMaxWidth().height(50.dp),
           shape = RoundedCornerShape(25.dp)) {
-          Text(t("اتراچع", "Mark reviewed"))
+          Text(t("تمت المراجعة", "Mark reviewed"))
         }
         OutlinedButton(onClick = { onStatus("actioned") }, enabled = !busy,
           modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -1704,7 +1960,7 @@ private fun StickerReportsScreen(api: Api, reports: List<JSONObject>,
       }
     }
     if (reports.isEmpty()) item {
-      Text(t("مفيش بلاغات ملصقات", "No sticker reports"), Modifier.padding(24.dp),
+      Text(t("لا توجد بلاغات ملصقات", "No sticker reports"), Modifier.padding(24.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
@@ -1756,7 +2012,7 @@ private fun PackRow(api: Api, pack: JSONObject, onOpen: (JSONObject) -> Unit) {
             append(when {
               !pack.isNull("suspended_at") -> t("موقوفة", "Suspended")
               pack.optBoolean("is_published") -> t("منشورة", "Published")
-              else -> t("مش منشورة", "Unpublished") })
+              else -> t("غير منشورة", "Unpublished") })
           }
         }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
@@ -1792,7 +2048,7 @@ private fun PacksScreen(api: Api, packs: List<JSONObject>,
       }
     }
     if (blessed.isEmpty() && user.isEmpty()) item {
-      Text(t("مفيش حزم ملصقات", "No sticker packs"), Modifier.padding(24.dp),
+      Text(t("لا توجد حزم ملصقات", "No sticker packs"), Modifier.padding(24.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
@@ -1881,7 +2137,7 @@ private fun PackDetailScreen(api: Api, pack: JSONObject, busy: Boolean,
           if (pack.optString("install_mode") == "install_by_default")
             t("مثبتة افتراضيًا في التطبيق", "Installed by default in the app")
           else t("متاحة في مدير الملصقات", "Available in the sticker manager"),
-          t("حالة التوثيق بس بتتزامن من السيرفر؛ التثبيت المحلي مش بيتأثر",
+          t("تتم مزامنة حالة التوثيق فقط من الخادم؛ لا يتأثر التثبيت المحلي",
             "Only verification state syncs from the server; local installs are untouched"))
       }
       HorizontalDivider(Modifier.padding(top = 10.dp))
@@ -1889,9 +2145,9 @@ private fun PackDetailScreen(api: Api, pack: JSONObject, busy: Boolean,
         if (stickersLoaded) " (${stickers.size})" else "")
       if (stickersLoaded && stickers.isEmpty()) {
         Text(
-          if (blessed) t("معاينة الملصقات لسه مش متزامنة للسيرفر للحزمة المدمجة دي",
+          if (blessed) t("معاينة الملصقات غير متزامنة بعد مع الخادم لهذه الحزمة المدمجة",
               "Sticker preview is not synced to the server yet for this built-in pack")
-          else t("مفيش ملصقات في الحزمة دي", "No stickers in this pack"),
+          else t("لا توجد ملصقات في هذه الحزمة", "No stickers in this pack"),
           Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
@@ -1909,7 +2165,7 @@ private fun PackDetailScreen(api: Api, pack: JSONObject, busy: Boolean,
             }
           }
         }
-        Text(t("دوس على أي ملصق عشان تشوفه كبير", "Tap any sticker to view it larger"),
+        Text(t("انقر على أي ملصق لعرضه بحجم أكبر", "Tap any sticker to view it larger"),
           Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         Spacer(Modifier.height(20.dp))
@@ -2010,11 +2266,11 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
           VerifiedBadge(18)
         }
         Text(when (audience) {
-            "beta" -> t("هيتبعت في الشات الرسمي لأعضاء Beta المقبولين بس",
+            "beta" -> t("سيُرسل في المحادثة الرسمية لأعضاء Beta المقبولين فقط",
               "Sent in the official chat to accepted beta members only")
-            "stable" -> t("هيتبعت في الشات الرسمي لمستخدمي الإصدار المستقر بس",
+            "stable" -> t("سيُرسل في المحادثة الرسمية لمستخدمي الإصدار المستقر فقط",
               "Sent in the official chat to stable users only")
-            else -> t("هيتبعت في الشات الرسمي لكل المستخدمين",
+            else -> t("سيُرسل في المحادثة الرسمية لجميع المستخدمين",
               "Sent in the official chat to all users")
           },
           color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
@@ -2048,15 +2304,15 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
         enabled = !busy && photoUris.size < 10,
         modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(24.dp)) {
         Text(when {
-          photoUris.isEmpty() -> t("اختيار صور (لحد 10)", "Choose photos (up to 10)")
-          photoUris.size >= 10 -> t("وصلت لحد 10 صور", "10 photos selected (max)")
-          else -> t("إضافة صور تانية", "Add more photos")
+          photoUris.isEmpty() -> t("اختيار صور (حتى 10)", "Choose photos (up to 10)")
+          photoUris.size >= 10 -> t("تم اختيار 10 صور (الحد الأقصى)", "10 photos selected (max)")
+          else -> t("إضافة صور أخرى", "Add more photos")
         })
       }
       if (photoUris.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(t("تم اختيار ${photoUris.size} من 10 صور — بالترتيب ده هيوصلوا",
+          Text(t("تم اختيار ${photoUris.size} من 10 صور — ستصل بهذا الترتيب",
                  "${photoUris.size} of 10 photos selected — sent in this order"),
             Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
@@ -2097,7 +2353,7 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
     }
     OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp),
       placeholder = { Text(when (mode) {
-        1 -> t("كابشن الصور", "Photos caption")
+        1 -> t("التعليق المصاحب للصور", "Photos caption")
         2 -> t("سؤال الاستطلاع", "Poll question")
         else -> t("اكتب الإعلان", "Write the announcement")
       }) },
@@ -2135,17 +2391,17 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
         Text(t("إضافة اختيار", "Add option"))
       }
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(t("اختيار أكتر من إجابة", "Allow multiple answers"), Modifier.weight(1f))
+        Text(t("اختيار أكثر من إجابة", "Allow multiple answers"), Modifier.weight(1f))
         Switch(checked = multiple, onCheckedChange = { multiple = it })
       }
     }
     Spacer(Modifier.height(10.dp))
     OutlinedTextField(buttonLabel, { buttonLabel = it }, Modifier.fillMaxWidth(),
-      placeholder = { Text(t("نص الزرار (اختياري)", "Button label (optional)")) },
+      placeholder = { Text(t("نص الزر (اختياري)", "Button label (optional)")) },
       shape = RoundedCornerShape(16.dp), singleLine = true)
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(buttonAction, { buttonAction = it.trim() }, Modifier.fillMaxWidth(),
-      placeholder = { Text(t("رابط الزرار https:// أو cipher:// (اختياري)", "Button link https:// or cipher:// (optional)")) },
+      placeholder = { Text(t("رابط الزر https:// أو cipher:// (اختياري)", "Button link https:// or cipher:// (optional)")) },
       shape = RoundedCornerShape(16.dp), singleLine = true,
       isError = !buttonValid,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -2182,16 +2438,16 @@ private fun AnnounceScreen(busy: Boolean, onSend: (AnnounceDraft) -> Unit) {
 private fun betaStatusLabel(status: String): String = when (status) {
   "pending" -> t("في انتظار القرار", "Pending approval")
   "accepted" -> t("مشترك في Beta", "Beta member")
-  "rejected" -> t("اترفض", "Rejected")
-  "removed" -> t("اتشال من Beta", "Removed from beta")
+  "rejected" -> t("مرفوض", "Rejected")
+  "removed" -> t("أُزيل من Beta", "Removed from beta")
   else -> status
 }
 
 private fun flagAudienceLabel(audience: String): String = when (audience) {
-  "beta" -> t("أعضاء Beta بس", "Beta members only")
-  "stable" -> t("المستقر بس", "Stable only")
+  "beta" -> t("أعضاء Beta فقط", "Beta members only")
+  "stable" -> t("المستقر فقط", "Stable only")
   "all" -> t("كل المستخدمين", "Everyone")
-  else -> t("مقفولة", "Off")
+  else -> t("معطّلة", "Off")
 }
 
 /** Beta requests (pending first) + feature-flag audiences, in the same
@@ -2201,7 +2457,10 @@ private fun flagAudienceLabel(audience: String): String = when (audience) {
 private fun BetaScreen(requests: List<JSONObject>, flags: List<JSONObject>, busy: Boolean,
                        onOpenUser: (String) -> Unit,
                        onDecision: (String, String) -> Unit,
-                       onFlagAudience: (JSONObject, String) -> Unit,
+                       onFlagChange: (JSONObject, String, Int) -> Unit,
+                       onFlagSchedule: (JSONObject, String, String?, Double?,
+                         Int?, Int, Int?) -> Unit,
+                       onFlagPause: (JSONObject, Boolean) -> Unit,
                        onCreateFlag: (String, String) -> Unit,
                        onDeleteFlag: (String) -> Unit) {
   var newKey by remember { mutableStateOf("") }
@@ -2210,7 +2469,7 @@ private fun BetaScreen(requests: List<JSONObject>, flags: List<JSONObject>, busy
   LazyColumn(Modifier.fillMaxSize()) {
     item { SectionLabel(t("طلبات ومشتركي Beta", "Beta requests & members")) }
     if (requests.isEmpty()) item {
-      Text(t("مفيش طلبات Beta لسه. المستخدم بيطلب من الإعدادات > تحديثات التطبيق.",
+      Text(t("لا توجد طلبات Beta بعد. يطلب المستخدم من الإعدادات > تحديثات التطبيق.",
              "No beta requests yet. Users request from Settings > App updates."),
         Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -2259,31 +2518,82 @@ private fun BetaScreen(requests: List<JSONObject>, flags: List<JSONObject>, busy
     }
     item {
       SectionLabel(t("الميزات التجريبية (Feature flags)", "Feature flags"))
-      Text(t("اضغط على الميزة لتغيير جمهورها: مقفولة، Beta بس، المستقر بس، الكل. المفاتيح اللي التطبيق بيستخدمها في الكود بس هي اللي ليها تأثير.",
-             "Tap a flag to change its audience: off, beta only, stable only, everyone. Only keys the app code actually checks have an effect."),
+      Text(t("اختر جمهور كل ميزة ونسبة الإطلاق داخله: هذه النسبة من الجمهور المختار نفسه (مثلًا Beta + 10% تعني 10% من أعضاء Beta)، وكل مستخدم ثابت في نسبته على جميع أجهزته، ورفع النسبة يضيف مستخدمين فقط ولا يزيل أحدًا. المفاتيح التي يستخدمها التطبيق في الكود فقط هي التي لها تأثير، ويصل التغيير إلى المستخدم عند فتح التطبيق.",
+             "Pick each flag's audience and the rollout percent inside it: the percent is of that audience itself (e.g. Beta + 10% = 10% of beta members), each user stays in the same bucket on every device, and raising the percent only adds users. Only keys the app code actually checks have an effect, and changes reach users when they next open the app."),
         Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
     }
     if (flags.isEmpty()) item {
-      Text(t("مفيش ميزات تجريبية لسه", "No feature flags yet"),
+      Text(t("لا توجد ميزات تجريبية بعد", "No feature flags yet"),
         Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     items(flags, key = { it.optString("flag_key") }) { flag ->
-      Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).clickable(enabled = !busy) {
-          val next = when (flag.optString("audience")) {
-            "off" -> "beta"; "beta" -> "stable"; "stable" -> "all"; else -> "off"
+      // Original row style (same as Users/Packs rows) + the announce
+      // screen's FilterChips for audience + a Material slider for the
+      // rollout percent. Slider edits are local until release, so
+      // dragging never spams the server; chips save immediately with
+      // the current percent, slider release saves with the current
+      // audience.
+      val audience = flag.optString("audience").ifBlank { "off" }
+      val savedPercent = flag.optInt("rollout_percent", 100).coerceIn(0, 100)
+      var percent by remember(flag.optString("flag_key"), savedPercent) {
+        mutableStateOf(savedPercent.toFloat())
+      }
+      Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text(flag.optString("title").ifBlank { flag.optString("flag_key") },
+              fontSize = 17.sp)
+            Text(flag.optString("flag_key") + " · " + flagAudienceLabel(audience) +
+                " · " + percent.toInt() + "%",
+              color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            jsonStringOrNull(flag, "description")?.let {
+              Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp)
+            }
           }
-          onFlagAudience(flag, next)
-        }) {
-          Text(flag.optString("title").ifBlank { flag.optString("flag_key") }, fontSize = 17.sp)
-          Text(flag.optString("flag_key") + " · " + flagAudienceLabel(flag.optString("audience")),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+          TextButton(onClick = { onDeleteFlag(flag.optString("flag_key")) },
+            enabled = !busy) {
+            Text(t("حذف", "Delete"), color = MaterialTheme.colorScheme.error)
+          }
         }
-        TextButton(onClick = { onDeleteFlag(flag.optString("flag_key")) }, enabled = !busy) {
-          Text(t("حذف", "Delete"), color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.horizontalScroll(rememberScrollState())) {
+          listOf("off" to t("معطّلة", "Off"), "beta" to "Beta",
+            "stable" to t("المستقر", "Stable"),
+            "all" to t("الكل", "Everyone")).forEach { (value, label) ->
+            FilterChip(selected = audience == value,
+              onClick = { if (value != audience) {
+                onFlagChange(flag, value, percent.toInt()) } },
+              enabled = !busy, label = { Text(label) })
+          }
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Text(t("نسبة الإطلاق", "Rollout"), fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Slider(value = percent,
+            onValueChange = { percent = it },
+            onValueChangeFinished = {
+              val target = percent.toInt().coerceIn(0, 100)
+              percent = target.toFloat()
+              if (target != savedPercent) onFlagChange(flag, audience, target)
+            },
+            valueRange = 0f..100f, steps = 99, enabled = !busy,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+          Text(percent.toInt().toString() + "%", fontSize = 14.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.horizontalScroll(rememberScrollState())) {
+          listOf(0, 1, 5, 10, 25, 50, 100).forEach { preset ->
+            FilterChip(selected = percent.toInt() == preset,
+              onClick = { percent = preset.toFloat()
+                if (preset != savedPercent) {
+                  onFlagChange(flag, audience, preset) } },
+              enabled = !busy, label = { Text("$preset%") })
+          }
+        }
+        FlagScheduleSection(flag, busy, onFlagSchedule, onFlagPause)
       }
       HorizontalDivider(Modifier.padding(start = 20.dp))
     }
@@ -2304,6 +2614,196 @@ private fun BetaScreen(requests: List<JSONObject>, flags: List<JSONObject>, busy
         Text(t("إنشاء ميزة لأعضاء Beta", "Create flag for beta members"))
       }
       Spacer(Modifier.height(28.dp))
+    }
+  }
+}
+
+
+/** Parse a PostgREST timestamptz ("2026-12-20T09:00:00+00:00" or Z). */
+private fun parseFlagInstant(value: String?): Long? {
+  if (value.isNullOrBlank()) return null
+  return runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+    ?: runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }
+      .getOrNull()
+}
+
+/** Scheduled gradual rollout controls for one flag, in the same
+ *  original row/chip/field style as the rest of Cipher Admin. The
+ *  server computes eligibility from the start date; this only edits
+ *  the schedule. Base percent is the slider above: before the start
+ *  date the base applies, then each whole day adds percent/day or
+ *  users/day up to the cap. Pause freezes the clock server-side. */
+@Composable
+private fun FlagScheduleSection(
+  flag: JSONObject, busy: Boolean,
+  onFlagSchedule: (JSONObject, String, String?, Double?, Int?, Int, Int?) -> Unit,
+  onFlagPause: (JSONObject, Boolean) -> Unit
+) {
+  val ctx = LocalContext.current
+  val savedMode = flag.optString("rollout_mode").ifBlank { "manual" }
+  val savedStart = parseFlagInstant(jsonStringOrNull(flag, "rollout_start_at"))
+  val paused = flag.optBoolean("rollout_paused")
+  var expanded by remember(flag.optString("flag_key")) {
+    mutableStateOf(savedMode != "manual")
+  }
+  var mode by remember(flag.optString("flag_key"), savedMode) {
+    mutableStateOf(savedMode)
+  }
+  var startMillis by remember(flag.optString("flag_key"), savedStart) {
+    mutableStateOf(savedStart ?: System.currentTimeMillis())
+  }
+  var perDay by remember(flag.optString("flag_key"), savedMode) {
+    mutableStateOf(when (savedMode) {
+      "percent_per_day" -> flag.optDouble("rollout_percent_per_day", 10.0)
+        .let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
+      "users_per_day" -> flag.optInt("rollout_users_per_day", 50).toString()
+      else -> "10"
+    })
+  }
+  var capPercent by remember(flag.optString("flag_key")) {
+    mutableStateOf(flag.optInt("rollout_cap_percent", 100).toString())
+  }
+  var capUsers by remember(flag.optString("flag_key")) {
+    mutableStateOf(if (flag.has("rollout_cap_users") &&
+        !flag.isNull("rollout_cap_users"))
+      flag.optInt("rollout_cap_users").toString() else "")
+  }
+  val dateLabel = remember(startMillis) {
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+      .format(java.util.Date(startMillis))
+  }
+  val perDayValue = perDay.toDoubleOrNull()
+  val capPercentValue = capPercent.toIntOrNull()
+  val capUsersValue = capUsers.toIntOrNull()
+  val scheduleValid = mode == "manual" || (
+    perDayValue != null && perDayValue > 0 &&
+      (mode != "percent_per_day" || perDayValue <= 100) &&
+      (mode != "users_per_day" ||
+        (perDayValue % 1.0 == 0.0 && perDayValue <= 1000000)) &&
+      capPercentValue != null && capPercentValue in 0..100 &&
+      (capUsers.isBlank() || (capUsersValue != null && capUsersValue >= 1)))
+
+  Spacer(Modifier.height(4.dp))
+  Row(Modifier.fillMaxWidth().clickable { expanded = !expanded },
+    verticalAlignment = Alignment.CenterVertically) {
+    Text(t("إطلاق تدريجي مجدول", "Scheduled gradual rollout"),
+      fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+      modifier = Modifier.weight(1f))
+    Text(when {
+        savedMode == "manual" -> t("يدوي", "Manual")
+        paused -> t("متوقف مؤقتاً", "Paused")
+        else -> t("قيد التشغيل", "Running")
+      }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    Icon(painterResource(R.drawable.ic_chevron), contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+  if (savedMode != "manual") {
+    val effective = flag.optDouble("effective_percent", 0.0)
+    val target = if (flag.has("target_users") && !flag.isNull("target_users"))
+      flag.optLong("target_users") else null
+    Text(t("الآن: ", "Now: ") +
+        (if (effective % 1.0 == 0.0) effective.toInt().toString()
+         else effective.toString()) + "%" +
+        (target?.let { " · " + it + t(" مستخدم", " users") } ?: "") +
+        " · " + flag.optLong("audience_size") + t(" في الجمهور", " in audience") +
+        " · " + flag.optLong("rollout_days_elapsed") + t(" يوم", " days"),
+      color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+  }
+  if (!expanded) return
+  Spacer(Modifier.height(6.dp))
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+    modifier = Modifier.horizontalScroll(rememberScrollState())) {
+    listOf("manual" to t("يدوي", "Manual"),
+      "percent_per_day" to t("٪ كل يوم", "% per day"),
+      "users_per_day" to t("مستخدمون كل يوم", "Users per day")
+    ).forEach { (value, label) ->
+      FilterChip(selected = mode == value, onClick = { mode = value },
+        enabled = !busy, label = { Text(label) })
+    }
+  }
+  if (mode != "manual") {
+    Text(t("نسبة الأساس هي شريط التمرير أعلاه، وتُطبّق قبل تاريخ البدء. كل يوم كامل بعد البدء يضيف هذه القيمة حتى الحد الأقصى.",
+           "The base percent is the slider above and applies before the start date. Each whole day after the start adds this amount, up to the cap."),
+      color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+      modifier = Modifier.padding(vertical = 4.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically) {
+      OutlinedButton(onClick = {
+        val cal = Calendar.getInstance().apply { timeInMillis = startMillis }
+        DatePickerDialog(ctx, { _, year, month, day ->
+          val next = Calendar.getInstance().apply {
+            timeInMillis = startMillis
+            set(Calendar.YEAR, year); set(Calendar.MONTH, month)
+            set(Calendar.DAY_OF_MONTH, day)
+          }
+          startMillis = next.timeInMillis
+          TimePickerDialog(ctx, { _, hour, minute ->
+            val timed = Calendar.getInstance().apply {
+              timeInMillis = startMillis
+              set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute)
+              set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            startMillis = timed.timeInMillis
+          }, next.get(Calendar.HOUR_OF_DAY), next.get(Calendar.MINUTE),
+            android.text.format.DateFormat.is24HourFormat(ctx)).show()
+        }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH),
+          cal.get(Calendar.DAY_OF_MONTH)).show()
+      }, enabled = !busy) {
+        Text(t("تاريخ البدء: ", "Start: ") + dateLabel)
+      }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      OutlinedTextField(perDay,
+        { perDay = it.filter { c -> c.isDigit() || c == '.' }.take(9) },
+        Modifier.weight(1f).padding(vertical = 6.dp), singleLine = true,
+        label = { Text(if (mode == "percent_per_day")
+          t("٪ كل يوم", "% per day") else t("مستخدمون كل يوم", "Users per day")) },
+        isError = perDay.isNotEmpty() && !scheduleValid,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        shape = RoundedCornerShape(16.dp))
+      OutlinedTextField(capPercent,
+        { capPercent = it.filter { c -> c.isDigit() }.take(3) },
+        Modifier.weight(1f).padding(vertical = 6.dp), singleLine = true,
+        label = { Text(t("حد أقصى ٪", "Cap %")) },
+        isError = capPercent.isNotEmpty() &&
+          (capPercentValue == null || capPercentValue !in 0..100),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(16.dp))
+      OutlinedTextField(capUsers,
+        { capUsers = it.filter { c -> c.isDigit() }.take(9) },
+        Modifier.weight(1f).padding(vertical = 6.dp), singleLine = true,
+        label = { Text(t("حد المستخدمين (اختياري)", "Cap users (optional)")) },
+        isError = capUsers.isNotEmpty() &&
+          (capUsersValue == null || capUsersValue < 1),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(16.dp))
+    }
+  }
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Button(onClick = {
+      if (mode == "manual") {
+        onFlagSchedule(flag, "manual", null, null, null, 100, null)
+      } else {
+        onFlagSchedule(flag, mode,
+          Instant.ofEpochMilli(startMillis).toString(),
+          if (mode == "percent_per_day") perDayValue else null,
+          if (mode == "users_per_day") perDayValue?.toInt() else null,
+          capPercentValue ?: 100,
+          if (capUsers.isBlank()) null else capUsersValue)
+      }
+    }, enabled = !busy && scheduleValid,
+      modifier = Modifier.weight(1f).height(46.dp),
+      shape = RoundedCornerShape(23.dp)) {
+      Text(if (mode == "manual")
+        t("إلغاء الجدول (تثبيت النسبة الحالية)", "Clear schedule (keep current %)")
+      else t("حفظ الجدول", "Save schedule"))
+    }
+    if (savedMode != "manual") {
+      OutlinedButton(onClick = { onFlagPause(flag, !paused) },
+        enabled = !busy, modifier = Modifier.height(46.dp),
+        shape = RoundedCornerShape(23.dp)) {
+        Text(if (paused) t("استئناف", "Resume") else t("إيقاف مؤقت", "Pause"))
+      }
     }
   }
 }
@@ -2338,7 +2838,7 @@ private fun ChannelsScreen(
       SearchField(query, t("ابحث عن قناة أو مالك", "Search channel or owner")) { query = it }
       SectionLabel(t("بلاغات القنوات", "Channel reports") + " (${reports.size})")
       if (reports.isEmpty()) {
-        Text(t("مفيش بلاغات مفتوحة", "No open reports"),
+        Text(t("لا توجد بلاغات مفتوحة", "No open reports"),
           Modifier.padding(horizontal = 20.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
@@ -2361,7 +2861,7 @@ private fun ChannelsScreen(
             }
           }
           TextButton(onClick = { onResolveReport(report.optString("id"), "resolved") },
-            enabled = !busy) { Text(t("اتحل", "Resolved")) }
+            enabled = !busy) { Text(t("تم الحل", "Resolved")) }
           TextButton(onClick = { onResolveReport(report.optString("id"), "dismissed") },
             enabled = !busy) { Text(t("تجاهل", "Dismiss")) }
         }
@@ -2382,14 +2882,14 @@ private fun ChannelsScreen(
               } + " · " +
               channel.optLong("follower_count") + " " + t("متابع", "followers") +
               " · " + channel.optLong("post_count") + " " + t("منشور", "posts") +
-              " · " + channel.optLong("admin_count", 1) + " " + t("أدمن", "admins") +
+              " · " + channel.optLong("admin_count", 1) + " " + t("مشرف", "admins") +
               if (channel.optLong("open_reports") > 0)
                 " · " + channel.optLong("open_reports") + " " + t("بلاغ", "reports") else "",
               color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             Text(when (channel.optString("status")) {
               "suspended" -> t("موقوفة", "Suspended")
               "removed" -> t("محذوفة", "Removed")
-              else -> t("شغالة", "Active")
+              else -> t("نشطة", "Active")
             }, color = if (channel.optString("status") == "active")
               MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
               fontSize = 14.sp)
@@ -2479,7 +2979,7 @@ private fun ChannelsScreen(
                       }
                     }
                     if (questionResponses.isEmpty()) {
-                      Text(t("مفيش ردود", "No responses"),
+                      Text(t("لا توجد ردود", "No responses"),
                         Modifier.padding(start = 12.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp)
@@ -2496,7 +2996,7 @@ private fun ChannelsScreen(
             }
           }
           if (posts.isEmpty()) {
-            Text(t("مفيش منشورات", "No posts"),
+            Text(t("لا توجد منشورات", "No posts"),
               Modifier.padding(start = 12.dp, top = 6.dp),
               color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
