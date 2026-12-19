@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">बीटा अपडेट</string>
+    <string name="CipherBeta__summary">स्थिर रिलीज़ से पहले नए Cipher संस्करण और फ़ीचर जल्दी पाएँ। बीटा संस्करणों में बग हो सकते हैं। आपके अनुरोध को मंज़ूरी चाहिए।</string>
+    <string name="CipherBeta__subscribe">बीटा सब्सक्राइब करें</string>
+    <string name="CipherBeta__pending_summary">आपका बीटा अनुरोध मंज़ूरी की प्रतीक्षा में है। आपको आधिकारिक Cipher चैट में सूचित किया जाएगा।</string>
+    <string name="CipherBeta__cancel_request">बीटा अनुरोध रद्द करें</string>
+    <string name="CipherBeta__accepted_summary">आप बीटा प्रोग्राम में हैं। नए अपडेट और फ़ीचर आपको जल्दी मिलते हैं।</string>
+    <string name="CipherBeta__leave">बीटा छोड़ें</string>
+    <string name="CipherBeta__rejected_summary">आपका बीटा अनुरोध इस बार स्वीकार नहीं हुआ। आप फिर से अनुरोध कर सकते हैं।</string>
+    <string name="CipherBeta__request_again">फिर से बीटा अनुरोध करें</string>
+    <string name="CipherBeta__removed_summary">आपको बीटा प्रोग्राम से हटा दिया गया है और आप स्थिर अपडेट पर वापस हैं। फिर से अनुरोध कर सकते हैं।</string>
+    <string name="CipherBeta__channel">अपडेट चैनल</string>
+    <string name="CipherBeta__channel_beta">बीटा</string>
+    <string name="CipherBeta__channel_stable">स्थिर</string>
+    <string name="CipherBeta__error">आपका बीटा अनुरोध अपडेट नहीं हो सका। कनेक्शन जाँचकर फिर कोशिश करें।</string>
+</resources>

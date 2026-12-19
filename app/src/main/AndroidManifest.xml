@@ -694,6 +694,24 @@
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
 
+        <!-- Cipher Channels (Beta-only; activity itself re-checks
+             accepted-beta server status and finishes otherwise) -->
+        <!-- Channels (Beta-only). Exported only for the
+             cipher://channel/<id> deep link; the activity re-checks
+             accepted-beta server status and finishes otherwise, and
+             every channel RPC re-checks it server-side. -->
+        <activity
+            android:name=".channels.ChannelsActivity"
+            android:exported="true"
+            android:theme="@style/Signal.DayNight.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cipher" android:host="channel" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".stickers.search.StickerSearchActivity"
             android:configChanges="touchscreen|keyboard|keyboardHidden|orientation|screenLayout|screenSize"

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">بیٹا اپڈیٹس</string>
+    <string name="CipherBeta__summary">مستحکم ریلیز سے پہلے نئے Cipher ورژن اور فیچرز جلدی حاصل کریں۔ بیٹا ورژنز میں بگز ہو سکتے ہیں۔ آپ کی درخواست کو منظوری درکار ہے۔</string>
+    <string name="CipherBeta__subscribe">بیٹا سبسکرائب کریں</string>
+    <string name="CipherBeta__pending_summary">آپ کی بیٹا درخواست منظوری کی منتظر ہے۔ آپ کو سرکاری Cipher چیٹ میں مطلع کیا جائے گا۔</string>
+    <string name="CipherBeta__cancel_request">بیٹا درخواست منسوخ کریں</string>
+    <string name="CipherBeta__accepted_summary">آپ بیٹا پروگرام میں ہیں۔ نئی اپڈیٹس اور فیچرز آپ کو جلدی ملتے ہیں۔</string>
+    <string name="CipherBeta__leave">بیٹا چھوڑیں</string>
+    <string name="CipherBeta__rejected_summary">آپ کی بیٹا درخواست اس بار قبول نہیں ہوئی۔ آپ دوبارہ درخواست کر سکتے ہیں۔</string>
+    <string name="CipherBeta__request_again">دوبارہ بیٹا درخواست کریں</string>
+    <string name="CipherBeta__removed_summary">آپ کو بیٹا پروگرام سے ہٹا دیا گیا ہے اور آپ مستحکم اپڈیٹس پر واپس ہیں۔ دوبارہ درخواست کر سکتے ہیں۔</string>
+    <string name="CipherBeta__channel">اپڈیٹ چینل</string>
+    <string name="CipherBeta__channel_beta">بیٹا</string>
+    <string name="CipherBeta__channel_stable">مستحکم</string>
+    <string name="CipherBeta__error">آپ کی بیٹا درخواست اپڈیٹ نہیں ہو سکی۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔</string>
+</resources>

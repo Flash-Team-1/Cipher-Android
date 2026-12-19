@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Бета ажурирања</string>
+    <string name="CipherBeta__summary">Добијте нове верзије и функције Cipher рано, пре стабилног издања. Бета верзије могу имати грешке. Ваш захтев треба одобрење.</string>
+    <string name="CipherBeta__subscribe">Претплатите се на бету</string>
+    <string name="CipherBeta__pending_summary">Ваш бета захтев чека одобрење. Бићете обавештени у званичном Cipher ћаскању.</string>
+    <string name="CipherBeta__cancel_request">Откажите бета захтев</string>
+    <string name="CipherBeta__accepted_summary">У бета програму сте. Нова ажурирања и функције стижу вам рано.</string>
+    <string name="CipherBeta__leave">Напустите бету</string>
+    <string name="CipherBeta__rejected_summary">Ваш бета захтев овај пут није прихваћен. Можете поново да затражите.</string>
+    <string name="CipherBeta__request_again">Поново затражите бету</string>
+    <string name="CipherBeta__removed_summary">Уклоњени сте из бета програма и вратили сте се на стабилна ажурирања. Можете поново да затражите.</string>
+    <string name="CipherBeta__channel">Канал ажурирања</string>
+    <string name="CipherBeta__channel_beta">Бета</string>
+    <string name="CipherBeta__channel_stable">Стабилно</string>
+    <string name="CipherBeta__error">Није могуће ажурирати ваш бета захтев. Проверите везу и покушајте поново.</string>
+</resources>

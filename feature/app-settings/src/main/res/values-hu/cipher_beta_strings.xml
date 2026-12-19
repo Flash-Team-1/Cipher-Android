@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Béta frissítések</string>
+    <string name="CipherBeta__summary">Kapja meg az új Cipher-verziókat és funkciókat korán, a stabil kiadás előtt. A béta verziók hibákat tartalmazhatnak. Kérelmét jóvá kell hagyni.</string>
+    <string name="CipherBeta__subscribe">Feliratkozás a bétára</string>
+    <string name="CipherBeta__pending_summary">Béta kérelme jóváhagyásra vár. Értesítést kap a hivatalos Cipher-csevegésben.</string>
+    <string name="CipherBeta__cancel_request">Béta kérelem visszavonása</string>
+    <string name="CipherBeta__accepted_summary">Benne van a béta programban. Az új frissítések és funkciók korán elérik.</string>
+    <string name="CipherBeta__leave">Kilépés a bétából</string>
+    <string name="CipherBeta__rejected_summary">Béta kérelmét ezúttal nem fogadták el. Újra kérheti.</string>
+    <string name="CipherBeta__request_again">Béta újrakérése</string>
+    <string name="CipherBeta__removed_summary">Eltávolították a béta programból, és visszakerült a stabil frissítésekre. Újra kérheti.</string>
+    <string name="CipherBeta__channel">Frissítési csatorna</string>
+    <string name="CipherBeta__channel_beta">Béta</string>
+    <string name="CipherBeta__channel_stable">Stabil</string>
+    <string name="CipherBeta__error">Nem sikerült frissíteni a béta kérelmét. Ellenőrizze a kapcsolatot, és próbálja újra.</string>
+</resources>

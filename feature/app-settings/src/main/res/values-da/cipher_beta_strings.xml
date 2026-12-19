@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Betaopdateringer</string>
+    <string name="CipherBeta__summary">Få nye Cipher-versioner og funktioner tidligt, før den stabile udgivelse. Betaversioner kan have fejl. Din anmodning skal godkendes.</string>
+    <string name="CipherBeta__subscribe">Abonner på beta</string>
+    <string name="CipherBeta__pending_summary">Din beta-anmodning venter på godkendelse. Du får besked i den officielle Cipher-chat.</string>
+    <string name="CipherBeta__cancel_request">Annuller beta-anmodning</string>
+    <string name="CipherBeta__accepted_summary">Du er med i betaprogrammet. Nye opdateringer og funktioner når dig tidligt.</string>
+    <string name="CipherBeta__leave">Forlad beta</string>
+    <string name="CipherBeta__rejected_summary">Din beta-anmodning blev ikke accepteret denne gang. Du kan anmode igen.</string>
+    <string name="CipherBeta__request_again">Anmod om beta igen</string>
+    <string name="CipherBeta__removed_summary">Du er blevet fjernet fra betaprogrammet og er tilbage på stabile opdateringer. Du kan anmode igen.</string>
+    <string name="CipherBeta__channel">Opdateringskanal</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stabil</string>
+    <string name="CipherBeta__error">Kunne ikke opdatere din beta-anmodning. Tjek din forbindelse, og prøv igen.</string>
+</resources>

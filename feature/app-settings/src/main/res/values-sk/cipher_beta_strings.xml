@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta aktualizácie</string>
+    <string name="CipherBeta__summary">Získajte nové verzie a funkcie Cipheru skôr, pred stabilným vydaním. Beta verzie môžu obsahovať chyby. Vaša žiadosť vyžaduje schválenie.</string>
+    <string name="CipherBeta__subscribe">Prihlásiť sa do bety</string>
+    <string name="CipherBeta__pending_summary">Vaša žiadosť o betu čaká na schválenie. Budete upozornení v oficiálnom chate Cipher.</string>
+    <string name="CipherBeta__cancel_request">Zrušiť žiadosť o betu</string>
+    <string name="CipherBeta__accepted_summary">Ste v beta programe. Nové aktualizácie a funkcie sa k vám dostanú skôr.</string>
+    <string name="CipherBeta__leave">Opustiť betu</string>
+    <string name="CipherBeta__rejected_summary">Vaša žiadosť o betu tentoraz nebola prijatá. Môžete požiadať znova.</string>
+    <string name="CipherBeta__request_again">Požiadať o betu znova</string>
+    <string name="CipherBeta__removed_summary">Boli ste odstránení z beta programu a ste späť na stabilných aktualizáciách. Môžete požiadať znova.</string>
+    <string name="CipherBeta__channel">Aktualizačný kanál</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Stabilný</string>
+    <string name="CipherBeta__error">Žiadosť o betu sa nepodarilo aktualizovať. Skontrolujte pripojenie a skúste to znova.</string>
+</resources>

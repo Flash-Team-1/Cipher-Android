@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta 更新</string>
+    <string name="CipherBeta__summary">在稳定版发布之前，提前获取新的 Cipher 版本和功能。Beta 版本可能存在错误。你的申请需要批准。</string>
+    <string name="CipherBeta__subscribe">订阅 Beta</string>
+    <string name="CipherBeta__pending_summary">你的 Beta 申请正在等待批准。你将在 Cipher 官方聊天中收到通知。</string>
+    <string name="CipherBeta__cancel_request">取消 Beta 申请</string>
+    <string name="CipherBeta__accepted_summary">你已加入 Beta 计划。新的更新和功能会提前到达。</string>
+    <string name="CipherBeta__leave">离开 Beta</string>
+    <string name="CipherBeta__rejected_summary">你的 Beta 申请这次未被接受。你可以再次申请。</string>
+    <string name="CipherBeta__request_again">再次申请 Beta</string>
+    <string name="CipherBeta__removed_summary">你已被移出 Beta 计划，并回到稳定更新。你可以再次申请。</string>
+    <string name="CipherBeta__channel">更新渠道</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">稳定</string>
+    <string name="CipherBeta__error">无法更新你的 Beta 申请。请检查连接后重试。</string>
+</resources>

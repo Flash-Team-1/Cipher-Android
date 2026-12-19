@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">อัปเดตเบต้า</string>
+    <string name="CipherBeta__summary">รับ Cipher เวอร์ชันและฟีเจอร์ใหม่ก่อนใคร ก่อนรุ่นเสถียร เวอร์ชันเบต้าอาจมีบั๊ก คำขอของคุณต้องได้รับการอนุมัติ</string>
+    <string name="CipherBeta__subscribe">สมัครเบต้า</string>
+    <string name="CipherBeta__pending_summary">คำขอเบต้าของคุณกำลังรอการอนุมัติ คุณจะได้รับแจ้งในแชททางการของ Cipher</string>
+    <string name="CipherBeta__cancel_request">ยกเลิกคำขอเบต้า</string>
+    <string name="CipherBeta__accepted_summary">คุณอยู่ในโปรแกรมเบต้า อัปเดตและฟีเจอร์ใหม่จะมาถึงคุณก่อนใคร</string>
+    <string name="CipherBeta__leave">ออกจากเบต้า</string>
+    <string name="CipherBeta__rejected_summary">คำขอเบต้าของคุณไม่ได้รับการยอมรับครั้งนี้ คุณสามารถขออีกครั้งได้</string>
+    <string name="CipherBeta__request_again">ขอเบต้าอีกครั้ง</string>
+    <string name="CipherBeta__removed_summary">คุณถูกนำออกจากโปรแกรมเบต้าและกลับไปใช้อัปเดตเสถียร คุณสามารถขออีกครั้งได้</string>
+    <string name="CipherBeta__channel">ช่องทางอัปเดต</string>
+    <string name="CipherBeta__channel_beta">เบต้า</string>
+    <string name="CipherBeta__channel_stable">เสถียร</string>
+    <string name="CipherBeta__error">ไม่สามารถอัปเดตคำขอเบต้าของคุณได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+</resources>

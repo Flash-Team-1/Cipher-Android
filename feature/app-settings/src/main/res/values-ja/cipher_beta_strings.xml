@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">ベータ版アップデート</string>
+    <string name="CipherBeta__summary">安定版リリース前に、新しいCipherのバージョンと機能を早く入手できます。ベータ版にはバグがある場合があります。リクエストには承認が必要です。</string>
+    <string name="CipherBeta__subscribe">ベータ版に登録</string>
+    <string name="CipherBeta__pending_summary">ベータ版のリクエストは承認待ちです。公式Cipherチャットでお知らせします。</string>
+    <string name="CipherBeta__cancel_request">ベータ版リクエストをキャンセル</string>
+    <string name="CipherBeta__accepted_summary">ベータプログラムに参加しています。新しいアップデートと機能が早く届きます。</string>
+    <string name="CipherBeta__leave">ベータ版を離れる</string>
+    <string name="CipherBeta__rejected_summary">今回はベータ版リクエストが承認されませんでした。再度リクエストできます。</string>
+    <string name="CipherBeta__request_again">ベータ版を再度リクエスト</string>
+    <string name="CipherBeta__removed_summary">ベータプログラムから削除され、安定版アップデートに戻りました。再度リクエストできます。</string>
+    <string name="CipherBeta__channel">アップデートチャンネル</string>
+    <string name="CipherBeta__channel_beta">ベータ</string>
+    <string name="CipherBeta__channel_stable">安定版</string>
+    <string name="CipherBeta__error">ベータ版リクエストを更新できませんでした。接続を確認して再試行してください。</string>
+</resources>

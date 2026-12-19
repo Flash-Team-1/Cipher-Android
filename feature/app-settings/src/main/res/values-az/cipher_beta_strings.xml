@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">Beta yeniləmələri</string>
+    <string name="CipherBeta__summary">Yeni Cipher versiyalarını və funksiyalarını sabit buraxılışdan əvvəl erkən alın. Beta versiyalarında xətalar ola bilər. Sorğunuz təsdiq tələb edir.</string>
+    <string name="CipherBeta__subscribe">Beta-ya abunə ol</string>
+    <string name="CipherBeta__pending_summary">Beta sorğunuz təsdiq gözləyir. Rəsmi Cipher çatında bildiriş alacaqsınız.</string>
+    <string name="CipherBeta__cancel_request">Beta sorğusunu ləğv et</string>
+    <string name="CipherBeta__accepted_summary">Siz beta proqramındasınız. Yeni yeniləmələr və funksiyalar sizə erkən çatır.</string>
+    <string name="CipherBeta__leave">Beta-dan çıx</string>
+    <string name="CipherBeta__rejected_summary">Beta sorğunuz bu dəfə qəbul edilmədi. Yenidən sorğu göndərə bilərsiniz.</string>
+    <string name="CipherBeta__request_again">Yenidən beta sorğusu göndər</string>
+    <string name="CipherBeta__removed_summary">Beta proqramından çıxarıldınız və sabit yeniləmələrə qayıtdınız. Yenidən sorğu göndərə bilərsiniz.</string>
+    <string name="CipherBeta__channel">Yeniləmə kanalı</string>
+    <string name="CipherBeta__channel_beta">Beta</string>
+    <string name="CipherBeta__channel_stable">Sabit</string>
+    <string name="CipherBeta__error">Beta sorğunuzu yeniləmək mümkün olmadı. Bağlantınızı yoxlayıb yenidən cəhd edin.</string>
+</resources>

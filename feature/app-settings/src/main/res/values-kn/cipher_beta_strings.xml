@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.9 beta program (request/approval) -->
+    <string name="CipherBeta__title">ಬೀಟಾ ನವೀಕರಣಗಳು</string>
+    <string name="CipherBeta__summary">ಸ್ಥಿರ ಬಿಡುಗಡೆಗೆ ಮೊದಲು ಹೊಸ Cipher ಆವೃತ್ತಿಗಳು ಮತ್ತು ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ಬೇಗ ಪಡೆಯಿರಿ. ಬೀಟಾ ಆವೃತ್ತಿಗಳಲ್ಲಿ ದೋಷಗಳಿರಬಹುದು. ನಿಮ್ಮ ವಿನಂತಿಗೆ ಅನುಮೋದನೆ ಬೇಕು.</string>
+    <string name="CipherBeta__subscribe">ಬೀಟಾಗೆ ಚಂದಾದಾರರಾಗಿ</string>
+    <string name="CipherBeta__pending_summary">ನಿಮ್ಮ ಬೀಟಾ ವಿನಂತಿ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ. ಅಧಿಕೃತ Cipher ಚಾಟ್‌ನಲ್ಲಿ ನಿಮಗೆ ತಿಳಿಸಲಾಗುತ್ತದೆ.</string>
+    <string name="CipherBeta__cancel_request">ಬೀಟಾ ವಿನಂತಿ ರದ್ದುಮಾಡಿ</string>
+    <string name="CipherBeta__accepted_summary">ನೀವು ಬೀಟಾ ಕಾರ್ಯಕ್ರಮದಲ್ಲಿದ್ದೀರಿ. ಹೊಸ ನವೀಕರಣಗಳು ಮತ್ತು ವೈಶಿಷ್ಟ್ಯಗಳು ನಿಮಗೆ ಬೇಗ ತಲುಪುತ್ತವೆ.</string>
+    <string name="CipherBeta__leave">ಬೀಟಾ ಬಿಡಿ</string>
+    <string name="CipherBeta__rejected_summary">ನಿಮ್ಮ ಬೀಟಾ ವಿನಂತಿ ಈ ಬಾರಿ ಸ್ವೀಕರಿಸಲಾಗಿಲ್ಲ. ಮತ್ತೆ ವಿನಂತಿಸಬಹುದು.</string>
+    <string name="CipherBeta__request_again">ಮತ್ತೆ ಬೀಟಾ ವಿನಂತಿಸಿ</string>
+    <string name="CipherBeta__removed_summary">ನಿಮ್ಮನ್ನು ಬೀಟಾ ಕಾರ್ಯಕ್ರಮದಿಂದ ತೆಗೆದುಹಾಕಲಾಗಿದೆ ಮತ್ತು ಸ್ಥಿರ ನವೀಕರಣಗಳಿಗೆ ಮರಳಿದ್ದೀರಿ. ಮತ್ತೆ ವಿನಂತಿಸಬಹುದು.</string>
+    <string name="CipherBeta__channel">ನವೀಕರಣ ಚಾನಲ್</string>
+    <string name="CipherBeta__channel_beta">ಬೀಟಾ</string>
+    <string name="CipherBeta__channel_stable">ಸ್ಥಿರ</string>
+    <string name="CipherBeta__error">ನಿಮ್ಮ ಬೀಟಾ ವಿನಂತಿಯನ್ನು ನವೀಕರಿಸಲಾಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
+</resources>
