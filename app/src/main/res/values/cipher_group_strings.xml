@@ -74,4 +74,5 @@
     <string name="CipherGroup__you_changed_your_username_to">You changed your username to %1$s.</string>
     <string name="CipherGroup__username_removed">%1$s removed their username.</string>
     <string name="CipherGroup__you_removed_your_username">You removed your username.</string>
+    <string name="CipherGroup__member_changes_last_60_days">Last 60 days</string>
 </resources>
