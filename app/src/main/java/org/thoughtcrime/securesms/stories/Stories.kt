@@ -56,7 +56,7 @@ object Stories {
   const val MAX_CAPTION_SIZE = 1500
 
   @JvmField
-  val MAX_VIDEO_DURATION_MILLIS: Long = (31.seconds - 1.milliseconds).inWholeMilliseconds
+  val MAX_VIDEO_DURATION_MILLIS: Long = (90.seconds - 1.milliseconds).inWholeMilliseconds
 
   /**
    * Whether or not the user has the Stories feature enabled.
