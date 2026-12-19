@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s entraram no grupo.</string>
+    <string name="CipherGroup__member_change_you_joined">Você entrou no grupo.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s entrou no grupo via link do grupo.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Você entrou no grupo via link do grupo.</string>
+    <string name="CipherGroup__member_change_added">%1$s adicionou %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Você adicionou %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s adicionou você ao grupo.</string>
+    <string name="CipherGroup__member_change_left">%1$s saiu do grupo.</string>
+    <string name="CipherGroup__member_change_you_left">Você saiu do grupo.</string>
+    <string name="CipherGroup__member_change_removed">%1$s excluiu %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Você excluiu %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s excluiu você desse grupo.</string>
+    <string name="CipherGroup__view_member_changes">Ver alterações de membros</string>
+    <string name="CipherGroup__member_changes">Alterações de membros</string>
+    <string name="CipherGroup__member_changes_subtitle">Entradas, saídas, remoções e alterações do nome de usuário</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s alterou o nome de usuário de %2$s para %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Você alterou seu nome de usuário de %1$s para %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s alterou o nome de usuário para %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Você alterou seu nome de usuário para %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s removeu o nome de usuário.</string>
+    <string name="CipherGroup__you_removed_your_username">Você removeu seu nome de usuário.</string>
+</resources>

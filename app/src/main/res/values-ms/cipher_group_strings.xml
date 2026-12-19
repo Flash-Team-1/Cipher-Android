@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s menyertai kumpulan.</string>
+    <string name="CipherGroup__member_change_you_joined">Anda menyertai kumpulan.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s telah menyertai kumpulan melalui pautan kumpulan.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Anda telah menyertai kumpulan melalui pautan kumpulan.</string>
+    <string name="CipherGroup__member_change_added">%1$s telah menambah %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Anda telah menambah %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s telah menambah anda ke kumpulan.</string>
+    <string name="CipherGroup__member_change_left">%1$s telah meninggalkan kumpulan.</string>
+    <string name="CipherGroup__member_change_you_left">Anda telah meninggalkan kumpulan.</string>
+    <string name="CipherGroup__member_change_removed">%1$s telah mengalih keluar %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Anda telah mengalih keluar %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s telah mengalih keluar anda daripada kumpulan.</string>
+    <string name="CipherGroup__view_member_changes">Lihat perubahan ahli</string>
+    <string name="CipherGroup__member_changes">Perubahan ahli</string>
+    <string name="CipherGroup__member_changes_subtitle">Penyertaan, keluar, penyingkiran dan perubahan nama pengguna</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s menukar nama penggunanya daripada %2$s kepada %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Anda menukar nama pengguna daripada %1$s kepada %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s menukar nama penggunanya kepada %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Anda menukar nama pengguna kepada %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s mengalih keluar nama penggunanya.</string>
+    <string name="CipherGroup__you_removed_your_username">Anda mengalih keluar nama pengguna.</string>
+</resources>

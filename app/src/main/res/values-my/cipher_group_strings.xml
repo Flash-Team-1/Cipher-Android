@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s သည် အဖွဲ့သို့ ၀င်ရောက်ခဲ့ပါသည်။</string>
+    <string name="CipherGroup__member_change_you_joined">သင်သည် ဤအဖွဲ့တွင် ဝင်လိုက်သည်။</string>
+    <string name="CipherGroup__member_change_joined_via_link">အဖွဲ့လင့်ခ်ဖြင့် %1$s သည် အဖွဲ့သို့ ဝင်ခဲ့ပါသည်။</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">အဖွဲ့လင့်ခ်ဖြင့် သင်သည် အဖွဲ့သို့ ဝင်ခဲ့ပါသည်။</string>
+    <string name="CipherGroup__member_change_added">%1$s မှ %2$s ကိုထည့်လိုက်ပါသည်။</string>
+    <string name="CipherGroup__member_change_you_added">သင်မှ %1$s ကိုထည့်လိုက်ပါသည်။</string>
+    <string name="CipherGroup__member_change_added_you">%1$s သည် သင့်ကို အဖွဲ့ထဲ ထည့်လိုက်သည်။</string>
+    <string name="CipherGroup__member_change_left">%1$s သည် အဖွဲ့မှ ထွက်သွားသည်။</string>
+    <string name="CipherGroup__member_change_you_left">သင် အဖွဲ့မှထွက်သွားသည်။</string>
+    <string name="CipherGroup__member_change_removed">%1$s သည် %2$s ကို ဖယ်ရှားခဲ့သည်။</string>
+    <string name="CipherGroup__member_change_you_removed">သင်သည် %1$s ကို ဖယ်ရှားခဲ့သည်။</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s သည် သင့်ကို အဖွဲ့မှ ဖယ်ရှားခဲ့သည်။</string>
+    <string name="CipherGroup__view_member_changes">အဖွဲ့ဝင် အပြောင်းအလဲများကို ကြည့်ပါ</string>
+    <string name="CipherGroup__member_changes">အဖွဲ့ဝင် အပြောင်းအလဲများ</string>
+    <string name="CipherGroup__member_changes_subtitle">ဝင်ရောက်ခြင်း၊ ထွက်ခွာခြင်း၊ ဖယ်ရှားခြင်းနှင့် အသုံးပြုသူအမည် ပြောင်းလဲမှုများ</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s သည် အသုံးပြုသူအမည်ကို %2$s မှ %3$s သို့ ပြောင်းလဲခဲ့သည်။</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">သင်သည် အသုံးပြုသူအမည်ကို %1$s မှ %2$s သို့ ပြောင်းလဲခဲ့သည်။</string>
+    <string name="CipherGroup__username_changed_to">%1$s သည် အသုံးပြုသူအမည်ကို %2$s သို့ ပြောင်းလဲခဲ့သည်။</string>
+    <string name="CipherGroup__you_changed_your_username_to">သင်သည် အသုံးပြုသူအမည်ကို %1$s သို့ ပြောင်းလဲခဲ့သည်။</string>
+    <string name="CipherGroup__username_removed">%1$s သည် အသုံးပြုသူအမည်ကို ဖယ်ရှားခဲ့သည်။</string>
+    <string name="CipherGroup__you_removed_your_username">သင်သည် အသုံးပြုသူအမည်ကို ဖယ်ရှားခဲ့သည်။</string>
+</resources>

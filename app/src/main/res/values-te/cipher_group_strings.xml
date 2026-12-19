@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s సమూహంలొ చేరారు.</string>
+    <string name="CipherGroup__member_change_you_joined">మీరు సమూహములో చేరారు.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s గ్రూప్ లింక్ ద్వారా సమూహంలో చేరారు.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">మీరు సమూహ లింక్ ద్వారా సమూహంలో చేరారు.</string>
+    <string name="CipherGroup__member_change_added">%1$s %2$sని జోడించారు.</string>
+    <string name="CipherGroup__member_change_you_added">మీరు %1$sని జోడించారు.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s మిమ్మల్ని సమూహానికి జోడించారు.</string>
+    <string name="CipherGroup__member_change_left">%1$s సమూహన్ని విడిచిపెట్టారు</string>
+    <string name="CipherGroup__member_change_you_left">మీరు సమూహన్ని విడిచిపెట్టారు</string>
+    <string name="CipherGroup__member_change_removed">%2$sను %1$s తొలగించారు.</string>
+    <string name="CipherGroup__member_change_you_removed">మీరు %1$sను తొలగించారు.</string>
+    <string name="CipherGroup__member_change_removed_you">మిమ్మల్ని %1$s గ్రూప్ నుండి తొలగించారు</string>
+    <string name="CipherGroup__view_member_changes">సభ్యుల మార్పులను చూడండి</string>
+    <string name="CipherGroup__member_changes">సభ్యుల మార్పులు</string>
+    <string name="CipherGroup__member_changes_subtitle">చేరడం, వదిలివేయడం, తొలగించడం మరియు వినియోగదారు పేరు మార్పులు</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s వారి వినియోగదారు పేరును %2$s నుండి %3$sకి మార్చారు.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">మీరు మీ వినియోగదారు పేరును %1$s నుండి %2$sకి మార్చారు.</string>
+    <string name="CipherGroup__username_changed_to">%1$s వారి వినియోగదారు పేరును %2$sకి మార్చారు.</string>
+    <string name="CipherGroup__you_changed_your_username_to">మీరు మీ వినియోగదారు పేరును %1$sకి మార్చారు.</string>
+    <string name="CipherGroup__username_removed">%1$s వారి వినియోగదారు పేరును తొలగించారు.</string>
+    <string name="CipherGroup__you_removed_your_username">మీరు మీ వినియోగదారు పేరును తొలగించారు.</string>
+</resources>

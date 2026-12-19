@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s присоединился к группе.</string>
+    <string name="CipherGroup__member_change_you_joined">Вы присоединились к группе.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s присоединился(-лась) к группе по ссылке на группу.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Вы присоединились к группе по ссылке на группу.</string>
+    <string name="CipherGroup__member_change_added">%1$s добавил(-а) %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Вы добавили %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s добавил(-а) вас в группу.</string>
+    <string name="CipherGroup__member_change_left">%1$s покинул(-а) группу.</string>
+    <string name="CipherGroup__member_change_you_left">Вы покинули группу.</string>
+    <string name="CipherGroup__member_change_removed">%1$s удалил(-а) %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Вы удалили %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s удалил(-а) вас из группы.</string>
+    <string name="CipherGroup__view_member_changes">Посмотреть изменения участников</string>
+    <string name="CipherGroup__member_changes">Изменения участников</string>
+    <string name="CipherGroup__member_changes_subtitle">Вступления, выходы, удаления и изменения имени пользователя</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s изменил(а) имя пользователя с %2$s на %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Вы изменили имя пользователя с %1$s на %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s изменил(а) имя пользователя на %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Вы изменили имя пользователя на %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s удалил(а) имя пользователя.</string>
+    <string name="CipherGroup__you_removed_your_username">Вы удалили имя пользователя.</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s đã tham gia nhóm.</string>
+    <string name="CipherGroup__member_change_you_joined">Bạn đã tham gia nhóm.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s đã tham gia nhóm qua đường dẫn nhóm.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Bạn đã tham gia nhóm qua đường dẫn nhóm.</string>
+    <string name="CipherGroup__member_change_added">%1$s đã thêm %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Bạn đã thêm %1$s</string>
+    <string name="CipherGroup__member_change_added_you">%1$s đã thêm bạn vào nhóm.</string>
+    <string name="CipherGroup__member_change_left">%1$s đã rời nhóm.</string>
+    <string name="CipherGroup__member_change_you_left">Bạn đã rời nhóm.</string>
+    <string name="CipherGroup__member_change_removed">%1$s đã xóa %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Bạn đã xóa %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s đã xóa bạn khỏi nhóm.</string>
+    <string name="CipherGroup__view_member_changes">Xem thay đổi thành viên</string>
+    <string name="CipherGroup__member_changes">Thay đổi thành viên</string>
+    <string name="CipherGroup__member_changes_subtitle">Tham gia, rời đi, bị xóa và thay đổi tên người dùng</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s đã đổi tên người dùng từ %2$s thành %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Bạn đã đổi tên người dùng từ %1$s thành %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s đã đổi tên người dùng thành %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Bạn đã đổi tên người dùng thành %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s đã xóa tên người dùng.</string>
+    <string name="CipherGroup__you_removed_your_username">Bạn đã xóa tên người dùng.</string>
+</resources>

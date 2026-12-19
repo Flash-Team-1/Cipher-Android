@@ -463,6 +463,11 @@ class ConversationSettingsFragment : ComposeFragment() {
           ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToMemberSearchFragment(action.groupId, action.canAdd, action.hasGroupLink)
         )
       }
+      is ConversationSettingsAction.NavigateToMemberChanges -> {
+        navController.safeNavigate(
+          ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToMemberChangesFragment(action.groupId)
+        )
+      }
       is ConversationSettingsAction.AddMembersToGroup -> {
         startActivityForResult(AddMembersActivity.createIntent(requireContext(), action), REQUEST_CODE_ADD_MEMBERS_TO_GROUP)
       }

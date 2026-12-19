@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s csatlakozott a csoporthoz.</string>
+    <string name="CipherGroup__member_change_you_joined">Csatlakoztál a csoporthoz.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s belépett a csoportba a csoporthivatkozás használatával.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Beléptél a csoportba egy megosztható csoporthivatkozás használatával.</string>
+    <string name="CipherGroup__member_change_added">%1$s hozzáadta %2$s-t.</string>
+    <string name="CipherGroup__member_change_you_added">Hozzáadtad %1$s-t.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s hozzáadott a csoporthoz.</string>
+    <string name="CipherGroup__member_change_left">%1$s kilépett a csoportból.</string>
+    <string name="CipherGroup__member_change_you_left">Kiléptél a csoportból.</string>
+    <string name="CipherGroup__member_change_removed">%1$s eltávolította %2$s felhasználót.</string>
+    <string name="CipherGroup__member_change_you_removed">Eltávolítottad %1$s felhasználót.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s eltávolított téged a csoportból.</string>
+    <string name="CipherGroup__view_member_changes">Tagváltozások megtekintése</string>
+    <string name="CipherGroup__member_changes">Tagváltozások</string>
+    <string name="CipherGroup__member_changes_subtitle">Csatlakozások, kilépések, eltávolítások és felhasználónév-változások</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s megváltoztatta a felhasználónevét %2$s-ról %3$s-ra.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Megváltoztattad a felhasználónevedet %1$s-ról %2$s-ra.</string>
+    <string name="CipherGroup__username_changed_to">%1$s megváltoztatta a felhasználónevét %2$s-ra.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Megváltoztattad a felhasználónevedet %1$s-ra.</string>
+    <string name="CipherGroup__username_removed">%1$s eltávolította a felhasználónevét.</string>
+    <string name="CipherGroup__you_removed_your_username">Eltávolítottad a felhasználónevedet.</string>
+</resources>

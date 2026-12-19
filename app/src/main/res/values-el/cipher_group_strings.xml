@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">Ο/Η %1$s μπήκε στην ομάδα.</string>
+    <string name="CipherGroup__member_change_you_joined">Μπήκες στην ομάδα.</string>
+    <string name="CipherGroup__member_change_joined_via_link">Ο/Η %1$s μπήκε στην ομάδα μέσω του συνδέσμου της ομάδας.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Μπήκες στην ομάδα μέσω του συνδέσμου της ομάδας.</string>
+    <string name="CipherGroup__member_change_added">Ο/Η %1$s πρόσθεσε τον/την %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Πρόσθεσες τον/την %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">Ο/Η %1$s σε πρόσθεσε στην ομάδα</string>
+    <string name="CipherGroup__member_change_left">Ο/Η %1$s έφυγε απ\' την ομαδα.</string>
+    <string name="CipherGroup__member_change_you_left">Έφυγες απ\' την ομάδα.</string>
+    <string name="CipherGroup__member_change_removed">Ο/Η %1$s αφαίρεσε τον/την %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Αφαίρεσες τον/την %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">Ο/Η %1$s σε αφαίρεσε από την ομάδα.</string>
+    <string name="CipherGroup__view_member_changes">Προβολή αλλαγών μελών</string>
+    <string name="CipherGroup__member_changes">Αλλαγές μελών</string>
+    <string name="CipherGroup__member_changes_subtitle">Συμμετοχές, αποχωρήσεις, αφαιρέσεις και αλλαγές ονόματος χρήστη</string>
+    <string name="CipherGroup__username_changed_from_to">Ο/Η %1$s άλλαξε το όνομα χρήστη από %2$s σε %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Αλλάξατε το όνομα χρήστη σας από %1$s σε %2$s.</string>
+    <string name="CipherGroup__username_changed_to">Ο/Η %1$s άλλαξε το όνομα χρήστη σε %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Αλλάξατε το όνομα χρήστη σας σε %1$s.</string>
+    <string name="CipherGroup__username_removed">Ο/Η %1$s αφαίρεσε το όνομα χρήστη.</string>
+    <string name="CipherGroup__you_removed_your_username">Αφαιρέσατε το όνομα χρήστη σας.</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s गटात सामील झाले</string>
+    <string name="CipherGroup__member_change_you_joined">आपण गटात सामील झालात.</string>
+    <string name="CipherGroup__member_change_joined_via_link">गट लिंक द्वारे %1$s गटात सामील झाले.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">गट लिंक द्वारा आपण गटात सामील झाला आहात.</string>
+    <string name="CipherGroup__member_change_added">%1$s ने %2$s ला जोडले.</string>
+    <string name="CipherGroup__member_change_you_added">आपण %1$s ला जोडले.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s ने आपल्याला गटात जोडले.</string>
+    <string name="CipherGroup__member_change_left">%1$s ने गट सोडला.</string>
+    <string name="CipherGroup__member_change_you_left">आपण गट सोडला.</string>
+    <string name="CipherGroup__member_change_removed">%1$s ने %2$s ला काढले.</string>
+    <string name="CipherGroup__member_change_you_removed">आपण %1$s ला काढले.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s ने आपल्याला ग्रुपमधून काढून टाकले.</string>
+    <string name="CipherGroup__view_member_changes">सदस्य बदल पहा</string>
+    <string name="CipherGroup__member_changes">सदस्य बदल</string>
+    <string name="CipherGroup__member_changes_subtitle">सामील होणे, सोडणे, काढणे आणि वापरकर्तानाव बदल</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s यांनी त्यांचे वापरकर्तानाव %2$s वरून %3$s मध्ये बदलले.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">तुम्ही तुमचे वापरकर्तानाव %1$s वरून %2$s मध्ये बदलले.</string>
+    <string name="CipherGroup__username_changed_to">%1$s यांनी त्यांचे वापरकर्तानाव %2$s मध्ये बदलले.</string>
+    <string name="CipherGroup__you_changed_your_username_to">तुम्ही तुमचे वापरकर्तानाव %1$s मध्ये बदलले.</string>
+    <string name="CipherGroup__username_removed">%1$s यांनी त्यांचे वापरकर्तानाव काढले.</string>
+    <string name="CipherGroup__you_removed_your_username">तुम्ही तुमचे वापरकर्तानाव काढले.</string>
+</resources>

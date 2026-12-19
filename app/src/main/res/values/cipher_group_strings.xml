@@ -52,4 +52,26 @@
     <string name="CipherStickers__qr_explain">People who scan this code will be able to view and install this sticker pack.</string>
     <string name="CipherStickers__suspended">Suspended</string>
     <string name="CipherStickers__more_actions">More actions</string>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s joined the group.</string>
+    <string name="CipherGroup__member_change_you_joined">You joined the group.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s joined the group via the group link.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">You joined the group via the group link.</string>
+    <string name="CipherGroup__member_change_added">%1$s added %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">You added %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s added you to the group.</string>
+    <string name="CipherGroup__member_change_left">%1$s left the group.</string>
+    <string name="CipherGroup__member_change_you_left">You left the group.</string>
+    <string name="CipherGroup__member_change_removed">%1$s removed %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">You removed %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s removed you from the group.</string>
+    <string name="CipherGroup__view_member_changes">View member changes</string>
+    <string name="CipherGroup__member_changes">Member changes</string>
+    <string name="CipherGroup__member_changes_subtitle">Joins, leaves, removals and username changes</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s changed their username from %2$s to %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">You changed your username from %1$s to %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s changed their username to %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">You changed your username to %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s removed their username.</string>
+    <string name="CipherGroup__you_removed_your_username">You removed your username.</string>
 </resources>

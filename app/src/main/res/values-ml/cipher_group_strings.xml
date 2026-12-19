@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__view_member_changes">അംഗ മാറ്റങ്ങൾ കാണുക</string>
+    <string name="CipherGroup__member_changes">അംഗ മാറ്റങ്ങൾ</string>
+    <string name="CipherGroup__member_changes_subtitle">ചേരലുകൾ, വിട്ടുപോകലുകൾ, നീക്കംചെയ്യലുകൾ, ഉപയോക്തൃനാമ മാറ്റങ്ങൾ</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s ഉപയോക്തൃനാമം %2$s-ൽ നിന്ന് %3$s-ലേക്ക് മാറ്റി.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">നിങ്ങൾ ഉപയോക്തൃനാമം %1$s-ൽ നിന്ന് %2$s-ലേക്ക് മാറ്റി.</string>
+    <string name="CipherGroup__username_changed_to">%1$s ഉപയോക്തൃനാമം %2$s-ലേക്ക് മാറ്റി.</string>
+    <string name="CipherGroup__you_changed_your_username_to">നിങ്ങൾ ഉപയോക്തൃനാമം %1$s-ലേക്ക് മാറ്റി.</string>
+    <string name="CipherGroup__username_removed">%1$s ഉപയോക്തൃനാമം നീക്കംചെയ്തു.</string>
+    <string name="CipherGroup__you_removed_your_username">നിങ്ങൾ ഉപയോക്തൃനാമം നീക്കംചെയ്തു.</string>
+</resources>

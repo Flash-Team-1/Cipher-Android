@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">Sumali si %1$s sa grupo.</string>
+    <string name="CipherGroup__member_change_you_joined">Sumali ka sa grupo.</string>
+    <string name="CipherGroup__member_change_joined_via_link">Nag-join sa group si %1$s gamit ang group link.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Nag-join ka sa group gamit ang group link.</string>
+    <string name="CipherGroup__member_change_added">In-add ni %1$s si %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">In-add mo si %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">In-add ka ni %1$s sa group.</string>
+    <string name="CipherGroup__member_change_left">Umalis si %1$s sa group.</string>
+    <string name="CipherGroup__member_change_you_left">Umalis ka sa group.</string>
+    <string name="CipherGroup__member_change_removed">Tinanggal ni %1$s si %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Tinanggal mo si %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">Tinanggal ka ni %1$s mula sa group.</string>
+    <string name="CipherGroup__view_member_changes">Tingnan ang mga pagbabago ng miyembro</string>
+    <string name="CipherGroup__member_changes">Mga pagbabago ng miyembro</string>
+    <string name="CipherGroup__member_changes_subtitle">Pagsali, pag-alis, pagtanggal, at pagbabago ng username</string>
+    <string name="CipherGroup__username_changed_from_to">Binago ni %1$s ang username mula %2$s patungong %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Binago mo ang username mo mula %1$s patungong %2$s.</string>
+    <string name="CipherGroup__username_changed_to">Binago ni %1$s ang username patungong %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Binago mo ang username mo patungong %1$s.</string>
+    <string name="CipherGroup__username_removed">Inalis ni %1$s ang username.</string>
+    <string name="CipherGroup__you_removed_your_username">Inalis mo ang username mo.</string>
+</resources>

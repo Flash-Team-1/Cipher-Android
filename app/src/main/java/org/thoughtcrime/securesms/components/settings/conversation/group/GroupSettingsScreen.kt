@@ -297,6 +297,19 @@ private fun LazyListScope.membershipSection(
       )
     }
   }
+
+  // Member-changes history (last 60 days), under the members like the
+  // reference, in the original large-icon row design. Current members
+  // of a V2 (Cipher server) group only; the server enforces the same.
+  if (state.groupId.isV2 && state.isActive && memberCount > 0) {
+    item {
+      LargeIconRow(
+        text = stringResource(R.string.CipherGroup__view_member_changes),
+        icon = R.drawable.symbol_group_24,
+        onClick = { onEvent(GroupSettingsEvent.MemberChangesClicked) }
+      )
+    }
+  }
 }
 
 /** The group link, member labels, invite requests, permissions, and the two ways out of a group. */

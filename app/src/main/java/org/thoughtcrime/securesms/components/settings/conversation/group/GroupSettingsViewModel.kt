@@ -221,6 +221,10 @@ class GroupSettingsViewModel(
         _state.update { it.copy(membersExpanded = true) }
       }
 
+      GroupSettingsEvent.MemberChangesClicked -> {
+        _actions.send(ConversationSettingsAction.NavigateToMemberChanges(groupId))
+      }
+
       GroupSettingsEvent.GroupLinkClicked -> {
         _actions.send(ConversationSettingsAction.NavigateToShareableGroupLink(groupId))
       }

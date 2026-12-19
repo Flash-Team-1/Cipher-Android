@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s s\'ha afegit al grup.</string>
+    <string name="CipherGroup__member_change_you_joined">Us heu afegit al grup.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s s\'ha afegit al grup per l\'enllaç de grup.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Us heu afegit al grup per l\'enllaç de grup.</string>
+    <string name="CipherGroup__member_change_added">%1$s ha afegit %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Hi heu afegit %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s us ha afegit al grup.</string>
+    <string name="CipherGroup__member_change_left">%1$s ha abandonat el grup.</string>
+    <string name="CipherGroup__member_change_you_left">Heu abandonat el grup.</string>
+    <string name="CipherGroup__member_change_removed">%1$s ha esborrat a %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Has esborrat a %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s us ha esborrat del grup.</string>
+    <string name="CipherGroup__view_member_changes">Mostra els canvis de membres</string>
+    <string name="CipherGroup__member_changes">Canvis de membres</string>
+    <string name="CipherGroup__member_changes_subtitle">Incorporacions, sortides, eliminacions i canvis de nom d\'usuari</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s ha canviat el nom d\'usuari de %2$s a %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Has canviat el nom d\'usuari de %1$s a %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s ha canviat el nom d\'usuari a %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Has canviat el nom d\'usuari a %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s ha eliminat el nom d\'usuari.</string>
+    <string name="CipherGroup__you_removed_your_username">Has eliminat el nom d\'usuari.</string>
+</resources>

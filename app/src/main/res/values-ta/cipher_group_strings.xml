@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__view_member_changes">உறுப்பினர் மாற்றங்களைக் காண்க</string>
+    <string name="CipherGroup__member_changes">உறுப்பினர் மாற்றங்கள்</string>
+    <string name="CipherGroup__member_changes_subtitle">சேர்தல், வெளியேறுதல், நீக்குதல் மற்றும் பயனர்பெயர் மாற்றங்கள்</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s தங்கள் பயனர்பெயரை %2$s இலிருந்து %3$s ஆக மாற்றினார்.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">நீங்கள் உங்கள் பயனர்பெயரை %1$s இலிருந்து %2$s ஆக மாற்றினீர்கள்.</string>
+    <string name="CipherGroup__username_changed_to">%1$s தங்கள் பயனர்பெயரை %2$s ஆக மாற்றினார்.</string>
+    <string name="CipherGroup__you_changed_your_username_to">நீங்கள் உங்கள் பயனர்பெயரை %1$s ஆக மாற்றினீர்கள்.</string>
+    <string name="CipherGroup__username_removed">%1$s தங்கள் பயனர்பெயரை நீக்கினார்.</string>
+    <string name="CipherGroup__you_removed_your_username">நீங்கள் உங்கள் பயனர்பெயரை நீக்கினீர்கள்.</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s stikov se je priključilo skupini.</string>
+    <string name="CipherGroup__member_change_you_joined">Pridružili ste se skupini.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s se je pridružil_a skupini preko deljene povezave.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Preko deljene povezave ste se pridružili skupini.</string>
+    <string name="CipherGroup__member_change_added">%1$s je dodal_a uporabnika_co %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Dodali ste uporabnika_co %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s vas je dodal_a v skupino.</string>
+    <string name="CipherGroup__member_change_left">%1$s je zapustil_a skupino.</string>
+    <string name="CipherGroup__member_change_you_left">Zapustili ste skupino.</string>
+    <string name="CipherGroup__member_change_removed">%1$s je odstranil_a uporabnika_co %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Odstranili ste uporabnika_co %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s vas je odstranil_a iz skupine.</string>
+    <string name="CipherGroup__view_member_changes">Ogled sprememb članov</string>
+    <string name="CipherGroup__member_changes">Spremembe članov</string>
+    <string name="CipherGroup__member_changes_subtitle">Pridružitve, zapustitve, odstranitve in spremembe uporabniškega imena</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s je spremenil(a) uporabniško ime iz %2$s v %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Spremenili ste uporabniško ime iz %1$s v %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s je spremenil(a) uporabniško ime v %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Spremenili ste uporabniško ime v %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s je odstranil(a) uporabniško ime.</string>
+    <string name="CipherGroup__you_removed_your_username">Odstranili ste uporabniško ime.</string>
+</resources>

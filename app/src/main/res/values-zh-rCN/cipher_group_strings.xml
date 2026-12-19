@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s 加入群组。</string>
+    <string name="CipherGroup__member_change_you_joined">你已加入该群组。</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s 已通过群组链接入群组。</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">您通过群组链接加入了群组。</string>
+    <string name="CipherGroup__member_change_added">%1$s 添加了 %2$s。</string>
+    <string name="CipherGroup__member_change_you_added">已添加 %1$s。</string>
+    <string name="CipherGroup__member_change_added_you">%1$s 已将您加入群组。</string>
+    <string name="CipherGroup__member_change_left">%1$s 已离开该群组。</string>
+    <string name="CipherGroup__member_change_you_left">您已离开该群组。</string>
+    <string name="CipherGroup__member_change_removed">%1$s移除了%2$s。</string>
+    <string name="CipherGroup__member_change_you_removed">您移除了%1$s。</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s已将您移出群组。</string>
+    <string name="CipherGroup__view_member_changes">查看成员变更</string>
+    <string name="CipherGroup__member_changes">成员变更</string>
+    <string name="CipherGroup__member_changes_subtitle">加入、离开、移除和用户名变更</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s 将用户名从 %2$s 更改为 %3$s。</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">你将用户名从 %1$s 更改为 %2$s。</string>
+    <string name="CipherGroup__username_changed_to">%1$s 将用户名更改为 %2$s。</string>
+    <string name="CipherGroup__you_changed_your_username_to">你将用户名更改为 %1$s。</string>
+    <string name="CipherGroup__username_removed">%1$s 移除了用户名。</string>
+    <string name="CipherGroup__you_removed_your_username">你移除了用户名。</string>
+</resources>

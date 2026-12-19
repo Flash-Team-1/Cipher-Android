@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s taldera sartu da.</string>
+    <string name="CipherGroup__member_change_you_joined">Taldera sartu zara.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s erabiltzailea taldera sartu da talde esteka baten bidez.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Taldera sartu zara talde esteka baten bidez.</string>
+    <string name="CipherGroup__member_change_added">%1$s erabiltzaileak %2$s gehitu du.</string>
+    <string name="CipherGroup__member_change_you_added">%1$s gehitu duzu.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s erabiltzaileak taldera gehitu zaitu.</string>
+    <string name="CipherGroup__member_change_left">%1$s erabiltzaileak taldea utzi du.</string>
+    <string name="CipherGroup__member_change_you_left">Taldea utzi duzu.</string>
+    <string name="CipherGroup__member_change_removed">%1$s erabiltzaileak %2$s kendu du.</string>
+    <string name="CipherGroup__member_change_you_removed">%1$s kendu duzu.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s erabiltzaileak taldetik kendu zaitu.</string>
+    <string name="CipherGroup__view_member_changes">Ikusi kideen aldaketak</string>
+    <string name="CipherGroup__member_changes">Kideen aldaketak</string>
+    <string name="CipherGroup__member_changes_subtitle">Sartzeak, irteerak, kentzeak eta erabiltzaile-izen aldaketak</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s(e)k erabiltzaile-izena %2$s(e)tik %3$s(e)ra aldatu du.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Zure erabiltzaile-izena %1$s(e)tik %2$s(e)ra aldatu duzu.</string>
+    <string name="CipherGroup__username_changed_to">%1$s(e)k erabiltzaile-izena %2$s(e)ra aldatu du.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Zure erabiltzaile-izena %1$s(e)ra aldatu duzu.</string>
+    <string name="CipherGroup__username_removed">%1$s(e)k erabiltzaile-izena kendu du.</string>
+    <string name="CipherGroup__you_removed_your_username">Zure erabiltzaile-izena kendu duzu.</string>
+</resources>

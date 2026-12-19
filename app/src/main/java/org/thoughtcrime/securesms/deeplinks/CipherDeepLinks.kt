@@ -94,7 +94,12 @@ object CipherDeepLinks {
       // Unknown cipher:// links must never crash (e.g. tapped in message
       // text with no manifest filter). Consume them safely, except the
       // payload hosts that keep their original handlers.
-      return host !in setOf("group", "me", "addstickers")
+      // "notification" is exempt too: pre-8.38.8 Cipher notifications
+      // still sitting in the shade carry a cipher://notification/...
+      // data URI on their conversation intent; consuming it here
+      // would swallow the recipient/thread extras and land the tap
+      // on home instead of the exact chat.
+      return host !in setOf("group", "me", "addstickers", "notification")
     }
 
     // A deep link must never crash the app: any destination failure

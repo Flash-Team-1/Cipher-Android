@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s amejiunga na kikundi.</string>
+    <string name="CipherGroup__member_change_you_joined">Umejiunga na kundi.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s amejiunga na kikundi kupitia kiungo cha kikundi.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Umejiunga na kikundi kupitia kiungo cha kikundi.</string>
+    <string name="CipherGroup__member_change_added">%1$s amemwongeza %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Umemwongeza %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s amekuongeza kwenye kikundi.</string>
+    <string name="CipherGroup__member_change_left">%1$s ameondoka kwenye kikundi.</string>
+    <string name="CipherGroup__member_change_you_left">Umeondoka kwenye kikundi.</string>
+    <string name="CipherGroup__member_change_removed">%1$s amemwondoa %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Umemwondoa %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s amekuondoa kwenye kikundi.</string>
+    <string name="CipherGroup__view_member_changes">Tazama mabadiliko ya wanachama</string>
+    <string name="CipherGroup__member_changes">Mabadiliko ya wanachama</string>
+    <string name="CipherGroup__member_changes_subtitle">Kujiunga, kuondoka, kuondolewa na mabadiliko ya jina la mtumiaji</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s alibadilisha jina lake la mtumiaji kutoka %2$s hadi %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Ulibadilisha jina lako la mtumiaji kutoka %1$s hadi %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s alibadilisha jina lake la mtumiaji kuwa %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Ulibadilisha jina lako la mtumiaji kuwa %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s aliondoa jina lake la mtumiaji.</string>
+    <string name="CipherGroup__you_removed_your_username">Uliondoa jina lako la mtumiaji.</string>
+</resources>

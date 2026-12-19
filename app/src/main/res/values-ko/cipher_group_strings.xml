@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s 님이 그룹에 참가했습니다.</string>
+    <string name="CipherGroup__member_change_you_joined">그룹에 참가했습니다.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s 님이 그룹 링크로 그룹에 참가했습니다.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">그룹 링크를 통해 그룹에 참가했습니다.</string>
+    <string name="CipherGroup__member_change_added">%1$s 님이 %2$s 님을 그룹에 추가했습니다.</string>
+    <string name="CipherGroup__member_change_you_added">%1$s 님을 그룹에 추가했습니다.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s 님이 나를 그룹에 추가했습니다.</string>
+    <string name="CipherGroup__member_change_left">%1$s 님이 그룹을 나갔습니다.</string>
+    <string name="CipherGroup__member_change_you_left">그룹에서 나갔습니다.</string>
+    <string name="CipherGroup__member_change_removed">%1$s 님이 %2$s 님을 내보냈습니다.</string>
+    <string name="CipherGroup__member_change_you_removed">%1$s 님을 내보냈습니다.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s 님이 나를 그룹에서 내보냈습니다.</string>
+    <string name="CipherGroup__view_member_changes">멤버 변경 사항 보기</string>
+    <string name="CipherGroup__member_changes">멤버 변경 사항</string>
+    <string name="CipherGroup__member_changes_subtitle">가입, 나가기, 제거 및 사용자 이름 변경</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s님이 사용자 이름을 %2$s에서 %3$s(으)로 변경했습니다.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">사용자 이름을 %1$s에서 %2$s(으)로 변경했습니다.</string>
+    <string name="CipherGroup__username_changed_to">%1$s님이 사용자 이름을 %2$s(으)로 변경했습니다.</string>
+    <string name="CipherGroup__you_changed_your_username_to">사용자 이름을 %1$s(으)로 변경했습니다.</string>
+    <string name="CipherGroup__username_removed">%1$s님이 사용자 이름을 삭제했습니다.</string>
+    <string name="CipherGroup__you_removed_your_username">사용자 이름을 삭제했습니다.</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s ble med i gruppa.</string>
+    <string name="CipherGroup__member_change_you_joined">Du ble med i gruppen.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s ble med i gruppen via gruppelenken.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Du ble medlem i gruppen via gruppelenken.</string>
+    <string name="CipherGroup__member_change_added">%1$s la til %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Du la til %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s la deg til gruppen</string>
+    <string name="CipherGroup__member_change_left">%1$s forlot gruppen.</string>
+    <string name="CipherGroup__member_change_you_left">Du forlot gruppen.</string>
+    <string name="CipherGroup__member_change_removed">%1$s fjernet %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Du fjernet %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s fjernet deg fra gruppen.</string>
+    <string name="CipherGroup__view_member_changes">Se medlemsendringer</string>
+    <string name="CipherGroup__member_changes">Medlemsendringer</string>
+    <string name="CipherGroup__member_changes_subtitle">Inn- og utmeldinger, fjerninger og endringer av brukernavn</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s endret brukernavnet sitt fra %2$s til %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Du endret brukernavnet ditt fra %1$s til %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s endret brukernavnet sitt til %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Du endret brukernavnet ditt til %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s fjernet brukernavnet sitt.</string>
+    <string name="CipherGroup__you_removed_your_username">Du fjernet brukernavnet ditt.</string>
+</resources>

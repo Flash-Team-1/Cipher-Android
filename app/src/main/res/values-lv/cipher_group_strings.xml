@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s pievienojās grupai.</string>
+    <string name="CipherGroup__member_change_you_joined">Jūs pievienojāties grupai.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s pievienojās šai grupai, izmantojot grupas saiti.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Jūs pievienojāties šai grupai, izmantojot grupas saiti.</string>
+    <string name="CipherGroup__member_change_added">%1$s pievienoja %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Jūs pievienojāt %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s pievienoja jūs grupai.</string>
+    <string name="CipherGroup__member_change_left">%1$s pameta grupu.</string>
+    <string name="CipherGroup__member_change_you_left">Jūs pametāt grupu.</string>
+    <string name="CipherGroup__member_change_removed">%1$s noņēma %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Jūs noņēmāt %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s noņēma jūs no grupas.</string>
+    <string name="CipherGroup__view_member_changes">Skatīt dalībnieku izmaiņas</string>
+    <string name="CipherGroup__member_changes">Dalībnieku izmaiņas</string>
+    <string name="CipherGroup__member_changes_subtitle">Pievienošanās, izstāšanās, noņemšanas un lietotājvārda izmaiņas</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s mainīja lietotājvārdu no %2$s uz %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Jūs mainījāt savu lietotājvārdu no %1$s uz %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s mainīja lietotājvārdu uz %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Jūs mainījāt savu lietotājvārdu uz %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s noņēma savu lietotājvārdu.</string>
+    <string name="CipherGroup__you_removed_your_username">Jūs noņēmāt savu lietotājvārdu.</string>
+</resources>

@@ -72,12 +72,19 @@ import org.signal.storageservice.storage.protos.groups.AccessControl
 import org.signal.storageservice.storage.protos.groups.Member
 import org.signal.storageservice.storage.protos.groups.local.DecryptedGroup
 import org.signal.storageservice.storage.protos.groups.local.DecryptedMember
+import org.signal.storageservice.storage.protos.groups.local.DecryptedModifyMemberRole
 import org.signal.storageservice.storage.protos.groups.local.DecryptedTimer
 import org.signal.storageservice.storage.protos.groups.local.EnabledState
 import org.signal.storageservice.storage.protos.groups.local.DecryptedGroupChange
 import org.thoughtcrime.securesms.database.model.databaseprotos.DecryptedGroupV2Context
 import org.thoughtcrime.securesms.database.model.databaseprotos.GV2UpdateDescription
-import org.thoughtcrime.securesms.database.model.GroupsV2UpdateMessageConverter
+import org.signal.archive.proto.GroupAdminStatusUpdate
+import org.signal.archive.proto.GroupChangeChatUpdate
+import org.signal.archive.proto.GroupMemberAddedUpdate
+import org.signal.archive.proto.GroupMemberJoinedByLinkUpdate
+import org.signal.archive.proto.GroupMemberJoinedUpdate
+import org.signal.archive.proto.GroupMemberLeftUpdate
+import org.signal.archive.proto.GroupMemberRemovedUpdate
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.groups.GroupId
 import java.nio.ByteBuffer
@@ -1023,7 +1030,7 @@ object CipherBackend {
     "cipher_deleted_items", "cipher_presence",
     "cipher_contacts", "cipher_message_requests", "cipher_blocks",
     "cipher_group_notices", "cipher_message_tombstones",
-    "cipher_call_signals"
+    "cipher_call_signals", "cipher_group_member_events"
   )
 
   // Slow lanes (stories / sticker heal / badges) run on their own thread
@@ -1462,6 +1469,12 @@ object CipherBackend {
                       scheduleRealtimeSync(appContext, stories = false, resendOnly = true)
                     "cipher_stories", "cipher_story_views" ->
                       scheduleRealtimeSync(appContext, stories = true)
+                    // Member-change system row: full authoritative sync
+                    // (not the targeted message lane) so the event
+                    // materializes with current membership/title and
+                    // dedupes against removal notices in one pass.
+                    "cipher_group_member_events" ->
+                      scheduleRealtimeSync(appContext, stories = false)
                     "cipher_sticker_packs", "cipher_stickers",
                     "cipher_sticker_installs" ->
                       scheduleRealtimeSync(
@@ -1623,7 +1636,8 @@ object CipherBackend {
     senderName: String? = null, senderId: RecipientId? = null,
     isGroup: Boolean = false, canReply: Boolean = false,
     showMute: Boolean = true, timestamp: Long = System.currentTimeMillis(),
-    dedupeKey: String? = null, localMessageId: Long? = null
+    dedupeKey: String? = null, localMessageId: Long? = null,
+    storyRecipientId: RecipientId? = null, storyLocalId: Long? = null
   ) {
     runCatching {
       if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -1679,19 +1693,66 @@ object CipherBackend {
       val id = if (threadId != null) {
         NotificationIds.getNotificationIdForThread(ConversationId.forConversation(threadId))
       } else notificationId
-      val intent = if (threadId != null && recipientId != null) {
-        org.thoughtcrime.securesms.conversation.ConversationIntents
-          .createBuilderSync(context, recipientId, threadId).build()
-      } else {
-        Intent(context, org.thoughtcrime.securesms.MainActivity::class.java)
-      }.apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        data = android.net.Uri.parse("cipher://notification/$id/open")
-      }
-      val pending = PendingIntent.getActivity(
-        context, id, intent,
+      // Tap target: the exact conversation (1:1 / group / official) or
+      // the exact story in the original viewer -- never the chat list.
+      // The uniqueness data URI must stay on the original "custom://"
+      // scheme (NotificationConversation.makeUniqueToPreventMerging):
+      // a "cipher://" URI here is consumed by CipherDeepLinks in
+      // MainActivity.handleDeepLinkIntent BEFORE
+      // handleConversationIntent runs, which dropped the recipient /
+      // thread extras and landed every tap on home. Likewise the
+      // builder's CLEAR_TOP | NEW_TASK | SINGLE_TOP flags are kept
+      // as built; overwriting them dropped SINGLE_TOP and recreated
+      // MainActivity instead of reusing it via onNewIntent.
+      val pendingFlags =
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-      )
+      val pending = when {
+        storyLocalId != null && storyLocalId > 0 && storyRecipientId != null -> {
+          val storyRecipient = runCatching {
+            Recipient.resolved(storyRecipientId)
+          }.getOrNull()
+          val storyIntent =
+            org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity
+              .createIntent(
+                context,
+                org.thoughtcrime.securesms.stories.StoryViewerArgs(
+                  recipientId = storyRecipientId,
+                  isInHiddenStoryMode = storyRecipient?.shouldHideStory ?: false,
+                  storyId = storyLocalId,
+                  isFromNotification = true
+                )
+              ).apply {
+                data = android.net.Uri.parse("custom://cipher-notification/$id/open")
+              }
+          // Same synthesized back stack as the original story
+          // notification (NotificationConversation.getStoryPendingIntent):
+          // viewer first, MainActivity underneath for Back.
+          runCatching {
+            androidx.core.app.TaskStackBuilder.create(context)
+              .addNextIntentWithParentStack(storyIntent)
+              .getPendingIntent(id, pendingFlags)
+          }.getOrNull() ?: PendingIntent.getActivity(
+            context, id,
+            storyIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), pendingFlags)
+        }
+        threadId != null && threadId > 0 && recipientId != null -> {
+          val intent = org.thoughtcrime.securesms.conversation.ConversationIntents
+            .createBuilderSync(context, recipientId, threadId).build()
+            .apply {
+              data = android.net.Uri.parse("custom://cipher-notification/$id/open")
+            }
+          PendingIntent.getActivity(context, id, intent, pendingFlags)
+        }
+        else -> {
+          // No resolvable chat/story (defensive only): original clear-top
+          // home intent, still without a cipher:// data URI.
+          val intent = org.thoughtcrime.securesms.MainActivity.clearTop(context)
+            .apply {
+              data = android.net.Uri.parse("custom://cipher-notification/$id/open")
+            }
+          PendingIntent.getActivity(context, id, intent, pendingFlags)
+        }
+      }
       // Avatar: conversation recipient (group photo / peer) as the large
       // icon, message author as the MessagingStyle Person, both through
       // the original contact-drawable path (photo or fallback initials).
@@ -1792,7 +1853,7 @@ object CipherBackend {
         ?: ReplyMethod.SecureMessage
       val replyIntent = Intent(context, RemoteReplyReceiver::class.java)
         .setAction(RemoteReplyReceiver.REPLY_ACTION)
-        .setData(android.net.Uri.parse("cipher://notification/$notificationId/reply"))
+        .setData(android.net.Uri.parse("custom://cipher-notification/$notificationId/reply"))
         .putExtra(RemoteReplyReceiver.RECIPIENT_EXTRA, recipientId)
         .putExtra(RemoteReplyReceiver.REPLY_METHOD, replyMethod)
         .putExtra(RemoteReplyReceiver.EARLIEST_TIMESTAMP, System.currentTimeMillis())
@@ -1817,7 +1878,7 @@ object CipherBackend {
     }
     val markReadIntent = Intent(context, MarkReadReceiver::class.java)
       .setAction(MarkReadReceiver.CIPHER_MARK_READ_ACTION)
-      .setData(android.net.Uri.parse("cipher://notification/$notificationId/mark-read"))
+      .setData(android.net.Uri.parse("custom://cipher-notification/$notificationId/mark-read"))
       .putExtra(MarkReadReceiver.CIPHER_THREAD_ID_EXTRA, threadId)
       .putExtra(MarkReadReceiver.CIPHER_RECIPIENT_ID_EXTRA, recipientId)
       .putExtra(MarkReadReceiver.NOTIFICATION_ID_EXTRA, notificationId)
@@ -1834,7 +1895,7 @@ object CipherBackend {
     if (showMute && recipient?.isMuted != true) {
       val muteIntent = Intent(context, MarkReadReceiver::class.java)
         .setAction(MarkReadReceiver.CIPHER_MUTE_ACTION)
-        .setData(android.net.Uri.parse("cipher://notification/$notificationId/mute"))
+        .setData(android.net.Uri.parse("custom://cipher-notification/$notificationId/mute"))
         .putExtra(MarkReadReceiver.CIPHER_THREAD_ID_EXTRA, threadId)
         .putExtra(MarkReadReceiver.CIPHER_RECIPIENT_ID_EXTRA, recipientId)
         .putExtra(MarkReadReceiver.NOTIFICATION_ID_EXTRA, notificationId)
@@ -2612,9 +2673,13 @@ object CipherBackend {
     runCatching { repairMentionsSelf(context) }
     runCatching { cleanupDecryptPlaceholders(context) }
     if (authoritative && client(context).session != null) {
-      // Removal notices first: a removed group must stay visible with
-      // the original "X removed you" update instead of being archived
-      // as a group we simply left.
+      // Member-change system rows first (joined/added/left/removed/
+      // promoted/demoted/username): materializing them before the
+      // removal-notice pass lets that pass dedupe against the event row
+      // instead of inserting a second "X removed you" update, and before
+      // reconcile so a removed group stays visible with its notice
+      // instead of being archived as a group we simply left.
+      runCatching { syncGroupMemberEvents(context, conversations) }
       runCatching { syncGroupNotices(context) }
       // Reconcile groups we are no longer a member of (left / removed /
       // banned) only against the complete server membership list.
@@ -3429,6 +3494,17 @@ object CipherBackend {
           val actorId = parsed.optString("actor_id").ifBlank { msg.senderId }
           val removedId = parsed.optString("removed_user_id")
           if (removedId.isBlank()) continue
+          // 8.38.8: the member-events table is the single source for new
+          // removals. If its row already materialized (same group, actor,
+          // removed member, ~same instant), this legacy group_notice
+          // message must not insert a second system row.
+          val noticeTs = parseInstantMillis(msg.sentAt)
+          if (hasGroupMemberEventMarker(context, "removed", conv.id, actorId, removedId, noticeTs)) {
+            seen.edit().putLong("s_${msg.id}", -2L)
+              .putString("c_${msg.id}", conv.id)
+              .putLong("t_${msg.id}", noticeTs).commit()
+            continue
+          }
           val localId = runCatching {
             insertGroupRemovalNotice(
               context, conv.id, conv.title,
@@ -3440,6 +3516,11 @@ object CipherBackend {
             )
           }.getOrDefault(-1L)
           if (localId <= 0) continue
+          // Marker so the member-events sync can dedupe the same removal
+          // if this legacy row landed first (targeted realtime message
+          // sync can beat the authoritative event sync).
+          markGroupMemberEvent(context, "removed", conv.id, actorId, removedId,
+            parseInstantMillis(msg.sentAt))
           seen.edit().putLong("s_${msg.id}", localId)
             .putString("c_${msg.id}", conv.id)
             .putLong("t_${msg.id}", parseInstantMillis(msg.sentAt)).commit()
@@ -5197,6 +5278,69 @@ object CipherBackend {
     return null
   }
 
+  /** One row of the group member-changes history (last 60 days).
+   *  [event] is joined / left / removed / username_created /
+   *  username_changed / username_deleted. Admin promotion/demotion is
+   *  deliberately not recorded here; it stays a group system message.
+   *  Names/usernames are event-time snapshots; [recipient] carries the
+   *  current avatar (server-masked by photo privacy) when the profile
+   *  still exists. */
+  data class GroupMemberChange(
+    val id: String,
+    val event: String,
+    val recipient: Recipient,
+    val subjectName: String?,
+    val actorName: String?,
+    val actorIsSubject: Boolean,
+    val oldUsername: String?,
+    val newUsername: String?,
+    val createdAtMillis: Long
+  )
+
+  /** Server-backed member changes for a Cipher group. Current members
+   *  only (enforced server-side); throws when not a member / offline. */
+  suspend fun groupMemberChanges(
+    context: Context, groupId: GroupId.V2
+  ): List<GroupMemberChange> {
+    val conv = groupConversationOrNull(context, groupId)
+      ?: throw IllegalStateException("Not a Cipher group")
+    val rows = JSONArray(rest(context, "POST",
+      "/rest/v1/rpc/cipher_group_member_changes",
+      JSONObject().put("p_conversation_id", conv.id).toString()))
+    return withContext(Dispatchers.IO) {
+      val recipients = mutableMapOf<String, Recipient>()
+      (0 until rows.length()).mapNotNull { i ->
+        val row = rows.optJSONObject(i) ?: return@mapNotNull null
+        val subjectId = row.optStringOrNull("subject_id") ?: return@mapNotNull null
+        val recipient = recipients.getOrPut(subjectId) {
+          val profile = row.optJSONObject("profile")
+          if (profile != null && profile.optStringOrNull("user_id") == subjectId) {
+            // Materialize name/username/avatar into the original
+            // recipient row so AvatarImage renders exactly as in the
+            // member list. asContact = null: never change contact /
+            // profile-sharing state from a history view.
+            runCatching { materializeProfileRecipient(context, profile, asContact = null) }
+              .getOrElse { Recipient.externalPush(ServiceId.ACI.parseOrThrow(subjectId)) }
+          } else {
+            // Deleted account: snapshot name only, initial avatar.
+            Recipient.externalPush(ServiceId.ACI.parseOrThrow(subjectId))
+          }
+        }
+        GroupMemberChange(
+          id = row.optString("id"),
+          event = row.optString("event"),
+          recipient = recipient,
+          subjectName = row.optStringOrNull("subject_name"),
+          actorName = row.optStringOrNull("actor_name"),
+          actorIsSubject = row.optStringOrNull("actor_id") == subjectId,
+          oldUsername = row.optStringOrNull("old_username"),
+          newUsername = row.optStringOrNull("new_username"),
+          createdAtMillis = parseInstantMillis(row.optStringOrNull("created_at"))
+        )
+      }
+    }
+  }
+
   private suspend fun remirrorGroup(context: Context, convId: String) {
     val conv = listConversations(context).firstOrNull { it.id == convId }
     if (conv != null) mirrorConversations(context, listOf(conv))
@@ -5720,20 +5864,135 @@ object CipherBackend {
     true
   }
 
+  // ---- Group member-change system messages (8.38.8) ----
+  //
+  // Server source of truth: cipher_group_member_events (migration
+  // 202612190001, child B). One row per member change with a stable id;
+  // the client materializes exactly one original system row per event id
+  // in the local group thread:
+  //   joined / added / left / removed / promoted / demoted
+  //     -> original GV2 group-update row (GroupChangeChatUpdate), so the
+  //        text, glyph, collapse behaviour and every shipped locale come
+  //        from the original MessageRecord_* strings at render time.
+  //   username_changed
+  //     -> original profile-change row (PROFILE_CHANGE_TYPE) carrying
+  //        ProfileChangeDetails.usernameChange; rendered with the new
+  //        CipherGroup__username_changed_* strings in the app language.
+  // Promoted/demoted are system-message-only by product decision: they
+  // never appear in the Member changes list/history.
+  // Dedupe is keyed by event id three ways (prefs marker, message
+  // server_guid = "cipher-event-<id>", and legacy-removal proximity
+  // markers), so realtime + poll + FCM + reconnect + offline catch-up
+  // can all race without duplicating a row.
+
+  private data class GroupMemberEvent(
+    val id: String,
+    val conversationId: String,
+    val type: String,
+    val actorId: String?,
+    val targetId: String,
+    val actorName: String?,
+    val targetName: String?,
+    val groupTitle: String?,
+    val oldUsername: String?,
+    val newUsername: String?,
+    val via: String?,
+    val timestampMillis: Long
+  )
+
+  private fun groupMemberEventPrefs(context: Context) =
+    context.getSharedPreferences("cipher_group_member_events_seen", Context.MODE_PRIVATE)
+
+  /** Proximity marker for one materialized member change, used only to
+   *  dedupe the legacy removal paths (group_notice message rows and
+   *  cipher_group_notices) against the events-table row for the same
+   *  removal when the server did not link them by id. */
+  private fun markGroupMemberEvent(
+    context: Context, type: String, convId: String,
+    actorId: String?, targetId: String, timestampMillis: Long
+  ) {
+    groupMemberEventPrefs(context).edit()
+      .putLong("m_${type}_${convId}_${actorId.orEmpty()}_$targetId", timestampMillis)
+      .apply()
+  }
+
+  private fun hasGroupMemberEventMarker(
+    context: Context, type: String, convId: String,
+    actorId: String?, targetId: String, timestampMillis: Long
+  ): Boolean {
+    val marked = groupMemberEventPrefs(context)
+      .getLong("m_${type}_${convId}_${actorId.orEmpty()}_$targetId", 0L)
+    return marked > 0 && kotlin.math.abs(marked - timestampMillis) <= 120_000L
+  }
+
+  private fun normalizeGroupMemberEventType(raw: String): String? =
+    when (raw.trim().lowercase()) {
+      "joined", "join", "member_joined" -> "joined"
+      "added", "add", "member_added" -> "added"
+      "left", "leave", "member_left" -> "left"
+      "removed", "remove", "member_removed", "kicked", "banned" -> "removed"
+      "promoted", "promote", "admin_granted", "role_admin" -> "promoted"
+      "demoted", "demote", "admin_revoked", "role_member" -> "demoted"
+      "username_changed", "username_change", "username", "username_created", "username_deleted" -> "username_changed"
+      else -> null
+    }
+
+  /** Tolerant row parsing: canonical column names are the contract in
+   *  NOTES.md; a few aliases are accepted so a naming drift on the
+   *  server side degrades to a working sync instead of silent loss. */
+  private fun parseGroupMemberEvent(row: JSONObject): GroupMemberEvent? {
+    fun firstString(vararg keys: String): String? {
+      for (key in keys) row.optStringOrNull(key)?.let { return it }
+      return null
+    }
+    val id = firstString("id", "event_id") ?: return null
+    val convId = firstString("conversation_id", "group_id") ?: return null
+    val type = normalizeGroupMemberEventType(
+      firstString("event_type", "type", "kind", "event").orEmpty()) ?: return null
+    val targetId = firstString("target_id", "subject_id", "target_user_id", "user_id", "member_id")
+      ?: return null
+    var actorId = firstString("actor_id", "actor_user_id", "editor_id", "created_by")
+    // Self-actions carry actor == target; a missing actor there is not
+    // "unknown editor", it is the member themself.
+    if (actorId.isNullOrBlank() && type in setOf("joined", "left", "username_changed")) {
+      actorId = targetId
+    }
+    val metadata = row.optJSONObject("metadata")
+    val via = firstString("via", "source")
+      ?: metadata?.optStringOrNull("via") ?: metadata?.optStringOrNull("source")
+    val createdAt = firstString("created_at", "occurred_at", "event_at")
+    // parseInstantMillis falls back to "now" on blank input, which would
+    // stamp a fresh duplicate on every sync; require a real timestamp.
+    if (createdAt.isNullOrBlank()) return null
+    return GroupMemberEvent(
+      id = id,
+      conversationId = convId,
+      type = type,
+      actorId = actorId?.takeIf { it.isNotBlank() },
+      targetId = targetId,
+      actorName = firstString("actor_name"),
+      targetName = firstString("target_name", "subject_name"),
+      groupTitle = firstString("group_title"),
+      oldUsername = firstString("old_username", "previous_username"),
+      newUsername = firstString("new_username", "username"),
+      via = via?.trim()?.lowercase(),
+      timestampMillis = parseInstantMillis(createdAt)
+    )
+  }
+
   /**
-   * Insert the original GV2 member-removed update message ("X removed Y" /
-   * "X removed you from the group" / "You removed Y") into the local group
-   * thread. Used for the group_notice system row (remaining members) and
-   * for the removed user's own cipher_group_notices row.
+   * Insert one original system row for a member change into the local
+   * group thread. Actor/target identities are materialized as real
+   * recipients (snapshot names only fill a blank local name, never
+   * overwrite a newer one), so the original renderer resolves "You …"
+   * vs names and click targets correctly in the app's current language.
+   * Returns the local message id, or -1 on failure.
    */
-  private suspend fun insertGroupRemovalNotice(
-    context: Context, convId: String, groupTitle: String?,
-    actorId: String, actorName: String?,
-    removedId: String, removedName: String?,
-    timestamp: Long, serverGuid: String?
+  private suspend fun insertGroupMemberEventRow(
+    context: Context, event: GroupMemberEvent, serverGuid: String
   ): Long = withContext(Dispatchers.IO) {
     val uid = client(context).session?.userId
-    val groupId = cipherGroupId(convId)
+    val groupId = cipherGroupId(event.conversationId)
     val groupRecipient = Recipient.externalGroupExact(groupId)
     val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(groupRecipient)
     fun materialize(userId: String, name: String?): Recipient {
@@ -5750,54 +6009,363 @@ object CipherBackend {
       }
       return recipient
     }
-    val actor = materialize(actorId, actorName)
-    materialize(removedId, removedName)
+    val actor = event.actorId?.let { materialize(it, event.actorName) }
+    val target = materialize(event.targetId, event.targetName)
+    if (event.type == "username_changed") {
+      val newUsername = cleanCipherText(event.newUsername)?.removePrefix("@")
+      if (!newUsername.isNullOrBlank()) {
+        runCatching { SignalDatabase.recipients.setUsername(target.id, newUsername) }
+      }
+      val localId = SignalDatabase.messages.insertUsernameChangeMessage(
+        threadId = threadId,
+        recipient = target,
+        previousUsername = cleanCipherText(event.oldUsername)?.removePrefix("@"),
+        newUsername = newUsername,
+        timestampMillis = event.timestampMillis,
+        serverGuid = serverGuid
+      )
+      if (localId > 0) {
+        runCatching { SignalDatabase.threads.update(threadId, true, false) }
+      }
+      return@withContext localId
+    }
+    val actorBytes = event.actorId?.let {
+      ServiceId.ACI.parseOrThrow(it).toByteString()
+    }
+    val targetBytes = ServiceId.ACI.parseOrThrow(event.targetId).toByteString()
+    val joinedViaLink = event.via in setOf("link", "invite_link", "group_link")
+    // Exact original update per event. Building GroupChangeChatUpdate
+    // directly (instead of only a DecryptedGroupChange diff) keeps
+    // joined vs joined-via-link vs added-by-someone distinct, which the
+    // diff converter cannot express for an approved join request.
+    val update: GroupChangeChatUpdate.Update = when (event.type) {
+      "joined" -> when {
+        joinedViaLink -> GroupChangeChatUpdate.Update(
+          groupMemberJoinedByLinkUpdate =
+            GroupMemberJoinedByLinkUpdate(newMemberAci = targetBytes))
+        event.actorId != null && event.actorId != event.targetId ->
+          GroupChangeChatUpdate.Update(
+            groupMemberAddedUpdate = GroupMemberAddedUpdate(
+              updaterAci = actorBytes, newMemberAci = targetBytes,
+              hadOpenInvitation = false))
+        else -> GroupChangeChatUpdate.Update(
+          groupMemberJoinedUpdate =
+            GroupMemberJoinedUpdate(newMemberAci = targetBytes))
+      }
+      "added" -> if (event.actorId == null || event.actorId == event.targetId) {
+        if (joinedViaLink) {
+          GroupChangeChatUpdate.Update(
+            groupMemberJoinedByLinkUpdate =
+              GroupMemberJoinedByLinkUpdate(newMemberAci = targetBytes))
+        } else {
+          GroupChangeChatUpdate.Update(
+            groupMemberJoinedUpdate =
+              GroupMemberJoinedUpdate(newMemberAci = targetBytes))
+        }
+      } else {
+        GroupChangeChatUpdate.Update(
+          groupMemberAddedUpdate = GroupMemberAddedUpdate(
+            updaterAci = actorBytes, newMemberAci = targetBytes,
+            hadOpenInvitation = false))
+      }
+      "left" -> GroupChangeChatUpdate.Update(
+        groupMemberLeftUpdate = GroupMemberLeftUpdate(aci = targetBytes))
+      "removed" -> GroupChangeChatUpdate.Update(
+        groupMemberRemovedUpdate = GroupMemberRemovedUpdate(
+          removerAci = actorBytes, removedAci = targetBytes))
+      "promoted", "demoted" -> GroupChangeChatUpdate.Update(
+        groupAdminStatusUpdate = GroupAdminStatusUpdate(
+          updaterAci = actorBytes, memberAci = targetBytes,
+          wasAdminStatusGranted = event.type == "promoted"))
+      else -> return@withContext -1L
+    }
+    // The DecryptedGroupChange half is kept populated exactly like the
+    // existing removal row, for consumers that read the diff form
+    // (self-created check, join-request checks, description updates).
     val change = DecryptedGroupChange(
-      editorServiceIdBytes = ServiceId.ACI.parseOrThrow(actorId).toByteString(),
-      deleteMembers = listOf(ServiceId.ACI.parseOrThrow(removedId).toByteString()),
+      editorServiceIdBytes = actorBytes ?: okio.ByteString.EMPTY,
+      newMembers = if (event.type in setOf("joined", "added")) {
+        listOf(DecryptedMember(
+          aciBytes = targetBytes, role = Member.Role.DEFAULT,
+          joinedAtRevision = 0))
+      } else emptyList(),
+      deleteMembers = if (event.type in setOf("left", "removed")) {
+        listOf(targetBytes)
+      } else emptyList(),
+      modifyMemberRoles = if (event.type in setOf("promoted", "demoted")) {
+        listOf(DecryptedModifyMemberRole(
+          aciBytes = targetBytes,
+          role = if (event.type == "promoted") Member.Role.ADMINISTRATOR
+            else Member.Role.DEFAULT))
+      } else emptyList(),
       revision = 1
     )
     val groupContext = DecryptedGroupV2Context(
       context = org.whispersystems.signalservice.internal.push.GroupContextV2(
-        masterKey = okio.ByteString.of(*cipherGroupMasterKey(convId).serialize()),
+        masterKey = okio.ByteString.of(
+          *cipherGroupMasterKey(event.conversationId).serialize()),
         revision = 1
       ),
       groupState = DecryptedGroup(
-        title = groupTitle ?: groupRecipient.getDisplayName(context),
+        title = cleanCipherText(event.groupTitle)
+          ?: groupRecipient.getDisplayName(context),
         revision = 1
       ),
       change = change
     )
     val updateDescription = GV2UpdateDescription(
       gv2ChangeDescription = groupContext,
-      groupChangeUpdate = GroupsV2UpdateMessageConverter.translateDecryptedChange(
-        SignalStore.account.getServiceIds(), groupContext)
+      groupChangeUpdate = GroupChangeChatUpdate(updates = listOf(update))
     )
-    val localId = if (actorId == uid) {
+    val localId = if (event.actorId != null && event.actorId == uid) {
+      // My own action (I added/removed/promoted someone, or I left):
+      // original outgoing group-update row, already sent on the server.
       val outgoing = OutgoingMessage.groupUpdateMessage(
-        groupRecipient, updateDescription, timestamp, false)
+        groupRecipient, updateDescription, event.timestampMillis, false)
       val result = SignalDatabase.messages.insertMessageOutbox(
         outgoing, threadId, false, null)
       SignalDatabase.messages.markAsSent(result.messageId)
+      // Outgoing rows carry no server guid; stamp the event guid so the
+      // dedupe check survives a prefs clear exactly like incoming rows.
+      runCatching {
+        SignalDatabase.rawDatabase.execSQL(
+          "UPDATE message SET server_guid = ? WHERE _id = ?",
+          arrayOf<Any>(serverGuid, result.messageId))
+      }
       result.messageId
     } else {
       SignalDatabase.messages.insertMessageInbox(
         IncomingMessage.groupUpdate(
-          actor.id, timestamp, groupId, updateDescription,
-          isNotifiable = removedId == uid,
-          serverGuid = serverGuid, receivedTime = timestamp
+          (actor ?: target).id, event.timestampMillis, groupId,
+          updateDescription,
+          // Only being removed notifies (and counts unread), matching
+          // the original client; joins/leaves/role changes are silent
+          // system rows. Added-to-group already notifies once from the
+          // newly-added-group path in the mirror.
+          isNotifiable = event.type == "removed" && event.targetId == uid,
+          serverGuid = serverGuid, receivedTime = event.timestampMillis
         )
       ).orElse(null)?.messageId ?: -1L
     }
     if (localId > 0) {
       runCatching { SignalDatabase.threads.update(threadId, true, false) }
-      if (removedId == uid) {
+      if (event.type == "removed" && event.targetId == uid) {
         // Removed: the group stays visible with the notice, inactive.
         runCatching { SignalDatabase.groups.setMember(groupId, false) }
         runCatching { SignalDatabase.threads.unarchiveConversation(threadId) }
       }
     }
     localId
+  }
+
+  /**
+   * Insert the original GV2 member-removed update message ("X removed Y" /
+   * "X removed you from the group" / "You removed Y") into the local group
+   * thread. Used for the legacy group_notice system row (remaining
+   * members) and for the removed user's own cipher_group_notices row.
+   * New removals arrive through [syncGroupMemberEvents] instead; both
+   * paths dedupe against each other (see markers above).
+   */
+  private suspend fun insertGroupRemovalNotice(
+    context: Context, convId: String, groupTitle: String?,
+    actorId: String, actorName: String?,
+    removedId: String, removedName: String?,
+    timestamp: Long, serverGuid: String?
+  ): Long = insertGroupMemberEventRow(
+    context,
+    GroupMemberEvent(
+      id = serverGuid ?: "legacy-$convId-$removedId-$timestamp",
+      conversationId = convId,
+      type = "removed",
+      actorId = actorId,
+      targetId = removedId,
+      actorName = actorName,
+      targetName = removedName,
+      groupTitle = groupTitle,
+      oldUsername = null,
+      newUsername = null,
+      via = null,
+      timestampMillis = timestamp
+    ),
+    serverGuid = serverGuid ?: "cipher-legacy-removal-$convId-$removedId-$timestamp"
+  )
+
+  private val groupMemberEventMutex = Mutex()
+
+  /**
+   * Offline/realtime catch-up for member-change system rows. Runs on
+   * every authoritative mirror (poll, realtime full sync, FCM wake,
+   * foreground), before removal notices and removed-group reconcile.
+   * A per-account watermark with a 5-minute overlap window bounds the
+   * fetch; event-id dedupe makes the overlap harmless. If the events
+   * table does not exist yet (pre-migration), this is a silent no-op
+   * and the legacy removal paths keep working unchanged.
+   */
+  suspend fun syncGroupMemberEvents(
+    context: Context, conversations: List<Conversation>
+  ) {
+    val uid = client(context).session?.userId ?: return
+    groupMemberEventMutex.withLock {
+      val prefs = groupMemberEventPrefs(context)
+      val watermarkKey = "wm_$uid"
+      val storedWatermark = prefs.getLong(watermarkKey, 0L)
+      // First run on this install: bound the backfill. The events table
+      // starts at its migration; anything older than 90 days would land
+      // far above the synced message history anyway.
+      var cursorMillis = if (storedWatermark > 0) {
+        storedWatermark - 5 * 60_000L
+      } else {
+        System.currentTimeMillis() - 90L * 24 * 60 * 60_000L
+      }
+      val convById = conversations
+        .filter { it.kind == "group" }.associateBy { it.id }
+      var maxSeenMillis = storedWatermark
+      var minDeferredMillis = Long.MAX_VALUE
+      var pages = 0
+      while (pages < 10) {
+        pages++
+        val sinceIso = java.time.Instant.ofEpochMilli(cursorMillis).toString()
+        val rows = runCatching {
+          JSONArray(rest(context, "GET",
+            "/rest/v1/cipher_group_member_events?select=*" +
+              "&created_at=gte.${URLEncoder.encode(sinceIso, "UTF-8")}" +
+              "&order=created_at.asc,id.asc&limit=500", null))
+        }.getOrNull() ?: return@withLock
+        if (rows.length() == 0) break
+        var lastRowMillis = cursorMillis
+        for (i in 0 until rows.length()) {
+          val event = parseGroupMemberEvent(rows.getJSONObject(i)) ?: continue
+          if (event.via == "backfill") { lastRowMillis = maxOf(lastRowMillis, event.timestampMillis); continue }
+          lastRowMillis = maxOf(lastRowMillis, event.timestampMillis)
+          maxSeenMillis = maxOf(maxSeenMillis, event.timestampMillis)
+          // Already materialized (prefs marker or durable server_guid).
+          if (prefs.contains("e_${event.id}")) continue
+          val alreadyInDb = withContext(Dispatchers.IO) {
+            runCatching {
+              SignalDatabase.rawDatabase.rawQuery(
+                "SELECT _id FROM message WHERE server_guid = ? LIMIT 1",
+                arrayOf("cipher-event-${event.id}")
+              ).use { it.moveToFirst() }
+            }.getOrDefault(false)
+          }
+          if (alreadyInDb) {
+            prefs.edit().putLong("e_${event.id}", -2L).apply()
+            continue
+          }
+          // Legacy removal row for the same removal already landed.
+          if (event.type == "removed" && hasGroupMemberEventMarker(
+              context, "removed", event.conversationId,
+              event.actorId, event.targetId, event.timestampMillis)) {
+            prefs.edit().putLong("e_${event.id}", -2L).apply()
+            continue
+          }
+          val conv = convById[event.conversationId]
+          if (conv?.pendingJoin == true) {
+            // No group history before approval; the joined event itself
+            // is the approval, after which pendingJoin clears. Defer
+            // without advancing the watermark past this event.
+            minDeferredMillis = minOf(minDeferredMillis, event.timestampMillis)
+            continue
+          }
+          if (conv == null && event.targetId != uid) {
+            // Not a current member and the change is not about me: only
+            // materialize into a thread this device already knows (e.g.
+            // joined + left while offline). Anything else is not ours
+            // to show and must not create a thread.
+            val knownThread = withContext(Dispatchers.IO) {
+              runCatching {
+                SignalDatabase.threads.getThreadIdFor(
+                  Recipient.externalGroupExact(
+                    cipherGroupId(event.conversationId)).id) != null
+              }.getOrDefault(false)
+            }
+            if (!knownThread) {
+              prefs.edit().putLong("e_${event.id}", -2L).apply()
+              continue
+            }
+          }
+          // Pre-join history is not shown: changes from before I joined
+          // (other than my own join) stay out of my thread.
+          val myJoinedMillis = conv?.let { parseInstantMillis(it.myJoinedAt) } ?: 0L
+          if (conv != null && myJoinedMillis > 0 &&
+            event.targetId != uid &&
+            event.timestampMillis < myJoinedMillis - 60_000L) {
+            prefs.edit().putLong("e_${event.id}", -2L).apply()
+            continue
+          }
+          // Chat cleared / deleted for me after the event: never
+          // resurrect a system row above the clear cutoff.
+          if (event.timestampMillis <= clearCutoff(context, event.conversationId)) {
+            prefs.edit().putLong("e_${event.id}", -2L).apply()
+            continue
+          }
+          val titled = if (cleanCipherText(event.groupTitle) == null &&
+            conv != null) {
+            event.copy(groupTitle = conv.title)
+          } else event
+          val localId = runCatching {
+            insertGroupMemberEventRow(
+              context, titled, serverGuid = "cipher-event-${event.id}")
+          }.getOrDefault(-1L)
+          if (localId <= 0) {
+            minDeferredMillis = minOf(minDeferredMillis, event.timestampMillis)
+            continue
+          }
+          prefs.edit().putLong("e_${event.id}", localId).commit()
+          markGroupMemberEvent(
+            context, event.type, event.conversationId,
+            event.actorId, event.targetId, event.timestampMillis)
+          if (event.type == "removed" && event.targetId == uid) {
+            // Keep the thread visible/inactive through reconcile, and
+            // notify exactly once here; the legacy notice pass dedupes
+            // against this row and will not notify again.
+            context.getSharedPreferences(
+              "cipher_group_notices_seen", Context.MODE_PRIVATE)
+              .edit().putBoolean("conv_${event.conversationId}", true).apply()
+            val threadId = withContext(Dispatchers.IO) {
+              SignalDatabase.threads.getThreadIdFor(
+                Recipient.externalGroupExact(
+                  cipherGroupId(event.conversationId)).id)
+            }
+            val actorName = cleanCipherText(event.actorName)
+            notifyCipherItem(
+              context, (event.conversationId.hashCode() and 0x3fffffff),
+              cleanCipherText(titled.groupTitle) ?: "Cipher",
+              if (actorName != null) {
+                context.getString(
+                  R.string.MessageRecord_s_removed_you_from_the_group,
+                  actorName)
+              } else {
+                context.getString(
+                  R.string.MessageRecord_you_are_no_longer_in_the_group)
+              },
+              threadId,
+              Recipient.externalGroupExact(
+                cipherGroupId(event.conversationId)).id,
+              senderName = cleanCipherText(titled.groupTitle) ?: "Cipher",
+              isGroup = true, showMute = false,
+              dedupeKey = "group_notice_${event.id}",
+              localMessageId = localId
+            )
+          }
+        }
+        if (rows.length() < 500) break
+        if (minDeferredMillis != Long.MAX_VALUE) break
+        cursorMillis = lastRowMillis
+      }
+      val newWatermark = if (minDeferredMillis != Long.MAX_VALUE) {
+        minOf(maxSeenMillis, minDeferredMillis - 1)
+      } else if (maxSeenMillis > storedWatermark) {
+        maxSeenMillis
+      } else {
+        // No rows: advance to now; the 5-minute overlap on the next
+        // fetch covers commit-vs-created_at skew.
+        System.currentTimeMillis()
+      }
+      if (newWatermark > storedWatermark) {
+        prefs.edit().putLong(watermarkKey, newWatermark).apply()
+      }
+    }
   }
 
   /**
@@ -5808,10 +6376,21 @@ object CipherBackend {
    */
   suspend fun syncGroupNotices(context: Context) {
     val uid = client(context).session?.userId ?: return
-    val rows = JSONArray(rest(context, "GET",
-      "/rest/v1/cipher_group_notices?user_id=eq.$uid&acknowledged_at=is.null" +
-        "&select=id,conversation_id,actor_id,event,group_title,actor_name,created_at" +
-        "&order=created_at.asc&limit=50", null))
+    // event_id links a notice to its cipher_group_member_events row
+    // (8.38.8). Selecting a column that does not exist yet fails the
+    // whole PostgREST query, so fall back to the pre-8.38.8 column set
+    // until the migration lands; dedupe then uses proximity markers.
+    val rows = runCatching {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_group_notices?user_id=eq.$uid&acknowledged_at=is.null" +
+          "&select=id,conversation_id,actor_id,event,group_title,actor_name,created_at,event_id" +
+          "&order=created_at.asc&limit=50", null))
+    }.getOrElse {
+      JSONArray(rest(context, "GET",
+        "/rest/v1/cipher_group_notices?user_id=eq.$uid&acknowledged_at=is.null" +
+          "&select=id,conversation_id,actor_id,event,group_title,actor_name,created_at" +
+          "&order=created_at.asc&limit=50", null))
+    }
     if (rows.length() == 0) return
     val prefs = context.getSharedPreferences("cipher_group_notices_seen", Context.MODE_PRIVATE)
     for (i in 0 until rows.length()) {
@@ -5820,6 +6399,25 @@ object CipherBackend {
       val convId = row.optString("conversation_id")
       val actorId = row.optString("actor_id")
       if (noticeId.isBlank() || convId.isBlank() || actorId.isBlank()) continue
+      // 8.38.8: if the member-events sync already materialized this
+      // removal (linked by event_id, by shared id, or by proximity
+      // marker), acknowledge the notice without a second row or a
+      // second notification.
+      val linkedEventId = row.optStringOrNull("event_id")
+      val noticeTs = parseInstantMillis(row.optString("created_at"))
+      val eventPrefs = groupMemberEventPrefs(context)
+      if ((linkedEventId != null && eventPrefs.contains("e_$linkedEventId")) ||
+        eventPrefs.contains("e_$noticeId") ||
+        hasGroupMemberEventMarker(context, "removed", convId, actorId, uid, noticeTs)) {
+        prefs.edit().putBoolean("n_$noticeId", true)
+          .putBoolean("conv_$convId", true).apply()
+        runCatching {
+          rest(context, "PATCH", "/rest/v1/cipher_group_notices?id=eq.$noticeId",
+            JSONObject().put("acknowledged_at",
+              java.time.Instant.now().toString()).toString())
+        }
+        continue
+      }
       if (!prefs.getBoolean("n_$noticeId", false)) {
         val title = cleanCipherText(row.optString("group_title"))
         val actorName = cleanCipherText(row.optString("actor_name"))
@@ -5833,6 +6431,7 @@ object CipherBackend {
           )
         }.getOrDefault(-1L)
         if (localId <= 0) continue
+        markGroupMemberEvent(context, "removed", convId, actorId, uid, noticeTs)
         prefs.edit().putBoolean("n_$noticeId", true)
           .putBoolean("conv_$convId", true).apply()
         val threadId = withContext(Dispatchers.IO) {
@@ -7484,7 +8083,17 @@ object CipherBackend {
               authorName, context.getString(R.string.CipherPreview__posted_story),
               recipientId = authorRecipientId,
               senderName = authorName, senderId = authorRecipientId,
-              timestamp = sentAt, dedupeKey = "story_$storyId"
+              timestamp = sentAt, dedupeKey = "story_$storyId",
+              // Tap opens this exact story in the original viewer: the
+              // group recipient for a group story, the author otherwise
+              // (same recipient the original story notification uses).
+              storyRecipientId = if (storyConversationId != null) {
+                runCatching {
+                  Recipient.externalGroupExact(
+                    cipherGroupId(storyConversationId)).id
+                }.getOrNull() ?: authorRecipientId
+              } else authorRecipientId,
+              storyLocalId = localId
             )
           }
         }

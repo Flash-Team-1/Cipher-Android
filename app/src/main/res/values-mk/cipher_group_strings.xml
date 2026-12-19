@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s се приклучија на групата.</string>
+    <string name="CipherGroup__member_change_you_joined">Се приклучивте на групата.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s се приклучи на групата преку групниот линк.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Сѐ приклучивте на групата преку групниот линк.</string>
+    <string name="CipherGroup__member_change_added">%1$s го/ја додаде %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Го/ја додадовте %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s Ве додаде во групата.</string>
+    <string name="CipherGroup__member_change_left">%1$s ја напушти групата.</string>
+    <string name="CipherGroup__member_change_you_left">Ја напуштивте групата.</string>
+    <string name="CipherGroup__member_change_removed">%1$s го/ја отстрани %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">Го/ја отстранивте %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s ве отстрани од групата.</string>
+    <string name="CipherGroup__view_member_changes">Види ги промените на членовите</string>
+    <string name="CipherGroup__member_changes">Промени на членовите</string>
+    <string name="CipherGroup__member_changes_subtitle">Приклучувања, напуштања, отстранувања и промени на корисничкото име</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s го промени корисничкото име од %2$s во %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Го променивте корисничкото име од %1$s во %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s го промени корисничкото име во %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Го променивте корисничкото име во %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s го отстрани корисничкото име.</string>
+    <string name="CipherGroup__you_removed_your_username">Го отстранивте корисничкото име.</string>
+</resources>

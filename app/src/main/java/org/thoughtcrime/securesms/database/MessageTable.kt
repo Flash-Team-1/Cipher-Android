@@ -1360,6 +1360,55 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     }
   }
 
+  /**
+   * Cipher 8.38.8: original profile-change system row for a group
+   * member's username change, at the server event time (not "now", so
+   * offline catch-up interleaves correctly with messages). Old/new
+   * usernames are identifiers stored in extras; the visible text is
+   * rendered from localized resources at display time. [serverGuid]
+   * carries the member-event id for durable dedupe. Returns the local
+   * message id, or -1 if the insert failed.
+   */
+  fun insertUsernameChangeMessage(
+    threadId: Long,
+    recipient: Recipient,
+    previousUsername: String?,
+    newUsername: String?,
+    timestampMillis: Long,
+    serverGuid: String
+  ): Long {
+    val extras = MessageExtras(
+      profileChangeDetails = ProfileChangeDetails(
+        usernameChange = ProfileChangeDetails.StringChange(
+          previous = previousUsername.orEmpty(),
+          newValue = newUsername.orEmpty()
+        )
+      )
+    )
+    val messageId = writableDatabase
+      .insertInto(TABLE_NAME)
+      .values(
+        FROM_RECIPIENT_ID to recipient.id.serialize(),
+        FROM_DEVICE_ID to 1,
+        TO_RECIPIENT_ID to Recipient.self().id.serialize(),
+        DATE_RECEIVED to timestampMillis,
+        DATE_SENT to timestampMillis,
+        READ to 1,
+        NOTIFIED to 1,
+        TYPE to MessageTypes.PROFILE_CHANGE_TYPE,
+        THREAD_ID to threadId,
+        SERVER_GUID to serverGuid,
+        MESSAGE_EXTRAS to extras.encode()
+      )
+      .run()
+    if (messageId > 0) {
+      maybeCollapseMessage(db = writableDatabase, messageId = messageId, threadId = threadId, dateReceived = timestampMillis, messageExtras = extras, messageType = MessageTypes.PROFILE_CHANGE_TYPE)
+      notifyConversationListeners(threadId)
+      TrimThreadJob.enqueueAsync(threadId)
+    }
+    return messageId
+  }
+
   fun insertGroupV1MigrationEvents(recipientId: RecipientId, threadId: Long, membershipChange: GroupMigrationMembershipChange) {
     insertGroupV1MigrationNotification(recipientId, threadId)
     if (!membershipChange.isEmpty) {

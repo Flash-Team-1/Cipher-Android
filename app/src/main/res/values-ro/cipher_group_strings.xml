@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher 8.38.8 member changes / username system rows -->
+    <string name="CipherGroup__member_change_joined">%1$s s-au alăturat grupului.</string>
+    <string name="CipherGroup__member_change_you_joined">Te-ai alăturat grupului.</string>
+    <string name="CipherGroup__member_change_joined_via_link">%1$s s-a alăturat grupului prin linkul de grup.</string>
+    <string name="CipherGroup__member_change_you_joined_via_link">Te-ai alăturat grupului printr-un link de grup.</string>
+    <string name="CipherGroup__member_change_added">%1$s a adăugat pe %2$s.</string>
+    <string name="CipherGroup__member_change_you_added">Ai adăugat pe %1$s.</string>
+    <string name="CipherGroup__member_change_added_you">%1$s te-a adăugat la grup.</string>
+    <string name="CipherGroup__member_change_left">%1$s a părăsit grupul.</string>
+    <string name="CipherGroup__member_change_you_left">Ai părăsit grupul.</string>
+    <string name="CipherGroup__member_change_removed">%1$s a eliminat pe %2$s.</string>
+    <string name="CipherGroup__member_change_you_removed">L-ai eliminat pe %1$s.</string>
+    <string name="CipherGroup__member_change_removed_you">%1$s te-a scos din grup.</string>
+    <string name="CipherGroup__view_member_changes">Vezi modificările membrilor</string>
+    <string name="CipherGroup__member_changes">Modificările membrilor</string>
+    <string name="CipherGroup__member_changes_subtitle">Alăturări, părăsiri, eliminări și modificări ale numelui de utilizator</string>
+    <string name="CipherGroup__username_changed_from_to">%1$s și-a schimbat numele de utilizator din %2$s în %3$s.</string>
+    <string name="CipherGroup__you_changed_your_username_from_to">Ți-ai schimbat numele de utilizator din %1$s în %2$s.</string>
+    <string name="CipherGroup__username_changed_to">%1$s și-a schimbat numele de utilizator în %2$s.</string>
+    <string name="CipherGroup__you_changed_your_username_to">Ți-ai schimbat numele de utilizator în %1$s.</string>
+    <string name="CipherGroup__username_removed">%1$s și-a eliminat numele de utilizator.</string>
+    <string name="CipherGroup__you_removed_your_username">Ți-ai eliminat numele de utilizator.</string>
+</resources>
