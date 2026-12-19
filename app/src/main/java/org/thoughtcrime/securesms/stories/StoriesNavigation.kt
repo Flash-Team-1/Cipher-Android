@@ -150,7 +150,7 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       clazz = StoriesLandingFragment::class.java,
       fragmentState = rememberFragmentState(),
       modifier = if (channelsVisible) {
-        Modifier.fillMaxWidth().height(340.dp)
+        Modifier.fillMaxWidth().height(232.dp)
       } else {
         Modifier.weight(1f).fillMaxWidth()
       }
