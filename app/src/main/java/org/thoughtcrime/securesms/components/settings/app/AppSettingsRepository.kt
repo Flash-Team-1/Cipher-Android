@@ -15,7 +15,6 @@ import org.signal.appsettings.home.BackupFailureState
 import org.signal.core.util.Util
 import org.signal.core.util.concurrent.SignalDispatchers
 import org.signal.remoteconfig.RemoteConfig
-import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.backup.v2.BackupRepository
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppDonations
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppPaymentsRepository
@@ -25,7 +24,6 @@ import org.thoughtcrime.securesms.database.model.InAppPaymentSubscriberRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
-import org.thoughtcrime.securesms.util.Environment
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.supabase.CipherMode
 import org.thoughtcrime.securesms.util.SignalE164Util
@@ -78,11 +76,10 @@ object AppSettingsRepository {
 
   fun showPayments(): Boolean = !CipherMode.isCipherAccount() && SignalStore.payments.paymentsAvailability.showPaymentsMenu()
 
-  // Cipher: the website build manages its own updates (stable + beta
-  // channels), so Settings > App updates must be visible there too; it
-  // was nightly-only upstream, which hid the beta subscribe row from
-  // real users.
-  fun showAppUpdates(): Boolean = BuildConfig.MANAGES_APP_UPDATES || Environment.IS_NIGHTLY
+  // Cipher: the Beta request lives in Settings > App updates, so that
+  // entry must be visible in every flavor (it was nightly/website-only
+  // upstream, which hid Beta from real users).
+  fun showAppUpdates(): Boolean = true
 
   /** A quick guess at whether the user can manage donations in the app, before [canManageDonations] has an answer. */
   fun likelyCanManageDonations(): Boolean = SignalStore.inAppPayments.isLikelyASustainer() || InAppDonations.hasAtLeastOnePaymentMethodAvailable()
