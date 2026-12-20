@@ -145,6 +145,9 @@ class AccountSettingsViewModel(
       AccountSettingsEvent.CipherPhoneClicked -> {
         _actions.send(AccountSettingsAction.LaunchCipherPhoneLink)
       }
+      AccountSettingsEvent.CipherAdminApproveClicked -> {
+        _actions.send(AccountSettingsAction.LaunchCipherAdminApprove)
+      }
       AccountSettingsEvent.TransferAccountClicked -> {
         parentEventEmitter.navigateTo(AppSettingsRoute.AccountRoute.OldDeviceTransfer)
       }

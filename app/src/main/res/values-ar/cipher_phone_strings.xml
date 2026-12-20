@@ -87,4 +87,10 @@
     <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">أدخل Cipher Login للتأكد من أنك سجلته بصورة صحيحة.</string>
     <string name="SignalLoginCredentialEntryScreen__show_login_info_again">إظهار بيانات الدخول مرة أخرى</string>
     <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">هذا لا يطابق Cipher Login الذي عُرض عليك</string>
+    <string name="cipher_admin_approve_title">الموافقة على تسجيل دخول Cipher Admin</string>
+    <string name="cipher_admin_approve_subtitle">أدخل الرمز المكون من 8 أرقام الظاهر في Cipher Admin. تنتهي صلاحيته خلال 5 دقائق ويُستخدم مرة واحدة.</string>
+    <string name="cipher_admin_approve_code">رمز الموافقة</string>
+    <string name="cipher_admin_approve_button">الموافقة على تسجيل الدخول</string>
+    <string name="cipher_admin_approve_done">تمت الموافقة على تسجيل دخول Cipher Admin.</string>
+    <string name="cipher_admin_approve_invalid">هذا الرمز غير صحيح أو انتهت صلاحيته. احصل على رمز جديد من Cipher Admin.</string>
 </resources>

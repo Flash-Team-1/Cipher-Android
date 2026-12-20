@@ -633,6 +633,80 @@ class CipherPhoneLinkActivity : PassphraseRequiredActivity() {
   }
 }
 
+/** Approve a Cipher Admin sign-in from this signed-in account. The code is
+ *  shown by Cipher Admin (8 digits, 5 minutes, one-time); the server only
+ *  accepts approval from an account that already has Admin access and
+ *  mints the Admin session for that same account. */
+class CipherAdminApproveActivity : PassphraseRequiredActivity() {
+  override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
+    super.onCreate(savedInstanceState, ready)
+    setContent {
+      SignalTheme {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var code by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var done by remember { mutableStateOf(false) }
+        if (done) {
+          CipherPreparingScreen(
+            error = null,
+            message = stringResource(R.string.cipher_admin_approve_done),
+            onRetry = { finish() },
+            retryLabel = stringResource(android.R.string.ok),
+            onSignOut = { finish() },
+            showSignOut = false
+          )
+        } else {
+          CipherAuthScaffold(
+            title = stringResource(R.string.cipher_admin_approve_title),
+            subtitle = stringResource(R.string.cipher_admin_approve_subtitle)
+          ) {
+            OutlinedTextField(
+              value = code,
+              onValueChange = { code = it.filter { ch -> ch.isDigit() }.take(8) },
+              label = { Text(stringResource(R.string.cipher_admin_approve_code)) },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(24.dp))
+            Buttons.LargeTonal(
+              onClick = {
+                busy = true
+                error = null
+                scope.launch {
+                  runCatching { CipherPhoneAuth.adminApprove(context, code) }
+                    .onSuccess { busy = false; done = true }
+                    .onFailure {
+                      busy = false
+                      error = if (it.message?.contains("invalid_or_expired") == true) {
+                        context.getString(R.string.cipher_admin_approve_invalid)
+                      } else {
+                        context.cipherFriendlyError(it)
+                      }
+                    }
+                }
+              },
+              enabled = !busy && code.length == 8,
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Text(stringResource(R.string.cipher_admin_approve_button))
+            }
+            error?.let {
+              Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 16.dp)
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 @Composable
 private fun CipherAuthScaffold(
   title: String,

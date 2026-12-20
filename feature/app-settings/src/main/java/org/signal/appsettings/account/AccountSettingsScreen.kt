@@ -300,6 +300,13 @@ fun AccountSettingsScreen(
             onClick = { onEvent(AccountSettingsEvent.CipherPhoneClicked) }
           )
         }
+        item {
+          Rows.TextRow(
+            text = stringResource(R.string.cipher_admin_approve_row),
+            label = stringResource(R.string.cipher_admin_approve_row_label),
+            onClick = { onEvent(AccountSettingsEvent.CipherAdminApproveClicked) }
+          )
+        }
       }
 
       if (!state.userUnregistered && !state.isPhoneNumberless) {

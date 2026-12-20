@@ -67,4 +67,10 @@
     <string name="SignalLoginPaymentScreen__your_purchase_could_not_be_completed">Your Cipher Login could not be created. Please try again.</string>
     <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Cipher Login is not available right now. Try again later.</string>
     <string name="SignalLoginInfoScreen__thanks_for_your_purchase">Use your Cipher Login to register and restore your account. If you forget your keys, you will not be able to recover your account.</string>
+    <string name="cipher_admin_approve_title">Approve Cipher Admin sign-in</string>
+    <string name="cipher_admin_approve_subtitle">Enter the 8-digit code shown in Cipher Admin. It expires in 5 minutes and can be used once.</string>
+    <string name="cipher_admin_approve_code">Approval code</string>
+    <string name="cipher_admin_approve_button">Approve sign-in</string>
+    <string name="cipher_admin_approve_done">Cipher Admin sign-in approved.</string>
+    <string name="cipher_admin_approve_invalid">This code is incorrect or has expired. Get a new code from Cipher Admin.</string>
 </resources>
