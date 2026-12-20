@@ -175,6 +175,14 @@ object CipherPhoneAuth {
       .also { prefs.edit().putString("install_id", it).apply() }
   }
 
+  /** Approve a Cipher Admin sign-in code from this signed-in account. */
+  suspend fun adminApprove(context: Context, code: String): JSONObject =
+    call(
+      context,
+      JSONObject().put("action", "admin_approve").put("code", code),
+      authed = true
+    )
+
   /** Linked-number state for Settings: only "linked" + last two digits. */
   suspend fun myPhone(context: Context): JSONObject =
     CipherBackend.client(context).rpc("cipher_my_phone", JSONObject())

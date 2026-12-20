@@ -90,6 +90,9 @@ sealed interface AccountSettingsEvent {
   /** The user tapped the Cipher phone-number row. */
   data object CipherPhoneClicked : AccountSettingsEvent
 
+  /** The user tapped the row that approves a Cipher Admin sign-in. */
+  data object CipherAdminApproveClicked : AccountSettingsEvent
+
   /** The user tapped the row that transfers this account to a new Android device. */
   data object TransferAccountClicked : AccountSettingsEvent
 

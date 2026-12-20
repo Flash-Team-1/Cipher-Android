@@ -110,6 +110,13 @@ fun AccountSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Uni
             org.thoughtcrime.securesms.supabase.CipherPhoneLinkActivity::class.java
           )
         )
+      AccountSettingsAction.LaunchCipherAdminApprove ->
+        context.startActivity(
+          android.content.Intent(
+            context,
+            org.thoughtcrime.securesms.supabase.CipherAdminApproveActivity::class.java
+          )
+        )
       AccountSettingsAction.WipeAllData -> {
         if (!ServiceUtil.getActivityManager(AppDependencies.application).clearApplicationUserData()) {
           viewModel.onEvent(AccountSettingsEvent.DataWipeFailed)
