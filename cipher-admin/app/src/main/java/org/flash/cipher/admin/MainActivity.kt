@@ -804,8 +804,8 @@ private fun AdminApp() {
     val raw = e.message.orEmpty()
     error = when {
       raw.contains("email_login_closed_use_phone") ->
-        t("تسجيل الدخول بالبريد الإلكتروني مغلق لهذا الحساب. سجّل دخولك برقم هاتفك المرتبط",
-          "Email sign-in is closed for this account. Sign in with your linked phone number")
+        t("سجّل دخولك برقم هاتفك المرتبط",
+          "Sign in with your linked phone number")
       raw.contains("UnknownHost", ignoreCase = true) ||
         raw.contains("Unable to resolve host", ignoreCase = true) ||
         raw.contains("Failed to connect", ignoreCase = true) ||
@@ -998,8 +998,7 @@ private fun AdminApp() {
               notice = t("تم ربط رقم هاتفك. يمكنك الآن تسجيل الدخول به",
                 "Your phone number is linked. You can now sign in with it")
               act { loadAll(); screen = Screen.Home }
-            },
-            onEmailFallback = null
+            }
           )
         }
         Screen.Home -> HomeScreen(me, users.size, reports.count { it.optString("status") == "open" },
@@ -1018,7 +1017,7 @@ private fun AdminApp() {
             onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBetaDecision = { decision -> act { withContext(Dispatchers.IO) { api.decideBeta(user.optString("user_id"), decision) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") }; notice = t("تم تحديث حالة Beta وإبلاغ المستخدم في المحادثة الرسمية", "Beta status updated; the user was notified in the official chat") } },
-            onUnlinkPhone = { act { withContext(Dispatchers.IO) { api.unlinkPhone(user.optString("user_id")) }; notice = t("تم فك ربط رقم الهاتف. يمكن للمستخدم تسجيل الدخول بالبريد وربط رقم جديد", "Phone number unlinked. The user can sign in with email and link a new number") } },
+            onUnlinkPhone = { act { withContext(Dispatchers.IO) { api.unlinkPhone(user.optString("user_id")) }; notice = t("تم فك ربط رقم الهاتف. يمكن للمستخدم ربط رقم جديد", "Phone number unlinked. The user can link a new number") } },
             onBackupPaid = { v -> act { withContext(Dispatchers.IO) { api.setBackupPaid(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onSupporterBadge = { badge, days -> act { withContext(Dispatchers.IO) {
               if (badge.startsWith("-")) api.revokeSupporterBadge(user.optString("user_id"), badge.drop(1))
@@ -1225,8 +1224,7 @@ private fun LoginScreen(
       purpose = "admin",
       busy = busy,
       onBusy = onBusy,
-      onVerified = onPhoneVerified,
-      onEmailFallback = null
+      onVerified = onPhoneVerified
     )
     error?.let {
       Spacer(Modifier.height(14.dp))
@@ -1253,8 +1251,7 @@ private fun AdminPhoneFlow(
   purpose: String,
   busy: Boolean,
   onBusy: (Boolean) -> Unit,
-  onVerified: (JSONObject) -> Unit,
-  onEmailFallback: (() -> Unit)?
+  onVerified: (JSONObject) -> Unit
 ) {
   val context = androidx.compose.ui.platform.LocalContext.current
   val scope = rememberCoroutineScope()
@@ -1298,8 +1295,8 @@ private fun AdminPhoneFlow(
         "rejected" -> {
           waiting = false
           status = t(
-            "هذا الرقم غير مرتبط بحساب له صلاحية إدارة. سجّل دخولك بالبريد الإلكتروني، ثم اربط رقمك من الشاشة الرئيسية",
-            "This number is not linked to an account with Admin access. Sign in with email, then link your number from the home screen"
+            "هذا الرقم غير مرتبط بحساب له صلاحية إدارة",
+            "This number is not linked to an account with Admin access"
           )
         }
         "error" -> {
@@ -1350,8 +1347,8 @@ private fun AdminPhoneFlow(
               val config = withContext(Dispatchers.IO) { api.phoneConfig() }
               if (!config.optBoolean("enabled")) {
                 throw IllegalStateException(
-                  t("تسجيل الدخول برقم الهاتف غير متاح بعد. سجّل دخولك بالبريد الإلكتروني",
-                    "Phone sign-in is not available yet. Sign in with email")
+                  t("لم يُفعّل التحقق عبر واتساب بعد، لذلك لا يمكن تسجيل الدخول برقم الهاتف حاليًا",
+                    "WhatsApp verification has not been activated yet, so phone sign-in is not available right now")
                 )
               }
               withContext(Dispatchers.IO) { api.phoneStart(purpose, e164) }
@@ -1365,7 +1362,18 @@ private fun AdminPhoneFlow(
               openWhatsApp()
             }.onFailure {
               onBusy(false)
-              status = it.message
+              val raw = it.message.orEmpty()
+              status = when {
+                raw.contains("واتساب") || raw.contains("WhatsApp verification") -> raw
+                raw.contains("UnknownHost", ignoreCase = true) ||
+                  raw.contains("Unable to resolve host", ignoreCase = true) ||
+                  raw.contains("Failed to connect", ignoreCase = true) ||
+                  raw.contains("timeout", ignoreCase = true) ||
+                  raw.contains("network", ignoreCase = true) ->
+                  t("خطأ في الشبكة. تحقق من اتصالك وحاول مرة أخرى",
+                    "Network error. Check your connection and try again")
+                else -> t("حدث خطأ. حاول مرة أخرى", "Something went wrong. Try again")
+              }
             }
           }
         },
@@ -1411,12 +1419,6 @@ private fun AdminPhoneFlow(
     status?.let {
       Spacer(Modifier.height(14.dp))
       Text(it, color = MaterialTheme.colorScheme.error)
-    }
-    if (onEmailFallback != null) {
-      Spacer(Modifier.height(8.dp))
-      TextButton(onClick = onEmailFallback, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-        Text(t("تسجيل الدخول بالبريد الإلكتروني", "Sign in with email"))
-      }
     }
   }
 }
