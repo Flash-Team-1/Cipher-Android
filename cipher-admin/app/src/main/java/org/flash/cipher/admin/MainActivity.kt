@@ -174,6 +174,37 @@ class Api(private val ctx: Context) {
     applySession(JSONObject(call("POST", "/auth/v1/token?grant_type=password", body, auth = false)))
   }
 
+  // --- Reverse-WhatsApp phone sign-in (free, receive-only) ---
+  // Same method as Cipher main/internal/Business. Phone verification alone
+  // never grants admin access: the server only issues a session for an
+  // already-linked account that already has Admin access (or is the
+  // official account), and enterAdmin() re-checks the role afterwards.
+  fun phoneAuth(body: JSONObject, auth: Boolean): JSONObject =
+    JSONObject(call("POST", "/functions/v1/cipher-phone-auth", body.toString(), auth = auth))
+
+  fun phoneConfig(): JSONObject =
+    phoneAuth(JSONObject().put("action", "config"), auth = false)
+
+  fun phoneStart(purpose: String, e164: String): JSONObject =
+    phoneAuth(
+      JSONObject().put("action", "start").put("purpose", purpose).put("phone_e164", e164),
+      auth = purpose == "link"
+    )
+
+  fun phoneExchange(purpose: String, challengeId: String, pollSecret: String): JSONObject =
+    phoneAuth(
+      JSONObject().put("action", "exchange")
+        .put("challenge_id", challengeId).put("poll_secret", pollSecret),
+      auth = purpose == "link"
+    )
+
+  fun loginWithTokenHash(type: String, tokenHash: String) {
+    val body = JSONObject().put("type", type).put("token_hash", tokenHash).toString()
+    applySession(JSONObject(call("POST", "/auth/v1/verify", body, auth = false)))
+  }
+
+  fun myPhone(): JSONObject = JSONObject(rpc("cipher_my_phone", JSONObject()))
+
   fun restore(): Boolean = refreshSession()
 
   fun signOut() {
@@ -735,7 +766,7 @@ private fun CipherAdminTheme(content: @Composable () -> Unit) {
   MaterialTheme(colorScheme = colors, content = content)
 }
 
-private enum class Screen { Loading, Login, Home, Users, UserDetail, Groups, GroupDetail, Reports, ReportDetail, StickerReports, Packs, PackDetail, Announce, Beta, Channels }
+private enum class Screen { Loading, Login, PhoneLink, Home, Users, UserDetail, Groups, GroupDetail, Reports, ReportDetail, StickerReports, Packs, PackDetail, Announce, Beta, Channels }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -848,6 +879,7 @@ private fun AdminApp() {
     Screen.Announce -> t("إعلان", "Announcement")
     Screen.Beta -> t("برنامج Beta", "Beta program")
     Screen.Channels -> t("القنوات", "Channels")
+    Screen.PhoneLink -> t("رقم الهاتف", "Phone number")
     else -> "Cipher Admin"
   }
   val showBack = screen !in listOf(Screen.Loading, Screen.Login, Screen.Home)
@@ -883,11 +915,53 @@ private fun AdminApp() {
         Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           CircularProgressIndicator()
         }
-        Screen.Login -> LoginScreen(busy, error) { email, password ->
-          act {
-            withContext(Dispatchers.IO) { api.login(email, password) }
-            enterAdmin()
+        Screen.Login -> LoginScreen(
+          api = api,
+          busy = busy,
+          error = error,
+          onBusy = { busy = it },
+          onLogin = { email, password ->
+            act {
+              withContext(Dispatchers.IO) { api.login(email, password) }
+              enterAdmin()
+            }
+          },
+          onPhoneVerified = { result ->
+            act {
+              withContext(Dispatchers.IO) {
+                api.loginWithTokenHash(
+                  result.optString("type").ifBlank { "magiclink" },
+                  result.getString("token_hash")
+                )
+              }
+              enterAdmin()
+            }
           }
+        )
+        Screen.PhoneLink -> Column(
+          Modifier.fillMaxSize().padding(horizontal = 28.dp).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.Center
+        ) {
+          Text(t("رقم الهاتف", "Phone number"), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+          Spacer(Modifier.height(8.dp))
+          Text(
+            t("اربط رقمك لتسجيل الدخول به لاحقًا. الرقم لا يظهر للمستخدمين الآخرين.",
+              "Link your number to sign in with it later. The number is never shown to other users."),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+          Spacer(Modifier.height(24.dp))
+          AdminPhoneFlow(
+            api = api,
+            purpose = "link",
+            busy = busy,
+            onBusy = { busy = it },
+            onVerified = {
+              notice = t("تم ربط رقم هاتفك. يمكنك الآن تسجيل الدخول به",
+                "Your phone number is linked. You can now sign in with it")
+              screen = Screen.Home
+            },
+            onEmailFallback = null
+          )
         }
         Screen.Home -> HomeScreen(me, users.size, reports.count { it.optString("status") == "open" },
           stickerReports.size, packs.size + blessedPacks.size, groups.size,
@@ -1086,11 +1160,19 @@ private fun CipherLogo(size: Int) {
 }
 
 @Composable
-private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String) -> Unit) {
+private fun LoginScreen(
+  api: Api,
+  busy: Boolean,
+  error: String?,
+  onBusy: (Boolean) -> Unit,
+  onLogin: (String, String) -> Unit,
+  onPhoneVerified: (JSONObject) -> Unit
+) {
+  var emailMode by remember { mutableStateOf(false) }
   var email by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
   Column(
-    Modifier.fillMaxSize().padding(horizontal = 28.dp),
+    Modifier.fillMaxSize().padding(horizontal = 28.dp).verticalScroll(rememberScrollState()),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center
   ) {
@@ -1101,28 +1183,227 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
     Text(t("سجّل الدخول بحساب مصرّح له بالإدارة", "Sign in with an authorized admin account"),
       color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(32.dp))
-    OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), singleLine = true,
-      label = { Text(t("البريد الإلكتروني", "Email")) },
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-      shape = RoundedCornerShape(12.dp))
-    Spacer(Modifier.height(14.dp))
-    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-      label = { Text(t("كلمة المرور", "Password")) },
-      visualTransformation = PasswordVisualTransformation(),
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-      shape = RoundedCornerShape(12.dp))
+    if (!emailMode) {
+      AdminPhoneFlow(
+        api = api,
+        purpose = "admin",
+        busy = busy,
+        onBusy = onBusy,
+        onVerified = onPhoneVerified,
+        onEmailFallback = { emailMode = true }
+      )
+    } else {
+      OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(t("البريد الإلكتروني", "Email")) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        shape = RoundedCornerShape(12.dp))
+      Spacer(Modifier.height(14.dp))
+      OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(t("كلمة المرور", "Password")) },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        shape = RoundedCornerShape(12.dp))
+      Spacer(Modifier.height(24.dp))
+      Button(onClick = { onLogin(email, password) }, enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
+        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
+        else Text(t("تسجيل الدخول", "Sign in"), fontSize = 16.sp)
+      }
+      Spacer(Modifier.height(8.dp))
+      TextButton(onClick = { emailMode = false }) {
+        Text(t("استخدام رقم الهاتف بدلًا من ذلك", "Use phone number instead"))
+      }
+    }
     error?.let {
       Spacer(Modifier.height(14.dp))
       Text(it, color = MaterialTheme.colorScheme.error)
     }
-    Spacer(Modifier.height(24.dp))
-    Button(onClick = { onLogin(email, password) }, enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
-      modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
-      if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
-      else Text(t("تسجيل الدخول", "Sign in"), fontSize = 16.sp)
-    }
     Spacer(Modifier.height(28.dp))
     Text("Copyright © Flash Team", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+  }
+}
+
+
+/**
+ * Phone sign-in / linking in Cipher Admin's own design language, using the
+ * same free reverse-WhatsApp verification as the other Cipher variants:
+ * the admin sends a one-time code from their WhatsApp number to the
+ * official Cipher number and the server confirms. Cipher never replies
+ * on WhatsApp. For purpose "admin" the server rejects any account that
+ * does not already have Admin access; for "link" the signed-in admin
+ * links their number for future phone sign-in.
+ */
+@Composable
+private fun AdminPhoneFlow(
+  api: Api,
+  purpose: String,
+  busy: Boolean,
+  onBusy: (Boolean) -> Unit,
+  onVerified: (JSONObject) -> Unit,
+  onEmailFallback: (() -> Unit)?
+) {
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val scope = rememberCoroutineScope()
+  var countryCode by remember { mutableStateOf("+20") }
+  var national by remember { mutableStateOf("") }
+  var challengeId by remember { mutableStateOf<String?>(null) }
+  var pollSecret by remember { mutableStateOf<String?>(null) }
+  var code by remember { mutableStateOf("") }
+  var waLink by remember { mutableStateOf<String?>(null) }
+  var status by remember { mutableStateOf<String?>(null) }
+  var waiting by remember { mutableStateOf(false) }
+
+  fun openWhatsApp() {
+    val link = waLink ?: return
+    runCatching {
+      context.startActivity(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))
+      )
+    }.onFailure {
+      status = t("واتساب غير مثبّت على هذا الجهاز", "WhatsApp is not installed on this device")
+    }
+  }
+
+  LaunchedEffect(challengeId) {
+    val id = challengeId ?: return@LaunchedEffect
+    val secret = pollSecret ?: return@LaunchedEffect
+    while (waiting) {
+      kotlinx.coroutines.delay(2500)
+      val result = runCatching {
+        withContext(Dispatchers.IO) { api.phoneExchange(purpose, id, secret) }
+      }.getOrNull() ?: continue
+      when (result.optString("status")) {
+        "verified", "linked" -> {
+          waiting = false
+          onVerified(result)
+        }
+        "expired", "locked", "superseded", "failed" -> {
+          waiting = false
+          status = t("انتهت صلاحية الرمز. احصل على رمز جديد", "This code has expired. Get a new code")
+        }
+        "rejected" -> {
+          waiting = false
+          status = t(
+            "هذا الرقم غير مرتبط بحساب له صلاحية إدارة. سجّل دخولك بالبريد الإلكتروني، ثم اربط رقمك من الشاشة الرئيسية",
+            "This number is not linked to an account with Admin access. Sign in with email, then link your number from the home screen"
+          )
+        }
+        "error" -> {
+          waiting = false
+          status = when (result.optString("error")) {
+            "phone_in_use" -> t("هذا الرقم مرتبط بحساب آخر بالفعل", "This number is already linked to another account")
+            "account_has_phone" -> t("هذا الحساب لديه رقم مرتبط بالفعل", "This account already has a linked number")
+            else -> t("حدث خطأ. حاول مرة أخرى", "Something went wrong. Try again")
+          }
+        }
+        else -> Unit
+      }
+    }
+  }
+
+  Column(Modifier.fillMaxWidth()) {
+    if (challengeId == null) {
+      Row(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+          countryCode, { countryCode = it }, Modifier.width(96.dp), singleLine = true,
+          label = { Text(t("الدولة", "Code")) },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+          shape = RoundedCornerShape(12.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        OutlinedTextField(
+          national, { national = it }, Modifier.weight(1f), singleLine = true,
+          label = { Text(t("رقم الهاتف", "Phone number")) },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+          shape = RoundedCornerShape(12.dp)
+        )
+      }
+      Spacer(Modifier.height(12.dp))
+      Text(
+        t("ستتحقق مجانًا عبر واتساب: سترسل رمزًا من رقمك إلى رقم Cipher الرسمي، ولن تصلك رسالة SMS.",
+          "You will verify for free with WhatsApp: you send a code from your number to the official Cipher number. No SMS will be sent."),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
+      )
+      Spacer(Modifier.height(20.dp))
+      Button(
+        onClick = {
+          val digits = national.filter { it.isDigit() }.removePrefix("0")
+          val e164 = countryCode.trim().let { if (it.startsWith("+")) it else "+$it" } + digits
+          onBusy(true)
+          status = null
+          scope.launch {
+            runCatching {
+              val config = withContext(Dispatchers.IO) { api.phoneConfig() }
+              if (!config.optBoolean("enabled")) {
+                throw IllegalStateException(
+                  t("تسجيل الدخول برقم الهاتف غير متاح بعد. سجّل دخولك بالبريد الإلكتروني",
+                    "Phone sign-in is not available yet. Sign in with email")
+                )
+              }
+              withContext(Dispatchers.IO) { api.phoneStart(purpose, e164) }
+            }.onSuccess { result ->
+              challengeId = result.getString("challenge_id")
+              pollSecret = result.getString("poll_secret")
+              code = result.getString("code")
+              waLink = result.optString("wa_link").ifBlank { null }
+              waiting = true
+              onBusy(false)
+              openWhatsApp()
+            }.onFailure {
+              onBusy(false)
+              status = it.message
+            }
+          }
+        },
+        enabled = !busy && national.isNotBlank(),
+        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)
+      ) {
+        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
+        else Text(t("متابعة", "Continue"), fontSize = 16.sp)
+      }
+    } else {
+      Text(
+        t("أرسل هذا الرمز عبر واتساب من رقمك إلى رقم Cipher الرسمي، ثم عد إلى هنا. لن يرد Cipher على واتساب.",
+          "Send this code with WhatsApp from your number to the official Cipher number, then return here. Cipher will not reply on WhatsApp."),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
+      )
+      Spacer(Modifier.height(16.dp))
+      Text(code, fontSize = 34.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.align(Alignment.CenterHorizontally))
+      Spacer(Modifier.height(20.dp))
+      Button(
+        onClick = { openWhatsApp() },
+        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)
+      ) { Text(t("فتح واتساب", "Open WhatsApp"), fontSize = 16.sp) }
+      Spacer(Modifier.height(12.dp))
+      if (waiting) {
+        Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+          CircularProgressIndicator(Modifier.size(18.dp))
+          Spacer(Modifier.width(10.dp))
+          Text(t("بانتظار تأكيد الخادم…", "Waiting for the server to confirm…"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+      }
+      TextButton(onClick = {
+        waiting = false
+        challengeId = null
+        pollSecret = null
+        code = ""
+        status = null
+      }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text(t("رقم خاطئ؟", "Wrong number?"))
+      }
+    }
+    status?.let {
+      Spacer(Modifier.height(14.dp))
+      Text(it, color = MaterialTheme.colorScheme.error)
+    }
+    if (onEmailFallback != null) {
+      Spacer(Modifier.height(8.dp))
+      TextButton(onClick = onEmailFallback, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text(t("تسجيل الدخول بالبريد الإلكتروني", "Sign in with email"))
+      }
+    }
   }
 }
 
@@ -1205,6 +1486,8 @@ private fun HomeScreen(me: JSONObject?, userCount: Int, openReports: Int,
         trailing = if (channelReportCount > 0) channelReportCount.toString() else null) {
         onOpen(Screen.Channels)
       }
+      SettingsRow(R.drawable.ic_person, t("رقم الهاتف", "Phone number"),
+        t("ربط رقم لتسجيل الدخول به", "Link a number to sign in with it")) { onOpen(Screen.PhoneLink) }
       SettingsRow(R.drawable.ic_logout, t("تسجيل الخروج", "Sign out")) { onSignOut() }
       Spacer(Modifier.height(24.dp))
       Text("Copyright © Flash Team", Modifier.padding(horizontal = 20.dp),
