@@ -67,6 +67,19 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.thoughtcrime.securesms.MainActivity
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import org.signal.registration.screens.totpentry.TotpEntryScreen
+import org.signal.registration.screens.totpentry.TotpEntryScreenEvents
+import org.signal.registration.screens.totpentry.TotpEntryState
+import org.signal.uicomponents.codeentryfield.CodeEntryFieldAction
+import org.signal.uicomponents.codeentryfield.CodeEntryFieldPresenter
+import org.signal.uicomponents.codeentryfield.CodeEntryFieldState
+import org.thoughtcrime.securesms.R
 
 /**
  * Cipher screens in the original Signal design language: same toolbar/rows/
@@ -333,251 +346,163 @@ private fun PassphraseRequiredActivity.toast(text: String) =
  *  backed by the owner's Supabase (email + password instead of phone/SMS).
  *  Always renders: a signed-in but unprovisioned account gets retry/sign-out,
  *  never a blank screen. */
+/**
+ * Cipher sign-in in the original registration interface: WelcomeScreen ->
+ * PhoneNumberScreen -> CountryCodePickerScreen -> VerificationCodeScreen
+ * (reverse-WhatsApp verification, free), with email/password as the
+ * original "register without number" fallback and TotpEntryScreen for
+ * authenticator step-up. The previous invented email form is gone from
+ * the path. Existing sessions never see this screen (PassphraseRequired
+ * gate), and phone login lands in the same session + provision path.
+ */
 class CipherAuthActivity : PassphraseRequiredActivity() {
-  private var registerMode = false
-  private var busy = false
-  private var mfaPending = false
+
+  private enum class Step { PHONE, EMAIL, PROFILE, MFA, PREPARING }
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
-    val (_, root) = page()
-    root.gravity = Gravity.CENTER_HORIZONTAL
-    root.setPadding(dp(28), dp(40), dp(28), dp(28))
-
-    root.addView(TextView(this).apply {
-      text = "C"; textSize = 44f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-      setTypeface(typeface, Typeface.BOLD)
-      background = rounded(SIGNAL_BLUE, 28)
-      layoutParams = LinearLayout.LayoutParams(dp(88), dp(88)).apply { bottomMargin = dp(20) }
-    })
-    root.addView(TextView(this).apply {
-      text = "مرحبًا بك في Cipher"; textSize = 26f; gravity = Gravity.CENTER; setTextColor(ink())
-      setTypeface(typeface, Typeface.BOLD)
-    })
-    root.addView(TextView(this).apply {
-      text = t("مرحبًا بك في Cipher\nمراسلة مشفرة من Flash Team. سجّل بالبريد الإلكتروني وكلمة المرور — من دون رقم هاتف أو رسائل SMS.", "Welcome to Cipher\nEncrypted messaging by Flash Team. Sign in with email and password — no phone number or SMS.")
-      textSize = 14f; gravity = Gravity.CENTER; setTextColor(muted())
-      setPadding(0, dp(10), 0, dp(20))
-    })
-
-    val status = TextView(this).apply {
-      textSize = 14f; gravity = Gravity.CENTER
-      setPadding(dp(14), dp(12), dp(14), dp(12))
-      visibility = View.GONE
-      layoutParams = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply { bottomMargin = dp(14) }
-    }
-    root.addView(status)
-    fun showStatus(msg: String?, error: Boolean = true) {
-      status.text = msg.orEmpty()
-      status.setTextColor(if (error) Color.rgb(178, 44, 44) else OFFICIAL_TEAL)
-      status.background = rounded(
-        if (error) Color.rgb(253, 238, 238) else Color.rgb(232, 245, 240), 12
-      )
-      status.visibility = if (msg.isNullOrBlank()) View.GONE else View.VISIBLE
-    }
-
-    val name = root.field(t("الاسم المعروض","Profile name"))
-    val username = root.field(t("اسم المستخدم (a-z, 0-9, _)","Username (a-z, 0-9, _)"))
-    val email = root.field(t("البريد الإلكتروني","Email"), email = true)
-    val password = root.field(t("كلمة المرور","Password"), password = true)
-    val mfaCode = root.field(t("كود تطبيق المصادقة (٦ أرقام)","Authenticator code (6 digits)"))
-    mfaCode.visibility = View.GONE
-    val primary = root.primaryButton(t("تسجيل الدخول","Log in")) {}
-    val forgot = TextView(this).apply {
-      text = t("نسيت كلمة المرور؟","Forgot password?")
-      textSize = 14f; gravity = Gravity.CENTER; setTextColor(SIGNAL_BLUE)
-      setPadding(0, dp(10), 0, dp(4))
-    }
-    root.addView(forgot)
-    val toggle = TextView(this).apply {
-      textSize = 15f; gravity = Gravity.CENTER; setTextColor(SIGNAL_BLUE)
-      setPadding(0, dp(14), 0, 0)
-    }
-    root.addView(toggle)
-    val signedInActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    root.addView(signedInActions)
-    root.addView(TextView(this).apply {
-      text = "يتم التشفير على جهازك، ولا يخزن الخادم سوى الرسائل المشفرة.\nCopyright © Flash Team"
-      textSize = 12f; gravity = Gravity.CENTER; setTextColor(muted())
-      setPadding(0, dp(20), 0, 0)
-    })
-
-    fun render() {
-      name.visibility = if (registerMode) View.VISIBLE else View.GONE
-      username.visibility = if (registerMode) View.VISIBLE else View.GONE
-      forgot.visibility = if (registerMode) View.GONE else View.VISIBLE
-      mfaCode.visibility = if (mfaPending) View.VISIBLE else View.GONE
-      primary.text = if (busy) "جارٍ التحميل… Loading"
-        else if (mfaPending) t("تأكيد الكود","Verify code")
-        else if (registerMode) t("إنشاء حساب","Create account") else t("تسجيل الدخول","Log in")
-      primary.isEnabled = !busy
-      primary.alpha = if (busy) 0.55f else 1f
-      toggle.text = if (registerMode) t("لديك حساب؟ سجّل دخولك","Already have an account? Log in")
-        else t("جديد على Cipher؟ إنشاء حساب","New to Cipher? Create account")
-    }
-    toggle.setOnClickListener { if (!busy) { registerMode = !registerMode; showStatus(null); render() } }
-    render()
-
-    fun applyPendingAndProvision(mail: String) {
-      val prefs = getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
-      val pendingEmail = prefs.getString("email", null)
-      val pendingUser = if (pendingEmail == mail) prefs.getString("username", null) else null
-      val pendingName = if (pendingEmail == mail) prefs.getString("display_name", null) else null
-      lifecycleScope.launch {
-        runCatching {
-          CipherBackend.provision(
-            this@CipherAuthActivity,
-            username.text.toString().trim().ifBlank { pendingUser },
-            name.text.toString().trim().ifBlank { pendingName }
-          )
-        }.onSuccess {
-          // Pending profile applies once, to its own account only.
-          prefs.edit().clear().apply()
-          busy = false; render(); openHome()
-        }.onFailure {
-          busy = false; render()
-          showStatus("خطأ في تجهيز حساب Cipher: ${it.message}\nيمكنك المحاولة مرة أخرى أو تسجيل الخروج.")
-          renderSignedInActions(signedInActions, ::showStatus)
-        }
-      }
-    }
-
-    // Signed-in cold open: try provision, but the form + retry/sign-out stay visible.
-    if (CipherBackend.client(this).isSignedIn) {
-      busy = true; render()
-      showStatus("جارٍ تجهيز حسابك…", error = false)
-      val mail = getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
-        .getString("email", "").orEmpty()
-      lifecycleScope.launch {
-        val needsMfa = runCatching {
-          CipherBackend.needsMfaStepUp(this@CipherAuthActivity)
-        }.getOrDefault(false)
-        if (needsMfa) {
-          busy = false; mfaPending = true; render()
-          showStatus(t("اكتب كود تطبيق المصادقة لإكمال تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
-        } else {
-          applyPendingAndProvision(mail)
-        }
-      }
-    }
-
-    forgot.setOnClickListener {
-      val mail = email.text.toString().trim()
-      if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
-        showStatus("اكتب بريدك الإلكتروني أولًا ثم اضغط «نسيت كلمة المرور»")
-        return@setOnClickListener
-      }
-      busy = true; render()
-      lifecycleScope.launch {
-        runCatching { CipherBackend.client(this@CipherAuthActivity).requestPasswordReset(mail) }
-          .onSuccess {
-            busy = false; render()
-            showStatus("أرسلنا إليك بريد استعادة كلمة المرور إلى $mail ✅", error = false)
-          }
-          .onFailure { busy = false; render(); showStatus("خطأ: ${it.message}") }
-      }
-    }
-
-    primary.setOnClickListener {
-      if (busy) return@setOnClickListener
-      if (mfaPending) {
-        val code = mfaCode.text.toString().trim()
-        if (code.length != 6) { showStatus(t("اكتب الكود المكون من ٦ أرقام","Enter the 6-digit code")); return@setOnClickListener }
-        busy = true; showStatus(null); render()
-        lifecycleScope.launch {
-          runCatching { CipherBackend.verifyMfaStepUp(this@CipherAuthActivity, code) }
-            .onSuccess {
-              mfaPending = false
-              applyPendingAndProvision(email.text.toString().trim().lowercase())
-            }
-            .onFailure { busy = false; render(); showStatus(t("الكود خاطئ أو انتهت صلاحيته، جرّب كودًا جديدًا","Wrong or expired code, try a new one")) }
-        }
-        return@setOnClickListener
-      }
-      val mail = email.text.toString().trim().lowercase()
-      val pass = password.text.toString()
-      val user = username.text.toString().trim().lowercase().removePrefix("@")
-      when {
-        !android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches() -> {
-          showStatus(t("اكتب بريدًا إلكترونيًا صحيحًا","Enter a valid email")); return@setOnClickListener
-        }
-        pass.length < 6 -> {
-          showStatus("يجب أن تكون كلمة المرور ٦ أحرف على الأقل"); return@setOnClickListener
-        }
-        registerMode && !CipherBackend.isValidUsername(user) -> {
-          showStatus("اسم المستخدم: من ٣ إلى ٣٢ حرفًا، أحرف وأرقام و _ و . فقط، ويبدأ بحرف أو رقم")
-          return@setOnClickListener
-        }
-        registerMode && name.text.toString().trim().isBlank() -> {
-          showStatus("اكتب اسمك المعروض"); return@setOnClickListener
-        }
-      }
-      busy = true; showStatus(null); render()
-      lifecycleScope.launch {
-        runCatching {
-          if (registerMode) {
-            CipherBackend.client(this@CipherAuthActivity).signUp(mail, pass)
-            getSharedPreferences("cipher_pending_profile", MODE_PRIVATE).edit()
-              .putString("email", mail)
-              .putString("username", user)
-              .putString("display_name", name.text.toString().trim()).apply()
-            // If email confirmation is off, sign in immediately.
-            runCatching { CipherBackend.client(this@CipherAuthActivity).signIn(mail, pass) }
-              .isSuccess
-          } else {
-            CipherBackend.client(this@CipherAuthActivity).signIn(mail, pass)
-            true
-          }
-        }.onSuccess { signedIn ->
-          if (signedIn) {
+    setContent {
+      SignalTheme {
+        CipherAuthContent(
+          initiallySignedIn = CipherBackend.client(this).isSignedIn,
+          onOpenHome = { openHome() },
+          onSignOut = {
             lifecycleScope.launch {
-              val needsMfa = runCatching {
-                CipherBackend.needsMfaStepUp(this@CipherAuthActivity)
-              }.getOrDefault(false)
-              if (needsMfa) {
-                busy = false; mfaPending = true; render()
-                showStatus(t("اكتب كود تطبيق المصادقة لإكمال تسجيل الدخول","Enter your authenticator code to finish signing in"), error = false)
-              } else {
-                applyPendingAndProvision(mail)
-              }
+              runCatching { CipherBackend.logout(this@CipherAuthActivity) }
+              recreate()
             }
-          } else if (false) {
-            applyPendingAndProvision(mail)
-          } else {
-            busy = false; registerMode = false; render()
-            showStatus("تم إنشاء الحساب ✅ أكّد بريدك الإلكتروني من الرسالة التي وصلتك، ثم سجّل دخولك من هنا.", error = false)
           }
-        }.onFailure {
-          busy = false; render()
-          showStatus("خطأ: ${it.message}")
-        }
+        )
       }
     }
   }
 
-  private fun renderSignedInActions(
-    container: LinearLayout, showStatus: (String?, Boolean) -> Unit
+  @Composable
+  private fun CipherAuthContent(
+    initiallySignedIn: Boolean,
+    onOpenHome: () -> Unit,
+    onSignOut: () -> Unit
   ) {
-    container.removeAllViews()
-    container.primaryButton(t("حاول مرة أخرى","Retry")) {
-      container.removeAllViews()
-      showStatus("جارٍ تجهيز حسابك…", false)
-      lifecycleScope.launch {
-        runCatching { CipherBackend.provision(this@CipherAuthActivity, null, null) }
-          .onSuccess { openHome() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var step by remember {
+      mutableStateOf(if (initiallySignedIn) Step.PREPARING else Step.PHONE)
+    }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var pendingUsername by remember { mutableStateOf<String?>(null) }
+    var pendingName by remember { mutableStateOf<String?>(null) }
+
+    fun provisionAndOpen(username: String?, displayName: String?) {
+      step = Step.PREPARING
+      busy = true
+      error = null
+      scope.launch {
+        runCatching { CipherBackend.provision(context, username, displayName) }
+          .onSuccess {
+            context.getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
+              .edit().clear().apply()
+            busy = false
+            onOpenHome()
+          }
           .onFailure {
-            showStatus("خطأ في تجهيز حساب Cipher: ${it.message}", true)
-            renderSignedInActions(container, showStatus)
+            busy = false
+            error = it.message
           }
       }
     }
-    container.rowButton(t("تسجيل الخروج","Sign out")) {
-      lifecycleScope.launch {
-        runCatching { CipherBackend.logout(this@CipherAuthActivity) }
-        recreate()
+
+    fun afterSignIn(username: String?, displayName: String?, needsProfile: Boolean) {
+      pendingUsername = username
+      pendingName = displayName
+      scope.launch {
+        val needsMfa = runCatching { CipherBackend.needsMfaStepUp(context) }
+          .getOrDefault(false)
+        when {
+          needsMfa -> step = Step.MFA
+          needsProfile -> step = Step.PROFILE
+          else -> provisionAndOpen(username, displayName)
+        }
       }
+    }
+
+    LaunchedEffect(Unit) {
+      if (initiallySignedIn) {
+        val prefs = context.getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
+        afterSignIn(
+          prefs.getString("username", null),
+          prefs.getString("display_name", null),
+          needsProfile = false
+        )
+      }
+    }
+
+    when (step) {
+      Step.PHONE -> CipherPhoneAuthFlow(
+        purpose = CipherPhonePurpose.LOGIN,
+        showWelcome = true,
+        onEmailFallback = { step = Step.EMAIL },
+        onBack = { finish() },
+        onVerified = { result ->
+          scope.launch {
+            runCatching {
+              CipherBackend.client(context).verifyTokenHash(
+                result.optString("type").ifBlank { "magiclink" },
+                result.getString("token_hash")
+              )
+            }.onSuccess {
+              afterSignIn(
+                username = null,
+                displayName = null,
+                needsProfile = !result.optBoolean("has_profile", true)
+              )
+            }.onFailure {
+              error = it.message
+              step = Step.EMAIL
+            }
+          }
+        }
+      )
+
+      Step.EMAIL -> CipherEmailAuthScreen(
+        busy = busy,
+        error = error,
+        onUsePhone = { error = null; step = Step.PHONE },
+        onSignedIn = { username, displayName ->
+          afterSignIn(username, displayName, needsProfile = false)
+        },
+        onBusyChange = { busy = it },
+        onError = { error = it }
+      )
+
+      Step.PROFILE -> CipherProfileSetupScreen(
+        busy = busy,
+        error = error,
+        onContinue = { username, displayName ->
+          provisionAndOpen(username, displayName)
+        }
+      )
+
+      Step.MFA -> CipherMfaScreen(
+        error = error,
+        onCancel = { onSignOut() },
+        onCode = { code ->
+          scope.launch {
+            runCatching { CipherBackend.verifyMfaStepUp(context, code) }
+              .onSuccess {
+                error = null
+                provisionAndOpen(pendingUsername, pendingName)
+              }
+              .onFailure { error = context.getString(R.string.cipher_mfa_wrong) }
+          }
+        }
+      )
+
+      Step.PREPARING -> CipherPreparingScreen(
+        error = error,
+        onRetry = { provisionAndOpen(pendingUsername, pendingName) },
+        onSignOut = onSignOut
+      )
     }
   }
 
@@ -592,6 +517,371 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         .apply { if (pending != null) data = pending }
     )
     finish()
+  }
+}
+
+/** Link a phone number to the signed-in account (Settings -> Account). */
+class CipherPhoneLinkActivity : PassphraseRequiredActivity() {
+  override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
+    super.onCreate(savedInstanceState, ready)
+    setContent {
+      SignalTheme {
+        var done by remember { mutableStateOf(false) }
+        if (done) {
+          CipherPreparingScreen(
+            error = null,
+            message = stringResource(R.string.cipher_phone_linked_done),
+            onRetry = { finish() },
+            retryLabel = stringResource(android.R.string.ok),
+            onSignOut = { finish() },
+            showSignOut = false
+          )
+        } else {
+          CipherPhoneAuthFlow(
+            purpose = CipherPhonePurpose.LINK,
+            showWelcome = false,
+            onEmailFallback = null,
+            onBack = { finish() },
+            onVerified = { done = true }
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun CipherAuthScaffold(
+  title: String,
+  subtitle: String,
+  content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(horizontal = 24.dp, vertical = 32.dp)
+  ) {
+    Text(text = title, style = MaterialTheme.typography.headlineMedium)
+    Text(
+      text = subtitle,
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(top = 16.dp, bottom = 32.dp)
+    )
+    content()
+  }
+}
+
+@Composable
+private fun CipherEmailAuthScreen(
+  busy: Boolean,
+  error: String?,
+  onUsePhone: () -> Unit,
+  onSignedIn: (String?, String?) -> Unit,
+  onBusyChange: (Boolean) -> Unit,
+  onError: (String?) -> Unit
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var registerMode by remember { mutableStateOf(false) }
+  var name by remember { mutableStateOf("") }
+  var username by remember { mutableStateOf("") }
+  var email by remember { mutableStateOf("") }
+  var password by remember { mutableStateOf("") }
+  var status by remember { mutableStateOf<String?>(null) }
+
+  CipherAuthScaffold(
+    title = stringResource(R.string.cipher_email_title),
+    subtitle = stringResource(R.string.cipher_email_subtitle)
+  ) {
+    if (registerMode) {
+      OutlinedTextField(
+        value = name,
+        onValueChange = { name = it },
+        label = { Text(stringResource(R.string.cipher_email_name)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(16.dp))
+      OutlinedTextField(
+        value = username,
+        onValueChange = { username = it },
+        label = { Text(stringResource(R.string.cipher_email_username)) },
+        supportingText = { Text(stringResource(R.string.cipher_username_free_note)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(16.dp))
+    }
+    OutlinedTextField(
+      value = email,
+      onValueChange = { email = it },
+      label = { Text(stringResource(R.string.cipher_email_address)) },
+      singleLine = true,
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+      modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(16.dp))
+    OutlinedTextField(
+      value = password,
+      onValueChange = { password = it },
+      label = { Text(stringResource(R.string.cipher_email_password)) },
+      singleLine = true,
+      visualTransformation = PasswordVisualTransformation(),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+      modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(24.dp))
+    Buttons.LargeTonal(
+      onClick = {
+        val mail = email.trim().lowercase()
+        val user = username.trim().lowercase().removePrefix("@")
+        when {
+          !android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches() ->
+            onError(context.getString(R.string.cipher_email_invalid))
+          password.length < 6 ->
+            onError(context.getString(R.string.cipher_email_password_short))
+          registerMode && !CipherBackend.isValidUsername(user) ->
+            onError(context.getString(R.string.cipher_email_username_invalid))
+          registerMode && name.isBlank() ->
+            onError(context.getString(R.string.cipher_email_name_missing))
+          else -> {
+            onBusyChange(true)
+            onError(null)
+            status = null
+            scope.launch {
+              runCatching {
+                if (registerMode) {
+                  CipherBackend.client(context).signUp(mail, password)
+                  context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("email", mail)
+                    .putString("username", user)
+                    .putString("display_name", name.trim())
+                    .apply()
+                  runCatching { CipherBackend.client(context).signIn(mail, password) }.isSuccess
+                } else {
+                  CipherBackend.client(context).signIn(mail, password)
+                  true
+                }
+              }.onSuccess { signedIn ->
+                onBusyChange(false)
+                if (signedIn) {
+                  onSignedIn(
+                    if (registerMode) user else null,
+                    if (registerMode) name.trim() else null
+                  )
+                } else {
+                  registerMode = false
+                  status = context.getString(R.string.cipher_email_confirm_sent)
+                }
+              }.onFailure {
+                onBusyChange(false)
+                onError(it.message)
+              }
+            }
+          }
+        }
+      },
+      enabled = !busy,
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Text(
+        stringResource(
+          if (registerMode) R.string.cipher_email_create_account
+          else R.string.cipher_email_login
+        )
+      )
+    }
+    if (!registerMode) {
+      TextButton(onClick = {
+        val mail = email.trim().lowercase()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+          onError(context.getString(R.string.cipher_email_enter_first))
+        } else {
+          onBusyChange(true)
+          scope.launch {
+            runCatching { CipherBackend.client(context).requestPasswordReset(mail) }
+              .onSuccess {
+                onBusyChange(false)
+                status = context.getString(R.string.cipher_email_reset_sent, mail)
+              }
+              .onFailure {
+                onBusyChange(false)
+                onError(it.message)
+              }
+          }
+        }
+      }) {
+        Text(stringResource(R.string.cipher_email_forgot))
+      }
+    }
+    TextButton(onClick = {
+      registerMode = !registerMode
+      onError(null)
+      status = null
+    }) {
+      Text(
+        stringResource(
+          if (registerMode) R.string.cipher_email_have_account
+          else R.string.cipher_email_new_here
+        )
+      )
+    }
+    TextButton(onClick = onUsePhone) {
+      Text(stringResource(R.string.cipher_email_use_phone))
+    }
+    status?.let {
+      Text(
+        text = it,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 16.dp)
+      )
+    }
+    error?.let {
+      Text(
+        text = it,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 16.dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun CipherProfileSetupScreen(
+  busy: Boolean,
+  error: String?,
+  onContinue: (String, String) -> Unit
+) {
+  val context = LocalContext.current
+  var name by remember { mutableStateOf("") }
+  var username by remember { mutableStateOf("") }
+  var localError by remember { mutableStateOf<String?>(null) }
+
+  CipherAuthScaffold(
+    title = stringResource(R.string.cipher_profile_title),
+    subtitle = stringResource(R.string.cipher_profile_subtitle)
+  ) {
+    OutlinedTextField(
+      value = name,
+      onValueChange = { name = it },
+      label = { Text(stringResource(R.string.cipher_email_name)) },
+      singleLine = true,
+      modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(16.dp))
+    OutlinedTextField(
+      value = username,
+      onValueChange = { username = it },
+      label = { Text(stringResource(R.string.cipher_email_username)) },
+      supportingText = { Text(stringResource(R.string.cipher_username_free_note)) },
+      singleLine = true,
+      modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(24.dp))
+    Buttons.LargeTonal(
+      onClick = {
+        val user = username.trim().lowercase().removePrefix("@")
+        when {
+          name.isBlank() -> localError = context.getString(R.string.cipher_email_name_missing)
+          !CipherBackend.isValidUsername(user) ->
+            localError = context.getString(R.string.cipher_email_username_invalid)
+          else -> {
+            localError = null
+            onContinue(user, name.trim())
+          }
+        }
+      },
+      enabled = !busy,
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Text(stringResource(R.string.cipher_profile_continue))
+    }
+    (localError ?: error)?.let {
+      Text(
+        text = it,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 16.dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun CipherMfaScreen(
+  error: String?,
+  onCancel: () -> Unit,
+  onCode: (String) -> Unit
+) {
+  val scope = rememberCoroutineScope()
+  val presenter = remember { CodeEntryFieldPresenter(scope) }
+  var codeEntry by remember { mutableStateOf(CodeEntryFieldState()) }
+
+  LaunchedEffect(presenter) {
+    launch { presenter.state.collect { codeEntry = it } }
+    launch {
+      presenter.actions.collect { action ->
+        if (action is CodeEntryFieldAction.CodeEntered) onCode(action.code)
+      }
+    }
+  }
+
+  Column(modifier = Modifier.fillMaxSize()) {
+    TotpEntryScreen(
+      state = TotpEntryState(codeEntry = codeEntry),
+      onEvent = { event ->
+        when (event) {
+          is TotpEntryScreenEvents.CodeEntryEvent ->
+            scope.launch { presenter.onEvent(event.event) }
+          TotpEntryScreenEvents.CancelClicked -> onCancel()
+          else -> Unit
+        }
+      },
+      modifier = Modifier.weight(1f)
+    )
+    error?.let {
+      Text(
+        text = it,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun CipherPreparingScreen(
+  error: String?,
+  onRetry: () -> Unit,
+  onSignOut: () -> Unit,
+  message: String? = null,
+  retryLabel: String? = null,
+  showSignOut: Boolean = true
+) {
+  CipherAuthScaffold(
+    title = "Cipher",
+    subtitle = message ?: stringResource(R.string.cipher_auth_preparing)
+  ) {
+    if (error != null) {
+      Text(
+        text = stringResource(R.string.cipher_auth_error, error),
+        color = MaterialTheme.colorScheme.error
+      )
+      Spacer(Modifier.height(24.dp))
+      Buttons.LargeTonal(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+        Text(retryLabel ?: stringResource(R.string.cipher_auth_retry))
+      }
+      if (showSignOut) {
+        TextButton(onClick = onSignOut) {
+          Text(stringResource(R.string.cipher_auth_sign_out))
+        }
+      }
+    } else if (message != null) {
+      Buttons.LargeTonal(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+        Text(retryLabel ?: stringResource(android.R.string.ok))
+      }
+    }
   }
 }
 

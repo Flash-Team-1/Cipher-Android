@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cipher_phone_settings_row">Phone number</string>
+    <string name="cipher_phone_settings_link">Link a phone number</string>
+    <string name="cipher_phone_settings_linked">Linked, ending in %1$s</string>
+</resources>

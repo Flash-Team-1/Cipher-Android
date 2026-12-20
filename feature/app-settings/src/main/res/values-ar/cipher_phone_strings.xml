@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cipher_phone_settings_row">رقم الهاتف</string>
+    <string name="cipher_phone_settings_link">ربط رقم هاتف</string>
+    <string name="cipher_phone_settings_linked">مرتبط، وينتهي بـ %1$s</string>
+</resources>

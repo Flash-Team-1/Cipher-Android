@@ -289,6 +289,19 @@ fun AccountSettingsScreen(
         )
       }
 
+      if (state.showCipherPhone) {
+        item {
+          Rows.TextRow(
+            text = stringResource(R.string.cipher_phone_settings_row),
+            label = state.cipherPhoneLast2?.let {
+              stringResource(R.string.cipher_phone_settings_linked, it)
+            } ?: stringResource(R.string.cipher_phone_settings_link),
+            enabled = state.cipherPhoneLast2 == null,
+            onClick = { onEvent(AccountSettingsEvent.CipherPhoneClicked) }
+          )
+        }
+      }
+
       if (!state.userUnregistered && !state.isPhoneNumberless) {
         item {
           Rows.TextRow(
