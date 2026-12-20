@@ -52,7 +52,9 @@
     <string name="cipher_auth_preparing">جارٍ تجهيز حسابك…</string>
     <string name="cipher_auth_retry">حاول مرة أخرى</string>
     <string name="cipher_auth_sign_out">تسجيل الخروج</string>
-    <string name="cipher_auth_error">حدث خطأ: %1$s</string>
+    <string name="cipher_auth_error">حدث خطأ. حاول مرة أخرى.</string>
+    <string name="cipher_auth_preparing_subtitle">لن يستغرق هذا سوى لحظات.</string>
+    <string name="cipher_auth_session_expired">انتهت جلستك. سجّل دخولك مرة أخرى للمتابعة.</string>
     <string name="cipher_username_free_note">إنشاء اسم المستخدم وتغييره مجاني.</string>
     <string name="cipher_email_login_closed">تسجيل الدخول بالبريد الإلكتروني مغلق لهذا الحساب. سجّل دخولك برقم هاتفك المرتبط.</string>
     <string name="cipher_login_free">مجاني</string>
