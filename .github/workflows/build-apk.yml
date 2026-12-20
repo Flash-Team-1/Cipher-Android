@@ -118,14 +118,64 @@ jobs:
         done
 
 
-    - name: رفع APK
+    - name: تجهيز كل APK لوحده باسم واضح
+      if: ${{ github.event_name == 'push' || github.event.inputs.build_type == 'release' }}
+      run: |
+        set -e
+        VERSION=$(grep -o 'canonicalVersionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
+        echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+        mkdir -p dist
+        for abi in arm64-v8a armeabi-v7a x86_64 x86 universal; do
+          apk=$(find . -path "*/build/outputs/apk/websiteProd/release/*$abi*.apk" | head -1)
+          if [ -n "$apk" ]; then
+            cp "$apk" "dist/Cipher-Business-$VERSION-$abi.apk"
+            echo "prepared dist/Cipher-Business-$VERSION-$abi.apk"
+          else
+            echo "::warning::no $abi APK produced"
+          fi
+        done
+        ls -lh dist
+        test -f "dist/Cipher-Business-$VERSION-arm64-v8a.apk"
+
+    - name: رفع APK arm64-v8a لوحده
+      if: ${{ github.event_name == 'push' || github.event.inputs.build_type == 'release' }}
       uses: actions/upload-artifact@v7
       with:
-        name: cipher-business-apk
-        path: |
-          **/build/outputs/apk/websiteProd/${{ github.event.inputs.build_type || 'release' }}/*.apk
-          **/build/outputs/apk/*/debug/*.apk
-        if-no-files-found: warn
+        name: Cipher-Business-${{ env.VERSION }}-arm64-v8a.apk
+        path: dist/Cipher-Business-${{ env.VERSION }}-arm64-v8a.apk
+        if-no-files-found: error
+
+    - name: رفع APK armeabi-v7a لوحده
+      if: ${{ github.event_name == 'push' || github.event.inputs.build_type == 'release' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: Cipher-Business-${{ env.VERSION }}-armeabi-v7a.apk
+        path: dist/Cipher-Business-${{ env.VERSION }}-armeabi-v7a.apk
+        if-no-files-found: ignore
+
+    - name: رفع APK x86_64 لوحده
+      if: ${{ github.event_name == 'push' || github.event.inputs.build_type == 'release' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: Cipher-Business-${{ env.VERSION }}-x86_64.apk
+        path: dist/Cipher-Business-${{ env.VERSION }}-x86_64.apk
+        if-no-files-found: ignore
+
+    - name: رفع APK x86 لوحده
+      if: ${{ github.event_name == 'push' || github.event.inputs.build_type == 'release' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: Cipher-Business-${{ env.VERSION }}-x86.apk
+        path: dist/Cipher-Business-${{ env.VERSION }}-x86.apk
+        if-no-files-found: ignore
+
+    - name: رفع APK universal لوحده
+      if: ${{ github.event_name == 'push' || github.event.inputs.build_type == 'release' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: Cipher-Business-${{ env.VERSION }}-universal.apk
+        path: dist/Cipher-Business-${{ env.VERSION }}-universal.apk
+        if-no-files-found: ignore
 
     - name: رفع التقارير
       if: ${{ failure() }}
