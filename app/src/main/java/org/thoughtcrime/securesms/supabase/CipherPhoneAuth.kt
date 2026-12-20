@@ -69,16 +69,19 @@ import org.signal.uicomponents.codeentryfield.CodeEntryFieldState
 import org.thoughtcrime.securesms.R
 
 /**
- * Free reverse-WhatsApp phone verification, hosted in the original
+ * Free reverse-Telegram phone verification, hosted in the original
  * registration screens (Welcome / PhoneNumber / CountryCodePicker /
- * VerificationCode). The user sends a one-time code from their own WhatsApp
- * number to the dedicated Cipher business number; the server verifies the
- * sender and code and never replies on WhatsApp, so it costs nothing.
+ * VerificationCode). The server returns a one-time code and a
+ * https://t.me/<bot>?start=<code> link; the user opens it in Telegram and
+ * sends the code to the official Cipher bot from their own number, and the
+ * app polls the server until verification completes, so it costs nothing.
+ * (The earlier reverse-WhatsApp route is dormant server-side.)
  *
- * The business number and Meta settings live server-side (Edge Function
- * secrets); the app reads availability from the server, so configuring Meta
- * later needs no rebuild. Until then the flow is closed with an honest
- * message and email sign-in remains available.
+ * The bot token and bot settings live server-side (Edge Function secrets);
+ * the app reads availability from the server, so activating the bot later
+ * needs no rebuild. Until then config reports enabled=false and the flow
+ * is closed with an honest not-activated message; Cipher Login (register
+ * without a number) remains available.
  */
 object CipherPhoneAuth {
 
@@ -190,7 +193,7 @@ object CipherPhoneAuth {
 
 /**
  * Legacy-account migration gate. The server is authoritative (phone link
- * state + whether WhatsApp verification is configured); this cache only
+ * state + whether Telegram verification is configured); this cache only
  * lets the synchronous cold-open gate decide whether to route through
  * CipherAuthActivity for a fresh server check. Rechecked at least daily
  * and whenever the signed-in account changes, so signing out/in or
@@ -229,11 +232,11 @@ enum class CipherPhonePurpose(val serverValue: String) {
 private enum class PhoneStep { WELCOME, PHONE, COUNTRY, CODE }
 
 /**
- * Original registration screens driving reverse-WhatsApp verification.
+ * Original registration screens driving reverse-Telegram verification.
  * [onVerified] receives the exchange result once the server confirms:
  * login/admin carry a one-time token_hash to exchange for a session,
  * link carries status "linked". [onRegisterWithoutNumber] is the original
- * "register without number" entry, relabeled for email sign-in.
+ * "register without number" entry, opening Cipher Login.
  */
 @Composable
 fun CipherPhoneAuthFlow(
@@ -266,7 +269,7 @@ fun CipherPhoneAuthFlow(
   var challengeId by remember { mutableStateOf<String?>(null) }
   var pollSecret by remember { mutableStateOf<String?>(null) }
   var code by remember { mutableStateOf("") }
-  var waLink by remember { mutableStateOf<String?>(null) }
+  var telegramLink by remember { mutableStateOf<String?>(null) }
   var e164 by remember { mutableStateOf("") }
   var secondsLeft by remember { mutableStateOf(0) }
   var expired by remember { mutableStateOf(false) }
@@ -274,7 +277,7 @@ fun CipherPhoneAuthFlow(
   var finished by remember { mutableStateOf(false) }
 
   val notConfiguredMessage = stringResource(R.string.cipher_phone_not_configured)
-  val whatsappMissingMessage = stringResource(R.string.cipher_phone_whatsapp_missing)
+  val telegramMissingMessage = stringResource(R.string.cipher_phone_telegram_missing)
   val expiredMessage = stringResource(R.string.cipher_phone_code_expired)
   val rejectedMessage = stringResource(R.string.cipher_phone_rejected)
   val inUseMessage = stringResource(R.string.cipher_phone_in_use)
@@ -303,13 +306,25 @@ fun CipherPhoneAuthFlow(
     }
   }
 
-  fun openWhatsApp() {
-    val link = waLink ?: return
-    try {
-      context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-    } catch (e: ActivityNotFoundException) {
-      codeError = whatsappMissingMessage
+  fun openTelegram() {
+    val link = telegramLink
+    if (link.isNullOrBlank()) {
+      codeError = notConfiguredMessage
+      return
     }
+    // Target a Telegram client directly so a missing app is reported
+    // honestly instead of silently opening the t.me link in a browser.
+    for (telegramPackage in listOf("org.telegram.messenger", "org.thunderdog.challegram")) {
+      try {
+        context.startActivity(
+          Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(telegramPackage)
+        )
+        return
+      } catch (e: ActivityNotFoundException) {
+        // Try the next known Telegram client.
+      }
+    }
+    codeError = telegramMissingMessage
   }
 
   fun startChallenge() {
@@ -333,21 +348,22 @@ fun CipherPhoneAuthFlow(
         challengeId = result.getString("challenge_id")
         pollSecret = result.getString("poll_secret")
         code = result.getString("code")
-        waLink = result.optString("wa_link").ifBlank { null }
+        telegramLink = result.optString("telegram_link").ifBlank { null }
         secondsLeft = 600
         expired = false
         codeError = null
         finished = false
         phoneState = phoneState.copy(showSpinner = false)
         step = PhoneStep.CODE
-        openWhatsApp()
+        openTelegram()
       } catch (e: CipherSupabaseException) {
         phoneState = phoneState.copy(
           showSpinner = false,
           dialogs = if (e.statusCode == 429) {
             phoneState.dialogs.copy(rateLimitedRetryAfter = 60.seconds)
           } else if (e.message == "not_configured") {
-            phoneState.dialogs.copy(unknownError = true)
+            codeError = notConfiguredMessage
+            phoneState.dialogs
           } else {
             phoneState.dialogs.copy(networkError = true)
           }
@@ -555,7 +571,7 @@ fun CipherPhoneAuthFlow(
         e164 = e164,
         isSubmittingCode = !expired && codeError == null,
         rateLimits = SmsAndCallRateLimits(
-          // "Open WhatsApp" slot: always available while waiting.
+          // "Open Telegram" slot: always available while waiting.
           smsResendTimeRemaining = if (expired) null else 0.seconds,
           // Countdown slot: time left, then "get a new code".
           callRequestTimeRemaining = if (expired) 0.seconds else secondsLeft.seconds
@@ -564,7 +580,7 @@ fun CipherPhoneAuthFlow(
       ),
       onEvent = { event ->
         when (event) {
-          VerificationCodeScreenEvents.ResendSms -> openWhatsApp()
+          VerificationCodeScreenEvents.ResendSms -> openTelegram()
           VerificationCodeScreenEvents.CallMe -> {
             if (expired) {
               finished = false
