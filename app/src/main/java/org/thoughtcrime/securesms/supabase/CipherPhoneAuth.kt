@@ -28,6 +28,27 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.signal.core.ui.compose.Dialogs
+import org.signal.core.models.AccountEntropyPool
+import org.signal.core.models.ServiceId
+import org.signal.libsignal.usernames.Username
+import org.signal.registration.screens.addusername.AddUsernameScreen
+import org.signal.registration.screens.addusername.AddUsernameScreenEvents
+import org.signal.registration.screens.addusername.AddUsernameState
+import org.signal.registration.screens.aepentry.AepInput
+import org.signal.registration.screens.signallogincredentials.SignalLoginCredentialEntryScreen
+import org.signal.registration.screens.signallogincredentials.SignalLoginCredentialEntryScreenEvents
+import org.signal.registration.screens.signallogincredentials.SignalLoginCredentialEntryState
+import org.signal.registration.screens.signallogincredentials.SignalLoginError
+import org.signal.registration.screens.signallogininfo.SignalLoginInfoScreen
+import org.signal.registration.screens.signallogininfo.SignalLoginInfoScreenEvents
+import org.signal.registration.screens.signallogininfo.SignalLoginInfoState
+import org.signal.registration.screens.signalloginmanualsave.SignalLoginViewDetailsForManualSaveScreen
+import org.signal.registration.screens.signalloginmanualsave.SignalLoginViewDetailsForManualSaveScreenEvents
+import org.signal.registration.screens.signalloginmanualsave.SignalLoginViewDetailsForManualSaveState
+import org.signal.registration.screens.signalloginpayment.PaymentAvailability
+import org.signal.registration.screens.signalloginpayment.SignalLoginPaymentScreen
+import org.signal.registration.screens.signalloginpayment.SignalLoginPaymentScreenEvents
+import org.signal.registration.screens.signalloginpayment.SignalLoginPaymentState
 import org.signal.registration.screens.countrycode.Country
 import org.signal.registration.screens.countrycode.CountryCodePickerRepository
 import org.signal.registration.screens.countrycode.CountryCodePickerScreen
@@ -118,9 +139,77 @@ object CipherPhoneAuth {
     }
   }
 
+  /** Find-by-phone on Cipher's server. Returns the profile JSON or null
+   *  when not found / discovery privacy hides it. */
+  suspend fun findByPhone(context: Context, e164: String): JSONObject? {
+    val result = runCatching {
+      call(context, JSONObject().put("action", "find_phone").put("phone_e164", e164), authed = true)
+    }.getOrNull() ?: return null
+    return if (result.optString("status") == "found") result.optJSONObject("profile") else null
+  }
+
+  suspend fun cipherLoginConfig(context: Context): JSONObject =
+    call(context, JSONObject().put("action", "cipher_login_config"))
+
+  suspend fun cipherLoginCreate(context: Context): JSONObject =
+    call(
+      context,
+      JSONObject().put("action", "cipher_login_create")
+        .put("device_id", deviceId(context))
+    )
+
+  suspend fun cipherLoginLogin(
+    context: Context, accountId: String, recoveryKey: String
+  ): JSONObject =
+    call(
+      context,
+      JSONObject().put("action", "cipher_login_login")
+        .put("account_id", accountId)
+        .put("recovery_key", recoveryKey)
+        .put("device_id", deviceId(context))
+    )
+
+  private fun deviceId(context: Context): String {
+    val prefs = context.getSharedPreferences("cipher_device", Context.MODE_PRIVATE)
+    return prefs.getString("install_id", null) ?: java.util.UUID.randomUUID().toString()
+      .also { prefs.edit().putString("install_id", it).apply() }
+  }
+
   /** Linked-number state for Settings: only "linked" + last two digits. */
   suspend fun myPhone(context: Context): JSONObject =
     CipherBackend.client(context).rpc("cipher_my_phone", JSONObject())
+}
+
+/**
+ * Legacy-account migration gate. The server is authoritative (phone link
+ * state + whether WhatsApp verification is configured); this cache only
+ * lets the synchronous cold-open gate decide whether to route through
+ * CipherAuthActivity for a fresh server check. Rechecked at least daily
+ * and whenever the signed-in account changes, so signing out/in or
+ * switching variants cannot bypass linking.
+ */
+object CipherPhoneGate {
+  private const val PREFS = "cipher_phone_gate"
+  private const val RECHECK_MILLIS = 24L * 60 * 60 * 1000
+
+  @JvmStatic
+  fun needsGateCheck(context: Context): Boolean {
+    val session = CipherBackend.client(context).session ?: return false
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString("user_id", null) != session.userId) return true
+    if (prefs.getBoolean("linked", false)) return false
+    val checkedAt = prefs.getLong("checked_at", 0L)
+    return System.currentTimeMillis() - checkedAt > RECHECK_MILLIS
+  }
+
+  fun markChecked(context: Context, linked: Boolean) {
+    val session = CipherBackend.client(context).session ?: return
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+      .putString("user_id", session.userId)
+      .putBoolean("linked", linked)
+      .putLong("checked_at", System.currentTimeMillis())
+      .apply()
+  }
 }
 
 enum class CipherPhonePurpose(val serverValue: String) {
@@ -135,7 +224,7 @@ private enum class PhoneStep { WELCOME, PHONE, COUNTRY, CODE }
  * Original registration screens driving reverse-WhatsApp verification.
  * [onVerified] receives the exchange result once the server confirms:
  * login/admin carry a one-time token_hash to exchange for a session,
- * link carries status "linked". [onEmailFallback] is the original
+ * link carries status "linked". [onRegisterWithoutNumber] is the original
  * "register without number" entry, relabeled for email sign-in.
  */
 @Composable
@@ -143,7 +232,7 @@ fun CipherPhoneAuthFlow(
   purpose: CipherPhonePurpose,
   showWelcome: Boolean,
   onVerified: (JSONObject) -> Unit,
-  onEmailFallback: (() -> Unit)?,
+  onRegisterWithoutNumber: (() -> Unit)?,
   onBack: () -> Unit
 ) {
   val context = LocalContext.current
@@ -161,7 +250,7 @@ fun CipherPhoneAuthFlow(
         countryName = Locale("", region).getDisplayCountry(Locale.getDefault()),
         countryEmoji = CountryUtils.countryToEmoji(region),
         initialized = true,
-        isPhoneNumberlessRegistrationAvailable = onEmailFallback != null
+        isPhoneNumberlessRegistrationAvailable = onRegisterWithoutNumber != null
       )
     )
   }
@@ -405,7 +494,7 @@ fun CipherPhoneAuthFlow(
               )
             }
           }
-          PhoneNumberEntryScreenEvents.RegisterWithoutNumber -> onEmailFallback?.invoke()
+          PhoneNumberEntryScreenEvents.RegisterWithoutNumber -> onRegisterWithoutNumber?.invoke()
           PhoneNumberEntryScreenEvents.NetworkErrorDialogDismissed ->
             phoneState = phoneState.copy(dialogs = phoneState.dialogs.copy(networkError = false))
           PhoneNumberEntryScreenEvents.UnknownErrorDialogDismissed ->
@@ -491,6 +580,246 @@ fun CipherPhoneAuthFlow(
       message = message,
       dismiss = stringResource(android.R.string.ok),
       onDismiss = { codeError = null }
+    )
+  }
+}
+
+
+/**
+ * Cipher Login: register without a phone number in the original Signal
+ * Login screens (payment/info/manual-save/credential-entry), free now.
+ * The server config decides enabled/fee; no price or payment is shown
+ * while the fee is disabled. Account ID + recovery key are issued by
+ * Cipher's server; the recovery key is stored only as a hash there.
+ */
+@Composable
+fun CipherLoginFlow(
+  onBack: () -> Unit,
+  onVerified: (JSONObject) -> Unit
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var stage by remember { mutableStateOf("payment") }
+  var paymentState by remember {
+    mutableStateOf(
+      SignalLoginPaymentState(
+        price = SignalLoginPaymentState.Price.Loading,
+        paymentAvailability = PaymentAvailability.Available
+      )
+    )
+  }
+  var created by remember { mutableStateOf<JSONObject?>(null) }
+  var credentialState by remember {
+    mutableStateOf(SignalLoginCredentialEntryState(mode = SignalLoginCredentialEntryState.Mode.Login))
+  }
+
+  LaunchedEffect(Unit) {
+    val config = runCatching { CipherPhoneAuth.cipherLoginConfig(context) }.getOrNull()
+    paymentState = if (config?.optBoolean("enabled") == true && !config.optBoolean("fee_enabled")) {
+      paymentState.copy(price = SignalLoginPaymentState.Price.Available(
+        context.getString(R.string.cipher_login_free)))
+    } else {
+      paymentState.copy(price = SignalLoginPaymentState.Price.Unavailable)
+    }
+  }
+
+  fun startCreate() {
+    paymentState = paymentState.copy(showSpinner = true)
+    scope.launch {
+      runCatching { CipherPhoneAuth.cipherLoginCreate(context) }
+        .onSuccess { result ->
+          created = result
+          paymentState = paymentState.copy(showSpinner = false)
+          stage = "info"
+        }
+        .onFailure {
+          paymentState = paymentState.copy(
+            showSpinner = false,
+            dialogs = paymentState.dialogs.copy(networkError = true)
+          )
+        }
+    }
+  }
+
+  fun submitCredentials() {
+    val accountId = credentialState.accountId
+    val recoveryKey = credentialState.recoveryKey.normalized
+    if (credentialState.mode == SignalLoginCredentialEntryState.Mode.ConfirmSaved) {
+      val expectedId = created?.optString("account_id").orEmpty()
+      val expectedKey = created?.optString("recovery_key").orEmpty().lowercase()
+      if (accountId.equals(expectedId, ignoreCase = true) && recoveryKey == expectedKey) {
+        created?.let(onVerified)
+      } else {
+        credentialState = credentialState.copy(areCredentialsIncorrect = true)
+      }
+      return
+    }
+    credentialState = credentialState.copy(isLoggingIn = true, areCredentialsIncorrect = false)
+    scope.launch {
+      runCatching { CipherPhoneAuth.cipherLoginLogin(context, accountId, recoveryKey) }
+        .onSuccess { result ->
+          credentialState = credentialState.copy(isLoggingIn = false)
+          if (result.optString("status") == "verified") onVerified(result)
+          else credentialState = credentialState.copy(areCredentialsIncorrect = true)
+        }
+        .onFailure {
+          credentialState = credentialState.copy(
+            isLoggingIn = false,
+            loginError = SignalLoginError.NetworkError
+          )
+        }
+    }
+  }
+
+  when (stage) {
+    "payment" -> SignalLoginPaymentScreen(
+      state = paymentState,
+      onEvent = { event ->
+        when (event) {
+          SignalLoginPaymentScreenEvents.BackClicked -> onBack()
+          is SignalLoginPaymentScreenEvents.OptionSelected ->
+            paymentState = paymentState.copy(selectedOption = event.option)
+          SignalLoginPaymentScreenEvents.ContinueClicked -> {
+            if (paymentState.selectedOption == SignalLoginPaymentState.Option.ExistingLogin) {
+              credentialState = SignalLoginCredentialEntryState(
+                mode = SignalLoginCredentialEntryState.Mode.Login)
+              stage = "credentials"
+            } else if (paymentState.price is SignalLoginPaymentState.Price.Available) {
+              startCreate()
+            }
+          }
+          SignalLoginPaymentScreenEvents.NetworkErrorDialogDismissed ->
+            paymentState = paymentState.copy(
+              dialogs = paymentState.dialogs.copy(networkError = false))
+          else -> Unit
+        }
+      }
+    )
+
+    "info" -> {
+      val result = created
+      val accountId = result?.optString("account_id").orEmpty()
+      val dashed = listOf(8, 4, 4, 4, 12).fold(accountId to mutableListOf<String>()) { (rest, parts), size ->
+        rest.drop(size) to parts.apply { add(rest.take(size)) }
+      }.second.joinToString("-")
+      SignalLoginInfoScreen(
+        state = SignalLoginInfoState(
+          aci = runCatching { ServiceId.ACI.parseOrThrow(dashed) }.getOrNull(),
+          aep = result?.optString("recovery_key")?.let { AccountEntropyPool(it) },
+          isPasswordManagerAvailable = false
+        ),
+        onEvent = { event ->
+          when (event) {
+            SignalLoginInfoScreenEvents.SaveManuallyClicked,
+            SignalLoginInfoScreenEvents.ViewDetailsClicked -> stage = "manual"
+            else -> Unit
+          }
+        }
+      )
+    }
+
+    "manual" -> SignalLoginViewDetailsForManualSaveScreen(
+      state = SignalLoginViewDetailsForManualSaveState(
+        accountId = created?.optString("account_id").orEmpty(),
+        recoveryKey = created?.optString("recovery_key").orEmpty()
+      ),
+      onEvent = { event ->
+        when (event) {
+          SignalLoginViewDetailsForManualSaveScreenEvents.BackClicked -> stage = "info"
+          SignalLoginViewDetailsForManualSaveScreenEvents.ContinueClicked,
+          SignalLoginViewDetailsForManualSaveScreenEvents.ConfirmSavedContinueClicked -> {
+            credentialState = SignalLoginCredentialEntryState(
+              mode = SignalLoginCredentialEntryState.Mode.ConfirmSaved)
+            stage = "credentials"
+          }
+          else -> Unit
+        }
+      }
+    )
+
+    else -> SignalLoginCredentialEntryScreen(
+      state = credentialState,
+      onEvent = { event ->
+        when (event) {
+          SignalLoginCredentialEntryScreenEvents.BackClicked ->
+            stage = if (credentialState.mode == SignalLoginCredentialEntryState.Mode.ConfirmSaved) "manual" else "payment"
+          is SignalLoginCredentialEntryScreenEvents.AccountIdChanged ->
+            credentialState = credentialState.copy(
+              accountId = event.value.filter { it.isLetterOrDigit() }.lowercase().take(32),
+              areCredentialsIncorrect = false
+            )
+          is SignalLoginCredentialEntryScreenEvents.RecoveryKeyChanged ->
+            credentialState = credentialState.copy(
+              recoveryKey = AepInput.from(event.value, credentialState.recoveryKey.error),
+              areCredentialsIncorrect = false
+            )
+          SignalLoginCredentialEntryScreenEvents.RecoveryKeyVisibilityToggled ->
+            credentialState = credentialState.copy(
+              isRecoveryKeyRevealed = !credentialState.isRecoveryKeyRevealed)
+          SignalLoginCredentialEntryScreenEvents.NextClicked -> submitCredentials()
+          SignalLoginCredentialEntryScreenEvents.ShowLoginInfoAgainClicked -> stage = "manual"
+          SignalLoginCredentialEntryScreenEvents.DismissError ->
+            credentialState = credentialState.copy(loginError = null)
+          else -> Unit
+        }
+      }
+    )
+  }
+}
+
+/**
+ * Original AddUsernameScreen wired to Cipher's free username RPC. The
+ * discriminator is assigned by Cipher's server on save (shown afterwards
+ * in the profile), so the reservation here is a local validity marker.
+ */
+@Composable
+fun CipherAddUsernameFlow(
+  busy: Boolean,
+  error: String?,
+  onSkip: () -> Unit,
+  onUsername: (String) -> Unit
+) {
+  var state by remember { mutableStateOf(AddUsernameState()) }
+  AddUsernameScreen(
+    state = state.copy(showSpinner = busy),
+    onEvent = { event ->
+      when (event) {
+        is AddUsernameScreenEvents.UsernameChanged -> {
+          val value = event.value.trim().lowercase().removePrefix("@")
+          val validation = when {
+            value.isEmpty() -> null
+            value.length < 3 -> AddUsernameState.ValidationError.TOO_SHORT
+            value.length > 32 -> AddUsernameState.ValidationError.TOO_LONG
+            value.first().isDigit() -> AddUsernameState.ValidationError.CANNOT_START_WITH_DIGIT
+            !value.all { it.isLetterOrDigit() || it == '_' } ->
+              AddUsernameState.ValidationError.INVALID_CHARACTERS
+            value in setOf("cipher", "official", "admin", "support", "flashteam", "signal") ->
+              AddUsernameState.ValidationError.NOT_AVAILABLE
+            else -> null
+          }
+          state = state.copy(
+            username = value,
+            validationError = validation,
+            reservation = if (validation == null && value.isNotBlank()) {
+              runCatching { Username("$value.01") }.getOrNull()
+            } else null
+          )
+        }
+        AddUsernameScreenEvents.SkipClicked ->
+          state = state.copy(dialogs = state.dialogs.copy(confirmSkip = true))
+        AddUsernameScreenEvents.SkipConfirmed -> onSkip()
+        AddUsernameScreenEvents.SkipDialogDismissed ->
+          state = state.copy(dialogs = state.dialogs.copy(confirmSkip = false))
+        AddUsernameScreenEvents.NextClicked -> onUsername(state.username)
+        else -> Unit
+      }
+    }
+  )
+  error?.let {
+    Dialogs.SimpleMessageDialog(
+      message = it,
+      dismiss = androidx.compose.ui.res.stringResource(android.R.string.ok),
+      onDismiss = {}
     )
   }
 }
