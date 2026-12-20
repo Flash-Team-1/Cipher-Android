@@ -3,17 +3,17 @@
     <!-- صياغة التحقق العكسي عبر واتساب. تجاوزات بنفس أسماء نصوص التسجيل
          الأصلية: لا تُرسل رسالة SMS ولا توجد رسوم شركة اتصالات. -->
     <string name="RegistrationActivity_you_will_receive_a_verification_code">ستتحقق مجانًا عبر واتساب: سترسل رمزًا من رقمك إلى رقم Cipher الرسمي، ولن تصلك رسالة SMS.</string>
-    <string name="RegistrationActivity_register_without_number">تسجيل الدخول بالبريد الإلكتروني</string>
+    <string name="RegistrationActivity_register_without_number">التسجيل دون رقم</string>
     <string name="RegistrationActivity_a_verification_code">سترسل رمز تحقق عبر واتساب من هذا الرقم إلى رقم Cipher الرسمي. التحقق مجاني.</string>
     <string name="VerificationCodeScreen__enter_the_code_we_sent_to_s">أرسل هذا الرمز عبر واتساب من الرقم %s إلى رقم Cipher الرسمي، ثم عد إلى Cipher. لن يرد Cipher على واتساب.</string>
     <string name="VerificationCodeScreen__resend_code">فتح واتساب</string>
     <string name="VerificationCodeScreen__call_me_instead">الحصول على رمز جديد</string>
     <string name="VerificationCodeScreen__call_me_available_in">ينتهي الرمز خلال %1$02d:%2$02d</string>
 
-    <string name="cipher_phone_not_configured">تسجيل الدخول برقم الهاتف غير متاح بعد. يمكنك تسجيل الدخول بالبريد الإلكتروني بدلًا من ذلك.</string>
-    <string name="cipher_phone_whatsapp_missing">واتساب غير مثبّت على هذا الجهاز. ثبّت واتساب، أو سجّل دخولك بالبريد الإلكتروني.</string>
+    <string name="cipher_phone_not_configured">تسجيل الدخول برقم الهاتف غير متاح بعد. يمكنك التسجيل دون رقم باستخدام Cipher Login بدلًا من ذلك.</string>
+    <string name="cipher_phone_whatsapp_missing">واتساب غير مثبّت على هذا الجهاز. ثبّت واتساب، أو سجّل دون رقم باستخدام Cipher Login.</string>
     <string name="cipher_phone_code_expired">انتهت صلاحية هذا الرمز. احصل على رمز جديد وأرسله من رقم واتساب الخاص بك.</string>
-    <string name="cipher_phone_rejected">لا يمكن لهذا الرقم تسجيل الدخول بهذه الطريقة. سجّل دخولك بالبريد الإلكتروني، ثم اربط رقمك من الإعدادات.</string>
+    <string name="cipher_phone_rejected">لا يمكن لهذا الرقم تسجيل الدخول بهذه الطريقة.</string>
     <string name="cipher_phone_in_use">هذا الرقم مرتبط بحساب آخر بالفعل.</string>
     <string name="cipher_phone_account_has_phone">هذا الحساب لديه رقم مرتبط بالفعل.</string>
     <string name="cipher_phone_network_error">خطأ في الشبكة. تحقق من اتصالك وحاول مرة أخرى.</string>
@@ -55,4 +55,34 @@
     <string name="cipher_auth_error">حدث خطأ: %1$s</string>
     <string name="cipher_username_free_note">إنشاء اسم المستخدم وتغييره مجاني.</string>
     <string name="cipher_email_login_closed">تسجيل الدخول بالبريد الإلكتروني مغلق لهذا الحساب. سجّل دخولك برقم هاتفك المرتبط.</string>
+    <string name="cipher_login_free">مجاني</string>
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
+    <string name="SignalLoginPaymentScreen__register_without_a_phone_number">سجّل دون رقم هاتف باستخدام Cipher Login. إنه مجاني حاليًا: ستحصل على معرّف حساب ومفتاح استرداد للبدء.</string>
+    <string name="SignalLoginPaymentScreen__one_time_purchase">مجاني حاليًا</string>
+    <string name="SignalLoginPaymentScreen__no_phone_number_needed">لا حاجة إلى رقم هاتف</string>
+    <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">اسم مستخدم للرسائل والمكالمات</string>
+    <string name="SignalLoginPaymentScreen__signal_is_a_non_profit">أسماء المستخدمين مجانية للجميع حاليًا</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">لديّ Cipher Login</string>
+    <string name="SignalLoginPaymentScreen__use_your_existing_account_key">استخدم بيانات الدخول الحالية</string>
+    <string name="SignalLoginPaymentScreen__login_and_restore_your_account">سجّل الدخول واستعد حسابك</string>
+    <string name="SignalLoginPaymentScreen__pay_s">المتابعة مجانًا</string>
+    <string name="SignalLoginPaymentScreen__pay">المتابعة مجانًا</string>
+    <string name="SignalLoginPaymentScreen__continue">متابعة</string>
+    <string name="SignalLoginPaymentScreen__your_purchase_could_not_be_completed">تعذّر إنشاء Cipher Login. حاول مرة أخرى.</string>
+    <string name="SignalLoginPaymentScreen__signal_login_cant_be_purchased">Cipher Login غير متاح حاليًا. حاول لاحقًا.</string>
+    <string name="SignalLoginInfoScreen__your_signal_login">Cipher Login الخاص بك</string>
+    <string name="SignalLoginInfoScreen__thanks_for_your_purchase">استخدم Cipher Login للتسجيل واستعادة حسابك. إذا نسيت مفاتيحك فلن تتمكن من استعادة حسابك.</string>
+    <string name="SignalLoginInfoScreen__save_manually">الحفظ يدويًا</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__save_your_signal_login">احفظ Cipher Login الخاص بك</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__store_your_signal_login_somewhere_safe">احفظ Cipher Login في مكان آمن. لا تشارك بيانات الدخول مع أي شخص أبدًا.</string>
+    <string name="SignalLoginViewDetailsForManualSaveScreen__continue">متابعة</string>
+    <string name="SignalLoginCredentialEntryScreen__signal_login">Cipher Login</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_account_id_followed_by_your_recovery_key">أدخل معرّف الحساب ثم مفتاح الاسترداد لاستعادة حسابك.</string>
+    <string name="SignalLoginCredentialEntryScreen__account_id">معرّف الحساب</string>
+    <string name="SignalLoginCredentialEntryScreen__recovery_key">مفتاح الاسترداد</string>
+    <string name="SignalLoginCredentialEntryScreen__next">التالي</string>
+    <string name="SignalLoginCredentialEntryScreen__incorrect_account_id_or_recovery_key">معرّف الحساب أو مفتاح الاسترداد غير صحيح</string>
+    <string name="SignalLoginCredentialEntryScreen__enter_your_signal_login_to_confirm_it_was_recorded_correctly">أدخل Cipher Login للتأكد من أنك سجلته بصورة صحيحة.</string>
+    <string name="SignalLoginCredentialEntryScreen__show_login_info_again">إظهار بيانات الدخول مرة أخرى</string>
+    <string name="SignalLoginCredentialEntryScreen__that_doesnt_match_the_signal_login_you_were_shown">هذا لا يطابق Cipher Login الذي عُرض عليك</string>
 </resources>
