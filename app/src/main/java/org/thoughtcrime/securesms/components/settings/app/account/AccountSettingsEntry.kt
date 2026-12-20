@@ -103,6 +103,13 @@ fun AccountSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Uni
       AccountSettingsAction.AuthenticateToDeleteAccount -> deleteAccountBiometrics.withBiometricsAuthentication {
         viewModel.onEvent(AccountSettingsEvent.DeleteAccountAuthenticated)
       }
+      AccountSettingsAction.LaunchCipherPhoneLink ->
+        context.startActivity(
+          android.content.Intent(
+            context,
+            org.thoughtcrime.securesms.supabase.CipherPhoneLinkActivity::class.java
+          )
+        )
       AccountSettingsAction.WipeAllData -> {
         if (!ServiceUtil.getActivityManager(AppDependencies.application).clearApplicationUserData()) {
           viewModel.onEvent(AccountSettingsEvent.DataWipeFailed)

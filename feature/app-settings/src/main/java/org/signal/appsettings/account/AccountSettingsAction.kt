@@ -45,4 +45,7 @@ sealed interface AccountSettingsAction {
 
   /** Wipe every bit of app data off this device. */
   data object WipeAllData : AccountSettingsAction
+
+  /** Open Cipher phone-number linking (reverse-WhatsApp verification). */
+  data object LaunchCipherPhoneLink : AccountSettingsAction
 }

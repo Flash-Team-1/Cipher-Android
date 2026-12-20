@@ -87,6 +87,9 @@ sealed interface AccountSettingsEvent {
   /** The user tapped the change phone number row. */
   data object ChangePhoneNumberClicked : AccountSettingsEvent
 
+  /** The user tapped the Cipher phone-number row. */
+  data object CipherPhoneClicked : AccountSettingsEvent
+
   /** The user tapped the row that transfers this account to a new Android device. */
   data object TransferAccountClicked : AccountSettingsEvent
 

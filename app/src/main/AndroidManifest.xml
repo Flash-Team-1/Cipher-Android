@@ -1732,6 +1732,10 @@
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />
         <activity
+            android:name=".supabase.CipherPhoneLinkActivity"
+            android:exported="false"
+            android:theme="@style/Signal.DayNight.NoActionBar" />
+        <activity
             android:name=".supabase.CipherOfficialProfileActivity"
             android:exported="false"
             android:theme="@style/Signal.DayNight.NoActionBar" />

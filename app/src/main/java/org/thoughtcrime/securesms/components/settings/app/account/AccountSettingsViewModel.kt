@@ -142,6 +142,9 @@ class AccountSettingsViewModel(
       AccountSettingsEvent.ChangePhoneNumberClicked -> {
         parentEventEmitter.navigateTo(AppSettingsRoute.ChangeNumberRoute.Start)
       }
+      AccountSettingsEvent.CipherPhoneClicked -> {
+        _actions.send(AccountSettingsAction.LaunchCipherPhoneLink)
+      }
       AccountSettingsEvent.TransferAccountClicked -> {
         parentEventEmitter.navigateTo(AppSettingsRoute.AccountRoute.OldDeviceTransfer)
       }
@@ -287,6 +290,16 @@ class AccountSettingsViewModel(
 
     if (isPhoneNumberless) {
       refreshTwoFactorMethods()
+    }
+
+    // Cipher phone link state (last two digits only; never the number).
+    val cipherApp = org.thoughtcrime.securesms.dependencies.AppDependencies.application
+    if (org.thoughtcrime.securesms.supabase.CipherBackend.client(cipherApp).isSignedIn) {
+      val last2 = runCatching {
+        org.thoughtcrime.securesms.supabase.CipherPhoneAuth.myPhone(cipherApp)
+          .optString("last2").ifBlank { null }
+      }.getOrNull()
+      _state.update { it.copy(showCipherPhone = true, cipherPhoneLast2 = last2) }
     }
   }
 
