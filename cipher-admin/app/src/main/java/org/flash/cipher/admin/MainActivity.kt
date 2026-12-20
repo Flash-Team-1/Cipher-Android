@@ -1194,9 +1194,6 @@ private fun LoginScreen(
   onLogin: (String, String) -> Unit,
   onPhoneVerified: (JSONObject) -> Unit
 ) {
-  var emailMode by remember { mutableStateOf(false) }
-  var email by remember { mutableStateOf("") }
-  var password by remember { mutableStateOf("") }
   Column(
     Modifier.fillMaxSize().padding(horizontal = 28.dp).verticalScroll(rememberScrollState()),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1209,37 +1206,14 @@ private fun LoginScreen(
     Text(t("سجّل الدخول بحساب مصرّح له بالإدارة", "Sign in with an authorized admin account"),
       color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(32.dp))
-    if (!emailMode) {
-      AdminPhoneFlow(
-        api = api,
-        purpose = "admin",
-        busy = busy,
-        onBusy = onBusy,
-        onVerified = onPhoneVerified,
-        onEmailFallback = { emailMode = true }
-      )
-    } else {
-      OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(t("البريد الإلكتروني", "Email")) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        shape = RoundedCornerShape(12.dp))
-      Spacer(Modifier.height(14.dp))
-      OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(t("كلمة المرور", "Password")) },
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        shape = RoundedCornerShape(12.dp))
-      Spacer(Modifier.height(24.dp))
-      Button(onClick = { onLogin(email, password) }, enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
-        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
-        else Text(t("تسجيل الدخول", "Sign in"), fontSize = 16.sp)
-      }
-      Spacer(Modifier.height(8.dp))
-      TextButton(onClick = { emailMode = false }) {
-        Text(t("استخدام رقم الهاتف بدلًا من ذلك", "Use phone number instead"))
-      }
-    }
+    AdminPhoneFlow(
+      api = api,
+      purpose = "admin",
+      busy = busy,
+      onBusy = onBusy,
+      onVerified = onPhoneVerified,
+      onEmailFallback = null
+    )
     error?.let {
       Spacer(Modifier.height(14.dp))
       Text(it, color = MaterialTheme.colorScheme.error)
