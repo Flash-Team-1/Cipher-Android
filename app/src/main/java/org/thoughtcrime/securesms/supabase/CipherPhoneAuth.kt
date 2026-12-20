@@ -123,6 +123,38 @@ object CipherPhoneAuth {
     CipherBackend.client(context).rpc("cipher_my_phone", JSONObject())
 }
 
+/**
+ * Legacy-account migration gate. The server is authoritative (phone link
+ * state + whether WhatsApp verification is configured); this cache only
+ * lets the synchronous cold-open gate decide whether to route through
+ * CipherAuthActivity for a fresh server check. Rechecked at least daily
+ * and whenever the signed-in account changes, so signing out/in or
+ * switching variants cannot bypass linking.
+ */
+object CipherPhoneGate {
+  private const val PREFS = "cipher_phone_gate"
+  private const val RECHECK_MILLIS = 24L * 60 * 60 * 1000
+
+  @JvmStatic
+  fun needsGateCheck(context: Context): Boolean {
+    val session = CipherBackend.client(context).session ?: return false
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString("user_id", null) != session.userId) return true
+    if (prefs.getBoolean("linked", false)) return false
+    val checkedAt = prefs.getLong("checked_at", 0L)
+    return System.currentTimeMillis() - checkedAt > RECHECK_MILLIS
+  }
+
+  fun markChecked(context: Context, linked: Boolean) {
+    val session = CipherBackend.client(context).session ?: return
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+      .putString("user_id", session.userId)
+      .putBoolean("linked", linked)
+      .putLong("checked_at", System.currentTimeMillis())
+      .apply()
+  }
+}
+
 enum class CipherPhonePurpose(val serverValue: String) {
   LOGIN("login"),
   LINK("link"),

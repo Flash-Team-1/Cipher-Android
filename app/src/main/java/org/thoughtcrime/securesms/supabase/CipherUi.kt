@@ -357,7 +357,7 @@ private fun PassphraseRequiredActivity.toast(text: String) =
  */
 class CipherAuthActivity : PassphraseRequiredActivity() {
 
-  private enum class Step { PHONE, EMAIL, PROFILE, MFA, PREPARING }
+  private enum class Step { PHONE, EMAIL, PROFILE, MFA, PREPARING, LINK }
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
@@ -416,6 +416,25 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       pendingUsername = username
       pendingName = displayName
       scope.launch {
+        // Legacy migration: a signed-in account without a linked number
+        // must link it (original registration screens) before continuing,
+        // once WhatsApp verification is configured on the server. The
+        // server state is authoritative across all variants.
+        val linked = runCatching {
+          CipherPhoneAuth.myPhone(context).optBoolean("linked")
+        }.getOrDefault(false)
+        if (linked) {
+          CipherPhoneGate.markChecked(context, linked = true)
+        } else {
+          val enabled = runCatching {
+            CipherPhoneAuth.config(context).optBoolean("enabled")
+          }.getOrDefault(false)
+          if (enabled) {
+            step = Step.LINK
+            return@launch
+          }
+          CipherPhoneGate.markChecked(context, linked = false)
+        }
         val needsMfa = runCatching { CipherBackend.needsMfaStepUp(context) }
           .getOrDefault(false)
         when {
@@ -494,6 +513,22 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
                 provisionAndOpen(pendingUsername, pendingName)
               }
               .onFailure { error = context.getString(R.string.cipher_mfa_wrong) }
+          }
+        }
+      )
+
+      Step.LINK -> CipherPhoneAuthFlow(
+        purpose = CipherPhonePurpose.LINK,
+        showWelcome = false,
+        onEmailFallback = null,
+        onBack = { onSignOut() },
+        onVerified = {
+          CipherPhoneGate.markChecked(context, linked = true)
+          scope.launch {
+            val needsMfa = runCatching { CipherBackend.needsMfaStepUp(context) }
+              .getOrDefault(false)
+            if (needsMfa) step = Step.MFA
+            else provisionAndOpen(pendingUsername, pendingName)
           }
         }
       )
@@ -677,7 +712,13 @@ private fun CipherEmailAuthScreen(
                 }
               }.onFailure {
                 onBusyChange(false)
-                onError(it.message)
+                onError(
+                  if (it.message?.contains("email_login_closed_use_phone") == true) {
+                    context.getString(R.string.cipher_email_login_closed)
+                  } else {
+                    it.message
+                  }
+                )
               }
             }
           }

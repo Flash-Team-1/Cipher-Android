@@ -55,4 +55,5 @@
     <string name="cipher_auth_sign_out">Sign out</string>
     <string name="cipher_auth_error">Something went wrong: %1$s</string>
     <string name="cipher_username_free_note">Creating and changing your username is free.</string>
+    <string name="cipher_email_login_closed">Email sign-in is closed for this account. Sign in with your linked phone number.</string>
 </resources>
