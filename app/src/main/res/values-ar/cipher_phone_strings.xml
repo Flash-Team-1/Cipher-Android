@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- صياغة التحقق العكسي عبر واتساب. تجاوزات بنفس أسماء نصوص التسجيل
+         الأصلية: لا تُرسل رسالة SMS ولا توجد رسوم شركة اتصالات. -->
+    <string name="RegistrationActivity_you_will_receive_a_verification_code">ستتحقق مجانًا عبر واتساب: سترسل رمزًا من رقمك إلى رقم Cipher الرسمي، ولن تصلك رسالة SMS.</string>
+    <string name="RegistrationActivity_register_without_number">تسجيل الدخول بالبريد الإلكتروني</string>
+    <string name="RegistrationActivity_a_verification_code">سترسل رمز تحقق عبر واتساب من هذا الرقم إلى رقم Cipher الرسمي. التحقق مجاني.</string>
+    <string name="VerificationCodeScreen__enter_the_code_we_sent_to_s">أرسل هذا الرمز عبر واتساب من الرقم %s إلى رقم Cipher الرسمي، ثم عد إلى Cipher. لن يرد Cipher على واتساب.</string>
+    <string name="VerificationCodeScreen__resend_code">فتح واتساب</string>
+    <string name="VerificationCodeScreen__call_me_instead">الحصول على رمز جديد</string>
+    <string name="VerificationCodeScreen__call_me_available_in">ينتهي الرمز خلال %1$02d:%2$02d</string>
+
+    <string name="cipher_phone_not_configured">تسجيل الدخول برقم الهاتف غير متاح بعد. يمكنك تسجيل الدخول بالبريد الإلكتروني بدلًا من ذلك.</string>
+    <string name="cipher_phone_whatsapp_missing">واتساب غير مثبّت على هذا الجهاز. ثبّت واتساب، أو سجّل دخولك بالبريد الإلكتروني.</string>
+    <string name="cipher_phone_code_expired">انتهت صلاحية هذا الرمز. احصل على رمز جديد وأرسله من رقم واتساب الخاص بك.</string>
+    <string name="cipher_phone_rejected">لا يمكن لهذا الرقم تسجيل الدخول بهذه الطريقة. سجّل دخولك بالبريد الإلكتروني، ثم اربط رقمك من الإعدادات.</string>
+    <string name="cipher_phone_in_use">هذا الرقم مرتبط بحساب آخر بالفعل.</string>
+    <string name="cipher_phone_account_has_phone">هذا الحساب لديه رقم مرتبط بالفعل.</string>
+    <string name="cipher_phone_network_error">خطأ في الشبكة. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="cipher_phone_settings_row">رقم الهاتف</string>
+    <string name="cipher_phone_settings_link">ربط رقم هاتف</string>
+    <string name="cipher_phone_settings_linked">مرتبط، وينتهي بـ %1$s</string>
+    <string name="cipher_phone_link_title">اربط رقم هاتفك</string>
+    <string name="cipher_phone_linked_done">تم ربط رقم هاتفك. يمكنك الآن تسجيل الدخول به.</string>
+
+    <string name="cipher_email_title">تسجيل الدخول بالبريد الإلكتروني</string>
+    <string name="cipher_email_subtitle">للحسابات المنشأة بالبريد الإلكتروني، أو إذا لم يكن لديك واتساب على رقمك.</string>
+    <string name="cipher_email_address">البريد الإلكتروني</string>
+    <string name="cipher_email_password">كلمة المرور</string>
+    <string name="cipher_email_name">الاسم المعروض</string>
+    <string name="cipher_email_username">اسم المستخدم</string>
+    <string name="cipher_email_login">تسجيل الدخول</string>
+    <string name="cipher_email_create_account">إنشاء حساب</string>
+    <string name="cipher_email_forgot">نسيت كلمة المرور؟</string>
+    <string name="cipher_email_new_here">جديد على Cipher؟ إنشاء حساب</string>
+    <string name="cipher_email_have_account">لديك حساب؟ سجّل دخولك</string>
+    <string name="cipher_email_use_phone">استخدام رقم الهاتف بدلًا من ذلك</string>
+    <string name="cipher_email_invalid">اكتب بريدًا إلكترونيًا صحيحًا.</string>
+    <string name="cipher_email_password_short">يجب أن تكون كلمة المرور 6 أحرف على الأقل.</string>
+    <string name="cipher_email_username_invalid">اسم المستخدم: من 3 إلى 32 حرفًا، أحرف وأرقام و _ و . فقط، ويبدأ بحرف أو رقم. أسماء المستخدمين مجانية.</string>
+    <string name="cipher_email_name_missing">اكتب اسمك المعروض.</string>
+    <string name="cipher_email_confirm_sent">تم إنشاء الحساب. أكّد بريدك الإلكتروني من الرسالة التي وصلتك، ثم سجّل دخولك من هنا.</string>
+    <string name="cipher_email_reset_sent">أرسلنا بريد استعادة كلمة المرور إلى %1$s.</string>
+    <string name="cipher_email_enter_first">اكتب بريدك الإلكتروني أولًا، ثم اضغط «نسيت كلمة المرور؟».</string>
+    <string name="cipher_profile_title">ملفك الشخصي</string>
+    <string name="cipher_profile_subtitle">اختر اسمًا واسم مستخدم. أسماء المستخدمين مجانية للجميع.</string>
+    <string name="cipher_profile_continue">متابعة</string>
+    <string name="cipher_mfa_title">رمز تطبيق المصادقة</string>
+    <string name="cipher_mfa_subtitle">اكتب الرمز المكون من 6 أرقام من تطبيق المصادقة لإكمال تسجيل الدخول.</string>
+    <string name="cipher_mfa_verify">تأكيد</string>
+    <string name="cipher_mfa_wrong">الرمز خاطئ أو انتهت صلاحيته. جرّب رمزًا جديدًا.</string>
+    <string name="cipher_auth_preparing">جارٍ تجهيز حسابك…</string>
+    <string name="cipher_auth_retry">حاول مرة أخرى</string>
+    <string name="cipher_auth_sign_out">تسجيل الخروج</string>
+    <string name="cipher_auth_error">حدث خطأ: %1$s</string>
+    <string name="cipher_username_free_note">إنشاء اسم المستخدم وتغييره مجاني.</string>
+</resources>

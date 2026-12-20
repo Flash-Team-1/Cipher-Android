@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reverse-WhatsApp verification wording. Same-name overrides of the
+         original registration strings (app resources win over the library):
+         no SMS is sent and no carrier rates apply. -->
+    <string name="RegistrationActivity_you_will_receive_a_verification_code">You will verify for free with WhatsApp: you send a code from your number to the official Cipher number. No SMS will be sent to you.</string>
+    <string name="RegistrationActivity_register_without_number">Sign in with email</string>
+    <string name="RegistrationActivity_a_verification_code">You will send a verification code with WhatsApp from this number to the official Cipher number. Verification is free.</string>
+    <string name="VerificationCodeScreen__enter_the_code_we_sent_to_s">Send this code with WhatsApp from %s to the official Cipher number, then return to Cipher. Cipher will not reply on WhatsApp.</string>
+    <string name="VerificationCodeScreen__resend_code">Open WhatsApp</string>
+    <string name="VerificationCodeScreen__call_me_instead">Get a new code</string>
+    <string name="VerificationCodeScreen__call_me_available_in">Code expires in %1$02d:%2$02d</string>
+
+    <string name="cipher_phone_not_configured">Phone sign-in is not available yet. You can sign in with email instead.</string>
+    <string name="cipher_phone_whatsapp_missing">WhatsApp is not installed on this device. Install WhatsApp, or sign in with email.</string>
+    <string name="cipher_phone_code_expired">This code has expired. Get a new code and send it from your WhatsApp number.</string>
+    <string name="cipher_phone_rejected">This number cannot sign in this way. Sign in with email, then link your number from Settings.</string>
+    <string name="cipher_phone_in_use">This number is already linked to another account.</string>
+    <string name="cipher_phone_account_has_phone">This account already has a linked number.</string>
+    <string name="cipher_phone_network_error">Network error. Check your connection and try again.</string>
+    <string name="cipher_phone_settings_row">Phone number</string>
+    <string name="cipher_phone_settings_link">Link a phone number</string>
+    <string name="cipher_phone_settings_linked">Linked, ending in %1$s</string>
+    <string name="cipher_phone_link_title">Link your phone number</string>
+    <string name="cipher_phone_linked_done">Your phone number is linked. You can now sign in with it.</string>
+
+    <string name="cipher_email_title">Sign in with email</string>
+    <string name="cipher_email_subtitle">For accounts created with email, or if you do not have WhatsApp on your number.</string>
+    <string name="cipher_email_address">Email</string>
+    <string name="cipher_email_password">Password</string>
+    <string name="cipher_email_name">Profile name</string>
+    <string name="cipher_email_username">Username</string>
+    <string name="cipher_email_login">Log in</string>
+    <string name="cipher_email_create_account">Create account</string>
+    <string name="cipher_email_forgot">Forgot password?</string>
+    <string name="cipher_email_new_here">New to Cipher? Create account</string>
+    <string name="cipher_email_have_account">Already have an account? Log in</string>
+    <string name="cipher_email_use_phone">Use phone number instead</string>
+    <string name="cipher_email_invalid">Enter a valid email address.</string>
+    <string name="cipher_email_password_short">Password must be at least 6 characters.</string>
+    <string name="cipher_email_username_invalid">Username: 3 to 32 characters, letters, digits, _ and . only, starting with a letter or digit. Usernames are free.</string>
+    <string name="cipher_email_name_missing">Enter your profile name.</string>
+    <string name="cipher_email_confirm_sent">Account created. Confirm your email from the message we sent, then log in here.</string>
+    <string name="cipher_email_reset_sent">We sent a password reset email to %1$s.</string>
+    <string name="cipher_email_enter_first">Enter your email first, then tap \"Forgot password?\".</string>
+    <string name="cipher_profile_title">Your profile</string>
+    <string name="cipher_profile_subtitle">Choose a name and a username. Usernames are free for everyone.</string>
+    <string name="cipher_profile_continue">Continue</string>
+    <string name="cipher_mfa_title">Authenticator code</string>
+    <string name="cipher_mfa_subtitle">Enter the 6-digit code from your authenticator app to finish signing in.</string>
+    <string name="cipher_mfa_verify">Verify</string>
+    <string name="cipher_mfa_wrong">Wrong or expired code. Try a new one.</string>
+    <string name="cipher_auth_preparing">Preparing your account…</string>
+    <string name="cipher_auth_retry">Retry</string>
+    <string name="cipher_auth_sign_out">Sign out</string>
+    <string name="cipher_auth_error">Something went wrong: %1$s</string>
+    <string name="cipher_username_free_note">Creating and changing your username is free.</string>
+</resources>

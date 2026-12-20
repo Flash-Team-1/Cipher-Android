@@ -74,6 +74,21 @@ class CipherSupabaseClient(context: Context) {
     return saveSession(json)
   }
 
+  /**
+   * Exchange a one-time token hash (issued server-side after reverse-
+   * WhatsApp verification) for a normal Supabase session. Same session
+   * storage and provisioning path as email sign-in.
+   */
+  suspend fun verifyTokenHash(type: String, tokenHash: String): CipherSession {
+    val body = JSONObject().put("type", type).put("token_hash", tokenHash)
+    val json = authRequest("verify", body)
+    return saveSession(json)
+  }
+
+  /** Call a Postgres RPC with the signed-in user's token. */
+  suspend fun rpc(name: String, body: JSONObject): JSONObject =
+    request(method = "POST", path = "/rest/v1/rpc/$name", body = body, accessToken = validAccessToken())
+
   suspend fun refreshSession(force: Boolean = false): CipherSession =
     REFRESH_MUTEX.withLock {
       // Another client instance may already have rotated the token.

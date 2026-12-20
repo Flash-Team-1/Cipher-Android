@@ -14,6 +14,9 @@ data class AccountSettingsState(
   val clientDeprecated: Boolean = false,
   val canTransferWhileUnregistered: Boolean = true,
   val isPhoneNumberless: Boolean = false,
+  /** Cipher: show the phone-number row; last two digits when linked. */
+  val showCipherPhone: Boolean = false,
+  val cipherPhoneLast2: String? = null,
   val arePasskeysSupported: Boolean = false,
   val signalLogin: SignalLogin? = null,
   val dialog: Dialog = Dialog.None,
