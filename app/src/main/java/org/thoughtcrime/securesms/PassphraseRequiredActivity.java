@@ -184,9 +184,16 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       return STATE_PROMPT_PASSPHRASE;
     } else if (ApplicationMigrations.isUpdate(this) && ApplicationMigrations.isUiBlockingMigrationRunning()) {
       return STATE_UI_BLOCKING_UPGRADE;
-    } else if (getClass() == CipherAuthActivity.class) {
+    } else if (getClass() == CipherAuthActivity.class
+        || getClass() == org.thoughtcrime.securesms.supabase.CipherPhoneLinkActivity.class) {
       // The auth screen itself renders (with retry/sign-out) instead of routing to itself.
       return STATE_NORMAL;
+    } else if (new CipherSupabaseClient(this).isSignedIn()
+        && org.thoughtcrime.securesms.supabase.CipherPhoneGate.needsGateCheck(this)) {
+      // Legacy account: verify phone-link state on the server (original
+      // registration screens) before completing use. Rechecked daily and
+      // on account change; the server state applies to every variant.
+      return STATE_CIPHER_AUTH;
     } else if (!new CipherSupabaseClient(this).isSignedIn()) {
       // Cipher accounts live on the owner's Supabase, not Signal registration.
       return STATE_CIPHER_AUTH;
