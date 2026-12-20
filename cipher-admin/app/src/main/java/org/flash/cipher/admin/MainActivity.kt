@@ -205,6 +205,9 @@ class Api(private val ctx: Context) {
 
   fun myPhone(): JSONObject = JSONObject(rpc("cipher_my_phone", JSONObject()))
 
+  fun unlinkPhone(userId: String): JSONObject =
+    JSONObject(rpc("cipher_admin_unlink_phone", JSONObject().put("p_user_id", userId)))
+
   fun restore(): Boolean = refreshSession()
 
   fun signOut() {
@@ -796,7 +799,14 @@ private fun AdminApp() {
   var error by remember { mutableStateOf<String?>(null) }
   var notice by remember { mutableStateOf<String?>(null) }
 
-  fun fail(e: Throwable) { error = e.message ?: t("حدث خطأ", "Something went wrong") }
+  fun fail(e: Throwable) {
+    error = if (e.message?.contains("email_login_closed_use_phone") == true) {
+      t("تسجيل الدخول بالبريد الإلكتروني مغلق لهذا الحساب. سجّل دخولك برقم هاتفك المرتبط",
+        "Email sign-in is closed for this account. Sign in with your linked phone number")
+    } else {
+      e.message ?: t("حدث خطأ", "Something went wrong")
+    }
+  }
 
   suspend fun loadAll(): List<JSONObject> = withContext(Dispatchers.IO) {
     val freshUsers = api.users().objects()
@@ -845,6 +855,21 @@ private fun AdminApp() {
       return false
     }
     me = profile
+    // Legacy migration: an authorized admin without a linked number must
+    // link it before completing use, once WhatsApp verification is
+    // configured on the server. Server state applies to every variant.
+    val linked = runCatching {
+      withContext(Dispatchers.IO) { api.myPhone() }.optBoolean("linked")
+    }.getOrDefault(false)
+    if (!linked) {
+      val enabled = runCatching {
+        withContext(Dispatchers.IO) { api.phoneConfig() }.optBoolean("enabled")
+      }.getOrDefault(false)
+      if (enabled) {
+        screen = Screen.PhoneLink
+        return true
+      }
+    }
     loadAll()
     screen = Screen.Home
     return true
@@ -958,7 +983,7 @@ private fun AdminApp() {
             onVerified = {
               notice = t("تم ربط رقم هاتفك. يمكنك الآن تسجيل الدخول به",
                 "Your phone number is linked. You can now sign in with it")
-              screen = Screen.Home
+              act { loadAll(); screen = Screen.Home }
             },
             onEmailFallback = null
           )
@@ -979,6 +1004,7 @@ private fun AdminApp() {
             onCanContact = { v -> act { withContext(Dispatchers.IO) { api.setCanContact(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBanned = { v -> act { withContext(Dispatchers.IO) { api.setBanned(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onBetaDecision = { decision -> act { withContext(Dispatchers.IO) { api.decideBeta(user.optString("user_id"), decision) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") }; notice = t("تم تحديث حالة Beta وإبلاغ المستخدم في المحادثة الرسمية", "Beta status updated; the user was notified in the official chat") } },
+            onUnlinkPhone = { act { withContext(Dispatchers.IO) { api.unlinkPhone(user.optString("user_id")) }; notice = t("تم فك ربط رقم الهاتف. يمكن للمستخدم تسجيل الدخول بالبريد وربط رقم جديد", "Phone number unlinked. The user can sign in with email and link a new number") } },
             onBackupPaid = { v -> act { withContext(Dispatchers.IO) { api.setBackupPaid(user.optString("user_id"), v) }; selectedUser = loadAll().firstOrNull { it.optString("user_id") == user.optString("user_id") } } },
             onSupporterBadge = { badge, days -> act { withContext(Dispatchers.IO) {
               if (badge.startsWith("-")) api.revokeSupporterBadge(user.optString("user_id"), badge.drop(1))
@@ -1737,7 +1763,8 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
                              onBanned: (Boolean) -> Unit,
                              onBackupPaid: (Boolean) -> Unit = {},
                              onSupporterBadge: (String, Int?) -> Unit = { _, _ -> },
-                             onBetaDecision: (String) -> Unit = {}) {
+                             onBetaDecision: (String) -> Unit = {},
+                             onUnlinkPhone: () -> Unit = {}) {
   var badgeDays by remember { mutableStateOf<Int?>(null) }
   val badgeDaysLabel = when (badgeDays) {
     30 -> t("30 يومًا", "30 days"); 90 -> t("90 يوم", "90 days")
@@ -1850,6 +1877,11 @@ private fun UserDetailScreen(user: JSONObject, isSelf: Boolean, busy: Boolean,
             }
           }
         }
+      }
+      SettingsRow(R.drawable.ic_person, t("فك ربط رقم الهاتف", "Unlink phone number"),
+        t("استرداد إداري عند فقد الرقم، بعد التحقق من الهوية. يعيد فتح دخول البريد لربط رقم جديد",
+          "Admin recovery for a lost number, after identity verification. Reopens email sign-in to link a new number")) {
+        if (!busy) onUnlinkPhone()
       }
       SwitchRow(R.drawable.ic_block, t("محظور", "Banned"),
         t("يمنعه من الإرسال", "Block from sending"),
