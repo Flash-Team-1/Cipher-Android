@@ -357,7 +357,7 @@ private fun PassphraseRequiredActivity.toast(text: String) =
  */
 class CipherAuthActivity : PassphraseRequiredActivity() {
 
-  private enum class Step { PHONE, PROFILE, MFA, PREPARING, LINK }
+  private enum class Step { PHONE, CIPHER_LOGIN, PROFILE, USERNAME, MFA, PREPARING, LINK }
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
@@ -420,9 +420,9 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         // must link it (original registration screens) before continuing,
         // once WhatsApp verification is configured on the server. The
         // server state is authoritative across all variants.
-        val linked = runCatching {
-          CipherPhoneAuth.myPhone(context).optBoolean("linked")
-        }.getOrDefault(false)
+        val phoneState = runCatching { CipherPhoneAuth.myPhone(context) }.getOrNull()
+        val linked = phoneState?.optBoolean("linked") == true ||
+          phoneState?.optBoolean("cipher_login") == true
         if (linked) {
           CipherPhoneGate.markChecked(context, linked = true)
         } else {
@@ -460,7 +460,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       Step.PHONE -> CipherPhoneAuthFlow(
         purpose = CipherPhonePurpose.LOGIN,
         showWelcome = true,
-        onEmailFallback = null,
+        onRegisterWithoutNumber = { step = Step.CIPHER_LOGIN },
         onBack = { finish() },
         onVerified = { result ->
           scope.launch {
@@ -483,12 +483,43 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         }
       )
 
+      Step.CIPHER_LOGIN -> CipherLoginFlow(
+        onBack = { step = Step.PHONE },
+        onVerified = { result ->
+          scope.launch {
+            runCatching {
+              CipherBackend.client(context).verifyTokenHash(
+                result.optString("type").ifBlank { "magiclink" },
+                result.getString("token_hash")
+              )
+            }.onSuccess {
+              afterSignIn(
+                username = null,
+                displayName = null,
+                needsProfile = !result.optBoolean("has_profile", true)
+              )
+            }.onFailure {
+              error = it.message
+              step = Step.CIPHER_LOGIN
+            }
+          }
+        }
+      )
+
       Step.PROFILE -> CipherProfileSetupScreen(
         busy = busy,
         error = error,
-        onContinue = { username, displayName ->
-          provisionAndOpen(username, displayName)
+        onContinue = { displayName ->
+          pendingName = displayName
+          step = Step.USERNAME
         }
+      )
+
+      Step.USERNAME -> CipherAddUsernameFlow(
+        busy = busy,
+        error = error,
+        onSkip = { provisionAndOpen(null, pendingName) },
+        onUsername = { username -> provisionAndOpen(username, pendingName) }
       )
 
       Step.MFA -> CipherMfaScreen(
@@ -509,7 +540,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       Step.LINK -> CipherPhoneAuthFlow(
         purpose = CipherPhonePurpose.LINK,
         showWelcome = false,
-        onEmailFallback = null,
+        onRegisterWithoutNumber = null,
         onBack = { onSignOut() },
         onVerified = {
           CipherPhoneGate.markChecked(context, linked = true)
@@ -564,7 +595,7 @@ class CipherPhoneLinkActivity : PassphraseRequiredActivity() {
           CipherPhoneAuthFlow(
             purpose = CipherPhonePurpose.LINK,
             showWelcome = false,
-            onEmailFallback = null,
+            onRegisterWithoutNumber = null,
             onBack = { finish() },
             onVerified = { done = true }
           )
@@ -600,11 +631,10 @@ private fun CipherAuthScaffold(
 private fun CipherProfileSetupScreen(
   busy: Boolean,
   error: String?,
-  onContinue: (String, String) -> Unit
+  onContinue: (String) -> Unit
 ) {
   val context = LocalContext.current
   var name by remember { mutableStateOf("") }
-  var username by remember { mutableStateOf("") }
   var localError by remember { mutableStateOf<String?>(null) }
 
   CipherAuthScaffold(
@@ -618,27 +648,14 @@ private fun CipherProfileSetupScreen(
       singleLine = true,
       modifier = Modifier.fillMaxWidth()
     )
-    Spacer(Modifier.height(16.dp))
-    OutlinedTextField(
-      value = username,
-      onValueChange = { username = it },
-      label = { Text(stringResource(R.string.cipher_email_username)) },
-      supportingText = { Text(stringResource(R.string.cipher_username_free_note)) },
-      singleLine = true,
-      modifier = Modifier.fillMaxWidth()
-    )
     Spacer(Modifier.height(24.dp))
     Buttons.LargeTonal(
       onClick = {
-        val user = username.trim().lowercase().removePrefix("@")
-        when {
-          name.isBlank() -> localError = context.getString(R.string.cipher_email_name_missing)
-          !CipherBackend.isValidUsername(user) ->
-            localError = context.getString(R.string.cipher_email_username_invalid)
-          else -> {
-            localError = null
-            onContinue(user, name.trim())
-          }
+        if (name.isBlank()) {
+          localError = context.getString(R.string.cipher_email_name_missing)
+        } else {
+          localError = null
+          onContinue(name.trim())
         }
       },
       enabled = !busy,

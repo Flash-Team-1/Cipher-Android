@@ -7936,6 +7936,27 @@ object CipherBackend {
     return recipient.id
   }
 
+  /** FindBy-phone on Cipher Supabase; materializes a local recipient row.
+   *  The number itself is never stored or shown. */
+  suspend fun resolvePhoneRecipient(context: Context, e164: String): RecipientId? {
+    val profile = CipherPhoneAuth.findByPhone(context, e164) ?: return null
+    if (profile.optBoolean("is_banned")) return null
+    val peerId = profile.getString("user_id")
+    if (peerId == client(context).session?.userId) {
+      return withContext(Dispatchers.IO) {
+        val self = Recipient.self()
+        val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(self)
+        SignalDatabase.threads.unarchiveConversation(threadId)
+        self.id
+      }
+    }
+    runCatching { addContactExplicit(context, peerId) }
+    val recipient = withContext(Dispatchers.IO) {
+      materializeProfileRecipient(context, profile, asContact = true)
+    }
+    return recipient.id
+  }
+
   /** Original NewConversation selection -> Cipher direct conversation. */
   suspend fun openDirectForRecipient(context: Context, recipientId: RecipientId): Boolean {
     val selfId = client(context).session?.userId ?: return false
