@@ -385,7 +385,8 @@ object CipherBackend {
     for (i in 0 until arr.length()) {
       val row = arr.getJSONObject(i)
       if (row.optStringOrNull("username")?.equals(clean, ignoreCase = true) == true ||
-          fullUsername(row).equals(clean, ignoreCase = true)) return row
+          fullUsername(row).equals(clean, ignoreCase = true) ||
+          (row.optBoolean("is_official") && clean == "cipher.81")) return row
     }
     // Exact only: returning a prefix match here could add/message the
     // wrong person when a stale recipient username no longer resolves.
@@ -7627,7 +7628,7 @@ object CipherBackend {
     if (isOfficialRecipient(context, id)) return true
     return runCatching {
       SignalStore.releaseChannel.releaseChannelRecipientId == id ||
-        Recipient.resolved(id).username.orElse(null) == "cipher.81"
+        Recipient.resolved(id).username.orElse(null) in setOf("cipher", "cipher.81")
     }.getOrDefault(false)
   }
 
