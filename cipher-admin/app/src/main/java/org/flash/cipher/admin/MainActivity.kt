@@ -800,11 +800,25 @@ private fun AdminApp() {
   var notice by remember { mutableStateOf<String?>(null) }
 
   fun fail(e: Throwable) {
-    error = if (e.message?.contains("email_login_closed_use_phone") == true) {
-      t("تسجيل الدخول بالبريد الإلكتروني مغلق لهذا الحساب. سجّل دخولك برقم هاتفك المرتبط",
-        "Email sign-in is closed for this account. Sign in with your linked phone number")
-    } else {
-      e.message ?: t("حدث خطأ", "Something went wrong")
+    // Never show raw JSON, error codes or exception text to the user.
+    val raw = e.message.orEmpty()
+    error = when {
+      raw.contains("email_login_closed_use_phone") ->
+        t("تسجيل الدخول بالبريد الإلكتروني مغلق لهذا الحساب. سجّل دخولك برقم هاتفك المرتبط",
+          "Email sign-in is closed for this account. Sign in with your linked phone number")
+      raw.contains("UnknownHost", ignoreCase = true) ||
+        raw.contains("Unable to resolve host", ignoreCase = true) ||
+        raw.contains("Failed to connect", ignoreCase = true) ||
+        raw.contains("timeout", ignoreCase = true) ||
+        raw.contains("network", ignoreCase = true) ->
+        t("خطأ في الشبكة. تحقق من اتصالك وحاول مرة أخرى",
+          "Network error. Check your connection and try again")
+      raw.contains("refresh token", ignoreCase = true) ||
+        raw.contains("jwt", ignoreCase = true) ||
+        raw.contains("session", ignoreCase = true) ->
+        t("انتهت جلستك. سجّل دخولك مرة أخرى للمتابعة",
+          "Your session has expired. Sign in again to continue")
+      else -> t("حدث خطأ. حاول مرة أخرى", "Something went wrong. Please try again")
     }
   }
 
