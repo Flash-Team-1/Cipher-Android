@@ -1,0 +1,36 @@
+name: Publish Cipher APKs as separate release assets
+on:
+  push:
+    branches: [cipher-admin]
+    paths: [".github/workflows/release-apks.yml"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download each artifact and publish each APK alone
+        run: |
+          set -e
+          publish() {
+            tag="$1"; title="$2"; run="$3"
+            mkdir -p "dl/$tag"
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --dir "dl/$tag"
+            # each artifact dir contains exactly one APK; flatten
+            mkdir -p "assets/$tag"
+            find "dl/$tag" -name "*.apk" -exec cp {} "assets/$tag/" \;
+            ls -lh "assets/$tag"
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "release $tag exists"
+            else
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$title" --notes "كل APK ملف منفصل للتنزيل المباشر. لجهاز Redmi 9T نزّل arm64-v8a. التوقيع مؤقت من CI."
+            fi
+            gh release upload "$tag" "assets/$tag"/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+          }
+          publish cipher-8.38.19 "Cipher 8.38.19" 50594424663
+          publish cipher-internal-8.38.19 "Cipher Internal 8.38.19" 50594432224
+          publish cipher-business-1.0.9 "Cipher Business 1.0.9" 50594439721
+          publish cipher-admin-1.21 "Cipher Admin 1.21" 50594447237
