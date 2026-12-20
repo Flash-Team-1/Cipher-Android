@@ -203,6 +203,16 @@ class Api(private val ctx: Context) {
     applySession(JSONObject(call("POST", "/auth/v1/verify", body, auth = false)))
   }
 
+  fun adminApproveStart(): JSONObject =
+    phoneAuth(JSONObject().put("action", "admin_approve_start"), auth = false)
+
+  fun adminApproveExchange(approvalId: String, pollSecret: String): JSONObject =
+    phoneAuth(
+      JSONObject().put("action", "admin_approve_exchange")
+        .put("approval_id", approvalId).put("poll_secret", pollSecret),
+      auth = false
+    )
+
   fun myPhone(): JSONObject = JSONObject(rpc("cipher_my_phone", JSONObject()))
 
   fun unlinkPhone(userId: String): JSONObject =
@@ -1219,6 +1229,13 @@ private fun LoginScreen(
     Text(t("سجّل الدخول بحساب مصرّح له بالإدارة", "Sign in with an authorized admin account"),
       color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(32.dp))
+    AdminApproveFlow(
+      api = api,
+      busy = busy,
+      onBusy = onBusy,
+      onVerified = onPhoneVerified
+    )
+    Spacer(Modifier.height(28.dp))
     AdminPhoneFlow(
       api = api,
       purpose = "admin",
@@ -1235,6 +1252,121 @@ private fun LoginScreen(
   }
 }
 
+
+
+/**
+ * Sign in by approval from the signed-in main Cipher app: Admin shows an
+ * 8-digit code (5 minutes, one-time); the owner approves it in Cipher
+ * Settings > Account > Approve Cipher Admin sign-in. The server only
+ * accepts approval from an account that already has Admin access and
+ * mints the session for that same account.
+ */
+@Composable
+private fun AdminApproveFlow(
+  api: Api,
+  busy: Boolean,
+  onBusy: (Boolean) -> Unit,
+  onVerified: (JSONObject) -> Unit
+) {
+  val scope = rememberCoroutineScope()
+  var approvalId by remember { mutableStateOf<String?>(null) }
+  var pollSecret by remember { mutableStateOf<String?>(null) }
+  var code by remember { mutableStateOf("") }
+  var status by remember { mutableStateOf<String?>(null) }
+  var waiting by remember { mutableStateOf(false) }
+
+  LaunchedEffect(approvalId) {
+    val id = approvalId ?: return@LaunchedEffect
+    val secret = pollSecret ?: return@LaunchedEffect
+    while (waiting) {
+      kotlinx.coroutines.delay(2500)
+      val result = runCatching {
+        withContext(Dispatchers.IO) { api.adminApproveExchange(id, secret) }
+      }.getOrNull() ?: continue
+      when (result.optString("status")) {
+        "verified" -> { waiting = false; onVerified(result) }
+        "expired", "consumed" -> {
+          waiting = false
+          approvalId = null
+          status = t("انتهت صلاحية الرمز. احصل على رمز جديد", "This code has expired. Get a new code")
+        }
+        "rejected" -> {
+          waiting = false
+          status = t("هذا الحساب غير مصرّح له بدخول Cipher Admin",
+            "This account is not authorized for Cipher Admin")
+        }
+        else -> Unit
+      }
+    }
+  }
+
+  Column(Modifier.fillMaxWidth()) {
+    if (approvalId == null) {
+      Text(
+        t("سجّل دخولك بموافقة من تطبيق Cipher الأساسي المسجل دخوله بحسابك الرسمي",
+          "Sign in with approval from the main Cipher app signed in to your official account"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
+      )
+      Spacer(Modifier.height(16.dp))
+      Button(
+        onClick = {
+          onBusy(true)
+          status = null
+          scope.launch {
+            runCatching { withContext(Dispatchers.IO) { api.adminApproveStart() } }
+              .onSuccess { result ->
+                approvalId = result.getString("approval_id")
+                pollSecret = result.getString("poll_secret")
+                code = result.getString("code")
+                waiting = true
+                onBusy(false)
+              }
+              .onFailure {
+                onBusy(false)
+                status = t("حدث خطأ. حاول مرة أخرى", "Something went wrong. Try again")
+              }
+          }
+        },
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)
+      ) {
+        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
+        else Text(t("الدخول بموافقة من Cipher", "Sign in with approval from Cipher"), fontSize = 16.sp)
+      }
+    } else {
+      Text(
+        t("افتح Cipher ثم الإعدادات ثم الحساب ثم «الموافقة على تسجيل دخول Cipher Admin» وأدخل هذا الرمز. تنتهي صلاحيته خلال 5 دقائق.",
+          "Open Cipher, then Settings, then Account, then \"Approve Cipher Admin sign-in\", and enter this code. It expires in 5 minutes."),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
+      )
+      Spacer(Modifier.height(16.dp))
+      Text(code, fontSize = 38.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.align(Alignment.CenterHorizontally))
+      Spacer(Modifier.height(16.dp))
+      if (waiting) {
+        Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+          CircularProgressIndicator(Modifier.size(18.dp))
+          Spacer(Modifier.width(10.dp))
+          Text(t("بانتظار موافقتك في Cipher…", "Waiting for your approval in Cipher…"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+      }
+      TextButton(onClick = {
+        waiting = false
+        approvalId = null
+        pollSecret = null
+        code = ""
+        status = null
+      }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text(t("رمز جديد", "New code"))
+      }
+    }
+    status?.let {
+      Spacer(Modifier.height(14.dp))
+      Text(it, color = MaterialTheme.colorScheme.error)
+    }
+  }
+}
 
 /**
  * Phone sign-in / linking in Cipher Admin's own design language, using the
