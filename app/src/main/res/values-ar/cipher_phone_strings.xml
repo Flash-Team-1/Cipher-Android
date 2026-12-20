@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- صياغة التحقق العكسي عبر واتساب. تجاوزات بنفس أسماء نصوص التسجيل
+    <!-- صياغة التحقق العكسي عبر تيليغرام. تجاوزات بنفس أسماء نصوص التسجيل
          الأصلية: لا تُرسل رسالة SMS ولا توجد رسوم شركة اتصالات. -->
-    <string name="RegistrationActivity_you_will_receive_a_verification_code">ستتحقق مجانًا عبر واتساب: سترسل رمزًا من رقمك إلى رقم Cipher الرسمي، ولن تصلك رسالة SMS.</string>
+    <string name="RegistrationActivity_you_will_receive_a_verification_code">ستتحقق مجانًا عبر تيليغرام: سترسل رمزًا من رقمك إلى بوت Cipher الرسمي، ولن تصلك رسالة SMS.</string>
     <string name="RegistrationActivity_register_without_number">التسجيل دون رقم</string>
-    <string name="RegistrationActivity_a_verification_code">سترسل رمز تحقق عبر واتساب من هذا الرقم إلى رقم Cipher الرسمي. التحقق مجاني.</string>
-    <string name="VerificationCodeScreen__enter_the_code_we_sent_to_s">أرسل هذا الرمز عبر واتساب من الرقم %s إلى رقم Cipher الرسمي، ثم عد إلى Cipher. لن يرد Cipher على واتساب.</string>
-    <string name="VerificationCodeScreen__resend_code">فتح واتساب</string>
+    <string name="RegistrationActivity_a_verification_code">سترسل رمز تحقق عبر تيليغرام من هذا الرقم إلى بوت Cipher الرسمي. التحقق مجاني.</string>
+    <string name="VerificationCodeScreen__enter_the_code_we_sent_to_s">أرسل هذا الرمز عبر تيليغرام من الرقم %s إلى بوت Cipher الرسمي، ثم عد إلى Cipher.</string>
+    <string name="VerificationCodeScreen__resend_code">فتح تيليغرام</string>
     <string name="VerificationCodeScreen__call_me_instead">الحصول على رمز جديد</string>
     <string name="VerificationCodeScreen__call_me_available_in">ينتهي الرمز خلال %1$02d:%2$02d</string>
 
-    <string name="cipher_phone_not_configured">تسجيل الدخول برقم الهاتف غير متاح بعد. يمكنك التسجيل دون رقم باستخدام Cipher Login بدلًا من ذلك.</string>
+    <string name="cipher_phone_not_configured">لم يُفعَّل التحقق عبر تيليغرام بعد. تسجيل الدخول برقم الهاتف غير متاح حاليًا؛ يمكنك التسجيل دون رقم باستخدام Cipher Login بدلًا من ذلك.</string>
     <string name="cipher_phone_whatsapp_missing">واتساب غير مثبّت على هذا الجهاز. ثبّت واتساب، أو سجّل دون رقم باستخدام Cipher Login.</string>
-    <string name="cipher_phone_code_expired">انتهت صلاحية هذا الرمز. احصل على رمز جديد وأرسله من رقم واتساب الخاص بك.</string>
+    <string name="cipher_phone_telegram_missing">تيليغرام غير مثبّت على هذا الجهاز. ثبّت تيليغرام، أو سجّل دون رقم باستخدام Cipher Login.</string>
+    <string name="cipher_phone_code_expired">انتهت صلاحية هذا الرمز. احصل على رمز جديد وأرسله من حساب تيليغرام الخاص بك.</string>
     <string name="cipher_phone_rejected">لا يمكن لهذا الرقم تسجيل الدخول بهذه الطريقة.</string>
     <string name="cipher_phone_in_use">هذا الرقم مرتبط بحساب آخر بالفعل.</string>
     <string name="cipher_phone_account_has_phone">هذا الحساب لديه رقم مرتبط بالفعل.</string>
@@ -24,7 +25,7 @@
     <string name="cipher_phone_linked_done">تم ربط رقم هاتفك. يمكنك الآن تسجيل الدخول به.</string>
 
     <string name="cipher_email_title">تسجيل الدخول بالبريد الإلكتروني</string>
-    <string name="cipher_email_subtitle">للحسابات المنشأة بالبريد الإلكتروني، أو إذا لم يكن لديك واتساب على رقمك.</string>
+    <string name="cipher_email_subtitle">للحسابات المنشأة بالبريد الإلكتروني، أو إذا لم يكن لديك تيليغرام على رقمك.</string>
     <string name="cipher_email_address">البريد الإلكتروني</string>
     <string name="cipher_email_password">كلمة المرور</string>
     <string name="cipher_email_name">الاسم المعروض</string>
