@@ -28,6 +28,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -73,6 +77,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import org.signal.registration.screens.OnePaneRegistrationScaffold
+import org.signal.registration.screens.RegistrationScaffold
+import org.signal.registration.screens.TwoPaneRegistrationScaffold
 import org.signal.registration.screens.totpentry.TotpEntryScreen
 import org.signal.registration.screens.totpentry.TotpEntryScreenEvents
 import org.signal.registration.screens.totpentry.TotpEntryState
@@ -96,6 +103,27 @@ private fun Context.isArabic(): Boolean =
   resources.configuration.locales[0].language == "ar"
 
 private fun Context.t(ar: String, en: String): String = if (isArabic()) ar else en
+
+/** Maps any internal/server error to a plain localized message. Raw JSON,
+ *  error codes and exception text must never reach the user. */
+private fun Context.cipherFriendlyError(error: Throwable): String {
+  val raw = error.message.orEmpty()
+  return when {
+    raw.contains("email_login_closed_use_phone") ->
+      getString(R.string.cipher_email_login_closed)
+    raw.contains("UnknownHost", ignoreCase = true) ||
+      raw.contains("Unable to resolve host", ignoreCase = true) ||
+      raw.contains("Failed to connect", ignoreCase = true) ||
+      raw.contains("timeout", ignoreCase = true) ||
+      raw.contains("network", ignoreCase = true) ->
+      getString(R.string.cipher_phone_network_error)
+    raw.contains("refresh token", ignoreCase = true) ||
+      raw.contains("jwt", ignoreCase = true) ||
+      raw.contains("session", ignoreCase = true) ->
+      getString(R.string.cipher_auth_session_expired)
+    else -> getString(R.string.cipher_auth_error)
+  }
+}
 
 private fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -407,7 +435,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
           }
           .onFailure {
             busy = false
-            error = it.message
+            error = context.cipherFriendlyError(it)
           }
       }
     }
@@ -476,7 +504,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
                 needsProfile = !result.optBoolean("has_profile", true)
               )
             }.onFailure {
-              error = it.message
+              error = context.cipherFriendlyError(it)
               step = Step.PHONE
             }
           }
@@ -499,7 +527,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
                 needsProfile = !result.optBoolean("has_profile", true)
               )
             }.onFailure {
-              error = it.message
+              error = context.cipherFriendlyError(it)
               step = Step.CIPHER_LOGIN
             }
           }
@@ -724,29 +752,92 @@ private fun CipherPreparingScreen(
   retryLabel: String? = null,
   showSignOut: Boolean = true
 ) {
-  CipherAuthScaffold(
-    title = "Cipher",
-    subtitle = message ?: stringResource(R.string.cipher_auth_preparing)
-  ) {
-    if (error != null) {
+  // Original registration surface components only: RegistrationScaffold
+  // (one/two pane), its FooterSurface, headline/body typography and the
+  // indeterminate LinearProgressIndicator used by MessageSyncScreen.
+  // There is no original "preparing account" screen in the upstream app,
+  // so this state is composed from those original components rather than
+  // presented as an original screen.
+  val layoutParams = RegistrationScaffold.rememberLayoutParams()
+  val content: @Composable (androidx.compose.foundation.layout.PaddingValues, Boolean) -> Unit = { paddingValues, twoPane ->
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(paddingValues)
+    ) {
       Text(
-        text = stringResource(R.string.cipher_auth_error, error),
-        color = MaterialTheme.colorScheme.error
+        text = message ?: stringResource(R.string.cipher_auth_preparing),
+        style = if (twoPane) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.fillMaxWidth()
       )
-      Spacer(Modifier.height(24.dp))
-      Buttons.LargeTonal(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-        Text(retryLabel ?: stringResource(R.string.cipher_auth_retry))
+      if (message == null) {
+        Text(
+          text = stringResource(R.string.cipher_auth_preparing_subtitle),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(top = 16.dp)
+        )
       }
-      if (showSignOut) {
-        TextButton(onClick = onSignOut) {
-          Text(stringResource(R.string.cipher_auth_sign_out))
-        }
-      }
-    } else if (message != null) {
-      Buttons.LargeTonal(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-        Text(retryLabel ?: stringResource(android.R.string.ok))
+      if (error != null) {
+        Text(
+          text = error,
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.error,
+          modifier = Modifier.padding(top = 32.dp)
+        )
+      } else if (message == null) {
+        LinearProgressIndicator(
+          modifier = Modifier
+            .padding(top = 48.dp)
+            .widthIn(max = 415.dp)
+            .fillMaxWidth()
+        )
       }
     }
+  }
+  val footer: @Composable () -> Unit = {
+    if (error != null || message != null) {
+      RegistrationScaffold.FooterSurface(isElevated = false) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+          horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+          Buttons.LargeTonal(
+            onClick = onRetry,
+            modifier = Modifier
+              .widthIn(max = layoutParams.maxButtonWidth)
+              .fillMaxWidth()
+          ) {
+            Text(retryLabel ?: stringResource(R.string.cipher_auth_retry))
+          }
+          if (error != null && showSignOut) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onSignOut) {
+              Text(stringResource(R.string.cipher_auth_sign_out))
+            }
+          }
+        }
+      }
+    }
+  }
+  when (layoutParams) {
+    is RegistrationScaffold.Params.OnePane -> OnePaneRegistrationScaffold(
+      params = layoutParams,
+      content = { paddingValues -> content(paddingValues, false) },
+      footer = footer
+    )
+    is RegistrationScaffold.Params.TwoPane -> TwoPaneRegistrationScaffold(
+      params = layoutParams,
+      firstPane = { paddingValues ->
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+          content(paddingValues, true)
+        }
+      },
+      secondPane = { Spacer(Modifier.weight(1f)) },
+      footer = footer
+    )
   }
 }
 

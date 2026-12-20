@@ -53,7 +53,9 @@
     <string name="cipher_auth_preparing">Preparing your account…</string>
     <string name="cipher_auth_retry">Retry</string>
     <string name="cipher_auth_sign_out">Sign out</string>
-    <string name="cipher_auth_error">Something went wrong: %1$s</string>
+    <string name="cipher_auth_error">Something went wrong. Please try again.</string>
+    <string name="cipher_auth_preparing_subtitle">This will only take a moment.</string>
+    <string name="cipher_auth_session_expired">Your session has expired. Sign in again to continue.</string>
     <string name="cipher_username_free_note">Creating and changing your username is free.</string>
     <string name="cipher_email_login_closed">Email sign-in is closed for this account. Sign in with your linked phone number.</string>
     <string name="cipher_login_free">Free</string>
