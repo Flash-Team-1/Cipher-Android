@@ -27,13 +27,19 @@ jobs:
           $BT/zipalign -f 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
           if [ -n "$CIPHER_ADMIN_KEYSTORE_BASE64" ]; then
             echo "$CIPHER_ADMIN_KEYSTORE_BASE64" | base64 -d > /tmp/admin-release.p12
-            $BT/apksigner sign --ks /tmp/admin-release.p12 --ks-pass "pass:$CIPHER_ADMIN_KEYSTORE_PASSWORD" --ks-key-alias "$CIPHER_ADMIN_KEY_ALIAS" --key-pass "pass:$CIPHER_ADMIN_KEY_PASSWORD" --out cipher-admin.apk /tmp/aligned.apk
+            $BT/apksigner sign --ks /tmp/admin-release.p12 --ks-pass "pass:$CIPHER_ADMIN_KEYSTORE_PASSWORD" --ks-key-alias "$CIPHER_ADMIN_KEY_ALIAS" --key-pass "pass:$CIPHER_ADMIN_KEY_PASSWORD" --out "Cipher-Admin-$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)-arm64-v8a.apk" /tmp/aligned.apk
             echo "Signed with stable Cipher Admin keystore"
           else
             echo "::warning::CIPHER_ADMIN_KEYSTORE_* secrets missing; ephemeral signing, update may require uninstall"
             keytool -genkeypair -keystore /tmp/admin.jks -storepass cipheradmin -keypass cipheradmin -alias admin -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Cipher Admin, O=Flash Team"
-            $BT/apksigner sign --ks /tmp/admin.jks --ks-pass pass:cipheradmin --key-pass pass:cipheradmin --out cipher-admin.apk /tmp/aligned.apk
+            $BT/apksigner sign --ks /tmp/admin.jks --ks-pass pass:cipheradmin --key-pass pass:cipheradmin --out "Cipher-Admin-$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)-arm64-v8a.apk" /tmp/aligned.apk
           fi
-          $BT/apksigner verify --print-certs cipher-admin.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: cipher-admin-apk, path: cipher-admin/cipher-admin.apk }
+          $BT/apksigner verify --print-certs "Cipher-Admin-$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)-arm64-v8a.apk"
+      - name: Admin version
+        run: echo "VERSION=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)" >> "$GITHUB_ENV"
+      - name: Upload Admin APK alone
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cipher-Admin-${{ env.VERSION }}-arm64-v8a.apk
+          path: cipher-admin/Cipher-Admin-*-arm64-v8a.apk
+          if-no-files-found: error
