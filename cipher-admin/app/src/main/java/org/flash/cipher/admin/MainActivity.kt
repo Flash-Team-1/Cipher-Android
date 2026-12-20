@@ -174,8 +174,10 @@ class Api(private val ctx: Context) {
     applySession(JSONObject(call("POST", "/auth/v1/token?grant_type=password", body, auth = false)))
   }
 
-  // --- Reverse-WhatsApp phone sign-in (free, receive-only) ---
-  // Same method as Cipher main/internal/Business. Phone verification alone
+  // --- Reverse-Telegram phone sign-in (free) ---
+  // Same method as Cipher main/internal/Business: the user opens the
+  // official Cipher Telegram bot (t.me/<bot>?start=<code>) and shares
+  // their phone number with it; the server confirms. Phone verification alone
   // never grants admin access: the server only issues a session for an
   // already-linked account that already has Admin access (or is the
   // official account), and enterAdmin() re-checks the role afterwards.
@@ -880,14 +882,17 @@ private fun AdminApp() {
     }
     me = profile
     // Legacy migration: an authorized admin without a linked number must
-    // link it before completing use, once WhatsApp verification is
+    // link it before completing use, once Telegram verification is
     // configured on the server. Server state applies to every variant.
     val linked = runCatching {
       withContext(Dispatchers.IO) { api.myPhone() }.optBoolean("linked")
     }.getOrDefault(false)
     if (!linked) {
       val enabled = runCatching {
-        withContext(Dispatchers.IO) { api.phoneConfig() }.optBoolean("enabled")
+        val config = withContext(Dispatchers.IO) { api.phoneConfig() }
+        val channel = config.optString("channel")
+        config.optBoolean("enabled") &&
+          (channel.isBlank() || channel == "telegram")
       }.getOrDefault(false)
       if (enabled) {
         screen = Screen.PhoneLink
@@ -1370,12 +1375,13 @@ private fun AdminApproveFlow(
 
 /**
  * Phone sign-in / linking in Cipher Admin's own design language, using the
- * same free reverse-WhatsApp verification as the other Cipher variants:
- * the admin sends a one-time code from their WhatsApp number to the
- * official Cipher number and the server confirms. Cipher never replies
- * on WhatsApp. For purpose "admin" the server rejects any account that
- * does not already have Admin access; for "link" the signed-in admin
- * links their number for future phone sign-in.
+ * same free reverse-Telegram verification as the other Cipher variants:
+ * the admin opens the official Cipher Telegram bot from the server link
+ * (t.me/<bot>?start=<code>), taps Start and shares their phone number
+ * with the bot when asked, and the server confirms. For purpose "admin"
+ * the server rejects any account that does not already have Admin
+ * access; for "link" the signed-in admin links their number for future
+ * phone sign-in. Phone verification alone never grants Admin access.
  */
 @Composable
 private fun AdminPhoneFlow(
@@ -1392,18 +1398,36 @@ private fun AdminPhoneFlow(
   var challengeId by remember { mutableStateOf<String?>(null) }
   var pollSecret by remember { mutableStateOf<String?>(null) }
   var code by remember { mutableStateOf("") }
-  var waLink by remember { mutableStateOf<String?>(null) }
+  var telegramLink by remember { mutableStateOf<String?>(null) }
+  var botUsername by remember { mutableStateOf<String?>(null) }
   var status by remember { mutableStateOf<String?>(null) }
   var waiting by remember { mutableStateOf(false) }
 
-  fun openWhatsApp() {
-    val link = waLink ?: return
+  fun openTelegram(link: String? = telegramLink) {
+    if (link.isNullOrBlank()) {
+      status = t("تعذر إنشاء رابط تيليجرام. حاول مرة أخرى",
+        "Could not create the Telegram link. Please try again")
+      return
+    }
+    val uri = android.net.Uri.parse(link)
+    // Prefer the Telegram app itself; if it is missing, fall back to any
+    // other handler (another Telegram client or the browser, which shows
+    // the bot page). Only if nothing can open the link do we say plainly
+    // that Telegram is not installed.
     runCatching {
       context.startActivity(
-        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))
+        android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+          .setPackage("org.telegram.messenger")
       )
     }.onFailure {
-      status = t("واتساب غير مثبّت على هذا الجهاز", "WhatsApp is not installed on this device")
+      runCatching {
+        context.startActivity(
+          android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+        )
+      }.onFailure {
+        status = t("تيليجرام غير مثبّت على هذا الجهاز",
+          "Telegram is not installed on this device")
+      }
     }
   }
 
@@ -1463,8 +1487,8 @@ private fun AdminPhoneFlow(
       }
       Spacer(Modifier.height(12.dp))
       Text(
-        t("ستتحقق مجانًا عبر واتساب: سترسل رمزًا من رقمك إلى رقم Cipher الرسمي، ولن تصلك رسالة SMS.",
-          "You will verify for free with WhatsApp: you send a code from your number to the official Cipher number. No SMS will be sent."),
+        t("ستتحقق مجانًا عبر تيليجرام: ستفتح بوت Cipher الرسمي وتشارك رقم هاتفك معه، ولن تصلك رسالة SMS.",
+          "You will verify for free with Telegram: you will open the official Cipher bot and share your phone number with it. No SMS will be sent."),
         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
       )
       Spacer(Modifier.height(20.dp))
@@ -1477,26 +1501,32 @@ private fun AdminPhoneFlow(
           scope.launch {
             runCatching {
               val config = withContext(Dispatchers.IO) { api.phoneConfig() }
-              if (!config.optBoolean("enabled")) {
+              val channel = config.optString("channel")
+              if (!config.optBoolean("enabled") ||
+                (channel.isNotBlank() && channel != "telegram")) {
                 throw IllegalStateException(
-                  t("لم يُفعّل التحقق عبر واتساب بعد، لذلك لا يمكن تسجيل الدخول برقم الهاتف حاليًا",
-                    "WhatsApp verification has not been activated yet, so phone sign-in is not available right now")
+                  t("لم يُفعّل التحقق عبر تيليجرام بعد، لذلك لا يمكن تسجيل الدخول برقم الهاتف حاليًا",
+                    "Telegram verification has not been activated yet, so phone sign-in is not available right now")
                 )
               }
+              botUsername = config.optString("telegram_bot_username")
+                .removePrefix("@").ifBlank { null }
               withContext(Dispatchers.IO) { api.phoneStart(purpose, e164) }
             }.onSuccess { result ->
               challengeId = result.getString("challenge_id")
               pollSecret = result.getString("poll_secret")
               code = result.getString("code")
-              waLink = result.optString("wa_link").ifBlank { null }
+              telegramLink = result.optString("telegram_link").ifBlank {
+                botUsername?.let { bot -> "https://t.me/$bot?start=$code" }
+              }
               waiting = true
               onBusy(false)
-              openWhatsApp()
+              openTelegram(telegramLink)
             }.onFailure {
               onBusy(false)
               val raw = it.message.orEmpty()
               status = when {
-                raw.contains("واتساب") || raw.contains("WhatsApp verification") -> raw
+                raw.contains("تيليجرام") || raw.contains("Telegram verification") -> raw
                 raw.contains("UnknownHost", ignoreCase = true) ||
                   raw.contains("Unable to resolve host", ignoreCase = true) ||
                   raw.contains("Failed to connect", ignoreCase = true) ||
@@ -1517,18 +1547,25 @@ private fun AdminPhoneFlow(
       }
     } else {
       Text(
-        t("أرسل هذا الرمز عبر واتساب من رقمك إلى رقم Cipher الرسمي، ثم عد إلى هنا. لن يرد Cipher على واتساب.",
-          "Send this code with WhatsApp from your number to the official Cipher number, then return here. Cipher will not reply on WhatsApp."),
+        t("افتح تيليجرام واضغط «ابدأ» ثم شارك رقم هاتفك مع بوت Cipher الرسمي عند الطلب، ثم عد إلى هنا.",
+          "Open Telegram, tap Start, then share your phone number with the official Cipher bot when asked, and return here."),
         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
       )
+      botUsername?.let { bot ->
+        Spacer(Modifier.height(8.dp))
+        Text(
+          t("البوت الرسمي: @$bot", "Official bot: @$bot"),
+          color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
+        )
+      }
       Spacer(Modifier.height(16.dp))
       Text(code, fontSize = 34.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.align(Alignment.CenterHorizontally))
       Spacer(Modifier.height(20.dp))
       Button(
-        onClick = { openWhatsApp() },
+        onClick = { openTelegram() },
         modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)
-      ) { Text(t("فتح واتساب", "Open WhatsApp"), fontSize = 16.sp) }
+      ) { Text(t("فتح تيليجرام", "Open Telegram"), fontSize = 16.sp) }
       Spacer(Modifier.height(12.dp))
       if (waiting) {
         Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
@@ -1543,6 +1580,7 @@ private fun AdminPhoneFlow(
         challengeId = null
         pollSecret = null
         code = ""
+        telegramLink = null
         status = null
       }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
         Text(t("رقم خاطئ؟", "Wrong number?"))
