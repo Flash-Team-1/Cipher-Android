@@ -3,4 +3,6 @@
     <string name="cipher_phone_settings_row">رقم الهاتف</string>
     <string name="cipher_phone_settings_link">ربط رقم هاتف</string>
     <string name="cipher_phone_settings_linked">مرتبط، وينتهي بـ %1$s</string>
+    <string name="cipher_admin_approve_row">الموافقة على تسجيل دخول Cipher Admin</string>
+    <string name="cipher_admin_approve_row_label">أدخل الرمز الظاهر في Cipher Admin</string>
 </resources>

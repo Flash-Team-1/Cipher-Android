@@ -48,4 +48,7 @@ sealed interface AccountSettingsAction {
 
   /** Open Cipher phone-number linking (reverse-WhatsApp verification). */
   data object LaunchCipherPhoneLink : AccountSettingsAction
+
+  /** Open Cipher Admin sign-in approval. */
+  data object LaunchCipherAdminApprove : AccountSettingsAction
 }
