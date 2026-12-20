@@ -91,12 +91,14 @@ class FindByViewModel(
 
     val e164 = "+$countryCode$nationalNumber"
 
-    return when (val result = RecipientRepository.lookup(PhoneNumber(e164))) {
-      is RecipientRepository.PhoneLookupResult.InvalidPhone -> FindByResult.InvalidEntry
-      is RecipientRepository.PhoneLookupResult.NotFound -> FindByResult.NotFound()
-      is RecipientRepository.PhoneLookupResult.Found -> FindByResult.Success(result.recipient.id)
-      is RecipientRepository.LookupResult.NetworkError -> FindByResult.NetworkError
+    val appContext = AppDependencies.application
+    if (CipherSupabaseClient(appContext).isSignedIn) {
+      val recipientId = runCatching {
+        CipherBackend.resolvePhoneRecipient(appContext, e164)
+      }.getOrNull()
+      return if (recipientId != null) FindByResult.Success(recipientId) else FindByResult.NotFound()
     }
+    return FindByResult.NotFound()
   }
 
   fun filterCountries(filterBy: String) {
