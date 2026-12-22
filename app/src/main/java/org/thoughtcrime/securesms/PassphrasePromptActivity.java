@@ -95,7 +95,11 @@ public class PassphrasePromptActivity extends PassphraseActivity {
   private boolean alreadyShown;
 
   private final Runnable resumeScreenLockRunnable = () -> {
-    resumeScreenLock(!alreadyShown);
+    // Cipher: always present the device-credential prompt when the lock
+    // screen resumes unauthenticated. The upstream alreadyShown gate left
+    // a dead lock screen (no PIN pad) when the lock triggered while the
+    // app was foregrounded.
+    resumeScreenLock(true);
     alreadyShown = true;
   };
 
@@ -136,7 +140,14 @@ public class PassphrasePromptActivity extends PassphraseActivity {
   public void onPause() {
     super.onPause();
     ThreadUtil.cancelRunnableOnMain(resumeScreenLockRunnable);
-    biometricPrompt.cancelAuthentication();
+    // Cipher: do not cancelAuthentication() here. On MIUI the device
+    // credential (PIN) UI is a separate activity that pauses this host;
+    // cancelling on pause killed the prompt and discarded a correct PIN,
+    // looping back to "Try again" forever. AndroidX BiometricPrompt
+    // handles its own lifecycle dismissal.
+    if (isFinishing()) {
+      biometricPrompt.cancelAuthentication();
+    }
   }
 
   @Override
@@ -192,7 +203,10 @@ public class PassphrasePromptActivity extends PassphraseActivity {
       Editable text             = passphraseText.getText();
       String passphrase         = (text == null ? "" : text.toString());
       MasterSecret masterSecret = MasterSecretUtil.getMasterSecret(this, passphrase);
-
+      if (masterSecret == null) {
+        throw new InvalidPassphraseException();
+      }
+      authenticated = true;
       setMasterSecret(masterSecret);
     } catch (InvalidPassphraseException ipe) {
       passphraseText.setText("");
@@ -203,12 +217,24 @@ public class PassphrasePromptActivity extends PassphraseActivity {
 
   private void handleAuthenticated() {
     try {
-      authenticated = true;
-      
       MasterSecret masterSecret = MasterSecretUtil.getMasterSecret(this, MasterSecretUtil.UNENCRYPTED_PASSPHRASE);
+      if (masterSecret == null) {
+        throw new InvalidPassphraseException();
+      }
+      authenticated = true;
       setMasterSecret(masterSecret);
     } catch (InvalidPassphraseException e) {
-      throw new AssertionError(e);
+      // Cipher: device PIN was correct but the master secret is encrypted
+      // with a real (obsolete) passphrase. Never crash and never bypass:
+      // reveal the original passphrase entry so the user can unlock with it.
+      Log.w(TAG, "Device credential accepted but master secret needs passphrase");
+      authenticated = false;
+      hadFailure = true;
+      passphraseAuthContainer.setVisibility(View.VISIBLE);
+      unlockView.setVisibility(View.GONE);
+      lockScreenButton.setVisibility(View.GONE);
+      passphraseText.setError(getString(R.string.PassphrasePromptActivity_invalid_passphrase_exclamation));
+      passphraseText.requestFocus();
     }
   }
 
@@ -294,6 +320,12 @@ public class PassphrasePromptActivity extends PassphraseActivity {
     KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
     Intent          intent          = keyguardManager.createConfirmDeviceCredentialIntent(getString(R.string.PassphrasePromptActivity_unlock_signal), "");
 
+    if (intent == null) {
+      Log.w(TAG, "No device credential intent available");
+      hadFailure = true;
+      showHelpDialog();
+      return Unit.INSTANCE;
+    }
     startActivityForResult(intent, AUTHENTICATE_REQUEST_CODE);
     return Unit.INSTANCE;
   }
@@ -368,11 +400,13 @@ public class PassphrasePromptActivity extends PassphraseActivity {
     @Override
     public void onAuthenticationError(int errorCode, @NonNull CharSequence errorString) {
       Log.w(TAG, "Authentication error: " + errorCode);
+      // Cipher: a canceled prompt (e.g. system/MIUI interrupting it) is not
+      // a wrong PIN. Keep the Unlock button usable and allow the prompt to
+      // be presented again instead of latching a failure state.
       hadFailure = true;
-
-      showHelpDialog();
-
+      lockScreenButton.setText(R.string.prompt_passphrase_activity__try_again);
       if (errorCode != BiometricPrompt.ERROR_CANCELED && errorCode != BiometricPrompt.ERROR_USER_CANCELED) {
+        showHelpDialog();
         onAuthenticationFailed();
       }
     }
