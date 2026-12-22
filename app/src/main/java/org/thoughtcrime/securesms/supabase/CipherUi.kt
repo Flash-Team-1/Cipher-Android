@@ -110,6 +110,12 @@ private fun Context.t(ar: String, en: String): String = if (isArabic()) ar else 
 private fun Context.cipherFriendlyError(error: Throwable): String {
   val raw = error.message.orEmpty()
   return when {
+    raw.contains("cipher_username_taken") ->
+      getString(R.string.cipher_username_taken)
+    raw.contains("cipher_username_reserved") ->
+      getString(R.string.cipher_username_reserved)
+    raw.contains("cipher_username_invalid") ->
+      getString(R.string.cipher_username_invalid)
     raw.contains("email_login_closed_use_phone") ->
       getString(R.string.cipher_email_login_closed)
     raw.contains("UnknownHost", ignoreCase = true) ||
@@ -118,6 +124,14 @@ private fun Context.cipherFriendlyError(error: Throwable): String {
       raw.contains("timeout", ignoreCase = true) ||
       raw.contains("network", ignoreCase = true) ->
       getString(R.string.cipher_phone_network_error)
+    raw.contains("cipher_primary_claim_failed") ->
+      getString(R.string.cipher_primary_claim_failed)
+    raw.contains("cipher_profile_save_failed") ->
+      getString(R.string.cipher_profile_save_failed)
+    raw.contains("cipher_device_publish_failed") ->
+      getString(R.string.cipher_device_publish_failed)
+    raw.contains("cipher_not_signed_in") ->
+      getString(R.string.cipher_auth_session_expired)
     raw.contains("refresh token", ignoreCase = true) ||
       raw.contains("jwt", ignoreCase = true) ||
       raw.contains("session", ignoreCase = true) ->
@@ -450,6 +464,17 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     }
 
     fun provisionAndOpen(username: String?, displayName: String?) {
+      pendingUsername = username
+      pendingName = displayName
+      // Persist before provisioning so an install-over / relaunch resumes
+      // with the same name+username instead of an empty profile.
+      context.getSharedPreferences("cipher_pending_profile", MODE_PRIVATE).edit()
+        .apply {
+          if (username.isNullOrBlank()) remove("username")
+          else putString("username", username)
+          if (displayName.isNullOrBlank()) remove("display_name")
+          else putString("display_name", displayName)
+        }.apply()
       step = Step.PREPARING
       busy = true
       error = null
@@ -463,12 +488,26 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
           }
           .onFailure {
             busy = false
-            if (it.message?.contains("cipher_primary_session_") == true) {
-              error = null
-              step = Step.PHONE
-              showSessionEnded = true
-            } else {
-              error = context.cipherFriendlyError(it)
+            val raw = it.message.orEmpty()
+            when {
+              raw.contains("cipher_primary_session_") -> {
+                error = null
+                step = Step.PHONE
+                showSessionEnded = true
+              }
+              // Username taken/reserved/invalid: back to the original
+              // username step to choose another or Skip. No sign-out,
+              // session and typed profile name are preserved.
+              raw.contains("cipher_username_taken") ||
+                raw.contains("cipher_username_reserved") ||
+                raw.contains("cipher_username_invalid") -> {
+                error = context.cipherFriendlyError(it)
+                pendingUsername = null
+                context.getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
+                  .edit().remove("username").apply()
+                step = Step.USERNAME
+              }
+              else -> error = context.cipherFriendlyError(it)
             }
           }
       }
@@ -499,9 +538,15 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         }
         val needsMfa = runCatching { CipherBackend.needsMfaStepUp(context) }
           .getOrDefault(false)
+        val profileIncomplete = if (!needsProfile && displayName.isNullOrBlank()) {
+          val profile = runCatching { CipherBackend.myProfile(context) }.getOrNull()
+          profile != null &&
+            (profile.isNull("display_name") ||
+              profile.optString("display_name").isBlank())
+        } else false
         when {
           needsMfa -> step = Step.MFA
-          needsProfile -> step = Step.PROFILE
+          needsProfile || profileIncomplete -> step = Step.PROFILE
           else -> provisionAndOpen(username, displayName)
         }
       }
@@ -532,6 +577,13 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
                 result.getString("token_hash")
               )
             }.onSuccess {
+              val challengeId = result.optString("challenge_id")
+              val pollSecret = result.optString("poll_secret")
+              if (challengeId.isNotBlank() && pollSecret.isNotBlank()) {
+                scope.launch {
+                  CipherPhoneAuth.confirm(context, "login", challengeId, pollSecret)
+                }
+              }
               afterSignIn(
                 username = null,
                 displayName = null,
@@ -573,6 +625,9 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         error = error,
         onContinue = { displayName ->
           pendingName = displayName
+          error = null
+          context.getSharedPreferences("cipher_pending_profile", MODE_PRIVATE)
+            .edit().putString("display_name", displayName).apply()
           step = Step.USERNAME
         }
       )
@@ -580,8 +635,9 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
       Step.USERNAME -> CipherAddUsernameFlow(
         busy = busy,
         error = error,
-        onSkip = { provisionAndOpen(null, pendingName) },
-        onUsername = { username -> provisionAndOpen(username, pendingName) }
+        onErrorDismiss = { error = null },
+        onSkip = { error = null; provisionAndOpen(null, pendingName) },
+        onUsername = { username -> error = null; provisionAndOpen(username, pendingName) }
       )
 
       Step.MFA -> CipherMfaScreen(
@@ -604,7 +660,14 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
         showWelcome = false,
         onRegisterWithoutNumber = null,
         onBack = { onSignOut() },
-        onVerified = {
+        onVerified = { result ->
+          val challengeId = result.optString("challenge_id")
+          val pollSecret = result.optString("poll_secret")
+          if (challengeId.isNotBlank() && pollSecret.isNotBlank()) {
+            scope.launch {
+              CipherPhoneAuth.confirm(context, "link", challengeId, pollSecret)
+            }
+          }
           CipherPhoneGate.markChecked(context, linked = true)
           scope.launch {
             val needsMfa = runCatching { CipherBackend.needsMfaStepUp(context) }

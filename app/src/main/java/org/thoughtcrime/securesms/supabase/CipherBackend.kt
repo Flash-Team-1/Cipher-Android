@@ -184,7 +184,7 @@ object CipherBackend {
         .put("p_install_id", primaryInstallId(context))
         .put("p_variant", primaryVariant(context))
         .put("p_device_label", android.os.Build.MODEL ?: "")
-        .toString()))
+        .toString(), idempotent = true))
 
   suspend fun ensurePrimarySession(context: Context, waitForApproval: Boolean): Boolean {
     if (myDeviceId(context) > PRIMARY_DEVICE_ID) return true
@@ -401,11 +401,27 @@ object CipherBackend {
    */
   suspend fun provision(context: Context, username: String?, displayName: String?, forceRepublish: Boolean = false) {
     val client = client(context)
-    val session = client.session ?: throw IllegalStateException("Not signed in")
+    val session = client.session ?: throw IllegalStateException("cipher_not_signed_in")
     // Single primary session: a new primary sign-in waits here (original
     // preparing screen) for owner confirmation on the current primary;
-    // approve takes over device 1, deny/timeout ends this session.
-    ensurePrimarySession(context, waitForApproval = true)
+    // approve takes over device 1, deny/timeout ends this session. The
+    // result is authoritative: never publish a device without an active
+    // claim (pending timeout / unknown status must stop here, session and
+    // data preserved, Retry on the same preparing screen).
+    val primaryOk = try {
+      ensurePrimarySession(context, waitForApproval = true)
+    } catch (e: Exception) {
+      if (e.message?.contains("cipher_primary_session_") == true) throw e
+      throw IllegalStateException("cipher_primary_claim_failed: ${e.message}", e)
+    }
+    if (!primaryOk) throw IllegalStateException("cipher_primary_claim_failed")
+    // Record phone-login completion server-side (challenge consumed /
+    // resolved + phone link last_login_at). Idempotent, best-effort: the
+    // exchange bookkeeping must never block provisioning.
+    runCatching {
+      rest(context, "POST", "/rest/v1/rpc/cipher_record_phone_login", "{}",
+        idempotent = true)
+    }
     val account = SignalStore.account
     // Account switch on same install: previous Cipher identity must not leak
     // into the new account (self recipient, caches, official flag).
@@ -429,11 +445,22 @@ object CipherBackend {
       try {
         client.upsertProfile(username?.trim()?.lowercase()?.ifBlank { null }, displayName?.trim()?.ifBlank { null }, null)
       } catch (e: Exception) {
+        // Known profile failures get their own message and (for username
+        // problems) a route back to the username step; never the generic
+        // preparing error. Retry stays on the same session.
         val msg = e.message.orEmpty()
-        if (msg.contains("duplicate", true) || msg.contains("unique", true) || msg.contains("23505")) {
-          throw IllegalStateException("اسم المستخدم ده محجوز، اختار اسم تاني • Username already taken")
-        }
-        throw e
+        throw IllegalStateException(
+          when {
+            !username.isNullOrBlank() &&
+              (msg.contains("23505") || msg.contains("duplicate", true) ||
+                msg.contains("unique", true)) -> "cipher_username_taken"
+            !username.isNullOrBlank() && msg.contains("reserved", true) ->
+              "cipher_username_reserved"
+            !username.isNullOrBlank() &&
+              (msg.contains("22023") || msg.contains("Invalid username", true)) ->
+              "cipher_username_invalid"
+            else -> "cipher_profile_save_failed: $msg"
+          }, e)
       }
     }
 
@@ -535,8 +562,12 @@ object CipherBackend {
       .put("kyber_prekey_id", newKyberId)
       .put("kyber_prekey_public", b64(kyberPair.publicKey.serialize()))
       .put("kyber_prekey_signature", b64(kyberSig))
-    val devices = rest(context, "POST", "/rest/v1/cipher_devices?on_conflict=user_id,device_id",
-      JSONArray().put(deviceRow).toString(), "resolution=merge-duplicates,return=representation")
+    val devices = try {
+      rest(context, "POST", "/rest/v1/cipher_devices?on_conflict=user_id,device_id",
+        JSONArray().put(deviceRow).toString(), "resolution=merge-duplicates,return=representation")
+    } catch (e: Exception) {
+      throw IllegalStateException("cipher_device_publish_failed: ${e.message}", e)
+    }
     val deviceRef = JSONArray(devices).getJSONObject(0).getString("id")
 
     val prekeys = JSONArray()
@@ -547,8 +578,12 @@ object CipherBackend {
       prekeys.put(JSONObject().put("device_ref", deviceRef).put("prekey_id", id)
         .put("public_key", b64(pair.publicKey.serialize())))
     }
-    rest(context, "POST", "/rest/v1/cipher_one_time_prekeys?on_conflict=device_ref,prekey_id",
-      prekeys.toString(), "resolution=ignore-duplicates,return=minimal")
+    try {
+      rest(context, "POST", "/rest/v1/cipher_one_time_prekeys?on_conflict=device_ref,prekey_id",
+        prekeys.toString(), "resolution=ignore-duplicates,return=minimal")
+    } catch (e: Exception) {
+      throw IllegalStateException("cipher_device_publish_failed: ${e.message}", e)
+    }
     prefs.edit().putInt("signed_prekey_id", newSignedId).putInt("kyber_prekey_id", newKyberId)
       .putString("published_for", session.userId).apply()
   }
@@ -3067,11 +3102,35 @@ object CipherBackend {
   /** Clear every local trace of the Cipher account (logout / account switch). */
   fun clearLocalCipherState(context: Context, keepSession: Boolean = false) {
     stopRealtime()
+    // Account switch during provisioning: the primary claim was just made
+    // for the NEW account and the pending profile is what the user just
+    // typed; wiping either re-arms the pending-link guard / loses the
+    // name+username on Retry. Preserve both across a keep-session clear.
+    val keptClaim = if (keepSession) {
+      runCatching { backendPrefs(context).getString("primary_claimed_for", null) }.getOrNull()
+    } else null
+    val keptPending = if (keepSession) {
+      runCatching {
+        val p = context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE)
+        p.getString("username", null) to p.getString("display_name", null)
+      }.getOrNull()
+    } else null
     runCatching { backendPrefs(context).edit().clear().apply() }
+    if (keptClaim != null) {
+      runCatching {
+        backendPrefs(context).edit().putString("primary_claimed_for", keptClaim).apply()
+      }
+    }
     runCatching { context.getSharedPreferences("cipher_message_cache", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_verified", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_official", Context.MODE_PRIVATE).edit().clear().apply() }
-    runCatching { context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE).edit().clear().apply() }
+    runCatching {
+      val edit = context.getSharedPreferences("cipher_pending_profile", Context.MODE_PRIVATE)
+        .edit().clear()
+      keptPending?.first?.let { edit.putString("username", it) }
+      keptPending?.second?.let { edit.putString("display_name", it) }
+      edit.apply()
+    }
     runCatching { context.getSharedPreferences("cipher_thread_map", Context.MODE_PRIVATE).edit().clear().apply() }
     runCatching { context.getSharedPreferences("cipher_receipts_done", Context.MODE_PRIVATE).edit().clear().apply() }
     // Seen/resend/story mappings are per-account: keeping them across an
