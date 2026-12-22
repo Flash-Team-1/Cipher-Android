@@ -19,6 +19,7 @@ import org.signal.core.ui.view.Stub
 import org.signal.core.util.concurrent.LifecycleDisposable
 import org.thoughtcrime.securesms.MainActivity
 import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.supabase.CipherBackend
 import org.thoughtcrime.securesms.banner.BannerManager
 import org.thoughtcrime.securesms.banner.banners.DeprecatedBuildBanner
 import org.thoughtcrime.securesms.banner.banners.UnauthorizedBanner
@@ -144,7 +145,11 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
     viewModel.state.observe(viewLifecycleOwner) {
       if (it.loadingState == StoriesLandingState.LoadingState.LOADED) {
         adapter.submitList(getConfiguration(it).toMappingModelList())
-        emptyNotice.visible = it.hasNoStories
+        // In the WhatsApp-style Updates layout the stories section is
+        // squeezed above Channels; the centered empty notice would
+        // overlap the My Stories row, and WA shows no such text there.
+        emptyNotice.visible = it.hasNoStories &&
+          !CipherBackend.channelsVisible(requireContext())
       }
     }
 
