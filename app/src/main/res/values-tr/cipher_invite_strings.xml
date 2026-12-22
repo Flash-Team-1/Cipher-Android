@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Grup daveti</string>
+    <string name="CipherInvite__channel_invite">Kanal daveti</string>
+    <string name="CipherInvite__invite">Davet et</string>
+    <string name="CipherInvite__loading">Davet yükleniyor…</string>
+    <string name="CipherInvite__join">Gruba katıl</string>
+    <string name="CipherInvite__request_join">Katılma isteği</string>
+    <string name="CipherInvite__requested">İstek gönderildi</string>
+    <string name="CipherInvite__open_group">Grubu aç</string>
+    <string name="CipherInvite__follow">Kanalı takip et</string>
+    <string name="CipherInvite__following">Takip ediliyor</string>
+    <string name="CipherInvite__open_channel">Kanalı aç</string>
+    <string name="CipherInvite__approval_required">Yönetici onayı gerekli</string>
+    <string name="CipherInvite__announcement_only">Duyuru grubu</string>
+    <string name="CipherInvite__expired_title">Bu davet bağlantısının süresi doldu</string>
+    <string name="CipherInvite__expired_body">Yeni bir davet bağlantısı isteyin.</string>
+    <string name="CipherInvite__expired_button">Bağlantının süresi doldu</string>
+    <string name="CipherInvite__unavailable_title">Bu davet kullanılamıyor</string>
+    <string name="CipherInvite__error_title">Bu davet yüklenemedi</string>
+    <string name="CipherInvite__error_body">Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="CipherInvite__retry">Tekrar dene</string>
+    <string name="CipherInvite__beta_title">Şifre kanalı</string>
+    <string name="CipherInvite__beta_body">Kanallar beta aşamasındadır. Bu kanalı görmek ve takip etmek için betaya katılın.</string>
+    <string name="CipherInvite__beta_pending_body">Beta isteğiniz beklemede. Kabul edildikten sonra bu kanalı takip edebilirsiniz.</string>
+    <string name="CipherInvite__request_beta">Beta iste</string>
+    <string name="CipherInvite__beta_pending_button">Beta isteği beklemede</string>
+    <string name="CipherInvite__message_request_body">Daveti görmek için bu mesaj isteğini kabul edin.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d üyesi</item>
+        <item quantity="other">%1$d üyeleri</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d takipçisi</item>
+        <item quantity="other">%1$d takipçileri</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d daha fazla davet</item>
+        <item quantity="other">+%1$d daha fazla davet</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

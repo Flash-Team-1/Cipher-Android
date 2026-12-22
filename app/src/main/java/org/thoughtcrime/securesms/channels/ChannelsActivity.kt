@@ -92,6 +92,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -107,13 +108,16 @@ import org.signal.core.ui.compose.Rows
 import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
+import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.supabase.business.CipherBusinessActivity
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.conversation.CipherMarkdown
 import org.thoughtcrime.securesms.conversation.CipherMarkdownPreviewTransformation
+import org.thoughtcrime.securesms.conversation.CipherInviteCardsView
+import org.thoughtcrime.securesms.conversation.CipherInviteLink
+import org.thoughtcrime.securesms.conversation.CipherInvitePreviewCache
 import org.thoughtcrime.securesms.conversation.cipherMarkdownRendered
-import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.supabase.CipherBackend
-import org.thoughtcrime.securesms.supabase.business.CipherBusinessActivity
 import java.io.ByteArrayOutputStream
 import java.text.DateFormat
 import java.util.Date
@@ -169,6 +173,12 @@ class ChannelsActivity : PassphraseRequiredActivity() {
   }
 }
 
+/**
+ * Channel text with invite links rendered as the same rich invite
+ * card used in chat bubbles: the raw group/channel link is stripped
+ * from the text and the card (avatar, name, count, Join/Follow) is
+ * shown under it. Formatting still renders for the remaining text.
+ */
 @Composable
 private fun InviteAwareText(
   text: String,
@@ -176,15 +186,40 @@ private fun InviteAwareText(
   color: Color = Color.Unspecified,
   maxLines: Int = Int.MAX_VALUE
 ) {
-  Text(cipherMarkdownRendered(text), style = style, color = color,
-    maxLines = maxLines)
+  val (cleaned, invites) = remember(text) { CipherInviteLink.strip(text) }
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (cleaned.isNotEmpty()) {
+      Text(
+        cipherMarkdownRendered(cleaned),
+        style = style, color = color, maxLines = maxLines
+      )
+    }
+    if (invites.isNotEmpty()) {
+      AndroidView(
+        factory = { ctx -> CipherInviteCardsView(ctx) },
+        update = { view ->
+          val key = invites.joinToString("|") { it.url }
+          if (view.tag != key) {
+            view.tag = key
+            view.bind(invites)
+          }
+        },
+        modifier = Modifier.fillMaxWidth()
+      )
+    }
+  }
 }
 
 
-// WhatsApp-channel layout metrics, Cipher colors only.
-@Composable private fun waBubbleColor() = MaterialTheme.colorScheme.surface
-@Composable private fun waWallpaperColor() = MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.55f)
-@Composable private fun waMetaColor() = MaterialTheme.colorScheme.onSurfaceVariant
+// Channel chat uses the original Cipher conversation design, copied
+// from the private/group chat resources: incoming bubble
+// surfaceVariant, 18dp corner radius collapsing to 4dp on the
+// clustered start side (message_bubble_background_received_*),
+// 12dp horizontal / 7dp vertical bubble padding
+// (message_bubble_horizontal_padding / _top_padding /
+// _bottom_padding), 16sp body, 12sp footer, group avatar 28dp in
+// the 52dp group gutter, compose bubble surfaceVariant radius 20dp
+// (compose_background) with 12dp margins. No parallel design.
 
 private sealed interface ChannelsScreen {
   data object Home : ChannelsScreen
@@ -447,9 +482,10 @@ private fun ChannelRow(
     }
     when {
       onFollow != null -> Surface(
+        onClick = onFollow,
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.padding(start = 8.dp).clickable { onFollow() }
+        modifier = Modifier.padding(start = 8.dp)
       ) { Text(stringResource(R.string.CipherChannel__follow),
           style = MaterialTheme.typography.labelLarge,
           fontWeight = FontWeight.SemiBold,
@@ -469,12 +505,20 @@ private fun ChannelRow(
 @Composable
 private fun channelPreviewText(channel: CipherBackend.CipherChannel): String {
   channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let {
-    // Never show a raw invite/channel link as the row preview (WA shows
-    // the last post text); strip cipher:// links, fall back if empty.
-    val cleaned = CipherMarkdown.parse(it).convertedText
-      .replace(Regex("cipher://\\S+"), "")
-      .replace(Regex("\\s+"), " ").trim()
+    // Never show a raw app link as the row preview (WA shows the last
+    // post text); strip every recognised form, label if link-only.
+    val (stripped, invites) =
+      CipherInviteLink.strip(CipherMarkdown.parse(it).convertedText)
+    val cleaned = stripped.replace(Regex("\\s+"), " ").trim()
     if (cleaned.isNotBlank()) return cleaned
+    if (invites.isNotEmpty()) {
+      return stringResource(when (invites.first().kind) {
+        CipherInviteLink.Kind.GROUP -> R.string.CipherInvite__group_invite
+        CipherInviteLink.Kind.CHANNEL -> R.string.CipherInvite__channel_invite
+        CipherInviteLink.Kind.USER -> R.string.CipherInvite__user_invite
+        CipherInviteLink.Kind.STICKER -> R.string.CipherInvite__sticker_invite
+      })
+    }
   }
   return stringResource(when (channel.lastPostKind) {
     "photo" -> R.string.CipherChannel__photo
@@ -745,7 +789,8 @@ private fun ChannelDetailScreen(
     posts = posts.map { if (it.id == updated.id) updated else it }
   }
 
-  Column(Modifier.fillMaxSize().background(waWallpaperColor())) {
+  Column(Modifier.fillMaxSize()
+    .background(MaterialTheme.colorScheme.background)) {
     ChannelChatHeader(
       channel = channel,
       onBack = onBack,
@@ -829,53 +874,29 @@ private fun ChannelDetailScreen(
         CircularProgressIndicator()
       }
     } else if (posts.isEmpty()) {
+      // Empty channel like a new Cipher conversation: date header,
+      // centred identity, centred update note, one share action.
+      // No card and no duplicate share row.
       Column(Modifier.fillMaxWidth().weight(1f)
-        .padding(horizontal = 12.dp, vertical = 12.dp),
+        .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(color = waBubbleColor(),
-          shape = RoundedCornerShape(topStart = 0.dp, topEnd = 8.dp,
-            bottomEnd = 8.dp, bottomStart = 8.dp),
-          shadowElevation = 1.dp,
-          modifier = Modifier.fillMaxWidth(0.92f)) {
-          Text(stringResource(R.string.CipherChannel__public_channel_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = waMetaColor(),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-        }
         DateDivider(channel.createdAtMillis)
-        Surface(color = waBubbleColor(),
-          shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp,
-          modifier = Modifier.fillMaxWidth()) {
-          Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ChannelAvatarImage(channel, 72)
-            Text(channel.name,
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.SemiBold)
-            Surface(shape = RoundedCornerShape(50),
-              color = Color.Transparent,
-              modifier = Modifier.fillMaxWidth()
-                .clickable { shareChannelLink(context, channel) }) {
-              Box(Modifier.padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.CipherChannel__share),
-                  color = MaterialTheme.colorScheme.primary,
-                  fontWeight = FontWeight.SemiBold)
-              }
-            }
-            Surface(shape = RoundedCornerShape(50),
-              color = Color.Transparent,
-              modifier = Modifier.fillMaxWidth()
-                .clickable { shareChannelLink(context, channel) }) {
-              Box(Modifier.padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.CipherChannel__share),
-                  color = MaterialTheme.colorScheme.primary,
-                  fontWeight = FontWeight.SemiBold)
-              }
-            }
-          }
+        ChannelAvatarImage(channel, 72)
+        Text(channel.name,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold)
+        Text(
+          stringResource(R.string.CipherChannel__followers,
+            channel.followerCount.toInt()),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.CipherChannel__public_channel_note),
+          fontSize = 13.sp,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Button(onClick = { shareChannelLink(context, channel) }) {
+          Text(stringResource(R.string.CipherChannel__share))
         }
         Spacer(Modifier.weight(1f))
       }
@@ -886,7 +907,7 @@ private fun ChannelDetailScreen(
           top = 8.dp, bottom = 12.dp)
       ) {
         var lastDay: String? = null
-        posts.forEach { post ->
+        posts.forEachIndexed { index, post ->
           val day = DateFormat.getDateInstance(DateFormat.MEDIUM)
             .format(Date(post.createdAtMillis))
           if (day != lastDay) {
@@ -895,9 +916,20 @@ private fun ChannelDetailScreen(
               DateDivider(post.createdAtMillis)
             }
           }
+          // Group-chat clustering: consecutive posts from the
+          // channel on the same day within an hour collapse like
+          // consecutive group messages from one sender.
+          fun clusteredWith(other: CipherBackend.CipherChannelPost?) =
+            other != null &&
+              DateFormat.getDateInstance(DateFormat.MEDIUM)
+                .format(Date(other.createdAtMillis)) == day &&
+              kotlin.math.abs(post.createdAtMillis -
+                other.createdAtMillis) <= 60L * 60L * 1000L
           item(key = post.id) {
             ChannelPostItem(
               channel = channel, post = post,
+              clusteredWithPrev = clusteredWith(posts.getOrNull(index - 1)),
+              clusteredWithNext = clusteredWith(posts.getOrNull(index + 1)),
               onReact = { emoji ->
                 act { replacePost(CipherBackend.reactChannelPost(context, post.id, emoji)) }
               },
@@ -930,9 +962,9 @@ private fun ChannelDetailScreen(
       }
     }
 
-    // WhatsApp channel layout in Cipher chat components: the owner
-    // writes from the normal bottom composer; followers get the
-    // follow bar in the same place. Nothing sits above the posts.
+    // Same bottom area as a Cipher conversation: the owner/admin
+    // writes from the normal composer; followers, who cannot
+    // reply, get the follow bar in the composer's place.
     if (channel.isAdmin) {
       androidx.compose.runtime.key(replyNonce) {
         ChannelComposer(channel.id, initialText = replyQuote ?: "") {
@@ -1001,7 +1033,8 @@ private fun ChannelChatHeader(
 ) {
   var menuOpen by remember { mutableStateOf(false) }
   Row(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+    Modifier.fillMaxWidth()
+      .background(MaterialTheme.colorScheme.background)
       .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
@@ -1009,7 +1042,10 @@ private fun ChannelChatHeader(
       Icon(SignalIcons.ArrowStart.imageVector, contentDescription = null)
     }
     Row(
-      Modifier.weight(1f).clickable { onOpenInfo() }
+      // Clip before clickable so the press ripple stays inside
+      // the rounded identity area instead of a square block.
+      Modifier.weight(1f).clip(RoundedCornerShape(50))
+        .clickable { onOpenInfo() }
         .padding(vertical = 6.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1025,11 +1061,11 @@ private fun ChannelChatHeader(
             if (channel.isAdmin) " · " + stringResource(
               if (channel.isMine) R.string.CipherChannel__owner
               else R.string.CipherChannel__admin_badge) else "",
-          style = MaterialTheme.typography.bodyMedium,
+          fontSize = 13.sp,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 1, overflow = TextOverflow.Ellipsis
         )
-          BusinessChannelLabel(channel)
+        BusinessChannelLabel(channel)
       }
     }
     if (channel.following && !channel.isAdmin) {
@@ -1084,7 +1120,9 @@ private fun ChannelFollowBar(
   onToggleNotify: () -> Unit
 ) {
   Row(
-    Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+    Modifier.fillMaxWidth()
+      .background(MaterialTheme.colorScheme.background)
+      .navigationBarsPadding().imePadding()
       .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1103,15 +1141,13 @@ private fun ChannelFollowBar(
         )
       }
     } else {
-      Surface(shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.weight(1f).height(46.dp).clickable { onFollow() }) {
-        Box(contentAlignment = Alignment.Center) {
-          Text(stringResource(R.string.CipherChannel__follow),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimary)
-        }
+      // Original Cipher button; its ripple is bounded by the
+      // button shape.
+      Button(onClick = onFollow,
+        modifier = Modifier.weight(1f).height(46.dp)) {
+        Text(stringResource(R.string.CipherChannel__follow),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold)
       }
     }
   }
@@ -1131,13 +1167,15 @@ private fun DateDivider(millis: Long) {
     sameDay(date, yesterday) -> stringResource(R.string.CipherChannel__yesterday)
     else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
   }
-  Box(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+  // Original conversation date/update header: centred pill,
+  // 13sp onSurfaceVariant on the surface1 tone, 12dp margins.
+  Box(Modifier.fillMaxWidth().padding(vertical = 12.dp),
     contentAlignment = Alignment.Center) {
     Surface(shape = RoundedCornerShape(50),
-      color = MaterialTheme.colorScheme.surface) {
-      Text(label, style = MaterialTheme.typography.labelMedium,
+      color = MaterialTheme.colorScheme.surfaceContainerLow) {
+      Text(label, fontSize = 13.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
     }
   }
 }
@@ -1166,20 +1204,27 @@ private fun ReportDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
 }
 
 /**
- * A channel post is a received chat bubble: start-aligned, wrap-content
- * width (never a full-width card), original 18dp bubble radius.
- * Reactions are NOT always visible: long-press (owner/admin and
- * follower alike) opens the same emoji reaction container as normal
- * Cipher chat — surface pill, evenly spaced emoji, applied indicator,
- * staggered scale-in — plus the chat action menu under the bubble
- * (reply/quote, forward, copy, view responses, delete/report as the
- * role allows). Only the reaction counts pill stays on the bubble.
+ * A channel post renders exactly like an incoming group message
+ * from the channel, for owner/admin and follower alike (the post's
+ * author is the channel, so it is never an outgoing bubble):
+ * surfaceVariant bubble, wrap-content width, 18dp radius collapsing
+ * to 4dp on the clustered start side, sender name on the first
+ * bubble of a cluster, 28dp avatar beside the last, 12sp footer
+ * with the time (plus admin-only views / forwards). Reactions are
+ * NOT always visible: long-press opens the same emoji reaction
+ * container as normal Cipher chat plus the chat action menu under
+ * the bubble (reply/quote, forward, copy, view responses,
+ * delete/report as the role allows). Only the reaction counts pill
+ * stays on the bubble. Followers cannot reply; Respond exists only
+ * on question posts, as before.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ChannelPostItem(
   channel: CipherBackend.CipherChannel,
   post: CipherBackend.CipherChannelPost,
+  clusteredWithPrev: Boolean = false,
+  clusteredWithNext: Boolean = false,
   onReact: (String?) -> Unit,
   onVote: (String) -> Unit,
   onDelete: (() -> Unit)?,
@@ -1197,9 +1242,19 @@ private fun ChannelPostItem(
   val totalReactions = post.reactions.sumOf { it.count }
   val canReact = channel.reactionsEnabled && channel.allowedReactions.isNotEmpty()
 
+  // Original received-bubble corners: 18dp, collapsing to 4dp on
+  // the start side where this bubble joins its cluster.
+  val bubbleShape = RoundedCornerShape(
+    topStart = if (clusteredWithPrev) 4.dp else 18.dp,
+    topEnd = 18.dp,
+    bottomEnd = 18.dp,
+    bottomStart = if (clusteredWithNext) 4.dp else 18.dp
+  )
+  val wideKind = post.kind == "poll" || post.kind == "quiz" ||
+    post.kind == "question" || post.kind == "photo"
   Column(
     Modifier.fillMaxWidth()
-      .padding(start = 12.dp, end = 12.dp, top = 3.dp, bottom = 3.dp)
+      .padding(top = if (clusteredWithPrev) 1.dp else 4.dp)
   ) {
     // Long-press reaction container, same style as normal Cipher chat.
     AnimatedVisibility(
@@ -1208,10 +1263,10 @@ private fun ChannelPostItem(
       exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.85f)
     ) {
       Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(50),
         shadowElevation = 6.dp,
-        modifier = Modifier.padding(start = 8.dp, bottom = 6.dp)
+        modifier = Modifier.padding(start = 44.dp, bottom = 6.dp)
       ) {
         Row(
           Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1226,15 +1281,15 @@ private fun ChannelPostItem(
               label = "reactionEmoji$index"
             )
             Surface(
+              onClick = {
+                onReact(if (applied) null else emoji)
+                menuOpen = false
+              },
               shape = CircleShape,
               color = if (applied) MaterialTheme.colorScheme.primaryContainer
                 else Color.Transparent,
               modifier = Modifier.size(42.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clickable {
-                  onReact(if (applied) null else emoji)
-                  menuOpen = false
-                }
             ) {
               Box(contentAlignment = Alignment.Center) {
                 Text(emoji, fontSize = 24.sp)
@@ -1245,12 +1300,25 @@ private fun ChannelPostItem(
       }
     }
 
-    Box {
+    Row(
+      Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp),
+      verticalAlignment = Alignment.Bottom
+    ) {
+      // Group gutter: 28dp avatar beside the last bubble of a
+      // cluster, empty slot beside the rest.
+      Box(Modifier.size(28.dp)) {
+        if (!clusteredWithNext) ChannelAvatarImage(channel, 28)
+      }
+      Spacer(Modifier.width(8.dp))
+      Box {
       Surface(
-        color = waBubbleColor(),
-        shape = RoundedCornerShape(14.dp),
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth()
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = bubbleShape,
+        modifier = Modifier
+          .widthIn(min = if (wideKind) 260.dp else 0.dp, max = 340.dp)
+          // Clip before combinedClickable so the press ripple is
+          // bounded by the bubble shape, corners included.
+          .clip(bubbleShape)
           .combinedClickable(
             onClick = { if (menuOpen) menuOpen = false },
             onLongClick = {
@@ -1260,9 +1328,16 @@ private fun ChannelPostItem(
           )
       ) {
         Column(
-          Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+          Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+          if (!clusteredWithPrev) {
+            // Group sender name, first bubble of the cluster only.
+            Text(channel.name, fontSize = 13.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.primary,
+              maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
           if (post.kind == "question" || post.kind == "quiz") {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(
@@ -1306,6 +1381,8 @@ private fun ChannelPostItem(
                 animationSpec = tween(450), label = "pollFill$index"
               )
               Surface(
+                onClick = { onVote(option.id) },
+                enabled = post.kind == "poll" || !answered,
                 color = when {
                   isCorrect && (channel.isAdmin || answered) ->
                     MaterialTheme.colorScheme.primaryContainer
@@ -1315,9 +1392,6 @@ private fun ChannelPostItem(
                 },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
-                  .clickable(enabled = post.kind == "poll" || !answered) {
-                    onVote(option.id)
-                  }
               ) {
                 Box {
                   if (fill > 0f) {
@@ -1377,9 +1451,10 @@ private fun ChannelPostItem(
           if (post.kind == "question") {
             if (channel.isAdmin) {
               Surface(
-                color = Color.Transparent,
-                shape = RoundedCornerShape(0.dp),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenResponses() }
+                onClick = onOpenResponses,
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
               ) {
                 Row(
                   Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -1413,13 +1488,16 @@ private fun ChannelPostItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+          // Bubble footer like the original: intrinsic width at
+          // the bubble's bottom end, 12sp meta, time last.
+          Row(Modifier.align(Alignment.End),
+            verticalAlignment = Alignment.CenterVertically) {
             if (channel.isAdmin) {
               Icon(SignalIcons.Visible.imageVector, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp))
               Text(stringResource(R.string.CipherChannel__views, post.viewCount.toInt()),
-                style = MaterialTheme.typography.labelMedium,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp))
             }
@@ -1428,13 +1506,13 @@ private fun ChannelPostItem(
               modifier = Modifier.size(16.dp).padding(start = 8.dp))
             Text(stringResource(R.string.CipherChannel__forwards_count,
               post.forwardCount.toInt()),
-              style = MaterialTheme.typography.labelMedium,
+              fontSize = 12.sp,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(start = 4.dp))
             Spacer(Modifier.width(16.dp))
             Text(DateFormat.getTimeInstance(DateFormat.SHORT)
               .format(Date(post.createdAtMillis)),
-              style = MaterialTheme.typography.labelMedium,
+              fontSize = 12.sp,
               color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
@@ -1443,16 +1521,16 @@ private fun ChannelPostItem(
       // only — reacting itself is long-press, like normal chat).
       if (totalReactions > 0) {
         Surface(
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            menuOpen = true
+          },
           color = MaterialTheme.colorScheme.surface,
           shape = RoundedCornerShape(50),
           shadowElevation = 3.dp,
           modifier = Modifier.align(Alignment.BottomStart)
             .padding(start = 10.dp)
             .graphicsLayer { translationY = 10.dp.toPx() }
-            .clickable {
-              haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-              menuOpen = true
-            }
         ) {
           Text(
             post.reactions.filter { it.count > 0 }
@@ -1461,6 +1539,7 @@ private fun ChannelPostItem(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
           )
         }
+      }
       }
     }
     if (totalReactions > 0) Spacer(Modifier.height(12.dp))
@@ -1472,13 +1551,16 @@ private fun ChannelPostItem(
       exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.95f)
     ) {
       Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
         shadowElevation = 6.dp,
         modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)
-          .padding(top = 6.dp)
+          .padding(start = 44.dp, top = 6.dp)
       ) {
-        Column(Modifier.padding(vertical = 6.dp)) {
+        // Clip so first/last row ripples stay inside the menu's
+        // rounded corners.
+        Column(Modifier.clip(RoundedCornerShape(16.dp))
+          .padding(vertical = 6.dp)) {
           if (!channel.reactionsEnabled) {
             Text(
               stringResource(R.string.CipherChannel__reactions_off_note),
@@ -1609,8 +1691,8 @@ private fun QuestionAnswerBox(
   }
 }
 
-/** Respond bottom sheet for a question post (WhatsApp pattern in
- *  Cipher design): the question, a compose pill, send. */
+/** Respond bottom sheet for a question post: the question, a
+ *  compose bubble like the conversation composer, send. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RespondSheet(
@@ -1711,13 +1793,16 @@ private fun ChannelPhoto(mediaPath: String) {
 private enum class ComposerMode { Poll, Quiz, Question }
 
 /**
- * Owner composer exactly like a Cipher chat input panel, WhatsApp
- * channel pattern: compose pill with emoji / attach / camera inside,
- * circular send beside it. Attach opens the attachment grid sheet
- * (Camera / Gallery / Poll / Quiz / Question); Poll, Quiz and
- * Question each open their own Create sheet. Media uploads to the
- * private cipher-channels bucket first; the post RPC validates the
- * path belongs to this owner + channel before anything is visible.
+ * Owner/admin composer exactly like the Cipher conversation input
+ * panel: surfaceVariant compose bubble (radius 20dp, 12dp margins)
+ * with emoji / attach / camera inside, circular send beside it,
+ * and the quoted post shown as a quote strip on top of the compose
+ * bubble like the original quote view. Attach opens the attachment
+ * grid sheet (Camera / Gallery / Poll / Quiz / Question); Poll,
+ * Quiz and Question each open their own Create sheet. Media
+ * uploads to the private cipher-channels bucket first; the post
+ * RPC validates the path belongs to this owner + channel before
+ * anything is visible.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1728,7 +1813,25 @@ private fun ChannelComposer(
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  var text by remember { mutableStateOf(initialText) }
+  // Reply/quote arrives as leading "> " lines (see onReplyQuote);
+  // show it as the original quote strip, not raw text in the field,
+  // and prepend it again when the post is sent.
+  var quote by remember {
+    mutableStateOf(
+      initialText.lineSequence()
+        .takeWhile { it.startsWith("> ") }
+        .joinToString("\n") { it.removePrefix("> ") })
+  }
+  var text by remember {
+    mutableStateOf(
+      initialText.lineSequence()
+        .dropWhile { it.startsWith("> ") }
+        .joinToString("\n").trimStart('\n'))
+  }
+  fun fullText() =
+    if (quote.isBlank()) text
+    else quote.lineSequence().joinToString("\n") { "> $it" } +
+      "\n" + text
   var busy by remember { mutableStateOf(false) }
   var showAttachSheet by remember { mutableStateOf(false) }
   var showEmojiSheet by remember { mutableStateOf(false) }
@@ -1741,10 +1844,10 @@ private fun ChannelComposer(
         withContext(Dispatchers.IO) {
           val path = CipherBackend.uploadChannelMedia(context, channelId, bytes, mime)
           CipherBackend.createChannelPost(
-            context, channelId, kind, text.ifBlank { null },
+            context, channelId, kind, fullText().ifBlank { null },
             mediaPath = path, mediaMime = mime, mediaSize = bytes.size.toLong())
         }
-      }.onSuccess { text = ""; onPosted() }
+      }.onSuccess { text = ""; quote = ""; onPosted() }
       busy = false
     }
   }
@@ -1784,21 +1887,58 @@ private fun ChannelComposer(
     scope.launch {
       runCatching {
         withContext(Dispatchers.IO) {
-          CipherBackend.createChannelPost(context, channelId, "text", text)
+          CipherBackend.createChannelPost(context, channelId, "text", fullText())
         }
-      }.onSuccess { text = ""; onPosted() }
+      }.onSuccess { text = ""; quote = ""; onPosted() }
       busy = false
     }
   }
 
+  Column(
+    Modifier.fillMaxWidth()
+      .background(MaterialTheme.colorScheme.background)
+      .navigationBarsPadding().imePadding()
+  ) {
+  if (quote.isNotBlank()) {
+    // Original quote view above the compose bubble.
+    Surface(
+      color = MaterialTheme.colorScheme.surfaceVariant,
+      shape = RoundedCornerShape(12.dp),
+      modifier = Modifier.fillMaxWidth()
+        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+    ) {
+      Row(
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Box(
+          Modifier.width(3.dp).height(32.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primary)
+        )
+        Text(quote, style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 3, overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f).padding(start = 10.dp))
+        IconButton(onClick = { quote = "" },
+          modifier = Modifier.size(32.dp)) {
+          Icon(SignalIcons.X.imageVector,
+            contentDescription =
+              stringResource(R.string.CipherChannel__cancel),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp))
+        }
+      }
+    }
+  }
   Row(
-    Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-      .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+    Modifier.fillMaxWidth()
+      .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
     verticalAlignment = Alignment.Bottom
   ) {
     Surface(
       color = MaterialTheme.colorScheme.surfaceVariant,
-      shape = RoundedCornerShape(26.dp),
+      shape = RoundedCornerShape(20.dp),
       modifier = Modifier.weight(1f)
     ) {
       Row(verticalAlignment = Alignment.Bottom) {
@@ -1852,9 +1992,12 @@ private fun ChannelComposer(
         Surface(
           shape = CircleShape,
           color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(48.dp)
+          modifier = Modifier.size(44.dp)
         ) {
-          IconButton(enabled = !busy, onClick = { send() }) {
+          // IconButton fills the circle so its bounded ripple is
+          // exactly the send circle, never a square.
+          IconButton(enabled = !busy, onClick = { send() },
+            modifier = Modifier.size(44.dp)) {
             if (busy) {
               CircularProgressIndicator(
                 color = MaterialTheme.colorScheme.onPrimary,
@@ -1869,13 +2012,15 @@ private fun ChannelComposer(
       }
     }
   }
+  }
 
   if (showAttachSheet) {
     ModalBottomSheet(
       onDismissRequest = { showAttachSheet = false },
       sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-      // Attachment grid, WhatsApp layout in Cipher design.
+      // Attachment grid like the original attachment drawer:
+      // circular icon, label under it.
       Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -1923,9 +2068,9 @@ private fun ChannelComposer(
           Row(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly) {
             rowEmojis.forEach { emoji ->
-              Surface(shape = CircleShape, color = Color.Transparent,
-                modifier = Modifier.size(44.dp)
-                  .clickable { text += emoji }) {
+              Surface(onClick = { text += emoji },
+                shape = CircleShape, color = Color.Transparent,
+                modifier = Modifier.size(44.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                   Text(emoji, fontSize = 26.sp)
                 }
@@ -1954,10 +2099,13 @@ private fun AttachmentGridItem(
 ) {
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
-    modifier = Modifier.size(76.dp).clickable { onClick() }
+    // Clip before clickable: press ripple stays in the rounded
+    // item bounds instead of a square over icon and label.
+    modifier = Modifier.size(76.dp)
+      .clip(RoundedCornerShape(16.dp)).clickable { onClick() }
       .padding(vertical = 4.dp)
   ) {
-    Surface(shape = RoundedCornerShape(16.dp),
+    Surface(shape = CircleShape,
       color = MaterialTheme.colorScheme.primaryContainer,
       modifier = Modifier.size(56.dp)) {
       Box(contentAlignment = Alignment.Center) {
@@ -2184,7 +2332,7 @@ private fun QuestionResponsesScreen(
         Column(Modifier.padding(12.dp)) {
           Text(channel.name, style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold)
-          Text(cipherMarkdownRendered(it), style = MaterialTheme.typography.bodyLarge)
+          InviteAwareText(it, style = MaterialTheme.typography.bodyLarge)
         }
       }
     }
@@ -2213,10 +2361,10 @@ private fun QuestionResponsesScreen(
         val (labelRes, count) = labelAndCount
         val selected = filter == key
         Surface(
+          onClick = { filter = key },
           shape = RoundedCornerShape(50),
           color = if (selected) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
-          modifier = Modifier.clickable { filter = key }
+            else MaterialTheme.colorScheme.surfaceVariant
         ) {
           Text(
             stringResource(labelRes) + (count?.let { " · $it" } ?: ""),
@@ -2316,7 +2464,7 @@ private fun QuestionResponseRow(
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.primary)
       }
-      Text(cipherMarkdownRendered(response.body), style = MaterialTheme.typography.bodyLarge,
+      InviteAwareText(response.body, style = MaterialTheme.typography.bodyLarge,
         maxLines = if (expanded || !longBody) Int.MAX_VALUE else 3)
       if (longBody) {
         TextButton(onClick = { expanded = !expanded }) {
@@ -2333,7 +2481,7 @@ private fun QuestionResponseRow(
             Text(stringResource(R.string.CipherChannel__your_reply_label),
               style = MaterialTheme.typography.labelLarge,
               color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Text(cipherMarkdownRendered(reply), style = MaterialTheme.typography.bodyLarge,
+            InviteAwareText(reply, style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onPrimaryContainer)
           }
         }
@@ -2394,12 +2542,12 @@ private fun ReplyToResponseDialog(
     },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(cipherMarkdownRendered(response.body), style = MaterialTheme.typography.bodyMedium,
+        InviteAwareText(response.body, style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4)
         OutlinedTextField(
           value = draft,
           onValueChange = { if (it.length <= 1000) draft = it },
-          visualTransformation = if (CipherBackend.cachedBetaOptedIn(LocalContext.current)) {
+          visualTransformation = if (CipherBackend.formattingVisible(LocalContext.current)) {
             CipherMarkdownPreviewTransformation
           } else {
             androidx.compose.ui.text.input.VisualTransformation.None
@@ -2471,7 +2619,7 @@ private fun ChannelAvatarImage(
     Image(loaded, contentDescription = null, contentScale = ContentScale.Crop,
       modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
   } else {
-    Surface(shape = RoundedCornerShape(16.dp),
+    Surface(shape = CircleShape,
       color = MaterialTheme.colorScheme.primaryContainer,
       modifier = Modifier.size(sizeDp.dp)) {
       Box(contentAlignment = Alignment.Center) {
@@ -2619,7 +2767,6 @@ private fun ChannelInfoScreen(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
         }
-        BusinessChannelLabel(channel)
         Row(
           Modifier.padding(top = 10.dp),
           horizontalArrangement = Arrangement.spacedBy(28.dp)
@@ -2639,6 +2786,7 @@ private fun ChannelInfoScreen(
             OutlinedButton(onClick = {
               act {
                 CipherBackend.unfollowChannel(context, channel.id)
+                CipherInvitePreviewCache.invalidateAll()
                 channel = channel.copy(following = false, notify = false,
                   followerCount = (channel.followerCount - 1).coerceAtLeast(0))
                 onChannelChanged(channel)
@@ -2648,6 +2796,7 @@ private fun ChannelInfoScreen(
             Button(onClick = {
               act {
                 channel = CipherBackend.followChannel(context, channel.id)
+                CipherInvitePreviewCache.invalidateAll()
                 onChannelChanged(channel)
               }
             }) { Text(stringResource(R.string.CipherChannel__follow)) }
@@ -2664,19 +2813,9 @@ private fun ChannelInfoScreen(
         }
       }
     }
-    channel.description?.let { desc ->
-      item {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-          Text(desc, style = MaterialTheme.typography.bodyLarge,
-            maxLines = if (expandedDesc) Int.MAX_VALUE else 3)
-          if (desc.length > 140) {
-            TextButton(onClick = { expandedDesc = !expandedDesc }) {
-              Text(stringResource(
-                if (expandedDesc) R.string.CipherChannel__read_less
-                else R.string.CipherChannel__read_more))
-            }
-          }
-        }
+    item {
+      Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        BusinessChannelLabel(channel)
       }
     }
     if (channel.isBusinessChannel) {
@@ -2694,9 +2833,6 @@ private fun ChannelInfoScreen(
             if (channel.isMine) "" else " · " +
               stringResource(R.string.CipherBusiness__view_catalog)
         ) {
-          // Customer catalog/order surface for this business; the
-          // business id is the owner account id. Own channel: no-op
-          // (manage it from Settings > Business instead).
           if (!channel.isMine) {
             runCatching {
               val recipient = Recipient.externalPush(
@@ -2704,6 +2840,40 @@ private fun ChannelInfoScreen(
                   channel.businessOwnerId ?: channel.ownerId))
               context.startActivity(
                 CipherBusinessActivity.createCustomerIntent(context, recipient.id))
+            }
+          }
+        }
+      }
+    }
+    item {
+      // The channel's own link as a preview card (photo, name,
+      // followers, Follow/Open), never a raw link.
+      AndroidView(
+        factory = { ctx -> CipherInviteCardsView(ctx) },
+        update = { view ->
+          val key = "info-" + channel.id
+          if (view.tag != key) {
+            view.tag = key
+            view.bind(listOf(CipherInviteLink.Match(
+              kind = CipherInviteLink.Kind.CHANNEL, start = 0, end = 0,
+              url = CipherBackend.channelDeepLink(channel.id),
+              channelRef = channel.id)))
+          }
+        },
+        modifier = Modifier.fillMaxWidth()
+          .padding(horizontal = 20.dp, vertical = 4.dp)
+      )
+    }
+    channel.description?.let { desc ->
+      item {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+          Text(desc, style = MaterialTheme.typography.bodyLarge,
+            maxLines = if (expandedDesc) Int.MAX_VALUE else 3)
+          if (desc.length > 140) {
+            TextButton(onClick = { expandedDesc = !expandedDesc }) {
+              Text(stringResource(
+                if (expandedDesc) R.string.CipherChannel__read_less
+                else R.string.CipherChannel__read_more))
             }
           }
         }
@@ -2792,7 +2962,8 @@ private fun ChannelInfoScreen(
     item {
       InfoRow(SignalIcons.Link,
         stringResource(R.string.CipherChannel__channel_link),
-        CipherBackend.channelDeepLink(channel.id)
+        "@" + channel.handle + " · " + stringResource(
+          R.string.CipherChannel__followers, channel.followerCount.toInt())
       ) { onOpenLink(channel) }
     }
     item {
@@ -2895,9 +3066,9 @@ private fun ChannelInfoScreen(
 @Composable
 private fun InfoAction(icon: SignalIcons, labelRes: Int, onClick: () -> Unit) {
   Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Surface(shape = RoundedCornerShape(16.dp),
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp),
       color = MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.size(52.dp).clickable { onClick() }) {
+      modifier = Modifier.size(52.dp)) {
       Box(contentAlignment = Alignment.Center) {
         Icon(icon.imageVector, contentDescription = stringResource(labelRes),
           tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -2968,8 +3139,19 @@ private fun ChannelLinkScreen(channel: CipherBackend.CipherChannel) {
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(link, style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.primary)
+        AndroidView(
+          factory = { ctx -> CipherInviteCardsView(ctx) },
+          update = { view ->
+            val key = "link-" + channel.id
+            if (view.tag != key) {
+              view.tag = key
+              view.bind(listOf(CipherInviteLink.Match(
+                kind = CipherInviteLink.Kind.CHANNEL, start = 0, end = 0,
+                url = link, channelRef = channel.id)))
+            }
+          },
+          modifier = Modifier.fillMaxWidth()
+        )
         notice?.let {
           Text(it, color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.bodyMedium)
@@ -3115,17 +3297,19 @@ private fun ChannelSettingsScreen(
       listOf("❤️", "👍", "🔥", "😂", "😮", "😢").forEach { emoji ->
         val selected = emoji in allowedReactions
         Surface(
-          shape = CircleShape,
-          color = if (selected) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
-          modifier = Modifier.size(48.dp).clickable(enabled = reactionsEnabled) {
+          onClick = {
             allowedReactions = if (selected) {
               if (allowedReactions.size > 1) allowedReactions - emoji
               else allowedReactions
             } else {
               allowedReactions + emoji
             }
-          }
+          },
+          enabled = reactionsEnabled,
+          shape = CircleShape,
+          color = if (selected) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant,
+          modifier = Modifier.size(48.dp)
         ) {
           Box(contentAlignment = Alignment.Center) {
             Text(emoji, fontSize = 24.sp,
@@ -3335,7 +3519,11 @@ private fun ChannelMediaLinksScreen(channel: CipherBackend.CipherChannel) {
   val linkRegex = remember { Regex("https?://\\S+") }
   val media = posts.filter { it.kind == "photo" || it.kind == "video" }
   val links = posts.flatMap { post ->
-    linkRegex.findAll(post.body ?: "").map { it.value to post }.toList()
+    // Invite links render as cards on the post itself, never as raw
+    // rows in the links list.
+    linkRegex.findAll(post.body ?: "")
+      .filter { !CipherInviteLink.containsInvite(it.value) }
+      .map { it.value to post }.toList()
   }
   if (loading) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -3366,7 +3554,7 @@ private fun ChannelMediaLinksScreen(channel: CipherBackend.CipherChannel) {
             color = MaterialTheme.colorScheme.primary)
         }
         post.body?.let {
-          Text(it, style = MaterialTheme.typography.bodyMedium)
+          InviteAwareText(it, style = MaterialTheme.typography.bodyMedium)
         }
       }
     }

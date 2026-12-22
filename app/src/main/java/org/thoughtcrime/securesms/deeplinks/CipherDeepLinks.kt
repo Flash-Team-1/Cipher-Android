@@ -14,6 +14,7 @@ import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
 import org.thoughtcrime.securesms.components.settings.app.subscription.donate.CheckoutFlowActivity
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.blocked.BlockedUsersActivity
+import org.thoughtcrime.securesms.channels.ChannelsActivity
 import org.thoughtcrime.securesms.main.MainListRoute
 import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.profiles.manage.EditProfileActivity
@@ -30,13 +31,57 @@ object CipherDeepLinks {
 
   @JvmStatic
   fun handle(context: Context, uri: Uri?): Boolean {
-    if (uri == null || !uri.scheme.equals("cipher", ignoreCase = true)) return false
+    if (uri == null) return false
+    // HTTPS deep-link domain (flash.deltadev.me/group, /u, /channel,
+    // /profile): normalise to the cipher scheme form and re-enter
+    // through the app's own handlers, so a tapped HTTPS app link
+    // lands on the same original screens as the cipher link. The
+    // group payload stays in the fragment, on-device only.
+    if (uri.scheme.equals("https", ignoreCase = true) &&
+      uri.host.equals("flash.deltadev.me", ignoreCase = true)
+    ) {
+      val segments = uri.pathSegments.map { it.lowercase() }
+      val target = when {
+        segments == listOf("group") && !uri.fragment.isNullOrBlank() ->
+          "cipher://group/#" + uri.fragment
+        segments.size == 2 && segments[0] == "channel" ->
+          "cipher://channel/" + uri.pathSegments[1]
+        segments.size == 2 && (segments[0] == "u" || segments[0] == "profile") ->
+          "cipher://u/" + uri.pathSegments[1]
+        else -> null
+      } ?: return false
+      return runCatching {
+        context.startActivity(
+          Intent(Intent.ACTION_VIEW, Uri.parse(target))
+            .setPackage(context.packageName)
+        )
+        true
+      }.getOrDefault(false)
+    }
+    if (!uri.scheme.equals("cipher", ignoreCase = true)) return false
     val host = uri.host?.lowercase() ?: return false
     val path = uri.pathSegments.map { it.lowercase() }
     val route = (listOf(host) + path).joinToString("/")
 
     if (host == "u" && path.size == 1) {
       openUser(context, path[0])
+      return true
+    }
+
+    // Channel invite link. ChannelsActivity re-checks accepted beta
+    // from the server and finishes for anyone else, and every channel
+    // RPC re-checks server-side, so routing the link here exposes
+    // nothing to non-beta users.
+    if (host == "channel" && path.size == 1 && path[0].isNotBlank()) {
+      val started = runCatching {
+        context.startActivity(ChannelsActivity.createIntent(context, path[0]))
+      }.isSuccess
+      if (!started) {
+        runCatching {
+          context.startActivity(
+            MainActivity.clearTopAndOpenTab(context, MainListRoute.Chats))
+        }
+      }
       return true
     }
 

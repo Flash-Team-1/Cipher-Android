@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">گۇرۇپپا تەكلىپ قىلىش</string>
+    <string name="CipherInvite__channel_invite">Channel invite</string>
+    <string name="CipherInvite__invite">تەكلىپ قىلىڭ</string>
+    <string name="CipherInvite__loading">تەكلىپنامە يۈكلەۋاتىدۇ…</string>
+    <string name="CipherInvite__join">گۇرۇپپىغا قوشۇلۇڭ</string>
+    <string name="CipherInvite__request_join">قاتنىشىشنى تەلەپ قىلىش</string>
+    <string name="CipherInvite__requested">تەلەپ ئەۋەتىلدى</string>
+    <string name="CipherInvite__open_group">گۇرۇپپا ئېچىڭ</string>
+    <string name="CipherInvite__follow">ئەگىشىش قانىلى</string>
+    <string name="CipherInvite__following">ئەگىشىش</string>
+    <string name="CipherInvite__open_channel">ئوچۇق قانال</string>
+    <string name="CipherInvite__approval_required">باشقۇرغۇچىنىڭ تەستىقى تەلەپ قىلىنىدۇ</string>
+    <string name="CipherInvite__announcement_only">ئېلان گۇرۇپپىسى</string>
+    <string name="CipherInvite__expired_title">بۇ تەكلىپ ئۇلىنىشىنىڭ ۋاقتى توشتى</string>
+    <string name="CipherInvite__expired_body">يېڭى تەكلىپ ئۇلانمىسىنى سوراڭ.</string>
+    <string name="CipherInvite__expired_button">ئۇلىنىش ۋاقتى توشتى</string>
+    <string name="CipherInvite__unavailable_title">بۇ تەكلىپنى ئىشلەتكىلى بولمايدۇ</string>
+    <string name="CipherInvite__error_title">بۇ تەكلىپنى يۈكلىيەلمىدى</string>
+    <string name="CipherInvite__error_body">ئۇلىنىشىڭىزنى تەكشۈرۈپ قايتا سىناڭ.</string>
+    <string name="CipherInvite__retry">قايتا سىناڭ</string>
+    <string name="CipherInvite__beta_title">Cipher channel</string>
+    <string name="CipherInvite__beta_body">قاناللار سىناقتا. بۇ قانالنى كۆرۈش ۋە ئەگىشىش ئۈچۈن beta غا قوشۇلۇڭ.</string>
+    <string name="CipherInvite__beta_pending_body">سىناق تەلىپىڭىز ساقلىنىۋاتىدۇ. قوبۇل قىلىنغاندىن كېيىن بۇ قانالغا ئەگىشىڭ.</string>
+    <string name="CipherInvite__request_beta">Beta نى تەلەپ قىلىڭ</string>
+    <string name="CipherInvite__beta_pending_button">Beta تەلىپى ساقلىنىۋاتىدۇ</string>
+    <string name="CipherInvite__message_request_body">تەكلىپنى كۆرۈش ئۈچۈن بۇ ئۇچۇر تەلىپىنى قوبۇل قىلىڭ.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d ئەزاسى</item>
+        <item quantity="other">%1$d ئەزالىرى</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d ئەگەشكۈچىسى</item>
+        <item quantity="other">%1$d ئەگەشكۈچىلىرى</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+ %1$d تېخىمۇ كۆپ تەكلىپ</item>
+        <item quantity="other">+ %1$d تېخىمۇ كۆپ تەكلىپ قىلىدۇ</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

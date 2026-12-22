@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">समूह आमंत्रण</string>
+    <string name="CipherInvite__channel_invite">चैनल आमंत्रण</string>
+    <string name="CipherInvite__invite">आमंत्रित करें</string>
+    <string name="CipherInvite__loading">आमंत्रण लोड हो रहा है...</string>
+    <string name="CipherInvite__join">समूह में शामिल हों</string>
+    <string name="CipherInvite__request_join">शामिल होने का अनुरोध</string>
+    <string name="CipherInvite__requested">अनुरोध भेजा गया</string>
+    <string name="CipherInvite__open_group">समूह खोलें</string>
+    <string name="CipherInvite__follow">चैनल को फॉलो करें</string>
+    <string name="CipherInvite__following">निम्नलिखित</string>
+    <string name="CipherInvite__open_channel">चैनल खोलें</string>
+    <string name="CipherInvite__approval_required">व्यवस्थापक अनुमोदन आवश्यक है</string>
+    <string name="CipherInvite__announcement_only">घोषणा समूह</string>
+    <string name="CipherInvite__expired_title">यह आमंत्रण लिंक समाप्त हो गया है</string>
+    <string name="CipherInvite__expired_body">एक नया आमंत्रण लिंक मांगें.</string>
+    <string name="CipherInvite__expired_button">लिंक समाप्त हो गया</string>
+    <string name="CipherInvite__unavailable_title">यह आमंत्रण उपलब्ध नहीं है</string>
+    <string name="CipherInvite__error_title">यह आमंत्रण लोड नहीं किया जा सका</string>
+    <string name="CipherInvite__error_body">अपना कनेक्शन जांचें और पुनः प्रयास करें।</string>
+    <string name="CipherInvite__retry">पुनः प्रयास करें</string>
+    <string name="CipherInvite__beta_title">सिफर चैनल</string>
+    <string name="CipherInvite__beta_body">चैनल बीटा में हैं. इस चैनल को देखने और फ़ॉलो करने के लिए बीटा से जुड़ें।</string>
+    <string name="CipherInvite__beta_pending_body">आपका बीटा अनुरोध लंबित है. एक बार स्वीकार हो जाने पर आप इस चैनल का अनुसरण कर सकते हैं।</string>
+    <string name="CipherInvite__request_beta">बीटा अनुरोध करें</string>
+    <string name="CipherInvite__beta_pending_button">बीटा अनुरोध लंबित है</string>
+    <string name="CipherInvite__message_request_body">आमंत्रण देखने के लिए इस संदेश अनुरोध को स्वीकार करें।</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d सदस्य</item>
+        <item quantity="other">%1$d सदस्य</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d अनुयायी</item>
+        <item quantity="other">%1$d अनुयायी</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d अधिक आमंत्रण</item>
+        <item quantity="other">+%1$d अधिक आमंत्रण</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

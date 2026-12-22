@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Grupi kutse</string>
+    <string name="CipherInvite__channel_invite">Kanali kutse</string>
+    <string name="CipherInvite__invite">Kutsu</string>
+    <string name="CipherInvite__loading">Kutse laadimine…</string>
+    <string name="CipherInvite__join">Liitu grupiga</string>
+    <string name="CipherInvite__request_join">Taotlege liitumist</string>
+    <string name="CipherInvite__requested">Taotlus saadetud</string>
+    <string name="CipherInvite__open_group">Avatud grupp</string>
+    <string name="CipherInvite__follow">Jälgi kanalit</string>
+    <string name="CipherInvite__following">Jälgides</string>
+    <string name="CipherInvite__open_channel">Ava kanal</string>
+    <string name="CipherInvite__approval_required">Vajalik administraatori kinnitus</string>
+    <string name="CipherInvite__announcement_only">Teadaannete rühm</string>
+    <string name="CipherInvite__expired_title">See kutselink on aegunud</string>
+    <string name="CipherInvite__expired_body">Küsi uut kutselinki.</string>
+    <string name="CipherInvite__expired_button">Link aegus</string>
+    <string name="CipherInvite__unavailable_title">See kutse pole saadaval</string>
+    <string name="CipherInvite__error_title">Seda kutset ei saanud laadida</string>
+    <string name="CipherInvite__error_body">Kontrollige ühendust ja proovige uuesti.</string>
+    <string name="CipherInvite__retry">Proovi uuesti</string>
+    <string name="CipherInvite__beta_title">Šifrekanal</string>
+    <string name="CipherInvite__beta_body">Kanalid on beetaversioonis. Selle kanali vaatamiseks ja jälgimiseks liituge beetaversiooniga.</string>
+    <string name="CipherInvite__beta_pending_body">Teie beetataotlus on ootel. Kui olete vastu võetud, saate seda kanalit jälgida.</string>
+    <string name="CipherInvite__request_beta">Taotle beetaversiooni</string>
+    <string name="CipherInvite__beta_pending_button">Beetataotlus on ootel</string>
+    <string name="CipherInvite__message_request_body">Kutse nägemiseks nõustuge selle sõnumitaotlusega.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d liige</item>
+        <item quantity="other">%1$d liikmed</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d jälgija</item>
+        <item quantity="other">%1$d järgijad</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d veel kutse</item>
+        <item quantity="other">+%1$d rohkem kutseid</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

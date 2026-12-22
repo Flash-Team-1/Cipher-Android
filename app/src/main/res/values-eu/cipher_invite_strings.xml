@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Taldearen gonbidapena</string>
+    <string name="CipherInvite__channel_invite">Kanalaren gonbidapena</string>
+    <string name="CipherInvite__invite">Gonbidatu</string>
+    <string name="CipherInvite__loading">Gonbidapena kargatzen…</string>
+    <string name="CipherInvite__join">Sartu taldean</string>
+    <string name="CipherInvite__request_join">Sartzeko eskaera</string>
+    <string name="CipherInvite__requested">Eskaera bidali da</string>
+    <string name="CipherInvite__open_group">Talde irekia</string>
+    <string name="CipherInvite__follow">Jarraitu kanala</string>
+    <string name="CipherInvite__following">Jarraian</string>
+    <string name="CipherInvite__open_channel">Kanal irekia</string>
+    <string name="CipherInvite__approval_required">Administratzailearen onespena behar da</string>
+    <string name="CipherInvite__announcement_only">Iragarki taldea</string>
+    <string name="CipherInvite__expired_title">Gonbidapen-esteka iraungi da</string>
+    <string name="CipherInvite__expired_body">Eskatu gonbidapen-esteka berri bat.</string>
+    <string name="CipherInvite__expired_button">Esteka iraungi da</string>
+    <string name="CipherInvite__unavailable_title">Gonbidapen hau ez dago erabilgarri</string>
+    <string name="CipherInvite__error_title">Ezin izan da gonbidapena kargatu</string>
+    <string name="CipherInvite__error_body">Egiaztatu konexioa eta saiatu berriro.</string>
+    <string name="CipherInvite__retry">Saiatu berriro</string>
+    <string name="CipherInvite__beta_title">Zifratu kanala</string>
+    <string name="CipherInvite__beta_body">Kanalak beta moduan daude. Sartu beta-ra kanal hau ikusteko eta jarraitzeko.</string>
+    <string name="CipherInvite__beta_pending_body">Zure beta eskaera zain dago. Kanal hau jarraitu dezakezu onartua zarenean.</string>
+    <string name="CipherInvite__request_beta">Eskatu beta</string>
+    <string name="CipherInvite__beta_pending_button">Beta eskaera zain dago</string>
+    <string name="CipherInvite__message_request_body">Onartu mezu eskaera hau gonbidapena ikusteko.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d kidea</item>
+        <item quantity="other">%1$d kideak</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d jarraitzailea</item>
+        <item quantity="other">%1$d jarraitzaileak</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d gonbidapen gehiago</item>
+        <item quantity="other">+%1$d gonbidapen gehiago</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

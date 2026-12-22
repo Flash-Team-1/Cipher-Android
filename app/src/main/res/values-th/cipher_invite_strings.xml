@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">เชิญกลุ่ม</string>
+    <string name="CipherInvite__channel_invite">เชิญช่อง</string>
+    <string name="CipherInvite__invite">เชิญ</string>
+    <string name="CipherInvite__loading">กำลังโหลดคำเชิญ...</string>
+    <string name="CipherInvite__join">เข้าร่วมกลุ่ม</string>
+    <string name="CipherInvite__request_join">ขอเข้าร่วม</string>
+    <string name="CipherInvite__requested">ส่งคำขอแล้ว</string>
+    <string name="CipherInvite__open_group">เปิดกลุ่ม</string>
+    <string name="CipherInvite__follow">ติดตามช่อง</string>
+    <string name="CipherInvite__following">กำลังติดตาม</string>
+    <string name="CipherInvite__open_channel">เปิดช่อง</string>
+    <string name="CipherInvite__approval_required">ต้องได้รับการอนุมัติจากผู้ดูแลระบบ</string>
+    <string name="CipherInvite__announcement_only">กลุ่มประกาศ</string>
+    <string name="CipherInvite__expired_title">ลิงก์คำเชิญนี้หมดอายุแล้ว</string>
+    <string name="CipherInvite__expired_body">ขอลิงก์คำเชิญใหม่</string>
+    <string name="CipherInvite__expired_button">ลิงก์หมดอายุแล้ว</string>
+    <string name="CipherInvite__unavailable_title">คำเชิญนี้ไม่สามารถใช้ได้</string>
+    <string name="CipherInvite__error_title">ไม่สามารถโหลดคำเชิญนี้ได้</string>
+    <string name="CipherInvite__error_body">ตรวจสอบการเชื่อมต่อของคุณแล้วลองอีกครั้ง</string>
+    <string name="CipherInvite__retry">ลองอีกครั้ง</string>
+    <string name="CipherInvite__beta_title">ช่องรหัส</string>
+    <string name="CipherInvite__beta_body">ช่องอยู่ในรุ่นเบต้า เข้าร่วมเบต้าเพื่อดูและติดตามช่องนี้</string>
+    <string name="CipherInvite__beta_pending_body">คำขอเบต้าของคุณอยู่ระหว่างการพิจารณา สามารถติดตามช่องนี้ได้เมื่อได้รับการตอบรับแล้ว</string>
+    <string name="CipherInvite__request_beta">ขอเบต้า</string>
+    <string name="CipherInvite__beta_pending_button">คำขอเบต้าอยู่ระหว่างดำเนินการ</string>
+    <string name="CipherInvite__message_request_body">ยอมรับคำขอข้อความนี้เพื่อดูคำเชิญ</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">สมาชิก %1$d</item>
+        <item quantity="other">สมาชิก %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">ผู้ติดตาม %1$d</item>
+        <item quantity="other">ผู้ติดตาม %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d คำเชิญเพิ่มเติม</item>
+        <item quantity="other">+%1$d คำเชิญเพิ่มเติม</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

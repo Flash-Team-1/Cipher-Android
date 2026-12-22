@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Mời nhóm</string>
+    <string name="CipherInvite__channel_invite">Mời kênh</string>
+    <string name="CipherInvite__invite">Mời</string>
+    <string name="CipherInvite__loading">Đang tải lời mời…</string>
+    <string name="CipherInvite__join">Tham gia nhóm</string>
+    <string name="CipherInvite__request_join">Yêu cầu tham gia</string>
+    <string name="CipherInvite__requested">Đã gửi yêu cầu</string>
+    <string name="CipherInvite__open_group">Mở nhóm</string>
+    <string name="CipherInvite__follow">Theo dõi kênh</string>
+    <string name="CipherInvite__following">Đang theo dõi</string>
+    <string name="CipherInvite__open_channel">Mở kênh</string>
+    <string name="CipherInvite__approval_required">Cần có sự phê duyệt của quản trị viên</string>
+    <string name="CipherInvite__announcement_only">Nhóm thông báo</string>
+    <string name="CipherInvite__expired_title">Liên kết mời này đã hết hạn</string>
+    <string name="CipherInvite__expired_body">Yêu cầu một liên kết mời mới.</string>
+    <string name="CipherInvite__expired_button">Liên kết đã hết hạn</string>
+    <string name="CipherInvite__unavailable_title">Lời mời này không có sẵn</string>
+    <string name="CipherInvite__error_title">Không thể tải lời mời này</string>
+    <string name="CipherInvite__error_body">Hãy kiểm tra kết nối của bạn và thử lại.</string>
+    <string name="CipherInvite__retry">Thử lại</string>
+    <string name="CipherInvite__beta_title">Kênh mật mã</string>
+    <string name="CipherInvite__beta_body">Các kênh đang trong giai đoạn thử nghiệm. Tham gia phiên bản beta để xem và theo dõi kênh này.</string>
+    <string name="CipherInvite__beta_pending_body">Yêu cầu beta của bạn đang chờ xử lý. Bạn có thể theo dõi kênh này sau khi được chấp nhận.</string>
+    <string name="CipherInvite__request_beta">Yêu cầu phiên bản beta</string>
+    <string name="CipherInvite__beta_pending_button">Yêu cầu beta đang chờ xử lý</string>
+    <string name="CipherInvite__message_request_body">Chấp nhận yêu cầu tin nhắn này để xem lời mời.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Thành viên %1$d</item>
+        <item quantity="other">thành viên %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Người theo dõi %1$d</item>
+        <item quantity="other">Người theo dõi %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d thêm lời mời</item>
+        <item quantity="other">+%1$d thêm lời mời</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

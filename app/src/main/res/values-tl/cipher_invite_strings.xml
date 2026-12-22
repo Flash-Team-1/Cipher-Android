@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Imbitasyon ng grupo</string>
+    <string name="CipherInvite__channel_invite">Imbitasyon sa channel</string>
+    <string name="CipherInvite__invite">Mag-imbita</string>
+    <string name="CipherInvite__loading">Nilo-load ang imbitasyon...</string>
+    <string name="CipherInvite__join">Sumali sa grupo</string>
+    <string name="CipherInvite__request_join">Kahilingan na sumali</string>
+    <string name="CipherInvite__requested">Ipinadala ang kahilingan</string>
+    <string name="CipherInvite__open_group">Buksan ang pangkat</string>
+    <string name="CipherInvite__follow">Sundan ang channel</string>
+    <string name="CipherInvite__following">Sumusunod</string>
+    <string name="CipherInvite__open_channel">Buksan ang channel</string>
+    <string name="CipherInvite__approval_required">Kinakailangan ang pag-apruba ng admin</string>
+    <string name="CipherInvite__announcement_only">Grupo ng anunsyo</string>
+    <string name="CipherInvite__expired_title">Nag-expire na ang link ng imbitasyon na ito</string>
+    <string name="CipherInvite__expired_body">Humingi ng bagong link ng imbitasyon.</string>
+    <string name="CipherInvite__expired_button">Nag-expire ang link</string>
+    <string name="CipherInvite__unavailable_title">Hindi available ang imbitasyong ito</string>
+    <string name="CipherInvite__error_title">Hindi ma-load ang imbitasyong ito</string>
+    <string name="CipherInvite__error_body">Suriin ang iyong koneksyon at subukang muli.</string>
+    <string name="CipherInvite__retry">Subukan muli</string>
+    <string name="CipherInvite__beta_title">Cipher channel</string>
+    <string name="CipherInvite__beta_body">Nasa beta ang mga channel. Sumali sa beta para makita at masundan ang channel na ito.</string>
+    <string name="CipherInvite__beta_pending_body">Nakabinbin ang iyong kahilingan sa beta. Maaari mong subaybayan ang channel na ito kapag natanggap ka na.</string>
+    <string name="CipherInvite__request_beta">Humiling ng beta</string>
+    <string name="CipherInvite__beta_pending_button">Nakabinbin ang kahilingan sa beta</string>
+    <string name="CipherInvite__message_request_body">Tanggapin ang kahilingan sa mensaheng ito upang makita ang imbitasyon.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Miyembro ng %1$d</item>
+        <item quantity="other">Mga miyembro ng %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Tagasubaybay ng %1$d</item>
+        <item quantity="other">Mga tagasunod ng %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d pang imbitasyon</item>
+        <item quantity="other">+%1$d pang imbitasyon</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Convite de grupo</string>
+    <string name="CipherInvite__channel_invite">Convite do canal</string>
+    <string name="CipherInvite__invite">Convidar</string>
+    <string name="CipherInvite__loading">Carregando convite…</string>
+    <string name="CipherInvite__join">Junte-se ao grupo</string>
+    <string name="CipherInvite__request_join">Solicitar adesão</string>
+    <string name="CipherInvite__requested">Solicitação enviada</string>
+    <string name="CipherInvite__open_group">Grupo aberto</string>
+    <string name="CipherInvite__follow">Siga o canal</string>
+    <string name="CipherInvite__following">Seguindo</string>
+    <string name="CipherInvite__open_channel">Canal aberto</string>
+    <string name="CipherInvite__approval_required">Aprovação do administrador necessária</string>
+    <string name="CipherInvite__announcement_only">Grupo de anúncios</string>
+    <string name="CipherInvite__expired_title">Este link de convite expirou</string>
+    <string name="CipherInvite__expired_body">Peça um novo link de convite.</string>
+    <string name="CipherInvite__expired_button">O link expirou</string>
+    <string name="CipherInvite__unavailable_title">Este convite não está disponível</string>
+    <string name="CipherInvite__error_title">Não foi possível carregar este convite</string>
+    <string name="CipherInvite__error_body">Verifique sua conexão e tente novamente.</string>
+    <string name="CipherInvite__retry">Tente novamente</string>
+    <string name="CipherInvite__beta_title">Canal de criptografia</string>
+    <string name="CipherInvite__beta_body">Os canais estão em beta. Participe da versão beta para ver e seguir este canal.</string>
+    <string name="CipherInvite__beta_pending_body">Sua solicitação beta está pendente. Você pode seguir este canal assim que for aceito.</string>
+    <string name="CipherInvite__request_beta">Solicitar versão beta</string>
+    <string name="CipherInvite__beta_pending_button">Solicitação beta pendente</string>
+    <string name="CipherInvite__message_request_body">Aceite esta solicitação de mensagem para ver o convite.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Membro %1$d</item>
+        <item quantity="other">Membros %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Seguidor %1$d</item>
+        <item quantity="other">Seguidores %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d mais convite</item>
+        <item quantity="other">+%1$d mais convites</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

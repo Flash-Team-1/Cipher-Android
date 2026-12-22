@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Invitație de grup</string>
+    <string name="CipherInvite__channel_invite">Invitație pe canal</string>
+    <string name="CipherInvite__invite">Invită</string>
+    <string name="CipherInvite__loading">Se încarcă invitația…</string>
+    <string name="CipherInvite__join">Alăturați-vă grupului</string>
+    <string name="CipherInvite__request_join">Cerere de aderare</string>
+    <string name="CipherInvite__requested">Solicitare trimisă</string>
+    <string name="CipherInvite__open_group">Grup deschis</string>
+    <string name="CipherInvite__follow">Urmăriți canalul</string>
+    <string name="CipherInvite__following">Urmând</string>
+    <string name="CipherInvite__open_channel">Deschide canalul</string>
+    <string name="CipherInvite__approval_required">Este necesară aprobarea administratorului</string>
+    <string name="CipherInvite__announcement_only">Grup de anunț</string>
+    <string name="CipherInvite__expired_title">Acest link de invitație a expirat</string>
+    <string name="CipherInvite__expired_body">Solicitați un nou link de invitație.</string>
+    <string name="CipherInvite__expired_button">Linkul a expirat</string>
+    <string name="CipherInvite__unavailable_title">Această invitație nu este disponibilă</string>
+    <string name="CipherInvite__error_title">Nu s-a putut încărca această invitație</string>
+    <string name="CipherInvite__error_body">Verificați conexiunea și încercați din nou.</string>
+    <string name="CipherInvite__retry">Încercați din nou</string>
+    <string name="CipherInvite__beta_title">Canal de criptare</string>
+    <string name="CipherInvite__beta_body">Canalele sunt în versiune beta. Alăturați-vă beta pentru a vedea și urmări acest canal.</string>
+    <string name="CipherInvite__beta_pending_body">Solicitarea dvs. beta este în așteptare. Puteți urmări acest canal după ce sunteți acceptat.</string>
+    <string name="CipherInvite__request_beta">Solicitați beta</string>
+    <string name="CipherInvite__beta_pending_button">Solicitare beta în așteptare</string>
+    <string name="CipherInvite__message_request_body">Acceptați această solicitare de mesaj pentru a vedea invitația.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">membru %1$d</item>
+        <item quantity="other">membrii %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Adept %1$d</item>
+        <item quantity="other">adepți %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d încă o invitație</item>
+        <item quantity="other">+%1$d mai multe invitații</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

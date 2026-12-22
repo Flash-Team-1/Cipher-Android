@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Ομαδική πρόσκληση</string>
+    <string name="CipherInvite__channel_invite">Πρόσκληση καναλιού</string>
+    <string name="CipherInvite__invite">Πρόσκληση</string>
+    <string name="CipherInvite__loading">Φόρτωση πρόσκλησης…</string>
+    <string name="CipherInvite__join">Εγγραφείτε στην ομάδα</string>
+    <string name="CipherInvite__request_join">Αίτημα συμμετοχής</string>
+    <string name="CipherInvite__requested">Το αίτημα εστάλη</string>
+    <string name="CipherInvite__open_group">Άνοιγμα ομάδας</string>
+    <string name="CipherInvite__follow">Ακολουθήστε το κανάλι</string>
+    <string name="CipherInvite__following">Ακολουθώντας</string>
+    <string name="CipherInvite__open_channel">Άνοιγμα καναλιού</string>
+    <string name="CipherInvite__approval_required">Απαιτείται έγκριση διαχειριστή</string>
+    <string name="CipherInvite__announcement_only">Ομάδα ανακοινώσεων</string>
+    <string name="CipherInvite__expired_title">Αυτός ο σύνδεσμος πρόσκλησης έχει λήξει</string>
+    <string name="CipherInvite__expired_body">Ζητήστε έναν νέο σύνδεσμο πρόσκλησης.</string>
+    <string name="CipherInvite__expired_button">Ο σύνδεσμος έληξε</string>
+    <string name="CipherInvite__unavailable_title">Αυτή η πρόσκληση δεν είναι διαθέσιμη</string>
+    <string name="CipherInvite__error_title">Δεν ήταν δυνατή η φόρτωση αυτής της πρόσκλησης</string>
+    <string name="CipherInvite__error_body">Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
+    <string name="CipherInvite__retry">Προσπαθήστε ξανά</string>
+    <string name="CipherInvite__beta_title">Κανάλι κρυπτογράφησης</string>
+    <string name="CipherInvite__beta_body">Τα κανάλια είναι σε έκδοση beta. Εγγραφείτε στην beta για να δείτε και να ακολουθήσετε αυτό το κανάλι.</string>
+    <string name="CipherInvite__beta_pending_body">Το αίτημά σας για έκδοση beta είναι σε εκκρεμότητα. Μπορείτε να ακολουθήσετε αυτό το κανάλι μόλις γίνετε αποδεκτοί.</string>
+    <string name="CipherInvite__request_beta">Αίτημα beta</string>
+    <string name="CipherInvite__beta_pending_button">Εκκρεμεί το αίτημα beta</string>
+    <string name="CipherInvite__message_request_body">Αποδεχτείτε αυτό το αίτημα μηνύματος για να δείτε την πρόσκληση.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Μέλος %1$d</item>
+        <item quantity="other">Μέλη %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Οπαδός %1$d</item>
+        <item quantity="other">Οπαδοί %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d ακόμη πρόσκληση</item>
+        <item quantity="other">+%1$d περισσότερες προσκλήσεις</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

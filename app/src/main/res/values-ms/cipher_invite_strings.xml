@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Jemputan kumpulan</string>
+    <string name="CipherInvite__channel_invite">Jemputan saluran</string>
+    <string name="CipherInvite__invite">Jemput</string>
+    <string name="CipherInvite__loading">Memuatkan jemputan…</string>
+    <string name="CipherInvite__join">Sertai kumpulan</string>
+    <string name="CipherInvite__request_join">Permintaan untuk menyertai</string>
+    <string name="CipherInvite__requested">Permintaan dihantar</string>
+    <string name="CipherInvite__open_group">Buka kumpulan</string>
+    <string name="CipherInvite__follow">Ikuti saluran</string>
+    <string name="CipherInvite__following">Mengikuti</string>
+    <string name="CipherInvite__open_channel">Buka saluran</string>
+    <string name="CipherInvite__approval_required">Kelulusan pentadbir diperlukan</string>
+    <string name="CipherInvite__announcement_only">Kumpulan pengumuman</string>
+    <string name="CipherInvite__expired_title">Pautan jemputan ini telah tamat tempoh</string>
+    <string name="CipherInvite__expired_body">Minta pautan jemputan baharu.</string>
+    <string name="CipherInvite__expired_button">Pautan tamat tempoh</string>
+    <string name="CipherInvite__unavailable_title">Jemputan ini tidak tersedia</string>
+    <string name="CipherInvite__error_title">Tidak dapat memuatkan jemputan ini</string>
+    <string name="CipherInvite__error_body">Semak sambungan anda dan cuba lagi.</string>
+    <string name="CipherInvite__retry">Cuba lagi</string>
+    <string name="CipherInvite__beta_title">Saluran sifir</string>
+    <string name="CipherInvite__beta_body">Saluran dalam versi beta. Sertai beta untuk melihat dan mengikuti saluran ini.</string>
+    <string name="CipherInvite__beta_pending_body">Permintaan beta anda belum selesai. Anda boleh mengikuti saluran ini sebaik sahaja anda diterima.</string>
+    <string name="CipherInvite__request_beta">Minta beta</string>
+    <string name="CipherInvite__beta_pending_button">Permintaan beta belum selesai</string>
+    <string name="CipherInvite__message_request_body">Terima permintaan mesej ini untuk melihat jemputan.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">ahli %1$d</item>
+        <item quantity="other">ahli %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Pengikut %1$d</item>
+        <item quantity="other">Pengikut %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d lagi jemputan</item>
+        <item quantity="other">+%1$d lagi jemputan</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

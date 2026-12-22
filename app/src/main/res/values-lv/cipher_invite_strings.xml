@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Grupas uzaicinājums</string>
+    <string name="CipherInvite__channel_invite">Kanāla uzaicinājums</string>
+    <string name="CipherInvite__invite">Uzaicināt</string>
+    <string name="CipherInvite__loading">Notiek ielūguma ielāde…</string>
+    <string name="CipherInvite__join">Pievienoties grupai</string>
+    <string name="CipherInvite__request_join">Lūgums pievienoties</string>
+    <string name="CipherInvite__requested">Pieprasījums nosūtīts</string>
+    <string name="CipherInvite__open_group">Atvērt grupu</string>
+    <string name="CipherInvite__follow">Sekojiet kanālam</string>
+    <string name="CipherInvite__following">Sekošana</string>
+    <string name="CipherInvite__open_channel">Atvērt kanālu</string>
+    <string name="CipherInvite__approval_required">Nepieciešams administratora apstiprinājums</string>
+    <string name="CipherInvite__announcement_only">Paziņojumu grupa</string>
+    <string name="CipherInvite__expired_title">Šai uzaicinājuma saitei ir beidzies derīguma termiņš</string>
+    <string name="CipherInvite__expired_body">Pieprasiet jaunu uzaicinājuma saiti.</string>
+    <string name="CipherInvite__expired_button">Saite beidzās</string>
+    <string name="CipherInvite__unavailable_title">Šis uzaicinājums nav pieejams</string>
+    <string name="CipherInvite__error_title">Nevarēja ielādēt šo ielūgumu</string>
+    <string name="CipherInvite__error_body">Pārbaudiet savienojumu un mēģiniet vēlreiz.</string>
+    <string name="CipherInvite__retry">Mēģiniet vēlreiz</string>
+    <string name="CipherInvite__beta_title">Šifrēšanas kanāls</string>
+    <string name="CipherInvite__beta_body">Kanāli ir beta versijā. Pievienojieties beta versijai, lai redzētu un sekotu šim kanālam.</string>
+    <string name="CipherInvite__beta_pending_body">Jūsu beta pieprasījums tiek gaidīts. Kad esat apstiprināts, varat sekot šim kanālam.</string>
+    <string name="CipherInvite__request_beta">Pieprasīt beta versiju</string>
+    <string name="CipherInvite__beta_pending_button">Neapstiprināts beta pieprasījums</string>
+    <string name="CipherInvite__message_request_body">Pieņemiet šo ziņojuma pieprasījumu, lai skatītu uzaicinājumu.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d dalībnieks</item>
+        <item quantity="other">%1$d dalībnieki</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d sekotājs</item>
+        <item quantity="other">%1$d sekotāji</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d vēl uzaicinājums</item>
+        <item quantity="other">+%1$d vairāk ielūgumu</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

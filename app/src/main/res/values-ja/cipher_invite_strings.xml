@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">グループ招待</string>
+    <string name="CipherInvite__channel_invite">チャンネルへの招待</string>
+    <string name="CipherInvite__invite">招待する</string>
+    <string name="CipherInvite__loading">招待状を読み込んでいます…</string>
+    <string name="CipherInvite__join">グループに参加する</string>
+    <string name="CipherInvite__request_join">参加リクエスト</string>
+    <string name="CipherInvite__requested">リクエストを送信しました</string>
+    <string name="CipherInvite__open_group">オープングループ</string>
+    <string name="CipherInvite__follow">チャンネルをフォローする</string>
+    <string name="CipherInvite__following">フォロー中</string>
+    <string name="CipherInvite__open_channel">オープンチャネル</string>
+    <string name="CipherInvite__approval_required">管理者の承認が必要です</string>
+    <string name="CipherInvite__announcement_only">アナウンスグループ</string>
+    <string name="CipherInvite__expired_title">この招待リンクの有効期限が切れています</string>
+    <string name="CipherInvite__expired_body">新しい招待リンクを要求します。</string>
+    <string name="CipherInvite__expired_button">リンクの有効期限が切れました</string>
+    <string name="CipherInvite__unavailable_title">この招待は利用できません</string>
+    <string name="CipherInvite__error_title">この招待を読み込めませんでした</string>
+    <string name="CipherInvite__error_body">接続を確認して、もう一度試してください。</string>
+    <string name="CipherInvite__retry">もう一度試してください</string>
+    <string name="CipherInvite__beta_title">暗号チャネル</string>
+    <string name="CipherInvite__beta_body">チャンネルはベータ版です。このチャンネルを見てフォローするにはベータ版に参加してください。</string>
+    <string name="CipherInvite__beta_pending_body">ベータ版リクエストは保留中です。承認されたら、このチャンネルをフォローできます。</string>
+    <string name="CipherInvite__request_beta">ベータ版をリクエストする</string>
+    <string name="CipherInvite__beta_pending_button">ベータリクエストは保留中です</string>
+    <string name="CipherInvite__message_request_body">招待状を表示するには、このメッセージ リクエストを受け入れます。</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$dメンバー</item>
+        <item quantity="other">%1$dメンバー</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$dフォロワー</item>
+        <item quantity="other">%1$d フォロワー</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d の追加招待</item>
+        <item quantity="other">+%1$d 件の追加招待</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

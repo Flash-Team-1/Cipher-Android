@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cipher invite link cards inside the message bubble. Inflated only
+     when the message text contains a group/channel invite link; the
+     raw link text is stripped from the body and never shown. -->
+<org.thoughtcrime.securesms.conversation.CipherInviteCardsView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cipher_invite_cards"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone"
+    tools:viewBindingIgnore="true" />

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">그룹 초대</string>
+    <string name="CipherInvite__channel_invite">채널 초대</string>
+    <string name="CipherInvite__invite">초대</string>
+    <string name="CipherInvite__loading">초대 로드 중…</string>
+    <string name="CipherInvite__join">그룹에 가입</string>
+    <string name="CipherInvite__request_join">가입 요청</string>
+    <string name="CipherInvite__requested">요청이 전송되었습니다.</string>
+    <string name="CipherInvite__open_group">그룹 열기</string>
+    <string name="CipherInvite__follow">채널 팔로우</string>
+    <string name="CipherInvite__following">팔로잉</string>
+    <string name="CipherInvite__open_channel">채널 열기</string>
+    <string name="CipherInvite__approval_required">관리자 승인이 필요합니다</string>
+    <string name="CipherInvite__announcement_only">공지사항 그룹</string>
+    <string name="CipherInvite__expired_title">이 초대 링크는 만료되었습니다</string>
+    <string name="CipherInvite__expired_body">새로운 초대 링크를 요청하세요.</string>
+    <string name="CipherInvite__expired_button">링크가 만료되었습니다</string>
+    <string name="CipherInvite__unavailable_title">이 초대는 사용할 수 없습니다.</string>
+    <string name="CipherInvite__error_title">이 초대를 로드할 수 없습니다.</string>
+    <string name="CipherInvite__error_body">연결을 확인하고 다시 시도하세요.</string>
+    <string name="CipherInvite__retry">다시 시도하세요</string>
+    <string name="CipherInvite__beta_title">암호화 채널</string>
+    <string name="CipherInvite__beta_body">채널은 베타 버전입니다. 베타에 참여하여 이 채널을 보고 팔로우하세요.</string>
+    <string name="CipherInvite__beta_pending_body">귀하의 베타 요청이 보류 중입니다. 승인되면 이 채널을 팔로우할 수 있습니다.</string>
+    <string name="CipherInvite__request_beta">베타 요청</string>
+    <string name="CipherInvite__beta_pending_button">베타 요청 대기 중</string>
+    <string name="CipherInvite__message_request_body">초대를 보려면 이 메시지 요청을 수락하세요.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d 회원</item>
+        <item quantity="other">%1$d 회원</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d 추종자</item>
+        <item quantity="other">%1$d 팔로워</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d 추가 초대</item>
+        <item quantity="other">+%1$d 추가 초대</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

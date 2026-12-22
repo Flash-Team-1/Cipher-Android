@@ -38,6 +38,7 @@ import org.thoughtcrime.securesms.components.emoji.EmojiImageView;
 import org.thoughtcrime.securesms.components.emoji.EmojiTextView;
 import org.thoughtcrime.securesms.components.mention.MentionAnnotation;
 import org.thoughtcrime.securesms.components.quotes.QuoteViewColorTheme;
+import org.thoughtcrime.securesms.conversation.CipherInviteLink;
 import org.thoughtcrime.securesms.conversation.MessageStyler;
 import org.thoughtcrime.securesms.conversation.v2.items.SenderNameWithLabelView;
 import org.thoughtcrime.securesms.database.model.Mention;
@@ -369,7 +370,7 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
             .append(body);
         bodyView.setText(body == null ? "" : builder);
       } else {
-        bodyView.setText(body == null ? "" : body);
+        bodyView.setText(body == null ? "" : replaceInviteLinks(body));
       }
 
       bodyView.setVisibility(VISIBLE);
@@ -403,6 +404,19 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
     } else {
       mediaDescriptionText.setVisibility(GONE);
     }
+  }
+
+  /**
+   * A quoted invite link is shown as a short label, never as the raw
+   * link; the full card lives on the original message bubble.
+   */
+  private CharSequence replaceInviteLinks(@NonNull CharSequence body) {
+    return CipherInviteLink.replaceWithLabels(
+        body,
+        getContext().getString(R.string.CipherInvite__group_invite),
+        getContext().getString(R.string.CipherInvite__channel_invite),
+        getContext().getString(R.string.CipherInvite__user_invite),
+        getContext().getString(R.string.CipherInvite__sticker_invite));
   }
 
   private void setQuoteAttachment(@NonNull RequestManager requestManager,

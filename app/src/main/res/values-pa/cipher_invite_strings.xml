@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">ਸਮੂਹ ਸੱਦਾ</string>
+    <string name="CipherInvite__channel_invite">ਚੈਨਲ ਨੂੰ ਸੱਦਾ</string>
+    <string name="CipherInvite__invite">ਸੱਦਾ ਦਿਓ</string>
+    <string name="CipherInvite__loading">ਸੱਦਾ ਲੋਡ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ...</string>
+    <string name="CipherInvite__join">ਸਮੂਹ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਵੋ</string>
+    <string name="CipherInvite__request_join">ਸ਼ਾਮਲ ਹੋਣ ਲਈ ਬੇਨਤੀ ਕੀਤੀ</string>
+    <string name="CipherInvite__requested">ਬੇਨਤੀ ਭੇਜੀ ਗਈ</string>
+    <string name="CipherInvite__open_group">ਗਰੁੱਪ ਖੋਲ੍ਹੋ</string>
+    <string name="CipherInvite__follow">ਚੈਨਲ ਦੀ ਪਾਲਣਾ ਕਰੋ</string>
+    <string name="CipherInvite__following">ਅਨੁਸਰਣ ਕਰ ਰਹੇ ਹਨ</string>
+    <string name="CipherInvite__open_channel">ਚੈਨਲ ਖੋਲ੍ਹੋ</string>
+    <string name="CipherInvite__approval_required">ਪ੍ਰਸ਼ਾਸਕ ਦੀ ਮਨਜ਼ੂਰੀ ਦੀ ਲੋੜ ਹੈ</string>
+    <string name="CipherInvite__announcement_only">ਘੋਸ਼ਣਾ ਸਮੂਹ</string>
+    <string name="CipherInvite__expired_title">ਇਸ ਸੱਦਾ ਲਿੰਕ ਦੀ ਮਿਆਦ ਪੁੱਗ ਗਈ ਹੈ</string>
+    <string name="CipherInvite__expired_body">ਇੱਕ ਨਵੇਂ ਸੱਦਾ ਲਿੰਕ ਲਈ ਪੁੱਛੋ।</string>
+    <string name="CipherInvite__expired_button">ਲਿੰਕ ਦੀ ਮਿਆਦ ਪੁੱਗ ਗਈ</string>
+    <string name="CipherInvite__unavailable_title">ਇਹ ਸੱਦਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ</string>
+    <string name="CipherInvite__error_title">ਇਸ ਸੱਦੇ ਨੂੰ ਲੋਡ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ</string>
+    <string name="CipherInvite__error_body">ਆਪਣੇ ਕਨੈਕਸ਼ਨ ਦੀ ਜਾਂਚ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
+    <string name="CipherInvite__retry">ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ</string>
+    <string name="CipherInvite__beta_title">ਸਿਫਰ ਚੈਨਲ</string>
+    <string name="CipherInvite__beta_body">ਚੈਨਲ ਬੀਟਾ ਵਿੱਚ ਹਨ। ਇਸ ਚੈਨਲ ਨੂੰ ਦੇਖਣ ਅਤੇ ਅਨੁਸਰਣ ਕਰਨ ਲਈ ਬੀਟਾ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਵੋ।</string>
+    <string name="CipherInvite__beta_pending_body">ਤੁਹਾਡੀ ਬੀਟਾ ਬੇਨਤੀ ਲੰਬਿਤ ਹੈ। ਇੱਕ ਵਾਰ ਸਵੀਕਾਰ ਕੀਤੇ ਜਾਣ \'ਤੇ ਤੁਸੀਂ ਇਸ ਚੈਨਲ ਦੀ ਪਾਲਣਾ ਕਰ ਸਕਦੇ ਹੋ।</string>
+    <string name="CipherInvite__request_beta">ਬੀਟਾ ਲਈ ਬੇਨਤੀ ਕਰੋ</string>
+    <string name="CipherInvite__beta_pending_button">ਬੀਟਾ ਬੇਨਤੀ ਲੰਬਿਤ ਹੈ</string>
+    <string name="CipherInvite__message_request_body">ਸੱਦਾ ਦੇਖਣ ਲਈ ਇਸ ਸੁਨੇਹੇ ਦੀ ਬੇਨਤੀ ਨੂੰ ਸਵੀਕਾਰ ਕਰੋ।</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d ਮੈਂਬਰ</item>
+        <item quantity="other">%1$d ਮੈਂਬਰ</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d ਅਨੁਯਾਈ</item>
+        <item quantity="other">%1$d ਅਨੁਯਾਈ</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d ਹੋਰ ਸੱਦਾ</item>
+        <item quantity="other">+%1$d ਹੋਰ ਸੱਦੇ</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

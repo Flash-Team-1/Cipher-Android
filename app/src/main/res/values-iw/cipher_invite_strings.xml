@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">הזמנה לקבוצה</string>
+    <string name="CipherInvite__channel_invite">הזמנה לערוץ</string>
+    <string name="CipherInvite__invite">הזמן</string>
+    <string name="CipherInvite__loading">טוען הזמנה...</string>
+    <string name="CipherInvite__join">הצטרף לקבוצה</string>
+    <string name="CipherInvite__request_join">בקשה להצטרף</string>
+    <string name="CipherInvite__requested">הבקשה נשלחה</string>
+    <string name="CipherInvite__open_group">קבוצה פתוחה</string>
+    <string name="CipherInvite__follow">עקבו אחרי הערוץ</string>
+    <string name="CipherInvite__following">עוקב</string>
+    <string name="CipherInvite__open_channel">פתח ערוץ</string>
+    <string name="CipherInvite__approval_required">נדרש אישור מנהל</string>
+    <string name="CipherInvite__announcement_only">קבוצת הכרזות</string>
+    <string name="CipherInvite__expired_title">פג תוקף קישור ההזמנה הזה</string>
+    <string name="CipherInvite__expired_body">בקש קישור הזמנה חדש.</string>
+    <string name="CipherInvite__expired_button">פג תוקף הקישור</string>
+    <string name="CipherInvite__unavailable_title">הזמנה זו אינה זמינה</string>
+    <string name="CipherInvite__error_title">לא ניתן לטעון את ההזמנה הזו</string>
+    <string name="CipherInvite__error_body">בדוק את החיבור שלך ונסה שוב.</string>
+    <string name="CipherInvite__retry">נסה שוב</string>
+    <string name="CipherInvite__beta_title">ערוץ צופן</string>
+    <string name="CipherInvite__beta_body">הערוצים נמצאים בגרסת בטא. הצטרף לבטא כדי לראות ולעקוב אחר הערוץ הזה.</string>
+    <string name="CipherInvite__beta_pending_body">בקשת הביטא שלך ממתינה. אתה יכול לעקוב אחרי הערוץ הזה ברגע שתתקבל.</string>
+    <string name="CipherInvite__request_beta">בקש בטא</string>
+    <string name="CipherInvite__beta_pending_button">בקשת ביטא בהמתנה</string>
+    <string name="CipherInvite__message_request_body">קבל את בקשת ההודעה הזו כדי לראות את ההזמנה.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">חבר %1$d</item>
+        <item quantity="other">חברי %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">עוקב %1$d</item>
+        <item quantity="other">עוקבים %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+הזמנה נוספת של %1$d</item>
+        <item quantity="other">+%1$d הזמנות נוספות</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

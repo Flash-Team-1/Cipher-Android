@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">دعوت گروهی</string>
+    <string name="CipherInvite__channel_invite">دعوت کانال</string>
+    <string name="CipherInvite__invite">دعوت کنید</string>
+    <string name="CipherInvite__loading">در حال بارگیری دعوت…</string>
+    <string name="CipherInvite__join">به گروه بپیوندید</string>
+    <string name="CipherInvite__request_join">درخواست عضویت</string>
+    <string name="CipherInvite__requested">درخواست ارسال شد</string>
+    <string name="CipherInvite__open_group">باز کردن گروه</string>
+    <string name="CipherInvite__follow">کانال را دنبال کنید</string>
+    <string name="CipherInvite__following">دنبال کردن</string>
+    <string name="CipherInvite__open_channel">کانال را باز کنید</string>
+    <string name="CipherInvite__approval_required">تایید مدیر مورد نیاز است</string>
+    <string name="CipherInvite__announcement_only">گروه اعلامیه</string>
+    <string name="CipherInvite__expired_title">این پیوند دعوت منقضی شده است</string>
+    <string name="CipherInvite__expired_body">یک پیوند دعوت جدید بخواهید.</string>
+    <string name="CipherInvite__expired_button">لینک منقضی شد</string>
+    <string name="CipherInvite__unavailable_title">این دعوت در دسترس نیست</string>
+    <string name="CipherInvite__error_title">این دعوت بارگیری نشد</string>
+    <string name="CipherInvite__error_body">اتصال خود را بررسی کنید و دوباره امتحان کنید.</string>
+    <string name="CipherInvite__retry">دوباره امتحان کنید</string>
+    <string name="CipherInvite__beta_title">کانال رمز</string>
+    <string name="CipherInvite__beta_body">کانال ها در نسخه بتا هستند. برای دیدن و دنبال کردن این کانال به بتا بپیوندید.</string>
+    <string name="CipherInvite__beta_pending_body">درخواست بتا شما در انتظار است. پس از قبولی می توانید این کانال را دنبال کنید.</string>
+    <string name="CipherInvite__request_beta">درخواست بتا</string>
+    <string name="CipherInvite__beta_pending_button">درخواست بتا در انتظار</string>
+    <string name="CipherInvite__message_request_body">این درخواست پیام را برای دیدن دعوت بپذیرید.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">عضو %1$d</item>
+        <item quantity="other">اعضای %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">دنبال کننده %1$d</item>
+        <item quantity="other">دنبال کنندگان %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d دعوت بیشتر</item>
+        <item quantity="other">+%1$d دعوت های بیشتر</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

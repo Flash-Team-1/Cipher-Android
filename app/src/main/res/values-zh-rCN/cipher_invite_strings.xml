@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">团体邀请</string>
+    <string name="CipherInvite__channel_invite">频道邀请</string>
+    <string name="CipherInvite__invite">邀请</string>
+    <string name="CipherInvite__loading">正在加载邀请...</string>
+    <string name="CipherInvite__join">加入群组</string>
+    <string name="CipherInvite__request_join">请求加入</string>
+    <string name="CipherInvite__requested">请求已发送</string>
+    <string name="CipherInvite__open_group">公开组</string>
+    <string name="CipherInvite__follow">关注频道</string>
+    <string name="CipherInvite__following">正在关注</string>
+    <string name="CipherInvite__open_channel">开放渠道</string>
+    <string name="CipherInvite__approval_required">需要管理员批准</string>
+    <string name="CipherInvite__announcement_only">公告组</string>
+    <string name="CipherInvite__expired_title">此邀请链接已过期</string>
+    <string name="CipherInvite__expired_body">请求新的邀请链接。</string>
+    <string name="CipherInvite__expired_button">链接已过期</string>
+    <string name="CipherInvite__unavailable_title">此邀请不可用</string>
+    <string name="CipherInvite__error_title">无法加载此邀请</string>
+    <string name="CipherInvite__error_body">检查您的连接并重试。</string>
+    <string name="CipherInvite__retry">再试一次</string>
+    <string name="CipherInvite__beta_title">密码通道</string>
+    <string name="CipherInvite__beta_body">频道处于测试阶段。加入测试版即可查看并关注此频道。</string>
+    <string name="CipherInvite__beta_pending_body">您的测试请求正在等待处理。一旦您被接受，您就可以关注此频道。</string>
+    <string name="CipherInvite__request_beta">请求测试版</string>
+    <string name="CipherInvite__beta_pending_button">测试版请求待处理</string>
+    <string name="CipherInvite__message_request_body">接受此消息请求以查看邀请。</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d会员</item>
+        <item quantity="other">%1$d成员</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d随动件</item>
+        <item quantity="other">%1$d关注者</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d 更多邀请</item>
+        <item quantity="other">+%1$d 更多邀请</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Ryhmäkutsu</string>
+    <string name="CipherInvite__channel_invite">Kanavan kutsu</string>
+    <string name="CipherInvite__invite">Kutsu</string>
+    <string name="CipherInvite__loading">Ladataan kutsua…</string>
+    <string name="CipherInvite__join">Liity ryhmään</string>
+    <string name="CipherInvite__request_join">Pyydä liittymistä</string>
+    <string name="CipherInvite__requested">Pyyntö lähetetty</string>
+    <string name="CipherInvite__open_group">Avoin ryhmä</string>
+    <string name="CipherInvite__follow">Seuraa kanavaa</string>
+    <string name="CipherInvite__following">Seurataan</string>
+    <string name="CipherInvite__open_channel">Avaa kanava</string>
+    <string name="CipherInvite__approval_required">Järjestelmänvalvojan hyväksyntä vaaditaan</string>
+    <string name="CipherInvite__announcement_only">Ilmoitusryhmä</string>
+    <string name="CipherInvite__expired_title">Tämä kutsulinkki on vanhentunut</string>
+    <string name="CipherInvite__expired_body">Pyydä uusi kutsulinkki.</string>
+    <string name="CipherInvite__expired_button">Linkki vanhentunut</string>
+    <string name="CipherInvite__unavailable_title">Tämä kutsu ei ole saatavilla</string>
+    <string name="CipherInvite__error_title">Tätä kutsua ei voitu ladata</string>
+    <string name="CipherInvite__error_body">Tarkista yhteys ja yritä uudelleen.</string>
+    <string name="CipherInvite__retry">Yritä uudelleen</string>
+    <string name="CipherInvite__beta_title">Salauskanava</string>
+    <string name="CipherInvite__beta_body">Kanavat ovat betavaiheessa. Liity betaan nähdäksesi ja seurataksesi tätä kanavaa.</string>
+    <string name="CipherInvite__beta_pending_body">Betapyyntösi on odottamassa. Voit seurata tätä kanavaa, kun sinut on hyväksytty.</string>
+    <string name="CipherInvite__request_beta">Pyydä betaa</string>
+    <string name="CipherInvite__beta_pending_button">Betapyyntö odottaa</string>
+    <string name="CipherInvite__message_request_body">Hyväksy tämä viestipyyntö nähdäksesi kutsun.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d jäsen</item>
+        <item quantity="other">%1$d:n jäsenet</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d seuraaja</item>
+        <item quantity="other">%1$d seuraajia</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d lisää kutsua</item>
+        <item quantity="other">+%1$d lisää kutsuja</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

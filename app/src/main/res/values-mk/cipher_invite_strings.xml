@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Групна покана</string>
+    <string name="CipherInvite__channel_invite">Покана за канал</string>
+    <string name="CipherInvite__invite">Покани</string>
+    <string name="CipherInvite__loading">Се вчитува поканата…</string>
+    <string name="CipherInvite__join">Приклучи се на групата</string>
+    <string name="CipherInvite__request_join">Барање за приклучување</string>
+    <string name="CipherInvite__requested">Барањето е испратено</string>
+    <string name="CipherInvite__open_group">Отворена група</string>
+    <string name="CipherInvite__follow">Следете го каналот</string>
+    <string name="CipherInvite__following">Следи</string>
+    <string name="CipherInvite__open_channel">Отворете го каналот</string>
+    <string name="CipherInvite__approval_required">Потребно е одобрение од администраторот</string>
+    <string name="CipherInvite__announcement_only">Група за објавување</string>
+    <string name="CipherInvite__expired_title">Оваа врска за покана е истечена</string>
+    <string name="CipherInvite__expired_body">Побарајте нова врска за покана.</string>
+    <string name="CipherInvite__expired_button">Врската е истечена</string>
+    <string name="CipherInvite__unavailable_title">Оваа покана не е достапна</string>
+    <string name="CipherInvite__error_title">Не можеше да се вчита оваа покана</string>
+    <string name="CipherInvite__error_body">Проверете ја врската и обидете се повторно.</string>
+    <string name="CipherInvite__retry">Обидете се повторно</string>
+    <string name="CipherInvite__beta_title">Шифрен канал</string>
+    <string name="CipherInvite__beta_body">Каналите се во бета верзија. Придружете се на бета верзијата за да го видите и следите овој канал.</string>
+    <string name="CipherInvite__beta_pending_body">Вашето барање за бета е на чекање. Може да го следите овој канал откако ќе бидете прифатени.</string>
+    <string name="CipherInvite__request_beta">Побарајте бета верзија</string>
+    <string name="CipherInvite__beta_pending_button">Бета-барањето е на чекање</string>
+    <string name="CipherInvite__message_request_body">Прифатете го ова барање за порака за да ја видите поканата.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Член на %1$d</item>
+        <item quantity="other">Членови на %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Следбеник на %1$d</item>
+        <item quantity="other">Следбеници на %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+ %1$d повеќе покана</item>
+        <item quantity="other">+ %1$d повеќе покани</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

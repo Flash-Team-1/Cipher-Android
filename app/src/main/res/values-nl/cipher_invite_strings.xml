@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Groepsuitnodiging</string>
+    <string name="CipherInvite__channel_invite">Kanaaluitnodiging</string>
+    <string name="CipherInvite__invite">Uitnodigen</string>
+    <string name="CipherInvite__loading">Uitnodiging laden…</string>
+    <string name="CipherInvite__join">Sluit je aan bij de groep</string>
+    <string name="CipherInvite__request_join">Verzoek om mee te doen</string>
+    <string name="CipherInvite__requested">Verzoek verzonden</string>
+    <string name="CipherInvite__open_group">Open groep</string>
+    <string name="CipherInvite__follow">Volg kanaal</string>
+    <string name="CipherInvite__following">Volgende</string>
+    <string name="CipherInvite__open_channel">Kanaal openen</string>
+    <string name="CipherInvite__approval_required">Goedkeuring van de beheerder vereist</string>
+    <string name="CipherInvite__announcement_only">Aankondiging groep</string>
+    <string name="CipherInvite__expired_title">Deze uitnodigingslink is verlopen</string>
+    <string name="CipherInvite__expired_body">Vraag om een nieuwe uitnodigingslink.</string>
+    <string name="CipherInvite__expired_button">Link verlopen</string>
+    <string name="CipherInvite__unavailable_title">Deze uitnodiging is niet beschikbaar</string>
+    <string name="CipherInvite__error_title">Kan deze uitnodiging niet laden</string>
+    <string name="CipherInvite__error_body">Controleer uw verbinding en probeer het opnieuw.</string>
+    <string name="CipherInvite__retry">Probeer het opnieuw</string>
+    <string name="CipherInvite__beta_title">Cipher-kanaal</string>
+    <string name="CipherInvite__beta_body">Kanalen bevinden zich in de bètafase. Doe mee aan de bèta om dit kanaal te zien en te volgen.</string>
+    <string name="CipherInvite__beta_pending_body">Uw bètaverzoek is in behandeling. Je kunt dit kanaal volgen zodra je bent geaccepteerd.</string>
+    <string name="CipherInvite__request_beta">Bèta aanvragen</string>
+    <string name="CipherInvite__beta_pending_button">Bètaverzoek in behandeling</string>
+    <string name="CipherInvite__message_request_body">Accepteer dit berichtverzoek om de uitnodiging te zien.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d-lid</item>
+        <item quantity="other">%1$d-leden</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d volger</item>
+        <item quantity="other">%1$d volgers</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d meer uitnodiging</item>
+        <item quantity="other">+%1$d meer uitnodigingen</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

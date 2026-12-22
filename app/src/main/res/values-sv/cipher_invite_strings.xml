@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Gruppinbjudan</string>
+    <string name="CipherInvite__channel_invite">Kanalinbjudan</string>
+    <string name="CipherInvite__invite">Bjud in</string>
+    <string name="CipherInvite__loading">Laddar inbjudan...</string>
+    <string name="CipherInvite__join">Gå med i gruppen</string>
+    <string name="CipherInvite__request_join">Begäran att gå med</string>
+    <string name="CipherInvite__requested">Begäran har skickats</string>
+    <string name="CipherInvite__open_group">Öppen grupp</string>
+    <string name="CipherInvite__follow">Följ kanalen</string>
+    <string name="CipherInvite__following">Följer</string>
+    <string name="CipherInvite__open_channel">Öppna kanal</string>
+    <string name="CipherInvite__approval_required">Administratörsgodkännande krävs</string>
+    <string name="CipherInvite__announcement_only">Annonsgrupp</string>
+    <string name="CipherInvite__expired_title">Denna inbjudningslänk har upphört att gälla</string>
+    <string name="CipherInvite__expired_body">Be om en ny inbjudningslänk.</string>
+    <string name="CipherInvite__expired_button">Länken har löpt ut</string>
+    <string name="CipherInvite__unavailable_title">Den här inbjudan är inte tillgänglig</string>
+    <string name="CipherInvite__error_title">Det gick inte att ladda inbjudan</string>
+    <string name="CipherInvite__error_body">Kontrollera din anslutning och försök igen.</string>
+    <string name="CipherInvite__retry">Försök igen</string>
+    <string name="CipherInvite__beta_title">Chifferkanal</string>
+    <string name="CipherInvite__beta_body">Kanaler är i beta. Gå med i betan för att se och följa den här kanalen.</string>
+    <string name="CipherInvite__beta_pending_body">Din betabegäran väntar. Du kan följa den här kanalen när du har blivit accepterad.</string>
+    <string name="CipherInvite__request_beta">Begär beta</string>
+    <string name="CipherInvite__beta_pending_button">Betabegäran väntar</string>
+    <string name="CipherInvite__message_request_body">Acceptera denna meddelandeförfrågan för att se inbjudan.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d-medlem</item>
+        <item quantity="other">%1$d-medlemmar</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d-följare</item>
+        <item quantity="other">%1$d följare</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+ %1$d mer inbjudan</item>
+        <item quantity="other">+%1$d fler inbjudningar</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

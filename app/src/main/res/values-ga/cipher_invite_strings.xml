@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Cuireadh grúpa</string>
+    <string name="CipherInvite__channel_invite">Cuireadh cainéal</string>
+    <string name="CipherInvite__invite">cuireadh</string>
+    <string name="CipherInvite__loading">Cuireadh á lódáil…</string>
+    <string name="CipherInvite__join">Glac páirt sa ghrúpa</string>
+    <string name="CipherInvite__request_join">Iarratas chun páirt a ghlacadh</string>
+    <string name="CipherInvite__requested">Iarratas seolta</string>
+    <string name="CipherInvite__open_group">Oscail grúpa</string>
+    <string name="CipherInvite__follow">Lean cainéal</string>
+    <string name="CipherInvite__following">Ag leanúint</string>
+    <string name="CipherInvite__open_channel">Oscail cainéal</string>
+    <string name="CipherInvite__approval_required">Teastaíonn ceadú riaracháin</string>
+    <string name="CipherInvite__announcement_only">Grúpa fógartha</string>
+    <string name="CipherInvite__expired_title">Tá nasc an chuiridh seo imithe in éag</string>
+    <string name="CipherInvite__expired_body">Iarr nasc cuirí nua.</string>
+    <string name="CipherInvite__expired_button">Chuaigh an nasc in éag</string>
+    <string name="CipherInvite__unavailable_title">Níl an cuireadh seo ar fáil</string>
+    <string name="CipherInvite__error_title">Níorbh fhéidir an cuireadh seo a lódáil</string>
+    <string name="CipherInvite__error_body">Seiceáil do cheangal agus bain triail eile as.</string>
+    <string name="CipherInvite__retry">Bain triail eile as</string>
+    <string name="CipherInvite__beta_title">Cainéal cipher</string>
+    <string name="CipherInvite__beta_body">Tá cainéil i béite. Glac páirt sa béite chun an cainéal seo a fheiceáil agus a leanúint.</string>
+    <string name="CipherInvite__beta_pending_body">Tá d\'iarratas béite ar feitheamh. Is féidir leat an cainéal seo a leanúint nuair a ghlactar leat.</string>
+    <string name="CipherInvite__request_beta">Iarr béite</string>
+    <string name="CipherInvite__beta_pending_button">Iarratas béite ar feitheamh</string>
+    <string name="CipherInvite__message_request_body">Glac leis an iarratas teachtaireachta seo chun an cuireadh a fheiceáil.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Ball %1$d</item>
+        <item quantity="other">Baill %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">leantóir %1$d</item>
+        <item quantity="other">leantóirí %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d cuireadh eile</item>
+        <item quantity="other">+%1$d cuireadh eile</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

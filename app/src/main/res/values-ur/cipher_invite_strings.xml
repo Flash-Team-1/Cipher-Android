@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">گروپ دعوت</string>
+    <string name="CipherInvite__channel_invite">چینل کی دعوت</string>
+    <string name="CipherInvite__invite">دعوت دیں۔</string>
+    <string name="CipherInvite__loading">دعوت نامہ لوڈ ہو رہا ہے…</string>
+    <string name="CipherInvite__join">گروپ جوائن کریں۔</string>
+    <string name="CipherInvite__request_join">شامل ہونے کی درخواست</string>
+    <string name="CipherInvite__requested">درخواست بھیج دی گئی۔</string>
+    <string name="CipherInvite__open_group">اوپن گروپ</string>
+    <string name="CipherInvite__follow">چینل کو فالو کریں۔</string>
+    <string name="CipherInvite__following">پیروی کرنا</string>
+    <string name="CipherInvite__open_channel">چینل کھولیں۔</string>
+    <string name="CipherInvite__approval_required">ایڈمن کی منظوری درکار ہے۔</string>
+    <string name="CipherInvite__announcement_only">اعلان گروپ</string>
+    <string name="CipherInvite__expired_title">اس دعوتی لنک کی میعاد ختم ہو گئی ہے۔</string>
+    <string name="CipherInvite__expired_body">ایک نیا دعوتی لنک طلب کریں۔</string>
+    <string name="CipherInvite__expired_button">لنک کی میعاد ختم ہوگئی</string>
+    <string name="CipherInvite__unavailable_title">یہ دعوت نامہ دستیاب نہیں ہے۔</string>
+    <string name="CipherInvite__error_title">اس دعوت کو لوڈ نہیں کیا جا سکا</string>
+    <string name="CipherInvite__error_body">اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔</string>
+    <string name="CipherInvite__retry">دوبارہ کوشش کریں۔</string>
+    <string name="CipherInvite__beta_title">سائفر چینل</string>
+    <string name="CipherInvite__beta_body">چینلز بیٹا میں ہیں۔ اس چینل کو دیکھنے اور اس کی پیروی کرنے کے لیے بیٹا میں شامل ہوں۔</string>
+    <string name="CipherInvite__beta_pending_body">آپ کی بیٹا درخواست زیر التوا ہے۔ آپ کے قبول ہونے کے بعد آپ اس چینل کی پیروی کر سکتے ہیں۔</string>
+    <string name="CipherInvite__request_beta">بیٹا کی درخواست کریں۔</string>
+    <string name="CipherInvite__beta_pending_button">بیٹا درخواست زیر التوا ہے۔</string>
+    <string name="CipherInvite__message_request_body">دعوت نامہ دیکھنے کے لیے اس پیغام کی درخواست کو قبول کریں۔</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">%1$d ممبر</item>
+        <item quantity="other">%1$d ممبران</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">%1$d پیروکار</item>
+        <item quantity="other">%1$d پیروکار</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d مزید دعوت</item>
+        <item quantity="other">+%1$d مزید دعوتیں</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>

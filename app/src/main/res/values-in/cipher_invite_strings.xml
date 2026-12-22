@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cipher invite link cards (Flash Team) -->
+    <string name="CipherInvite__group_invite">Undangan grup</string>
+    <string name="CipherInvite__channel_invite">Undangan saluran</string>
+    <string name="CipherInvite__invite">Undang</string>
+    <string name="CipherInvite__loading">Memuat undangan…</string>
+    <string name="CipherInvite__join">Bergabunglah dengan grup</string>
+    <string name="CipherInvite__request_join">Permintaan untuk bergabung</string>
+    <string name="CipherInvite__requested">Permintaan terkirim</string>
+    <string name="CipherInvite__open_group">Grup terbuka</string>
+    <string name="CipherInvite__follow">Ikuti saluran</string>
+    <string name="CipherInvite__following">Mengikuti</string>
+    <string name="CipherInvite__open_channel">Buka saluran</string>
+    <string name="CipherInvite__approval_required">Diperlukan persetujuan admin</string>
+    <string name="CipherInvite__announcement_only">Grup pengumuman</string>
+    <string name="CipherInvite__expired_title">Tautan undangan ini telah kedaluwarsa</string>
+    <string name="CipherInvite__expired_body">Minta tautan undangan baru.</string>
+    <string name="CipherInvite__expired_button">Tautan sudah habis masa berlakunya</string>
+    <string name="CipherInvite__unavailable_title">Undangan ini tidak tersedia</string>
+    <string name="CipherInvite__error_title">Tidak dapat memuat undangan ini</string>
+    <string name="CipherInvite__error_body">Periksa koneksi Anda dan coba lagi.</string>
+    <string name="CipherInvite__retry">Coba lagi</string>
+    <string name="CipherInvite__beta_title">Saluran sandi</string>
+    <string name="CipherInvite__beta_body">Saluran masih dalam versi beta. Bergabunglah dengan versi beta untuk melihat dan mengikuti saluran ini.</string>
+    <string name="CipherInvite__beta_pending_body">Permintaan beta Anda sedang menunggu keputusan. Anda dapat mengikuti saluran ini setelah Anda diterima.</string>
+    <string name="CipherInvite__request_beta">Minta beta</string>
+    <string name="CipherInvite__beta_pending_button">Permintaan beta tertunda</string>
+    <string name="CipherInvite__message_request_body">Terima permintaan pesan ini untuk melihat undangan.</string>
+    <plurals name="CipherInvite__members">
+        <item quantity="one">Anggota %1$d</item>
+        <item quantity="other">Anggota %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__followers">
+        <item quantity="one">Pengikut %1$d</item>
+        <item quantity="other">Pengikut %1$d</item>
+    </plurals>
+    <plurals name="CipherInvite__more_invites">
+        <item quantity="one">+%1$d undangan lainnya</item>
+        <item quantity="other">+%1$d undangan lainnya</item>
+    </plurals>
+    <string name="CipherInvite__user_invite">Cipher profile</string>
+    <string name="CipherInvite__sticker_invite">Sticker pack</string>
+    <string name="CipherInvite__open_profile">Open chat</string>
+    <string name="CipherInvite__install_stickers">Install stickers</string>
+    <string name="CipherInvite__open_stickers">Open sticker pack</string>
+    <string name="CipherInvite__verified">Verified</string>
+    <string name="CipherInvite__official">Official</string>
+</resources>
