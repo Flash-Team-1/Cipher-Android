@@ -163,7 +163,6 @@
     <string name="CipherChannel__selected_count">تم تحديد %1$d</string>
     <string name="CipherChannel__info">معلومات</string>
     <string name="CipherChannel__post_info">معلومات المنشور</string>
-    <string name="CipherChannel__save">حفظ</string>
     <string name="CipherChannel__saved_to_gallery">تم الحفظ في المعرض</string>
     <string name="CipherChannel__unread_posts">منشورات غير مقروءة: %1$d</string>
     <string name="CipherChannel__tap_to_remove">اضغط للإزالة</string>

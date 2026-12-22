@@ -163,7 +163,6 @@
     <string name="CipherChannel__selected_count">%1$d selected</string>
     <string name="CipherChannel__info">Info</string>
     <string name="CipherChannel__post_info">Post info</string>
-    <string name="CipherChannel__save">Save</string>
     <string name="CipherChannel__saved_to_gallery">Saved to gallery</string>
     <string name="CipherChannel__unread_posts">%1$d unread posts</string>
     <string name="CipherChannel__tap_to_remove">Tap to remove</string>
