@@ -146,6 +146,224 @@ object CipherBackend {
     val uid = client(context).session?.userId ?: return false
     return prefs.getString("pending_link_for", null) == uid && myDeviceId(context) == PRIMARY_DEVICE_ID
   }
+
+  // ------------------------------------------------- single primary session
+  // WhatsApp-like: ONE primary signed-in instance per account across
+  // main/internal/Business/other phones. A new primary sign-in needs owner
+  // confirmation on the current primary (original Material dialog); approve
+  // revokes the old primary auth session server-side, deny/timeout revokes
+  // the new one. Linked devices (device_id > 1) and Cipher Admin sessions
+  // are separate and survive a primary switch. Session end clears ONLY the
+  // local session (no chat/key/data wipe) and routes to registration.
+  @Volatile private var primaryUiActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+  @Volatile private var shownApprovalRequestId: String? = null
+  @Volatile private var shownWaitingRequestId: String? = null
+  @Volatile private var waitingDialog: android.app.Dialog? = null
+  @Volatile private var lastPrimaryCheckAt = 0L
+  @Volatile private var primaryCheckRunning = false
+
+  fun registerPrimarySessionUi(activity: android.app.Activity) {
+    primaryUiActivity = java.lang.ref.WeakReference(activity)
+  }
+
+  private fun primaryInstallId(context: Context): String {
+    val prefs = context.getSharedPreferences("cipher_device", Context.MODE_PRIVATE)
+    return prefs.getString("install_id", null) ?: UUID.randomUUID().toString()
+      .also { prefs.edit().putString("install_id", it).commit() }
+  }
+
+  private fun primaryVariant(context: Context): String = when {
+    context.packageName.contains("business", true) -> "business"
+    context.packageName.contains("internal", true) -> "internal"
+    else -> "main"
+  }
+
+  private suspend fun claimPrimarySession(context: Context): JSONObject =
+    JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_claim_primary_session",
+      JSONObject()
+        .put("p_install_id", primaryInstallId(context))
+        .put("p_variant", primaryVariant(context))
+        .put("p_device_label", android.os.Build.MODEL ?: "")
+        .toString()))
+
+  suspend fun ensurePrimarySession(context: Context, waitForApproval: Boolean): Boolean {
+    if (myDeviceId(context) > PRIMARY_DEVICE_ID) return true
+    val uid = client(context).session?.userId ?: return false
+    val deadline = System.currentTimeMillis() + 190_000
+    while (true) {
+      val result = claimPrimarySession(context)
+      when (val status = result.optString("status")) {
+        "active", "linked" -> {
+          val prefs = context.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+          prefs.edit().putString("primary_claimed_for", uid).apply()
+          if (prefs.getString("pending_link_for", null) == uid) {
+            prefs.edit().remove("pending_link_for").commit()
+          }
+          shownWaitingRequestId = null
+          runCatching { android.os.Handler(android.os.Looper.getMainLooper()).post { waitingDialog?.dismiss() } }
+          val pending = result.optJSONArray("pending_requests")
+          if (pending != null && pending.length() > 0) {
+            maybeShowApprovalDialog(context, pending.getJSONObject(0))
+          }
+          return true
+        }
+        "pending" -> {
+          maybeShowWaitingDialog(context, result.optString("request_id"))
+          if (!waitForApproval || System.currentTimeMillis() > deadline) return false
+          kotlinx.coroutines.delay(2_500)
+        }
+        "denied", "expired", "revoked", "cancelled" -> {
+          onPrimarySessionEnded(context, status)
+          throw IllegalStateException("cipher_primary_session_$status")
+        }
+        else -> return false
+      }
+    }
+  }
+
+  fun checkPrimarySessionAsync(context: Context, force: Boolean = false) {
+    val appContext = context.applicationContext
+    if (client(appContext).session == null) return
+    if (myDeviceId(appContext) > PRIMARY_DEVICE_ID) return
+    val now = System.currentTimeMillis()
+    synchronized(this) {
+      if (primaryCheckRunning) return
+      if (!force && now - lastPrimaryCheckAt < 15_000) return
+      primaryCheckRunning = true
+      lastPrimaryCheckAt = now
+    }
+    Thread {
+      try {
+        runBlocking { runCatching { ensurePrimarySession(appContext, waitForApproval = true) } }
+      } finally {
+        synchronized(this) { primaryCheckRunning = false }
+      }
+    }.apply { isDaemon = true; name = "cipher-primary-session" }.start()
+  }
+
+  private fun sessionNotification(context: Context, titleRes: Int, textRes: Int, openAuth: Boolean) {
+    runCatching {
+      if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        androidx.core.content.ContextCompat.checkSelfPermission(
+          context, android.Manifest.permission.POST_NOTIFICATIONS
+        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+      ) return
+      val intent = if (openAuth) {
+        Intent(context, CipherAuthActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+          .putExtra("cipher_session_ended", true)
+      } else {
+        org.thoughtcrime.securesms.MainActivity.clearTop(context)
+      }
+      val pending = PendingIntent.getActivity(
+        context, 9917, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val builder = NotificationCompat.Builder(
+        context, NotificationChannels.getInstance().messagesChannel)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(context.getString(titleRes))
+        .setContentText(context.getString(textRes))
+        .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(textRes)))
+        .setAutoCancel(true)
+        .setContentIntent(pending)
+      NotificationManagerCompat.from(context).notify(9917, builder.build())
+    }
+  }
+
+  fun onPrimarySessionEnded(context: Context, status: String) {
+    val appContext = context.applicationContext
+    if (client(appContext).session == null) return
+    appContext.getSharedPreferences("cipher_backend", Context.MODE_PRIVATE)
+      .edit().putString("session_ended_notice", status)
+      .remove("primary_claimed_for").commit()
+    shownApprovalRequestId = null
+    shownWaitingRequestId = null
+    runCatching { android.os.Handler(android.os.Looper.getMainLooper()).post { waitingDialog?.dismiss() } }
+    stopRealtime()
+    runCatching { SignalStore.account.isUnauthorizedReceived = true }
+    client(appContext).clearLocalSession()
+    sessionNotification(appContext, R.string.cipher_session_ended_title,
+      R.string.cipher_session_ended_message, openAuth = true)
+    runCatching {
+      appContext.startActivity(
+        Intent(appContext, CipherAuthActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+          .putExtra("cipher_session_ended", true))
+    }
+  }
+
+  private fun maybeShowApprovalDialog(context: Context, request: JSONObject) {
+    val requestId = request.optString("id")
+    if (requestId.isBlank() || shownApprovalRequestId == requestId) return
+    val activity = primaryUiActivity?.get()
+    if (activity == null || activity.isFinishing || activity.isDestroyed) {
+      sessionNotification(context, R.string.cipher_session_approve_title,
+        R.string.cipher_session_approve_notification, openAuth = false)
+      return
+    }
+    shownApprovalRequestId = requestId
+    val label = listOf(request.optString("device_label"), request.optString("variant"))
+      .filter { it.isNotBlank() }.joinToString(" \u2022 ")
+    activity.runOnUiThread {
+      if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+      com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+        .setTitle(R.string.cipher_session_approve_title)
+        .setMessage(activity.getString(R.string.cipher_session_approve_message, label))
+        .setCancelable(false)
+        .setPositiveButton(R.string.cipher_session_approve_button) { _, _ ->
+          Thread {
+            val ok = runCatching {
+              runBlocking {
+                JSONObject(rest(context, "POST", "/rest/v1/rpc/cipher_decide_login_request",
+                  JSONObject().put("p_request_id", requestId).put("p_approve", true).toString()))
+              }.optString("status") == "approved"
+            }.getOrDefault(false)
+            shownApprovalRequestId = null
+            if (ok) onPrimarySessionEnded(context, "revoked")
+            else checkPrimarySessionAsync(context, force = true)
+          }.apply { isDaemon = true }.start()
+        }
+        .setNegativeButton(R.string.cipher_session_deny_button) { _, _ ->
+          Thread {
+            runCatching {
+              runBlocking {
+                rest(context, "POST", "/rest/v1/rpc/cipher_decide_login_request",
+                  JSONObject().put("p_request_id", requestId).put("p_approve", false).toString())
+              }
+            }
+            shownApprovalRequestId = null
+          }.apply { isDaemon = true }.start()
+        }
+        .show()
+    }
+  }
+
+  private fun maybeShowWaitingDialog(context: Context, requestId: String) {
+    if (requestId.isBlank() || shownWaitingRequestId == requestId) return
+    val activity = primaryUiActivity?.get() ?: return
+    if (activity.isFinishing || activity.isDestroyed) return
+    shownWaitingRequestId = requestId
+    activity.runOnUiThread {
+      if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+      waitingDialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+        .setTitle(R.string.cipher_session_waiting_title)
+        .setMessage(R.string.cipher_session_waiting_message)
+        .setCancelable(false)
+        .setNegativeButton(R.string.cipher_session_cancel_button) { _, _ ->
+          Thread {
+            runCatching {
+              runBlocking {
+                rest(context, "POST", "/rest/v1/rpc/cipher_cancel_login_request",
+                  JSONObject().put("p_request_id", requestId).toString())
+              }
+            }
+            onPrimarySessionEnded(context, "cancelled")
+          }.apply { isDaemon = true }.start()
+        }
+        .show()
+    }
+  }
+
   private val http = OkHttpClient.Builder()
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
   private val jsonType = "application/json; charset=utf-8".toMediaType()
@@ -184,6 +402,10 @@ object CipherBackend {
   suspend fun provision(context: Context, username: String?, displayName: String?, forceRepublish: Boolean = false) {
     val client = client(context)
     val session = client.session ?: throw IllegalStateException("Not signed in")
+    // Single primary session: a new primary sign-in waits here (original
+    // preparing screen) for owner confirmation on the current primary;
+    // approve takes over device 1, deny/timeout ends this session.
+    ensurePrimarySession(context, waitForApproval = true)
     val account = SignalStore.account
     // Account switch on same install: previous Cipher identity must not leak
     // into the new account (self recipient, caches, official flag).
@@ -240,7 +462,8 @@ object CipherBackend {
         clearLocalCipherState(context)
         throw IllegalStateException("الجهاز ده اتلغى ربطه من الجهاز الأساسي • This device was unlinked")
       }
-    } else if (prefs.getString("published_for", null) != session.userId) {
+    } else if (prefs.getString("published_for", null) != session.userId &&
+      prefs.getString("primary_claimed_for", null) != session.userId) {
       // First sign-in of this install. If the account already has a primary
       // device with a different identity that was active recently, this
       // phone is a NEW device: it must be linked by QR approval from the
@@ -1808,7 +2031,8 @@ object CipherBackend {
     "cipher_deleted_items", "cipher_presence",
     "cipher_contacts", "cipher_message_requests", "cipher_blocks",
     "cipher_group_notices", "cipher_message_tombstones",
-    "cipher_call_signals", "cipher_group_member_events"
+    "cipher_call_signals", "cipher_group_member_events",
+    "cipher_primary_sessions", "cipher_login_requests"
   )
 
   // Slow lanes (stories / sticker heal / badges) run on their own thread
@@ -2147,6 +2371,10 @@ object CipherBackend {
                 "postgres_changes" -> {
                   val data = json.optJSONObject("payload")?.optJSONObject("data")
                   val table = data?.optString("table").orEmpty()
+                  if (table == "cipher_primary_sessions" || table == "cipher_login_requests") {
+                    checkPrimarySessionAsync(appContext, force = true)
+                    return
+                  }
                   if (table == "cipher_call_signals") {
                     val rec = data?.optJSONObject("record")
                     val toUser = rec?.optString("to_user").orEmpty()
@@ -2318,6 +2546,7 @@ object CipherBackend {
       while (true) {
         runCatching {
           if (client(appContext).session != null) {
+            checkPrimarySessionAsync(appContext)
             touchPresenceAsync(appContext, online = true)
             // Message fallback FIRST: if the websocket died silently or
             // no sync landed recently, catch up now. Profile/story sync
@@ -2381,6 +2610,9 @@ object CipherBackend {
     Thread {
       runCatching {
         if (client(appContext).session == null) return@runCatching
+        if (kind == "session_login" || kind == "session_revoked") {
+          checkPrimarySessionAsync(appContext, force = true)
+        }
         registerFcmTokenAsync(appContext)
         startNotificationSync(appContext)
         scheduleRealtimeSync(
@@ -2947,6 +3179,9 @@ object CipherBackend {
     runCatching {
       rest(context, "POST", "/rest/v1/rpc/cipher_touch_presence",
         JSONObject().put("p_online", false).toString())
+    }
+    runCatching {
+      rest(context, "POST", "/rest/v1/rpc/cipher_release_primary_session", "{}")
     }
     runCatching { client(context).signOut() }
     clearLocalCipherState(context)

@@ -168,6 +168,13 @@ class AppSettingsScreenTest {
   }
 
   @Test
+  fun `linked devices row shows for a Cipher account on the primary device`() {
+    setContent(createState(showCipher = true))
+
+    composeTestRule.onNodeWithTag(AppSettingsTestTags.ROW_LINKED_DEVICES).assertIsDisplayed()
+  }
+
+  @Test
   fun `linked devices and payments are hidden on a linked device`() {
     setContent(createState(isPrimaryDevice = false, showPayments = true))
 
@@ -280,6 +287,7 @@ class AppSettingsScreenTest {
     userUnregistered: Boolean = false,
     showAppUpdates: Boolean = false,
     showPayments: Boolean = false,
+    showCipher: Boolean = false,
     showInternalPreferences: Boolean = false,
     unreadPaymentsCount: Int = 0,
     backupFailureState: BackupFailureState = BackupFailureState.NONE,
@@ -291,6 +299,7 @@ class AppSettingsScreenTest {
       userUnregistered = userUnregistered,
       showAppUpdates = showAppUpdates,
       showPayments = showPayments,
+      showCipher = showCipher,
       showInternalPreferences = showInternalPreferences,
       unreadPaymentsCount = unreadPaymentsCount,
       backupFailureState = backupFailureState,

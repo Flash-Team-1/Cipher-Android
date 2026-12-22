@@ -729,6 +729,8 @@ class MainActivity :
     super.onResume()
     if (CipherMode.isCipherAccount()) {
       // Single deferred foreground pass; no duplicate profile sync here.
+      CipherBackend.registerPrimarySessionUi(this)
+      CipherBackend.checkPrimarySessionAsync(this, force = true)
       CipherBackend.onForeground(this)
     }
     if (coverHold == CoverHold.AWAITING_STOP) {

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -389,6 +390,7 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     super.onCreate(savedInstanceState, ready)
+    CipherBackend.registerPrimarySessionUi(this)
     setContent {
       SignalTheme {
         CipherAuthContent(
@@ -420,6 +422,32 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
     var error by remember { mutableStateOf<String?>(null) }
     var pendingUsername by remember { mutableStateOf<String?>(null) }
     var pendingName by remember { mutableStateOf<String?>(null) }
+    var showSessionEnded by remember {
+      mutableStateOf(
+        (context as? android.app.Activity)?.intent
+          ?.getBooleanExtra("cipher_session_ended", false) == true ||
+          context.getSharedPreferences("cipher_backend", MODE_PRIVATE)
+            .getString("session_ended_notice", null) != null
+      )
+    }
+    if (showSessionEnded) {
+      AlertDialog(
+        onDismissRequest = {
+          showSessionEnded = false
+          context.getSharedPreferences("cipher_backend", MODE_PRIVATE)
+            .edit().remove("session_ended_notice").apply()
+        },
+        title = { Text(stringResource(R.string.cipher_session_ended_title)) },
+        text = { Text(stringResource(R.string.cipher_session_ended_message)) },
+        confirmButton = {
+          TextButton(onClick = {
+            showSessionEnded = false
+            context.getSharedPreferences("cipher_backend", MODE_PRIVATE)
+              .edit().remove("session_ended_notice").apply()
+          }) { Text(stringResource(android.R.string.ok)) }
+        }
+      )
+    }
 
     fun provisionAndOpen(username: String?, displayName: String?) {
       step = Step.PREPARING
@@ -435,7 +463,13 @@ class CipherAuthActivity : PassphraseRequiredActivity() {
           }
           .onFailure {
             busy = false
-            error = context.cipherFriendlyError(it)
+            if (it.message?.contains("cipher_primary_session_") == true) {
+              error = null
+              step = Step.PHONE
+              showSessionEnded = true
+            } else {
+              error = context.cipherFriendlyError(it)
+            }
           }
       }
     }
