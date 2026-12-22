@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -3165,7 +3166,7 @@ private fun ChannelComposer(
         override fun onEmojiToggle() { emojiToggleRef.value() }
         override fun onLinkPreviewCanceled() {}
         override fun onStickerSuggestionSelected(
-          sticker: org.thoughtcrime.securesms.database.model.StickerRecord) {}
+          sticker: org.signal.core.models.database.StickerRecord) {}
         override fun onQuoteChanged(id: Long,
           author: org.signal.core.models.recipients.RecipientId) {}
         override fun onQuoteCleared() {}
