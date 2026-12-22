@@ -93,12 +93,13 @@ fun EntryProviderScope<NavKey>.registerStoriesTabDetailRoutes() {
 }
 
 /**
- * List pane content for the stories tab: WhatsApp Updates layout in
- * Cipher design — Status (stories) on top, then Channels rows with
- * last-post preview, time and unread badge, Find channels with
- * Follow buttons. Create channel lives in
- * the section's top 3-dot menu. Non-beta users get the original
- * stories landing exactly as before.
+ * List pane content for the stories tab: compact WhatsApp-Updates
+ * layout in Cipher design — Updates header (channel search + 3-dot
+ * create/discover menu), Stories circles, then Channels rows with
+ * last-post preview, time, unread badge and a Following pill, and
+ * Find channels with Follow buttons, all on one scrolling page with
+ * no empty gaps. Non-beta users get the original stories landing
+ * exactly as before.
  */
 @Composable
 fun StoriesListPane(modifier: Modifier = Modifier) {
@@ -212,53 +213,25 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
     }
   ) {
     if (channelsVisible) {
-      Text(
-        text = stringResource(R.string.CipherChannel__status_section),
-        fontSize = 22.sp,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp)
-      )
-    }
-    AndroidFragment(
-      clazz = StoriesLandingFragment::class.java,
-      fragmentState = rememberFragmentState(),
-      modifier = if (channelsVisible) {
-        // Wrap the fragment's measured content height (it sets an
-        // exact height on its root view); the minimum only covers
-        // the first frame, before that measurement lands, with one
-        // story row so the Channels heading does not jump.
-        Modifier.fillMaxWidth().heightIn(min = 64.dp)
-      } else {
-        Modifier.weight(1f).fillMaxWidth()
-      }
-    )
-    if (channelsVisible) {
       Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
         Text(
-          text = stringResource(R.string.CipherChannel__updates_section),
+          text = stringResource(R.string.CipherChannel__updates_tab),
           fontSize = 22.sp,
           fontWeight = FontWeight.Medium,
           color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.weight(1f)
         )
-        // Surface(onClick) bounds the press ripple to the pill shape;
-        // Modifier.clickable on a Surface draws it outside the shape.
-        Surface(
-          onClick = {
-            context.startActivity(ChannelsActivity.createIntent(context))
-          },
-          shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-          color = MaterialTheme.colorScheme.surfaceVariant
-        ) {
-          Text(
-            text = stringResource(R.string.CipherChannel__explore),
-            fontSize = 15.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        IconButton(onClick = {
+          context.startActivity(ChannelsActivity.createIntent(context))
+        }) {
+          Icon(
+            SignalIcons.Search.imageVector,
+            contentDescription =
+              stringResource(R.string.CipherChannel__search_hint),
+            tint = MaterialTheme.colorScheme.onSurface
           )
         }
         Box {
@@ -282,6 +255,55 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
               }
             )
           }
+        }
+      }
+      // 8.38.28: the Stories heading (with See all / See less) is
+      // the first row of StoriesLandingFragment itself, so the
+      // toggle state stays with the section it expands; drawing
+      // it here too would duplicate it.
+    }
+    AndroidFragment(
+      clazz = StoriesLandingFragment::class.java,
+      fragmentState = rememberFragmentState(),
+      modifier = if (channelsVisible) {
+        // Wrap the fragment's measured content height (it sets an
+        // exact height on its root view); the minimum only covers
+        // the first frame, before that measurement lands, roughly
+        // the Stories heading plus the compact stories row, so the
+        // Channels heading does not jump.
+        Modifier.fillMaxWidth().heightIn(min = 120.dp)
+      } else {
+        Modifier.weight(1f).fillMaxWidth()
+      }
+    )
+    if (channelsVisible) {
+      Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          text = stringResource(R.string.CipherChannel__updates_section),
+          fontSize = 17.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.weight(1f)
+        )
+        // Surface(onClick) bounds the press ripple to the pill shape;
+        // Modifier.clickable on a Surface draws it outside the shape.
+        Surface(
+          onClick = {
+            context.startActivity(ChannelsActivity.createIntent(context))
+          },
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+          color = androidx.compose.ui.graphics.Color.Transparent
+        ) {
+          Text(
+            text = stringResource(R.string.CipherChannel__see_all),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+          )
         }
       }
       if (channelsError || followFailed != null) {
@@ -317,7 +339,7 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           text = stringResource(R.string.CipherChannel__find_channels),
           fontSize = 15.sp,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp)
+          modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp)
         )
         trendingChannels.forEach { channel ->
           FindChannelRow(
@@ -333,13 +355,14 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       // Bottom clearance so the last channel row can scroll clear of
       // the floating camera button (56.dp + its 16.dp spacing) that
       // overlays this page above the bottom navigation bar.
-      Spacer(Modifier.height(96.dp))
+      Spacer(Modifier.height(80.dp))
     }
   }
 }
 
-/** Updates channel row: avatar, name + time, last-post preview and
- *  unread badge — the conversation-list row pattern in Cipher design. */
+/** Updates channel row: avatar, name + time, last-post preview,
+ *  unread badge and a trailing Following pill (Owner for own channels)
+ *  — the conversation-list row pattern in Cipher design. */
 @Composable
 private fun UpdatesChannelRow(
   channel: CipherBackend.CipherChannel,
@@ -348,13 +371,13 @@ private fun UpdatesChannelRow(
   val unread = channel.unreadCount > 0
   Row(
     Modifier.fillMaxWidth().clickable { onOpen() }
-      .padding(horizontal = 16.dp, vertical = 10.dp),
+      .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     UpdatesChannelAvatar(channel)
-    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+    Column(Modifier.weight(1f).padding(start = 12.dp, end = 12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(channel.name, fontSize = 17.sp,
+        Text(channel.name, fontSize = 16.sp,
           color = MaterialTheme.colorScheme.onSurface,
           fontWeight = FontWeight.Medium, maxLines = 1,
           overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -393,6 +416,21 @@ private fun UpdatesChannelRow(
         }
       }
     }
+    Surface(onClick = onOpen,
+      shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+      color = MaterialTheme.colorScheme.surfaceVariant) {
+      Text(
+        stringResource(
+          if (channel.isMine) R.string.CipherChannel__owner
+          else R.string.CipherChannel__following
+        ),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+      )
+    }
   }
 }
 
@@ -405,12 +443,12 @@ private fun FindChannelRow(
 ) {
   Row(
     Modifier.fillMaxWidth().clickable { onOpen() }
-      .padding(horizontal = 16.dp, vertical = 10.dp),
+      .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     UpdatesChannelAvatar(channel)
-    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-      Text(channel.name, fontSize = 17.sp,
+    Column(Modifier.weight(1f).padding(start = 12.dp, end = 12.dp)) {
+      Text(channel.name, fontSize = 16.sp,
         color = MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.Medium, maxLines = 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -429,7 +467,7 @@ private fun FindChannelRow(
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onPrimaryContainer,
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp))
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
   }
 }
@@ -457,14 +495,14 @@ private fun UpdatesChannelAvatar(channel: CipherBackend.CipherChannel) {
     androidx.compose.foundation.Image(
       loaded, contentDescription = null,
       contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-      modifier = Modifier.size(52.dp)
+      modifier = Modifier.size(48.dp)
         .clip(CircleShape)
     )
   } else {
     Surface(
       shape = CircleShape,
       color = MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.size(52.dp)
+      modifier = Modifier.size(48.dp)
     ) {
       Box(contentAlignment = Alignment.Center) {
         Text(

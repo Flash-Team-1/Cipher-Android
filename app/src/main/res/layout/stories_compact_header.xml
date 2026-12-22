@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 8.38.28 Updates: "Stories" heading with See all / See less,
+     matching the Channels heading below it (17sp medium, 16dp
+     start gutter). The heading used to be drawn by
+     StoriesNavigation; it lives here now so the toggle state
+     stays with the stories section it expands. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="2dp"
+    android:paddingEnd="4dp"
+    tools:viewBindingIgnore="true">
+
+    <TextView
+        android:id="@+id/section_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/CipherChannel__stories_section"
+        android:textColor="@color/signal_colorOnSurface"
+        android:textSize="17sp" />
+
+    <TextView
+        android:id="@+id/see_all"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:fontFamily="sans-serif-medium"
+        android:minHeight="40dp"
+        android:gravity="center"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="@string/CipherChannel__see_all"
+        android:textColor="?attr/colorPrimary"
+        android:textSize="15sp" />
+
+</LinearLayout>

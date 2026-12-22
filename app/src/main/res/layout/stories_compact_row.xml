@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 8.38.28 Updates: the one horizontal stories row. Height is
+     wrap_content so the row is exactly one compact cell tall
+     (about 104dp at the default font scale, growing with the
+     name text at large font scales instead of clipping it). -->
+<androidx.recyclerview.widget.RecyclerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/compact_recycler"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    android:overScrollMode="never"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:scrollbars="none"
+    tools:viewBindingIgnore="true" />
