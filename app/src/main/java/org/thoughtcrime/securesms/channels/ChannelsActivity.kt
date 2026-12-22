@@ -78,6 +78,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -942,6 +943,7 @@ private fun ChannelDetailScreen(
   var menuPostId by remember { mutableStateOf<String?>(null) }
   var menuBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
   var reactionsPostId by remember { mutableStateOf<String?>(null) }
+  var reactionPickerPostId by remember { mutableStateOf<String?>(null) }
   var infoPostId by remember { mutableStateOf<String?>(null) }
   var respondPostId by remember { mutableStateOf<String?>(null) }
   val listState = rememberLazyListState()
@@ -988,13 +990,18 @@ private fun ChannelDetailScreen(
       loading = true; error = false
       runCatching {
         withContext(Dispatchers.IO) {
+          // Views are marked only for posts actually visible on
+          // screen (see the visible-items effect below), never for
+          // every fetched post.
           val page = CipherBackend.channelPosts(context, channel.id,
             query = postQuery.ifBlank { null })
-          // Unique view counts (server ignores owner + repeats).
-          CipherBackend.markChannelPostsViewed(context, page.map { it.id })
-          page
+          val fresh = runCatching {
+            CipherBackend.getChannel(context, channel.id)
+          }.getOrNull()
+          page to fresh
         }
-      }.onSuccess { page ->
+      }.onSuccess { (page, fresh) ->
+        if (fresh != null) channel = fresh
         posts = page.reversed()
         hasMore = postQuery.isBlank() && page.size >= 50
         if (!searching && unreadDividerPostId == null &&
@@ -1019,10 +1026,16 @@ private fun ChannelDetailScreen(
       runCatching {
         withContext(Dispatchers.IO) {
           val page = CipherBackend.channelPosts(context, channel.id)
-          CipherBackend.markChannelPostsViewed(context, page.map { it.id })
-          page
+          // Reaction mode (any/default/none) is owner-controlled
+          // server state; refresh it with the posts so a change
+          // reaches followers already inside the channel.
+          val fresh = runCatching {
+            CipherBackend.getChannel(context, channel.id)
+          }.getOrNull()
+          page to fresh
         }
-      }.onSuccess { page ->
+      }.onSuccess { (page, fresh) ->
+        if (fresh != null) channel = fresh
         val fetched = page.reversed()
         val fetchedIds = fetched.map { it.id }.toSet()
         val cutoff = fetched.firstOrNull()?.createdAtMillis ?: Long.MAX_VALUE
@@ -1127,6 +1140,30 @@ private fun ChannelDetailScreen(
     while (true) {
       delay(5_000)
       if (!loading) currentSilentRefresh()
+    }
+  }
+  // Unique views: a post counts once per account, only when it is
+  // actually visible on screen. The server enforces uniqueness and
+  // ignores owner/admin views; markedViewIds just avoids repeat
+  // calls in this session. Gated on initialScrolled so the first
+  // frame (before jumping to the unread divider / bottom) does not
+  // count posts the user never saw.
+  val markedViewIds = remember { mutableSetOf<String>() }
+  LaunchedEffect(listState, channel.id, initialScrolled) {
+    if (!initialScrolled) return@LaunchedEffect
+    snapshotFlow {
+      listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+    }.collect { visibleKeys ->
+      if (channel.isAdmin) return@collect
+      val postIds = posts.map { it.id }.toSet()
+      val fresh = visibleKeys.filter { it in postIds && it !in markedViewIds }
+      if (fresh.isEmpty()) return@collect
+      markedViewIds += fresh
+      runCatching {
+        withContext(Dispatchers.IO) {
+          CipherBackend.markChannelPostsViewed(context, fresh)
+        }
+      }.onFailure { markedViewIds -= fresh.toSet() }
     }
   }
   LaunchedEffect(atBottom) {
@@ -1508,6 +1545,9 @@ private fun ChannelDetailScreen(
         menuPostId = null
         act { replacePost(CipherBackend.reactChannelPost(context, menuPost.id, emoji)) }
       },
+      onMoreReactions = if (channel.reactionsMode == "any") {
+        { menuPostId = null; reactionPickerPostId = menuPost.id }
+      } else null,
       onReply = when {
         channel.isAdmin -> ({
           menuPostId = null
@@ -1570,6 +1610,16 @@ private fun ChannelDetailScreen(
       onRemoveMine = {
         reactionsPostId = null
         act { replacePost(CipherBackend.reactChannelPost(context, post.id, null)) }
+      }
+    )
+  }
+
+  posts.firstOrNull { it.id == reactionPickerPostId }?.let { post ->
+    ChannelReactionEmojiPickerSheet(
+      onDismiss = { reactionPickerPostId = null },
+      onPick = { emoji ->
+        reactionPickerPostId = null
+        act { replacePost(CipherBackend.reactChannelPost(context, post.id, emoji)) }
       }
     )
   }
@@ -2176,6 +2226,7 @@ private fun ChannelPostActionOverlay(
   bounds: android.graphics.Rect?,
   onDismiss: () -> Unit,
   onReact: (String?) -> Unit,
+  onMoreReactions: (() -> Unit)? = null,
   onReply: (() -> Unit)?,
   replyLabelRes: Int,
   onViewResponses: (() -> Unit)?,
@@ -2187,8 +2238,11 @@ private fun ChannelPostActionOverlay(
   onDelete: (() -> Unit)?,
   onReport: (() -> Unit)?
 ) {
-  val canReact = channel.reactionsEnabled &&
-    channel.allowedReactions.isNotEmpty()
+  // None mode: no reaction bar at all, like WhatsApp. Default
+  // mode: exactly the six default emojis, no +. Any mode: the
+  // six plus a + opening the full original emoji picker.
+  val canReact = channel.reactionsMode != "none" &&
+    channel.reactionsEnabled
   var shown by remember(post.id) { mutableStateOf(false) }
   LaunchedEffect(post.id) { shown = true }
   val progress by animateFloatAsState(
@@ -2248,8 +2302,12 @@ private fun ChannelPostActionOverlay(
     val anchorLeft = (bounds?.left ?: margin.toInt()).toFloat() - overlayOrigin.x
     val anchorTop = (bounds?.top ?: (screenH / 3).toInt()).toFloat() - overlayOrigin.y
     val anchorBottom = (bounds?.bottom ?: (screenH / 2).toInt()).toFloat() - overlayOrigin.y
-    val x = anchorLeft.coerceIn(margin, (screenW - menuW - margin)
-      .coerceAtLeast(margin))
+    val pillW = with(density) {
+      ((channel.allowedReactions.size +
+        if (onMoreReactions != null) 1 else 0) * 46 + 20).dp.toPx()
+    }
+    val x = anchorLeft.coerceIn(margin,
+      (screenW - maxOf(menuW, pillW) - margin).coerceAtLeast(margin))
     val pillY = if (anchorTop - pillH - margin >= margin) {
       anchorTop - pillH - margin
     } else anchorBottom + margin
@@ -2296,6 +2354,24 @@ private fun ChannelPostActionOverlay(
               }
             }
           }
+          if (onMoreReactions != null) {
+            Surface(
+              onClick = onMoreReactions,
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surfaceVariant,
+              modifier = Modifier.size(42.dp)
+            ) {
+              Box(contentAlignment = Alignment.Center) {
+                Icon(
+                  SignalIcons.Plus.imageVector,
+                  contentDescription = stringResource(
+                    R.string.CipherChannel__reactions_more),
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.size(22.dp)
+                )
+              }
+            }
+          }
         }
       }
     }
@@ -2317,14 +2393,6 @@ private fun ChannelPostActionOverlay(
     ) {
       Column(Modifier.clip(RoundedCornerShape(16.dp))
         .padding(vertical = 6.dp)) {
-        if (!channel.reactionsEnabled) {
-          Text(
-            stringResource(R.string.CipherChannel__reactions_off_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-          )
-        }
         menuRows.forEachIndexed { index, (icon, labelRes, danger) ->
           PostMenuRow(icon, labelRes, danger = danger) {
             menuActions[index]()
@@ -2332,6 +2400,42 @@ private fun ChannelPostActionOverlay(
         }
       }
     }
+  }
+}
+
+/**
+ * Full original emoji picker for any-emoji channels, opened from
+ * the + at the end of the reaction bar. Same original
+ * EmojiKeyboardView the composer uses; tapping an emoji reacts
+ * with it (tapping your current reaction removes it, server-side).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChannelReactionEmojiPickerSheet(
+  onDismiss: () -> Unit,
+  onPick: (String) -> Unit
+) {
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  ) {
+    val panelHeightPx = with(LocalDensity.current) { 300.dp.roundToPx() }
+    AndroidView(
+      factory = { ctx ->
+        org.thoughtcrime.securesms.components.emoji.EmojiKeyboardView(ctx)
+          .apply {
+            emojiEventListener = object : org.signal.emoji.EmojiEventListener {
+              override fun onEmojiSelected(emoji: String?) {
+                if (!emoji.isNullOrEmpty()) onPick(emoji)
+              }
+              override fun onKeyEvent(keyEvent: android.view.KeyEvent?) {}
+            }
+            show(panelHeightPx, false)
+          }
+      },
+      modifier = Modifier.fillMaxWidth().height(300.dp)
+        .navigationBarsPadding()
+    )
   }
 }
 
@@ -3947,7 +4051,11 @@ private fun ChannelInfoScreen(
       item {
         InfoRow(SignalIcons.Emoji,
           stringResource(R.string.CipherChannel__reactions_title),
-          stringResource(R.string.CipherChannel__reactions_summary)
+          stringResource(when (channel.reactionsMode) {
+            "any" -> R.string.CipherChannel__reactions_any_emoji
+            "none" -> R.string.CipherChannel__reactions_none
+            else -> R.string.CipherChannel__reactions_default_only
+          })
         ) { onOpenSettings(channel) }
       }
     }
@@ -4201,10 +4309,7 @@ private fun ChannelSettingsScreen(
   var error by remember { mutableStateOf(false) }
   var confirmDelete by remember { mutableStateOf(false) }
   var confirmDismiss by remember { mutableStateOf(false) }
-  var reactionsEnabled by remember { mutableStateOf(initial.reactionsEnabled) }
-  var allowedReactions by remember {
-    mutableStateOf(initial.allowedReactions.toSet())
-  }
+  var reactionMode by remember { mutableStateOf(initial.reactionsMode) }
 
   val avatarPicker = rememberLauncherForActivityResult(
     ActivityResultContracts.GetContent()) { uri ->
@@ -4268,63 +4373,61 @@ private fun ChannelSettingsScreen(
       }
     }) { Text(stringResource(R.string.CipherChannel__save)) }
     Spacer(Modifier.height(16.dp))
-    // Reaction settings (owner/admin): allow toggle + which emoji
-    // followers may use. Enforced server-side in the react RPC.
-    Text(stringResource(R.string.CipherChannel__reactions_title),
-      style = MaterialTheme.typography.titleMedium,
-      fontWeight = FontWeight.SemiBold)
-    Text(stringResource(R.string.CipherChannel__reactions_summary),
-      style = MaterialTheme.typography.bodyMedium,
+    // Reaction settings (owner/admin), exactly like WhatsApp
+    // channel settings: which reactions can followers send —
+    // any emoji, the default six only, or none. Selecting an
+    // option saves it on the server immediately; followers see
+    // the new reaction bar on their next refresh and the server
+    // rejects anything outside the mode.
+    Text(stringResource(R.string.CipherChannel__reactions_which),
+      style = MaterialTheme.typography.titleSmall,
+      fontWeight = FontWeight.SemiBold,
       color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Rows.ToggleRow(
-      checked = reactionsEnabled,
-      text = stringResource(R.string.CipherChannel__allow_reactions),
-      label = null,
-      onCheckChanged = { reactionsEnabled = it }
-    )
-    Text(stringResource(R.string.CipherChannel__allowed_reactions),
-      style = MaterialTheme.typography.labelLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("❤️", "👍", "🔥", "😂", "😮", "😢").forEach { emoji ->
-        val selected = emoji in allowedReactions
-        Surface(
-          onClick = {
-            allowedReactions = if (selected) {
-              if (allowedReactions.size > 1) allowedReactions - emoji
-              else allowedReactions
-            } else {
-              allowedReactions + emoji
+    Column {
+      listOf(
+        "any" to R.string.CipherChannel__reactions_any_emoji,
+        "default" to R.string.CipherChannel__reactions_default_only,
+        "none" to R.string.CipherChannel__reactions_none
+      ).forEach { (mode, labelRes) ->
+        Row(
+          Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = !busy) {
+              if (mode != reactionMode) {
+                val previous = reactionMode
+                reactionMode = mode
+                busy = true; error = false
+                scope.launch {
+                  runCatching {
+                    withContext(Dispatchers.IO) {
+                      CipherBackend.setChannelReactionMode(
+                        context, channel.id, mode)
+                    }
+                  }.onSuccess {
+                    channel = it
+                    reactionMode = it.reactionsMode
+                  }.onFailure {
+                    reactionMode = previous
+                    error = true
+                  }
+                  busy = false
+                }
+              }
             }
-          },
-          enabled = reactionsEnabled,
-          shape = CircleShape,
-          color = if (selected) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
-          modifier = Modifier.size(48.dp)
+            .padding(vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically
         ) {
-          Box(contentAlignment = Alignment.Center) {
-            Text(emoji, fontSize = 24.sp,
-              color = if (reactionsEnabled) Color.Unspecified
-                else MaterialTheme.colorScheme.onSurfaceVariant)
-          }
+          RadioButton(
+            selected = reactionMode == mode,
+            onClick = null,
+            enabled = !busy
+          )
+          Text(stringResource(labelRes),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 8.dp))
         }
       }
     }
-    Button(enabled = !busy, onClick = {
-      busy = true; error = false
-      scope.launch {
-        runCatching {
-          withContext(Dispatchers.IO) {
-            CipherBackend.setChannelReactions(
-              context, channel.id, reactionsEnabled,
-              listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
-                .filter { it in allowedReactions })
-          }
-        }.onSuccess { channel = it }.onFailure { error = true }
-        busy = false
-      }
-    }) { Text(stringResource(R.string.CipherChannel__save)) }
     Spacer(Modifier.height(16.dp))
     if (channel.isAdmin && !channel.isMine) {
       OutlinedButton(onClick = { confirmDismiss = true }) {
