@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.rotate
@@ -1947,6 +1948,10 @@ private fun ChannelPostItem(
   var bubbleBounds by remember(post.id) {
     mutableStateOf<android.graphics.Rect?>(null)
   }
+  var pillRailWidthPx by remember(post.id) { mutableStateOf(0) }
+  // Width only (not bubbleBounds, whose y changes on every scroll
+  // frame and would recompose the item while scrolling).
+  var bubbleWidthPx by remember(post.id) { mutableStateOf(0) }
   var dragOffsetPx by remember(post.id) { mutableStateOf(0f) }
   val swipeThresholdPx = with(density) { 72.dp.toPx() }
   val swipeMaxPx = with(density) { 96.dp.toPx() }
@@ -1994,6 +1999,9 @@ private fun ChannelPostItem(
             .widthIn(min = if (wideKind) 240.dp else 0.dp, max = 340.dp)
             .graphicsLayer { translationX = dragOffsetPx }
             .onGloballyPositioned { coords ->
+              if (bubbleWidthPx != coords.size.width) {
+                bubbleWidthPx = coords.size.width
+              }
               val pos = coords.positionInRoot()
               bubbleBounds = android.graphics.Rect(
                 pos.x.toInt(), pos.y.toInt(),
@@ -2222,7 +2230,7 @@ private fun ChannelPostItem(
             // Bubble footer like the original: intrinsic width at
             // the bubble's bottom end, 12sp meta, time last. Views
             // are owner/admin only.
-            Row(Modifier.align(Alignment.End).padding(start = if (totalReactions > 0) 56.dp else 0.dp),
+            Row(Modifier.align(Alignment.End),
               verticalAlignment = Alignment.CenterVertically) {
               if (channel.isAdmin) {
                 Icon(SignalIcons.Visible.imageVector, contentDescription = null,
@@ -2248,6 +2256,61 @@ private fun ChannelPostItem(
             }
           }
         }
+        // Original group-chat reaction pill (ReactionsConversationView
+        // + reactions_pill.xml), anchored to THIS bubble exactly like
+        // an incoming group message: start-aligned to the bubble,
+        // overlapping its bottom edge by 4dp (pill is 26dp tall, so
+        // 22dp protrudes into the reserved spacer below), and pushed
+        // to the bubble's bottom-end corner with the same arithmetic
+        // ReactionsConversationView.setBubbleWidth applies for
+        // incoming messages (start margin = bubble - rail - 5dp, or
+        // 5dp when the rail is wider than the bubble, overflowing
+        // past the end corner like group chat). The margin is a
+        // Compose offset because AndroidView placement does not
+        // honour MarginLayoutParams margins. Never screen-aligned.
+        if (totalReactions > 0) {
+          val reactionRecords = remember(post.reactions, post.myReaction, post.id) {
+            val out = mutableListOf<org.thoughtcrime.securesms.database.model.ReactionRecord>()
+            var seq = 0L
+            post.reactions.filter { it.count > 0 }.forEach { reaction ->
+              val n = reaction.count.coerceAtMost(1000L).toInt()
+              for (i in 0 until n) {
+                val author = if (i == 0 && reaction.emoji == post.myReaction) {
+                  org.thoughtcrime.securesms.recipients.Recipient.self().id
+                } else org.signal.core.models.recipients.RecipientId.UNKNOWN
+                out += org.thoughtcrime.securesms.database.model.ReactionRecord(
+                  reaction.emoji, author,
+                  post.createdAtMillis - seq, post.createdAtMillis - seq)
+                seq++
+              }
+            }
+            out
+          }
+          val outerMarginPx = with(density) { 5.dp.roundToPx() }
+          val pillOffsetXPx = if (pillRailWidthPx in 1 until bubbleWidthPx - outerMarginPx) {
+            bubbleWidthPx - pillRailWidthPx - outerMarginPx
+          } else outerMarginPx
+          AndroidView(
+            factory = { ctx ->
+              org.thoughtcrime.securesms.reactions.ReactionsConversationView(ctx).apply {
+                layoutParams = android.view.ViewGroup.MarginLayoutParams(
+                  android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                  android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+                setOnClickListener { onReactionPill() }
+              }
+            },
+            update = { view -> view.setReactions(reactionRecords) },
+            modifier = Modifier.align(Alignment.BottomStart)
+              .offset(x = with(density) { pillOffsetXPx.toDp() }, y = 22.dp)
+              .onSizeChanged { pillRailWidthPx = it.width }
+              .graphicsLayer {
+                translationX = dragOffsetPx
+                // Like group chat (pills INVISIBLE until the bubble
+                // width is known): no one-frame jump from the corner.
+                alpha = if (bubbleWidthPx > 0 && pillRailWidthPx > 0) 1f else 0f
+              }
+          )
+        }
         if (selecting) {
           Surface(
             shape = CircleShape,
@@ -2266,43 +2329,12 @@ private fun ChannelPostItem(
         }
       }
     }
-    // Original group-chat reaction pill (ReactionsConversationView
-    // + reactions_pill.xml): Signal emoji artwork, per-emoji pills,
-    // end-aligned under the bubble with reserved height, so it can
-    // never overlap the views/forwards footer.
+    // Reserved space for the reaction pill protruding 22dp below
+    // the bubble (26dp pill overlapping the bottom edge by 4dp,
+    // like group chat) plus the same 4dp breathing gap as before,
+    // so it never overlaps the next post or the views footer.
     if (totalReactions > 0) {
-      val reactionRecords = remember(post.reactions, post.myReaction, post.id) {
-        val out = mutableListOf<org.thoughtcrime.securesms.database.model.ReactionRecord>()
-        var seq = 0L
-        post.reactions.filter { it.count > 0 }.forEach { reaction ->
-          val n = reaction.count.coerceAtMost(1000L).toInt()
-          for (i in 0 until n) {
-            val author = if (i == 0 && reaction.emoji == post.myReaction) {
-              org.thoughtcrime.securesms.recipients.Recipient.self().id
-            } else org.signal.core.models.recipients.RecipientId.UNKNOWN
-            out += org.thoughtcrime.securesms.database.model.ReactionRecord(
-              reaction.emoji, author,
-              post.createdAtMillis - seq, post.createdAtMillis - seq)
-            seq++
-          }
-        }
-        out
-      }
-      Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 21.dp),
-          horizontalArrangement = Arrangement.End) {
-        AndroidView(
-          factory = { ctx ->
-            org.thoughtcrime.securesms.reactions.ReactionsConversationView(ctx).apply {
-              layoutParams = android.view.ViewGroup.MarginLayoutParams(
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-              setOnClickListener { onReactionPill() }
-            }
-          },
-          update = { view -> view.setReactions(reactionRecords) }
-        )
-      }
-      Spacer(Modifier.height(4.dp))
+      Spacer(Modifier.height(26.dp))
     }
   }
 
@@ -3111,6 +3143,7 @@ private fun ChannelComposer(
     Modifier.fillMaxWidth()
       .background(MaterialTheme.colorScheme.background)
       .navigationBarsPadding()
+      .imePadding()
   ) {
   if (failed) {
     Text(stringResource(R.string.CipherChannel__error),
@@ -3186,8 +3219,45 @@ private fun ChannelComposer(
       composeText.setOnFocusChangeListener { _, hasFocus ->
         if (hasFocus) showEmojiPanel = false
       }
+      // The AnimatingToggle background is circle_tintable, a plain
+      // white oval with no tint in XML: in group/private chat
+      // ConversationFragment.presentChatColors() multiplies it by
+      // the chat color, and without that step the +/send icon
+      // (white conversation_send_button_tint) sits on a white
+      // circle. Channels have no recipient chat color, so apply
+      // the default group color exactly as presentChatColors does.
+      panel.findViewById<org.thoughtcrime.securesms.components.AnimatingToggle>(
+        R.id.button_toggle)?.let { buttonToggle ->
+        buttonToggle.background = buttonToggle.background.mutate().apply {
+          colorFilter = android.graphics.PorterDuffColorFilter(
+            androidx.core.content.ContextCompat.getColor(
+              ctx, R.color.conversation_group),
+            android.graphics.PorterDuff.Mode.MULTIPLY)
+          invalidateSelf()
+        }
+      }
+      // No voice kind on the channel server: hide the whole
+      // recorder container, not just quick_audio_toggle inside it.
+      // recorder_view is a fixed 24dp + 12dp end margin in the
+      // panel layout, so hiding only its child left a phantom
+      // mic slot pushing the camera 36dp from the pill end.
+      panel.findViewById<android.view.View>(R.id.recorder_view)
+        ?.visibility = android.view.View.GONE
       panel.findViewById<android.view.View>(R.id.quick_audio_toggle)
         ?.visibility = android.view.View.GONE
+      // With the mic gone the camera takes the end position the
+      // mic/inline-attach has in group chat: 12dp from pill end
+      // (its 16dp margin was the gap to the mic).
+      panel.findViewById<android.view.View>(R.id.quick_camera_toggle)
+        ?.let { camera ->
+          (camera.layoutParams as? android.view.ViewGroup.MarginLayoutParams)
+            ?.let { params ->
+              params.marginEnd = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_DIP, 12f,
+                ctx.resources.displayMetrics).toInt()
+              camera.layoutParams = params
+            }
+        }
       panel.findViewById<android.view.View>(R.id.attach_button)
         .setOnClickListener { attachRef.value() }
       panel.findViewById<android.view.View>(R.id.send_button)
@@ -3229,14 +3299,22 @@ private fun ChannelComposer(
       }
       val toggle = panel.findViewById<org.thoughtcrime.securesms.components.AnimatingToggle>(
         R.id.button_toggle)
+      // Same state machine as ConversationFragment
+      // .updateToggleButtonState(): blank -> attach + quick
+      // camera bar shown; text/busy -> send, quick bar hidden
+      // as a whole (HidingLinearLayout) so the text editor
+      // reclaims its width instead of leaving an empty slot
+      // inside the pill. No inline + here: attach already
+      // lives in the blue circle.
+      val showSend = textState.value.isNotBlank() || busy
       val target = panel.findViewById<android.view.View>(
-        if (textState.value.isNotBlank() || busy) R.id.send_button
-        else R.id.attach_button)
+        if (showSend) R.id.send_button else R.id.attach_button)
       toggle.display(target)
       panel.findViewById<android.view.View>(R.id.send_button).isEnabled = !busy
-      panel.findViewById<android.view.View>(R.id.quick_camera_toggle)
-        ?.visibility = if (textState.value.isEmpty())
-          android.view.View.VISIBLE else android.view.View.GONE
+      panel.findViewById<org.thoughtcrime.securesms.components.HidingLinearLayout>(
+        R.id.quick_attachment_toggle)?.let { quick ->
+        if (showSend) quick.hide(true) else quick.show()
+      }
     },
     modifier = Modifier.fillMaxWidth()
   )
