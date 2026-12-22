@@ -63,6 +63,7 @@ import org.thoughtcrime.securesms.stories.archive.StoryArchiveScreen
 import org.thoughtcrime.securesms.stories.landing.StoriesLandingFragment
 import org.thoughtcrime.securesms.stories.my.MyStoriesFragment
 import org.thoughtcrime.securesms.channels.ChannelsActivity
+import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.conversation.CipherMarkdown
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +94,7 @@ fun EntryProviderScope<NavKey>.registerStoriesTabDetailRoutes() {
  * List pane content for the stories tab: WhatsApp Updates layout in
  * Cipher design — Status (stories) on top, then Channels rows with
  * last-post preview, time and unread badge, Find channels with
- * Follow buttons, and an Explore button. Create channel lives in
+ * Follow buttons. Create channel lives in
  * the section's top 3-dot menu. Non-beta users get the original
  * stories landing exactly as before.
  */
@@ -111,12 +112,24 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
     mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList())
   }
   var menuOpen by remember { mutableStateOf(false) }
+  // Stories section height follows its real rows (My Story + one row
+  // per story recipient, capped at three rows with internal scroll)
+  // so Channels sit immediately below Stories with no dead gap,
+  // exactly like the WhatsApp Updates reference.
+  var storyRows by remember { mutableStateOf(1) }
   LaunchedEffect(Unit) {
     withContext(Dispatchers.IO) {
       runCatching { CipherBackend.refreshBetaStatus(context) }
     }
     channelsVisible = CipherBackend.channelsVisible(context)
     if (channelsVisible) {
+      storyRows = withContext(Dispatchers.IO) {
+        runCatching {
+          1 + SignalDatabase.messages
+            .getOrderedStoryRecipientsAndIds(false)
+            .map { it.recipientId }.distinct().size
+        }.getOrDefault(1)
+      }
       myChannels = withContext(Dispatchers.IO) {
         runCatching { CipherBackend.myChannels(context) }
           .getOrDefault(emptyList())
@@ -150,32 +163,22 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       clazz = StoriesLandingFragment::class.java,
       fragmentState = rememberFragmentState(),
       modifier = if (channelsVisible) {
-        Modifier.fillMaxWidth().height(232.dp)
+        Modifier.fillMaxWidth().height((storyRows.coerceIn(1, 3) * 76).dp)
       } else {
         Modifier.weight(1f).fillMaxWidth()
       }
     )
     if (channelsVisible) {
       Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
         Text(
           text = stringResource(R.string.CipherChannel__updates_section),
-          style = MaterialTheme.typography.titleLarge,
+          style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.SemiBold,
           modifier = Modifier.weight(1f)
         )
-        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-          color = MaterialTheme.colorScheme.surfaceVariant,
-          modifier = Modifier.clickable {
-            context.startActivity(ChannelsActivity.createIntent(context))
-          }) {
-          Text(stringResource(R.string.CipherChannel__explore),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-        }
         Box {
           IconButton(onClick = { menuOpen = true }) {
             Icon(SignalIcons.MoreVertical.imageVector, contentDescription = null)
@@ -209,7 +212,7 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           text = stringResource(R.string.CipherChannel__find_channels),
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.SemiBold,
-          modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+          modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp)
         )
         trendingChannels.forEach { channel ->
           FindChannelRow(
@@ -248,7 +251,7 @@ private fun UpdatesChannelRow(
   val unread = channel.unreadCount > 0
   Row(
     Modifier.fillMaxWidth().clickable { onOpen() }
-      .padding(horizontal = 16.dp, vertical = 10.dp),
+      .padding(horizontal = 16.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     UpdatesChannelAvatar(channel)
@@ -304,7 +307,7 @@ private fun FindChannelRow(
 ) {
   Row(
     Modifier.fillMaxWidth().clickable { onOpen() }
-      .padding(horizontal = 16.dp, vertical = 10.dp),
+      .padding(horizontal = 16.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     UpdatesChannelAvatar(channel)
