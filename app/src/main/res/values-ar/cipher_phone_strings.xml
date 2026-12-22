@@ -104,4 +104,10 @@
     <string name="cipher_session_cancel_button">إلغاء تسجيل الدخول</string>
     <string name="cipher_session_ended_title">انتهت الجلسة</string>
     <string name="cipher_session_ended_message">سُجِّل الدخول إلى حسابك على جهاز آخر، لذلك سُجِّل خروج هذا الجهاز. لم تُحذف محادثاتك على هذا الجهاز. سجّل دخولك مرة أخرى للمتابعة من هنا.</string>
+    <string name="cipher_username_taken">اسم المستخدم هذا مستخدم بالفعل. اختر اسمًا آخر أو تخطَّ هذه الخطوة.</string>
+    <string name="cipher_username_reserved">اسم المستخدم هذا محجوز ولا يمكن استخدامه. اختر اسمًا آخر أو تخطَّ هذه الخطوة.</string>
+    <string name="cipher_username_invalid">اسم المستخدم هذا غير صالح. استخدم من 3 إلى 32 حرفًا من الحروف والأرقام والشرطة السفلية، أو تخطَّ هذه الخطوة.</string>
+    <string name="cipher_primary_claim_failed">تعذّر تأكيد جلسة هذا الجهاز. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="cipher_profile_save_failed">تعذّر حفظ ملفك الشخصي. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="cipher_device_publish_failed">تعذّر تجهيز هذا الجهاز لحسابك. تحقق من الاتصال وحاول مرة أخرى.</string>
 </resources>
