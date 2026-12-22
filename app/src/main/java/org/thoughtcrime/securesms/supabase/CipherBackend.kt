@@ -338,7 +338,7 @@ object CipherBackend {
    *  Explore / contacts refresh into a dead error screen even though
    *  the server was healthy. ONLY add an RPC here after verifying it
    *  has no server-side writes. Writes (create/send/follow/report/
-   *  set-*/delete-*, get-or-create like cipher_direct_conversation,
+   *  set/delete, get-or-create like cipher_direct_conversation,
    *  presence/view markers) are never retried here; their callers own
    *  any retry so a request that actually landed is not duplicated. */
   private val idempotentReadRpcs = setOf(
