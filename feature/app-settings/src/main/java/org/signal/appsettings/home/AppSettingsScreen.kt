@@ -167,7 +167,13 @@ fun AppSettingsScreen(
           )
         }
 
-        if (state.isPrimaryDevice && !state.showCipher) {
+        // Cipher: linked devices are server-backed (QR approve/list/revoke/
+        // rename in LinkDeviceRepository), so the original row shows for
+        // every signed-in Cipher account (phone + Cipher Login, Beta or
+        // not), exactly as upstream shows it on the primary device. A
+        // pending-link device still reports primary (deviceId 1) until
+        // approval, so its pairing QR screen stays reachable from here.
+        if (state.isPrimaryDevice) {
           item {
             Rows.TextRow(
               text = stringResource(R.string.AppSettingsScreen__linked_devices),
