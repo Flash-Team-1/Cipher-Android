@@ -1453,12 +1453,14 @@ private fun ChannelDetailScreen(
         // Scroll-to-bottom affordance, like a conversation: appears
         // while reading history, badged with posts that arrived
         // below in the meantime.
+        Column(
+          modifier = Modifier.align(Alignment.BottomEnd)
+            .padding(end = 16.dp, bottom = 16.dp)
+        ) {
         AnimatedVisibility(
           visible = !atBottom,
           enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
-          exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f),
-          modifier = Modifier.align(Alignment.BottomEnd)
-            .padding(end = 16.dp, bottom = 16.dp)
+          exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f)
         ) {
           Box {
             Surface(
@@ -1490,6 +1492,7 @@ private fun ChannelDetailScreen(
               }
             }
           }
+        }
         }
       }
     }
@@ -3093,6 +3096,7 @@ private fun ChannelComposer(
     // Attach (+) while empty, Send with text, morphing with the
     // same scale/fade as the chat send button.
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+      Column {
       AnimatedVisibility(
         visible = canPost || busy,
         enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
@@ -3119,6 +3123,8 @@ private fun ChannelComposer(
           }
         }
       }
+      }
+      Column {
       AnimatedVisibility(
         visible = !canPost && !busy,
         enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
@@ -3138,6 +3144,7 @@ private fun ChannelComposer(
               tint = MaterialTheme.colorScheme.onPrimary)
           }
         }
+      }
       }
     }
   }
