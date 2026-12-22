@@ -158,4 +158,16 @@
     <string name="CipherChannel__channel_subtitle">قناة • %1$d متابع</string>
     <string name="CipherChannel__link_people">يمكن لمن لديهم هذا الرابط عرض هذه القناة ومتابعتها</string>
     <string name="CipherChannel__retry">إعادة المحاولة</string>
+    <string name="CipherChannel__copy">نسخ</string>
+    <string name="CipherChannel__select">تحديد</string>
+    <string name="CipherChannel__selected_count">تم تحديد %1$d</string>
+    <string name="CipherChannel__info">معلومات</string>
+    <string name="CipherChannel__post_info">معلومات المنشور</string>
+    <string name="CipherChannel__save">حفظ</string>
+    <string name="CipherChannel__saved_to_gallery">تم الحفظ في المعرض</string>
+    <string name="CipherChannel__unread_posts">منشورات غير مقروءة: %1$d</string>
+    <string name="CipherChannel__tap_to_remove">اضغط للإزالة</string>
+    <string name="CipherChannel__other_reactors">آخرون: %1$d</string>
+    <string name="CipherChannel__scroll_to_bottom">الانتقال إلى الأسفل</string>
+    <string name="CipherChannel__text_post">نص</string>
 </resources>

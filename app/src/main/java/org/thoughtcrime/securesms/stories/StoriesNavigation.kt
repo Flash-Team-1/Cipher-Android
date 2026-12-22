@@ -14,8 +14,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -64,7 +66,6 @@ import org.thoughtcrime.securesms.stories.archive.StoryArchiveScreen
 import org.thoughtcrime.securesms.stories.landing.StoriesLandingFragment
 import org.thoughtcrime.securesms.stories.my.MyStoriesFragment
 import org.thoughtcrime.securesms.channels.ChannelsActivity
-import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.conversation.CipherMarkdown
 import org.thoughtcrime.securesms.supabase.CipherBackend
 import kotlinx.coroutines.Dispatchers
@@ -113,11 +114,11 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
     mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList())
   }
   var menuOpen by remember { mutableStateOf(false) }
-  // Stories section height follows its real rows (My Story + one row
-  // per story recipient, capped at three rows with internal scroll)
-  // so Channels sit immediately below Stories with no dead gap,
-  // exactly like the WhatsApp Updates reference.
-  var storyRows by remember { mutableStateOf(1) }
+  // 8.38.25: the stories section is NOT capped or estimated here.
+  // StoriesLandingFragment measures its real content (every story
+  // row, any font scale) and sizes itself to exactly that height,
+  // so this page is the one and only vertical scroll: Status rows,
+  // then Channels, with nothing clipped in between.
   // 8.38.23: a failed load used to silently empty both channel
   // sections (same dead end as Explore). Keep whatever rows are
   // already shown, surface the error with a Retry, and let each list
@@ -195,20 +196,14 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
     }
     channelsVisible = CipherBackend.channelsVisible(context)
     if (channelsVisible) {
-      storyRows = withContext(Dispatchers.IO) {
-        runCatching {
-          1 + SignalDatabase.messages
-            .getOrderedStoryRecipientsAndIds(false)
-            .map { it.recipientId }.distinct().size
-        }.getOrDefault(1)
-      }
       loadChannels()
     }
   }
   // One scrolling Updates page like WhatsApp: Status/stories first,
   // Channels immediately below it — no full-height gap pushing the
-  // channels to the very bottom. The stories list keeps its own
-  // internal scroll inside its section when there are many stories.
+  // channels to the very bottom, and no nested scroll inside the
+  // stories section: dragging anywhere scrolls this whole page, so
+  // every story row is reachable and Channels follow right after.
   Column(
     modifier = if (channelsVisible) {
       modifier.verticalScroll(rememberScrollState())
@@ -229,7 +224,11 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       clazz = StoriesLandingFragment::class.java,
       fragmentState = rememberFragmentState(),
       modifier = if (channelsVisible) {
-        Modifier.fillMaxWidth().height((storyRows.coerceIn(1, 3) * 76).dp)
+        // Wrap the fragment's measured content height (it sets an
+        // exact height on its root view); the minimum only covers
+        // the first frame, before that measurement lands, with one
+        // story row so the Channels heading does not jump.
+        Modifier.fillMaxWidth().heightIn(min = 64.dp)
       } else {
         Modifier.weight(1f).fillMaxWidth()
       }
@@ -331,6 +330,10 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           )
         }
       }
+      // Bottom clearance so the last channel row can scroll clear of
+      // the floating camera button (56.dp + its 16.dp spacing) that
+      // overlays this page above the bottom navigation bar.
+      Spacer(Modifier.height(96.dp))
     }
   }
 }
