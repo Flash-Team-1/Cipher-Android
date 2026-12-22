@@ -635,7 +635,10 @@ object CipherBackend {
     val unreadCount: Long = 0,
     val reactionsEnabled: Boolean = true,
     val allowedReactions: List<String> =
-      listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
+      listOf("👍", "❤️", "😂", "😮", "😢", "🙏"),
+    // WhatsApp-style reaction mode (migration 202612220001):
+    // "any" | "default" (only the six above) | "none".
+    val reactionsMode: String = "default"
   )
 
   /**
@@ -716,7 +719,11 @@ object CipherBackend {
     allowedReactions = row.optStringOrNull("allowed_reactions")
       ?.split(",")?.filter { it.isNotBlank() }
       ?.takeIf { it.isNotEmpty() }
-      ?: listOf("❤️", "👍", "🔥", "😂", "😮", "😢")
+      ?: listOf("👍", "❤️", "😂", "😮", "😢", "🙏"),
+    reactionsMode = row.optStringOrNull("reactions_mode")
+      ?.takeIf { it == "any" || it == "default" || it == "none" }
+      ?: if (row.optBoolean("reactions_enabled", true)) "default"
+         else "none"
   )
 
   private fun channelMemberFromJson(row: JSONObject) = CipherChannelMember(
@@ -831,7 +838,18 @@ object CipherBackend {
       JSONObject().put("p_channel_id", channelId).toString())
   }
 
-  /** Owner/admin reaction settings (server-enforced in react RPC). */
+  /** Owner/admin reaction mode: "any" | "default" | "none"
+   *  (WhatsApp channel settings). Server-enforced for every
+   *  follower in the react RPC and a table trigger. */
+  suspend fun setChannelReactionMode(
+    context: Context, channelId: String, mode: String
+  ): CipherChannel = channelFromJson(JSONObject(rest(context, "POST",
+    "/rest/v1/rpc/cipher_set_channel_reaction_mode",
+    JSONObject().put("p_channel_id", channelId).put("p_mode", mode)
+      .toString())))
+
+  /** Legacy owner/admin reaction settings; the server maps
+   *  enabled/disabled onto default/none. Kept for older callers. */
   suspend fun setChannelReactions(
     context: Context, channelId: String, enabled: Boolean,
     emojis: List<String>
