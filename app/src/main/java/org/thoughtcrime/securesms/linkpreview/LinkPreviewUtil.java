@@ -9,6 +9,7 @@ import androidx.core.text.HtmlCompat;
 import java.util.stream.Collectors;
 
 import org.signal.core.util.Linkifier;
+import org.thoughtcrime.securesms.conversation.CipherInviteLink;
 import org.signal.core.util.logging.Log;
 import org.thoughtcrime.securesms.util.DateUtils;
 import org.thoughtcrime.securesms.util.LinkUtil;
@@ -73,9 +74,17 @@ public final class LinkPreviewUtil {
       return Links.EMPTY;
     }
 
+    // Cipher app links (group/channel/profile/sticker, incl. the
+    // HTTPS deep-link domain) render as invite cards in the bubble;
+    // never fetch a generic OpenGraph preview for them, which would
+    // leak the raw link and hit the landing site from the composer.
+    // External links keep the original preview untouched.
+    java.util.List<CipherInviteLink.Match> appLinks = CipherInviteLink.findAll(text);
     return new Links(detected.stream()
                              .map(d -> new Link(d.getUrl(), d.getStart()))
                              .filter(link -> LinkUtil.isValidPreviewUrl(link.url))
+                             .filter(link -> appLinks.stream().noneMatch(
+                                 m -> link.position >= m.getStart() && link.position < m.getEnd()))
                              .collect(Collectors.toList()));
   }
 

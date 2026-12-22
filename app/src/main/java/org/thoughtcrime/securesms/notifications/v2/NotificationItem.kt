@@ -16,6 +16,7 @@ import org.signal.emoji.EmojiStrings
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.contactshare.Contact
 import org.thoughtcrime.securesms.contactshare.ContactUtil
+import org.thoughtcrime.securesms.conversation.CipherInviteLink
 import org.thoughtcrime.securesms.database.MentionUtil
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.ThreadBodyUtil
@@ -206,7 +207,15 @@ sealed class NotificationItem(val threadRecipient: Recipient, protected val reco
       }
     }
 
-    return updatedText
+    // App links show as a short label in notifications, never raw
+    // (group/sticker links carry a secret); the card is in the chat.
+    return CipherInviteLink.replaceWithLabels(
+      updatedText,
+      context.getString(R.string.CipherInvite__group_invite),
+      context.getString(R.string.CipherInvite__channel_invite),
+      context.getString(R.string.CipherInvite__user_invite),
+      context.getString(R.string.CipherInvite__sticker_invite)
+    )
   }
 
   private fun CharSequence?.trimToDisplayLength(): CharSequence {

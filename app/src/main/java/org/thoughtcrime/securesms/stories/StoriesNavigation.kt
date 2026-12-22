@@ -190,12 +190,14 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.weight(1f)
         )
+        // Surface(onClick) bounds the press ripple to the pill shape;
+        // Modifier.clickable on a Surface draws it outside the shape.
         Surface(
-          shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-          color = MaterialTheme.colorScheme.surfaceVariant,
-          modifier = Modifier.clickable {
+          onClick = {
             context.startActivity(ChannelsActivity.createIntent(context))
-          }
+          },
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.surfaceVariant
         ) {
           Text(
             text = stringResource(R.string.CipherChannel__explore),
@@ -351,9 +353,9 @@ private fun FindChannelRow(
         maxLines = 1
       )
     }
-    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-      color = MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.clickable { onFollow() }) {
+    Surface(onClick = onFollow,
+      shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+      color = MaterialTheme.colorScheme.primaryContainer) {
       Text(stringResource(R.string.CipherChannel__follow),
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,

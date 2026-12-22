@@ -411,19 +411,12 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
    * link; the full card lives on the original message bubble.
    */
   private CharSequence replaceInviteLinks(@NonNull CharSequence body) {
-    java.util.List<CipherInviteLink.Match> matches = CipherInviteLink.findAll(body);
-    if (matches.isEmpty()) {
-      return body;
-    }
-    SpannableStringBuilder builder = new SpannableStringBuilder(body);
-    for (int i = matches.size() - 1; i >= 0; i--) {
-      CipherInviteLink.Match match = matches.get(i);
-      int label = match.getKind() == CipherInviteLink.Kind.GROUP
-                  ? R.string.CipherInvite__group_invite
-                  : R.string.CipherInvite__channel_invite;
-      builder.replace(match.getStart(), match.getEnd(), getContext().getString(label));
-    }
-    return builder;
+    return CipherInviteLink.replaceWithLabels(
+        body,
+        getContext().getString(R.string.CipherInvite__group_invite),
+        getContext().getString(R.string.CipherInvite__channel_invite),
+        getContext().getString(R.string.CipherInvite__user_invite),
+        getContext().getString(R.string.CipherInvite__sticker_invite));
   }
 
   private void setQuoteAttachment(@NonNull RequestManager requestManager,
