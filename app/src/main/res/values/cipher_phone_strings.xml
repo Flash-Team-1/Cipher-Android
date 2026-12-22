@@ -74,4 +74,14 @@
     <string name="cipher_admin_approve_button">Approve sign-in</string>
     <string name="cipher_admin_approve_done">Cipher Admin sign-in approved.</string>
     <string name="cipher_admin_approve_invalid">This code is incorrect or has expired. Get a new code from Cipher Admin.</string>
+    <string name="cipher_session_approve_title">Approve sign-in?</string>
+    <string name="cipher_session_approve_message">Your account is signing in on another device (%1$s). If you approve, this device will be signed out and that device will become your primary device. If this was not you, deny it.</string>
+    <string name="cipher_session_approve_notification">Your account is signing in on another device. Open Cipher to approve or deny.</string>
+    <string name="cipher_session_approve_button">Approve</string>
+    <string name="cipher_session_deny_button">Deny</string>
+    <string name="cipher_session_waiting_title">Waiting for confirmation</string>
+    <string name="cipher_session_waiting_message">Confirm this sign-in on your current primary device. This device will become your primary device and the other device will be signed out.</string>
+    <string name="cipher_session_cancel_button">Cancel sign-in</string>
+    <string name="cipher_session_ended_title">Session ended</string>
+    <string name="cipher_session_ended_message">Your account was signed in on another device, so this device was signed out. Your chats on this device were not deleted. Sign in again to continue here.</string>
 </resources>

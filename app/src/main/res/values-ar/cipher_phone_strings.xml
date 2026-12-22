@@ -94,4 +94,14 @@
     <string name="cipher_admin_approve_button">الموافقة على تسجيل الدخول</string>
     <string name="cipher_admin_approve_done">تمت الموافقة على تسجيل دخول Cipher Admin.</string>
     <string name="cipher_admin_approve_invalid">هذا الرمز غير صحيح أو انتهت صلاحيته. احصل على رمز جديد من Cipher Admin.</string>
+    <string name="cipher_session_approve_title">الموافقة على تسجيل الدخول؟</string>
+    <string name="cipher_session_approve_message">يُسجَّل الدخول إلى حسابك على جهاز آخر (%1$s). إذا وافقت، سيُسجَّل خروج هذا الجهاز وسيصبح الجهاز الآخر جهازك الأساسي. إذا لم تكن أنت، فارفض الطلب.</string>
+    <string name="cipher_session_approve_notification">يُسجَّل الدخول إلى حسابك على جهاز آخر. افتح Cipher للموافقة أو الرفض.</string>
+    <string name="cipher_session_approve_button">موافقة</string>
+    <string name="cipher_session_deny_button">رفض</string>
+    <string name="cipher_session_waiting_title">في انتظار التأكيد</string>
+    <string name="cipher_session_waiting_message">أكّد تسجيل الدخول هذا على جهازك الأساسي الحالي. سيصبح هذا الجهاز جهازك الأساسي وسيُسجَّل خروج الجهاز الآخر.</string>
+    <string name="cipher_session_cancel_button">إلغاء تسجيل الدخول</string>
+    <string name="cipher_session_ended_title">انتهت الجلسة</string>
+    <string name="cipher_session_ended_message">سُجِّل الدخول إلى حسابك على جهاز آخر، لذلك سُجِّل خروج هذا الجهاز. لم تُحذف محادثاتك على هذا الجهاز. سجّل دخولك مرة أخرى للمتابعة من هنا.</string>
 </resources>
