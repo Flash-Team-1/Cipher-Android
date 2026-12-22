@@ -572,9 +572,9 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
       LazyColumn(Modifier.fillMaxSize()) {
         item {
           Text(stringResource(R.string.CipherChannel__updates_section),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
           if (mine.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_my),
               style = MaterialTheme.typography.bodyMedium,
@@ -589,7 +589,7 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
           Text(stringResource(R.string.CipherChannel__find_channels),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
           if (discover.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_discover),
               style = MaterialTheme.typography.bodyMedium,
