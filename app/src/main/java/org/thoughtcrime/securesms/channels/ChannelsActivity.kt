@@ -390,11 +390,12 @@ private fun ChannelRow(
       .padding(horizontal = 16.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
-    ChannelAvatarImage(channel, 49)
+    ChannelAvatarImage(channel, 52)
     Column(Modifier.weight(1f).padding(start = 12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(channel.name, style = MaterialTheme.typography.bodyLarge,
-          fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Text(channel.name, fontSize = 17.sp,
+          color = MaterialTheme.colorScheme.onSurface,
+          fontWeight = FontWeight.Medium, maxLines = 1,
           overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (channel.lastPostAtMillis > 0 && onFollow == null) {
           Text(
@@ -460,7 +461,12 @@ private fun ChannelRow(
 @Composable
 private fun channelPreviewText(channel: CipherBackend.CipherChannel): String {
   channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let {
-    return CipherMarkdown.parse(it).convertedText
+    // Never show a raw invite/channel link as the row preview (WA shows
+    // the last post text); strip cipher:// links, fall back if empty.
+    val cleaned = CipherMarkdown.parse(it).convertedText
+      .replace(Regex("cipher://\\S+"), "")
+      .replace(Regex("\\s+"), " ").trim()
+    if (cleaned.isNotBlank()) return cleaned
   }
   return stringResource(when (channel.lastPostKind) {
     "photo" -> R.string.CipherChannel__photo
@@ -572,8 +578,9 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
       LazyColumn(Modifier.fillMaxSize()) {
         item {
           Text(stringResource(R.string.CipherChannel__updates_section),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
           if (mine.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_my),
@@ -587,8 +594,8 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
         }
         item {
           Text(stringResource(R.string.CipherChannel__find_channels),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
           if (discover.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_discover),
@@ -1000,8 +1007,9 @@ private fun ChannelChatHeader(
     ) {
       ChannelAvatarImage(channel, 40)
       Column(Modifier.weight(1f).padding(start = 12.dp)) {
-        Text(channel.name, style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Text(channel.name, fontSize = 17.sp,
+          color = MaterialTheme.colorScheme.onSurface,
+          fontWeight = FontWeight.Medium, maxLines = 1,
           overflow = TextOverflow.Ellipsis)
         Text(
           stringResource(R.string.CipherChannel__followers,
@@ -1015,7 +1023,7 @@ private fun ChannelChatHeader(
         )
       }
     }
-    if (channel.following || channel.isAdmin) {
+    if (channel.following && !channel.isAdmin) {
       IconButton(onClick = onToggleNotify) {
         Icon(
           if (channel.notify) SignalIcons.Bell.imageVector
@@ -1026,7 +1034,7 @@ private fun ChannelChatHeader(
         )
       }
     }
-    IconButton(onClick = onCopyLink) {
+    if (channel.isAdmin) IconButton(onClick = onCopyLink) {
       Icon(SignalIcons.Link.imageVector,
         contentDescription = stringResource(R.string.CipherChannel__copy_link),
         tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1116,7 +1124,7 @@ private fun DateDivider(millis: Long) {
   }
   Box(Modifier.fillMaxWidth().padding(vertical = 10.dp),
     contentAlignment = Alignment.Center) {
-    Surface(shape = RoundedCornerShape(8.dp),
+    Surface(shape = RoundedCornerShape(50),
       color = MaterialTheme.colorScheme.surface) {
       Text(label, style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1182,7 +1190,7 @@ private fun ChannelPostItem(
 
   Column(
     Modifier.fillMaxWidth()
-      .padding(start = 10.dp, end = 56.dp, top = 2.dp, bottom = 2.dp)
+      .padding(start = 12.dp, end = 12.dp, top = 3.dp, bottom = 3.dp)
   ) {
     // Long-press reaction container, same style as normal Cipher chat.
     AnimatedVisibility(
@@ -1231,8 +1239,7 @@ private fun ChannelPostItem(
     Box {
       Surface(
         color = waBubbleColor(),
-        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 8.dp,
-          bottomEnd = 8.dp, bottomStart = 8.dp),
+        shape = RoundedCornerShape(14.dp),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
           .combinedClickable(
@@ -1244,7 +1251,7 @@ private fun ChannelPostItem(
           )
       ) {
         Column(
-          Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+          Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
           if (post.kind == "question" || post.kind == "quiz") {
@@ -1398,13 +1405,15 @@ private fun ChannelPostItem(
             }
           }
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Icon(SignalIcons.Visible.imageVector, contentDescription = null,
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.CipherChannel__views, post.viewCount.toInt()),
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(start = 4.dp))
+            if (channel.isAdmin) {
+              Icon(SignalIcons.Visible.imageVector, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp))
+              Text(stringResource(R.string.CipherChannel__views, post.viewCount.toInt()),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp))
+            }
             Icon(SignalIcons.Forward.imageVector, contentDescription = null,
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.size(16.dp).padding(start = 8.dp))
@@ -1780,7 +1789,7 @@ private fun ChannelComposer(
   ) {
     Surface(
       color = MaterialTheme.colorScheme.surfaceVariant,
-      shape = RoundedCornerShape(24.dp),
+      shape = RoundedCornerShape(26.dp),
       modifier = Modifier.weight(1f)
     ) {
       Row(verticalAlignment = Alignment.Bottom) {
@@ -2585,11 +2594,12 @@ private fun ChannelInfoScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
         ChannelAvatarImage(channel, 120)
-        Text(channel.name, style = MaterialTheme.typography.headlineSmall,
-          fontWeight = FontWeight.SemiBold)
+        Text(channel.name, fontSize = 24.sp,
+          color = MaterialTheme.colorScheme.onSurface,
+          fontWeight = FontWeight.Medium)
         Text(
-          "@${channel.handle} · " + stringResource(
-            R.string.CipherChannel__followers, channel.followerCount.toInt()),
+          stringResource(R.string.CipherChannel__channel_subtitle,
+            channel.followerCount.toInt()),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -2887,6 +2897,9 @@ private fun ChannelLinkScreen(channel: CipherBackend.CipherChannel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
       ) {
+        Text(stringResource(R.string.CipherChannel__link_people),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(contentAlignment = Alignment.Center) {
           Surface(shape = RoundedCornerShape(20.dp),
             color = Color.White, shadowElevation = 2.dp) {
@@ -2921,6 +2934,18 @@ private fun ChannelLinkScreen(channel: CipherBackend.CipherChannel) {
           Text(it, color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.bodyMedium)
         }
+      }
+    }
+    item {
+      InfoRow(SignalIcons.Forward,
+        stringResource(R.string.CipherChannel__send_link_via_cipher)) {
+        shareChannelLink(context, channel)
+      }
+    }
+    item {
+      InfoRow(SignalIcons.PersonCircle,
+        stringResource(R.string.CipherChannel__share_to_my_status)) {
+        shareChannelLink(context, channel)
       }
     }
     item {

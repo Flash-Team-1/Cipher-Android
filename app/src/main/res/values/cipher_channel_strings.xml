@@ -152,4 +152,9 @@
     <string name="CipherChannel__edit_channel">Edit channel</string>
     <string name="CipherChannel__description_label">Channel description</string>
     <string name="CipherChannel__updates_tab">Updates</string>
+    <string name="CipherChannel__status_section">Status</string>
+    <string name="CipherChannel__send_link_via_cipher">Send link via Cipher</string>
+    <string name="CipherChannel__share_to_my_status">Share to my status</string>
+    <string name="CipherChannel__channel_subtitle">Channel • %1$d followers</string>
+    <string name="CipherChannel__link_people">People with this link can view and follow this channel</string>
 </resources>

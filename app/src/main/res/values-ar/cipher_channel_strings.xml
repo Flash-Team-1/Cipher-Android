@@ -152,4 +152,9 @@
     <string name="CipherChannel__edit_channel">تعديل القناة</string>
     <string name="CipherChannel__description_label">وصف القناة</string>
     <string name="CipherChannel__updates_tab">التحديثات</string>
+    <string name="CipherChannel__status_section">الحالة</string>
+    <string name="CipherChannel__send_link_via_cipher">إرسال الرابط عبر Cipher</string>
+    <string name="CipherChannel__share_to_my_status">المشاركة في حالتي</string>
+    <string name="CipherChannel__channel_subtitle">قناة • %1$d متابع</string>
+    <string name="CipherChannel__link_people">يمكن لمن لديهم هذا الرابط عرض هذه القناة ومتابعتها</string>
 </resources>

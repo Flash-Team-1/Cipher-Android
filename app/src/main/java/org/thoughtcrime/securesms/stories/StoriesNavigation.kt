@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import androidx.core.os.bundleOf
 import androidx.fragment.compose.AndroidFragment
@@ -159,6 +160,15 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       modifier
     }
   ) {
+    if (channelsVisible) {
+      Text(
+        text = stringResource(R.string.CipherChannel__status_section),
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp)
+      )
+    }
     AndroidFragment(
       clazz = StoriesLandingFragment::class.java,
       fragmentState = rememberFragmentState(),
@@ -175,13 +185,29 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       ) {
         Text(
           text = stringResource(R.string.CipherChannel__updates_section),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold,
+          fontSize = 22.sp,
+          fontWeight = FontWeight.Medium,
+          color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.weight(1f)
         )
+        Surface(
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.surfaceVariant,
+          modifier = Modifier.clickable {
+            context.startActivity(ChannelsActivity.createIntent(context))
+          }
+        ) {
+          Text(
+            text = stringResource(R.string.CipherChannel__explore),
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+          )
+        }
         Box {
           IconButton(onClick = { menuOpen = true }) {
-            Icon(SignalIcons.MoreVertical.imageVector, contentDescription = null)
+            Icon(SignalIcons.MoreVertical.imageVector, contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurface)
           }
           DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
@@ -210,9 +236,9 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
       if (trendingChannels.isNotEmpty()) {
         Text(
           text = stringResource(R.string.CipherChannel__find_channels),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold,
-          modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp)
+          fontSize = 15.sp,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp)
         )
         trendingChannels.forEach { channel ->
           FindChannelRow(
@@ -251,14 +277,15 @@ private fun UpdatesChannelRow(
   val unread = channel.unreadCount > 0
   Row(
     Modifier.fillMaxWidth().clickable { onOpen() }
-      .padding(horizontal = 16.dp, vertical = 9.dp),
+      .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     UpdatesChannelAvatar(channel)
     Column(Modifier.weight(1f).padding(start = 12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(channel.name, style = MaterialTheme.typography.bodyLarge,
-          fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Text(channel.name, fontSize = 17.sp,
+          color = MaterialTheme.colorScheme.onSurface,
+          fontWeight = FontWeight.Medium, maxLines = 1,
           overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f))
         if (channel.lastPostAtMillis > 0) {
@@ -307,13 +334,14 @@ private fun FindChannelRow(
 ) {
   Row(
     Modifier.fillMaxWidth().clickable { onOpen() }
-      .padding(horizontal = 16.dp, vertical = 9.dp),
+      .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     UpdatesChannelAvatar(channel)
     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-      Text(channel.name, style = MaterialTheme.typography.bodyLarge,
-        fontWeight = FontWeight.SemiBold, maxLines = 1,
+      Text(channel.name, fontSize = 17.sp,
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.Medium, maxLines = 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
       Text(
         stringResource(R.string.CipherChannel__followers,
@@ -358,14 +386,14 @@ private fun UpdatesChannelAvatar(channel: CipherBackend.CipherChannel) {
     androidx.compose.foundation.Image(
       loaded, contentDescription = null,
       contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-      modifier = Modifier.size(49.dp)
+      modifier = Modifier.size(52.dp)
         .clip(CircleShape)
     )
   } else {
     Surface(
       shape = CircleShape,
       color = MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.size(49.dp)
+      modifier = Modifier.size(52.dp)
     ) {
       Box(contentAlignment = Alignment.Center) {
         Text(
@@ -381,7 +409,12 @@ private fun UpdatesChannelAvatar(channel: CipherBackend.CipherChannel) {
 @Composable
 private fun channelPreviewText(channel: CipherBackend.CipherChannel): String {
   channel.lastPostPreview?.takeIf { it.isNotBlank() }?.let {
-    return CipherMarkdown.parse(it).convertedText
+    // Never show a raw invite/channel link as the row preview (WA shows
+    // the last post text); strip cipher:// links, fall back if empty.
+    val cleaned = CipherMarkdown.parse(it).convertedText
+      .replace(Regex("cipher://\\S+"), "")
+      .replace(Regex("\\s+"), " ").trim()
+    if (cleaned.isNotBlank()) return cleaned
   }
   return stringResource(when (channel.lastPostKind) {
     "photo" -> R.string.CipherChannel__photo
