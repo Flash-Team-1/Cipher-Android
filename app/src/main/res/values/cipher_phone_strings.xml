@@ -87,7 +87,7 @@
     <string name="cipher_username_taken">This username is already taken. Choose another one, or skip this step.</string>
     <string name="cipher_username_reserved">This username is reserved and cannot be used. Choose another one, or skip this step.</string>
     <string name="cipher_username_invalid">This username is not valid. Use 3 to 32 letters, digits or underscores, or skip this step.</string>
-    <string name="cipher_primary_claim_failed">Could not confirm this device's session. Check your connection and try again.</string>
+    <string name="cipher_primary_claim_failed">Could not confirm the session of this device. Check your connection and try again.</string>
     <string name="cipher_profile_save_failed">Could not save your profile. Check your connection and try again.</string>
     <string name="cipher_device_publish_failed">Could not set up this device for your account. Check your connection and try again.</string>
 </resources>
