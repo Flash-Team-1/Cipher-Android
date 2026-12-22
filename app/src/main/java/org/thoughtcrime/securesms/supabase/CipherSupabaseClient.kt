@@ -49,6 +49,13 @@ data class CipherSession(
 
 class CipherSupabaseException(val statusCode: Int, message: String) : IOException(message)
 
+/** Refresh token rejected (invalid_grant / revoked / no session): the
+ *  session is dead, this is NOT a network failure. Callers must not map
+ *  it to the original network-error toasts; CipherBackend.rest() flags
+ *  the original unauthorized state instead. Still an IOException so
+ *  existing catch sites keep compiling/behaving until updated. */
+class CipherSessionExpiredException(message: String) : CipherSupabaseException(401, message)
+
 class CipherSupabaseClient(context: Context) {
 
   private val prefs: SharedPreferences =
@@ -85,25 +92,46 @@ class CipherSupabaseClient(context: Context) {
     return saveSession(json)
   }
 
-  suspend fun refreshSession(force: Boolean = false): CipherSession =
+  suspend fun refreshSession(
+    force: Boolean = false,
+    failedAccessToken: String? = null,
+  ): CipherSession =
     REFRESH_MUTEX.withLock {
       // Another client instance may already have rotated the token.
       loadSession()?.let { session = it }
-      val current = session ?: throw CipherSupabaseException(401, "No Cipher Supabase session")
+      val current = session ?: throw CipherSessionExpiredException("No Cipher Supabase session")
       // Refresh only near expiry (or when forced after a 401): polling
       // must not storm the auth endpoint, and refresh-token rotation
       // makes parallel refreshes fail each other, hence the shared mutex.
       val nowSeconds = System.currentTimeMillis() / 1000
       if (!force && current.expiresAtEpochSeconds > nowSeconds + 120) return@withLock current
+      // Forced after a 401, but another instance already rotated past
+      // the token that failed: reuse it instead of rotating again.
+      // Every extra rotation is another chance to lose the new refresh
+      // token (process death) and trip reuse detection.
+      if (force && failedAccessToken != null &&
+        current.accessToken != failedAccessToken &&
+        current.expiresAtEpochSeconds > nowSeconds + 60
+      ) return@withLock current
       val body = JSONObject().put("refresh_token", current.refreshToken)
-      val json = authRequest("token?grant_type=refresh_token", body)
+      val json = try {
+        authRequest("token?grant_type=refresh_token", body)
+      } catch (e: CipherSupabaseException) {
+        // invalid_grant (rotated-away/revoked/expired refresh token):
+        // session is dead. 429/5xx stay transient, plain IOException
+        // (offline) propagates as a network failure.
+        if (e.statusCode == 400 || e.statusCode == 401) {
+          throw CipherSessionExpiredException(e.message ?: "Cipher session expired")
+        }
+        throw e
+      }
       saveSession(json)
     }
 
   /** Drop the local session without a server call (account deleted). */
   fun clearLocalSession() {
     session = null
-    prefs.edit().clear().apply()
+    prefs.edit().clear().commit()
   }
 
   /** Forgot password: Supabase sends a reset email. */
@@ -129,7 +157,7 @@ class CipherSupabaseClient(context: Context) {
       }
     }
     session = null
-    prefs.edit().clear().apply()
+    prefs.edit().clear().commit()
   }
 
   // ------------------------------------------------- MFA (TOTP) + account
@@ -189,19 +217,26 @@ class CipherSupabaseClient(context: Context) {
 
   private fun saveSession(json: JSONObject): CipherSession {
     val user = json.optJSONObject("user")
+    // Some auth responses carry expires_in without expires_at; storing
+    // 0 made validAccessToken() treat the token as never-expiring.
+    val expiresAt = json.optLong("expires_at", 0L).takeIf { it > 0 }
+      ?: (System.currentTimeMillis() / 1000 + json.optLong("expires_in", 3600L))
     val created = CipherSession(
       accessToken = json.getString("access_token"),
       refreshToken = json.getString("refresh_token"),
-      userId = user?.optString("id").orEmpty(),
-      expiresAtEpochSeconds = json.optLong("expires_at", 0L),
+      userId = user?.optString("id")?.ifBlank { null } ?: session?.userId.orEmpty(),
+      expiresAtEpochSeconds = expiresAt,
     )
     session = created
+    // commit(), not apply(): the refresh token just rotated server-side.
+    // Losing this write to process death leaves the revoked token on
+    // disk and the next refresh reads as token reuse.
     prefs.edit()
       .putString(KEY_ACCESS_TOKEN, created.accessToken)
       .putString(KEY_REFRESH_TOKEN, created.refreshToken)
       .putString(KEY_USER_ID, created.userId)
       .putLong(KEY_EXPIRES_AT, created.expiresAtEpochSeconds)
-      .apply()
+      .commit()
     return created
   }
 
@@ -213,11 +248,29 @@ class CipherSupabaseClient(context: Context) {
   }
 
   suspend fun validAccessToken(): String {
-    val current = session ?: throw CipherSupabaseException(401, "Sign in to Cipher Supabase first")
+    // Instances are created per call site and can outlive a rotation by
+    // another instance; adopt the persisted session when it changed.
+    loadSession()?.let { persisted ->
+      if (persisted.refreshToken != session?.refreshToken) session = persisted
+    }
+    val current = session ?: throw CipherSessionExpiredException("Sign in to Cipher Supabase first")
     val nowSeconds = System.currentTimeMillis() / 1000
-    return if (current.expiresAtEpochSeconds in 1..(nowSeconds + 60)) {
+    // expiresAt == 0 (legacy save without expiry) means unknown, not
+    // never-expires: refresh once instead of sending a stale token
+    // until some path happens to handle its 401.
+    if (current.expiresAtEpochSeconds != 0L &&
+      current.expiresAtEpochSeconds > nowSeconds + 60
+    ) {
+      return current.accessToken
+    }
+    return try {
       refreshSession().accessToken
-    } else {
+    } catch (e: CipherSessionExpiredException) {
+      throw e
+    } catch (e: IOException) {
+      // Refresh unreachable (offline/5xx): let the server judge the
+      // current token; rest()'s 401 path force-refreshes and surfaces
+      // the real network error if it is still unreachable.
       current.accessToken
     }
   }
@@ -354,13 +407,16 @@ class CipherSupabaseClient(context: Context) {
   suspend fun rpc(functionName: String, args: JSONObject): JSONObject =
     JSONObject(rpcRaw(functionName, args).ifBlank { "{}" })
 
-  private suspend fun rpcRaw(functionName: String, args: JSONObject): String =
-    requestRaw(
-      method = "POST",
-      path = "/rest/v1/rpc/$functionName",
-      body = args.toString(),
-      accessToken = validAccessToken(),
-    )
+  private suspend fun rpcRaw(functionName: String, args: JSONObject): String {
+    val token = validAccessToken()
+    return try {
+      requestRaw("POST", "/rest/v1/rpc/$functionName", args.toString(), token)
+    } catch (e: CipherSupabaseException) {
+      if (e.statusCode != 401 || e is CipherSessionExpiredException) throw e
+      val refreshed = refreshSession(force = true, failedAccessToken = token)
+      requestRaw("POST", "/rest/v1/rpc/$functionName", args.toString(), refreshed.accessToken)
+    }
+  }
 
   private suspend fun restArray(
     method: String,
@@ -368,13 +424,14 @@ class CipherSupabaseClient(context: Context) {
     body: JSONArray?,
     prefer: String? = null,
   ): JSONArray {
-    val text = requestRaw(
-      method = method,
-      path = path,
-      body = body?.toString(),
-      accessToken = validAccessToken(),
-      prefer = prefer,
-    )
+    val token = validAccessToken()
+    val text = try {
+      requestRaw(method, path, body?.toString(), token, prefer)
+    } catch (e: CipherSupabaseException) {
+      if (e.statusCode != 401 || e is CipherSessionExpiredException) throw e
+      val refreshed = refreshSession(force = true, failedAccessToken = token)
+      requestRaw(method, path, body?.toString(), refreshed.accessToken, prefer)
+    }
     return if (text.isBlank()) JSONArray() else JSONArray(text)
   }
 

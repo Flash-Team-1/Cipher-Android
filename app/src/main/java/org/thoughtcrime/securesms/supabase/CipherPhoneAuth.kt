@@ -87,19 +87,14 @@ object CipherPhoneAuth {
 
   private val http = OkHttpClient()
 
-  private suspend fun call(context: Context, body: JSONObject, authed: Boolean = false): JSONObject =
-    withContext(Dispatchers.IO) {
+  private suspend fun call(context: Context, body: JSONObject, authed: Boolean = false): JSONObject {
+    suspend fun attempt(token: String): JSONObject = withContext(Dispatchers.IO) {
       val builder = Request.Builder()
         .url("${CipherSupabaseConfig.url}/functions/v1/cipher-phone-auth")
         .header("apikey", CipherSupabaseConfig.publishableKey)
         .header("content-type", "application/json")
+        .header("authorization", "Bearer $token")
         .post(body.toString().toRequestBody("application/json".toMediaType()))
-      if (authed) {
-        val token = CipherBackend.client(context).validAccessToken()
-        builder.header("authorization", "Bearer $token")
-      } else {
-        builder.header("authorization", "Bearer ${CipherSupabaseConfig.publishableKey}")
-      }
       http.newCall(builder.build()).execute().use { response ->
         val text = response.body?.string().orEmpty()
         val json = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
@@ -112,6 +107,18 @@ object CipherPhoneAuth {
         json
       }
     }
+    if (!authed) return attempt(CipherSupabaseConfig.publishableKey)
+    val client = CipherBackend.client(context)
+    val token = client.validAccessToken()
+    return try {
+      attempt(token)
+    } catch (e: CipherSupabaseException) {
+      // Stale/rotated access token: one forced refresh + retry, same
+      // as CipherBackend.rest(). Dead session propagates typed.
+      if (e.statusCode != 401 || e is CipherSessionExpiredException) throw e
+      attempt(client.refreshSession(force = true, failedAccessToken = token).accessToken)
+    }
+  }
 
   suspend fun config(context: Context): JSONObject =
     call(context, JSONObject().put("action", "config"))
@@ -145,9 +152,12 @@ object CipherPhoneAuth {
   /** Find-by-phone on Cipher's server. Returns the profile JSON or null
    *  when not found / discovery privacy hides it. */
   suspend fun findByPhone(context: Context, e164: String): JSONObject? {
-    val result = runCatching {
-      call(context, JSONObject().put("action", "find_phone").put("phone_e164", e164), authed = true)
-    }.getOrNull() ?: return null
+    // Transient/auth failure propagates (FindBy shows its original
+    // network-error screen); only a real not-found/hidden returns null.
+    // The number is sent to the server for matching, never stored/shown.
+    val result = call(
+      context, JSONObject().put("action", "find_phone").put("phone_e164", e164), authed = true
+    )
     return if (result.optString("status") == "found") result.optJSONObject("profile") else null
   }
 

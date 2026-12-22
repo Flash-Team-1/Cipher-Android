@@ -544,6 +544,10 @@ public final class ContactSelectionListFragment extends LoggingFragment {
         try {
           ContactDiscovery.refreshAll(context, false);
           return true;
+        } catch (org.thoughtcrime.securesms.supabase.CipherSessionExpiredException e) {
+          // Dead Cipher session, not a network error: no toast.
+          Log.w(TAG, e);
+          return true;
         } catch (IOException e) {
           Log.w(TAG, e);
         }

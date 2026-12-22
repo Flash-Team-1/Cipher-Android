@@ -118,6 +118,77 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
   // so Channels sit immediately below Stories with no dead gap,
   // exactly like the WhatsApp Updates reference.
   var storyRows by remember { mutableStateOf(1) }
+  // 8.38.23: a failed load used to silently empty both channel
+  // sections (same dead end as Explore). Keep whatever rows are
+  // already shown, surface the error with a Retry, and let each list
+  // fail without wiping the other.
+  var channelsError by remember { mutableStateOf(false) }
+  var channelsLoading by remember { mutableStateOf(false) }
+  var followFailed by remember {
+    mutableStateOf<CipherBackend.CipherChannel?>(null)
+  }
+  var followBusy by remember { mutableStateOf(false) }
+
+  fun loadChannels() {
+    if (channelsLoading) return
+    scope.launch {
+      channelsLoading = true
+      var failed = false
+      try {
+        myChannels = withContext(Dispatchers.IO) {
+          CipherBackend.myChannels(context)
+        }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        channelsLoading = false
+        throw e
+      } catch (e: Exception) {
+        failed = true
+      }
+      val mineIds = myChannels.map { it.id }.toSet()
+      val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+      try {
+        trendingChannels = withContext(Dispatchers.IO) {
+          CipherBackend.discoverChannels(context, limit = 20)
+        }.filter {
+          it.id !in mineIds && !it.following && !it.isMine &&
+            it.lastPostAtMillis >= weekAgo
+        }.sortedWith(
+          compareByDescending<CipherBackend.CipherChannel> { it.followerCount }
+            .thenByDescending { it.lastPostAtMillis }
+        ).take(3)
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        channelsLoading = false
+        throw e
+      } catch (e: Exception) {
+        failed = true
+      }
+      channelsError = failed
+      channelsLoading = false
+    }
+  }
+
+  fun followChannel(channel: CipherBackend.CipherChannel) {
+    if (followBusy) return
+    scope.launch {
+      followBusy = true
+      try {
+        val followed = withContext(Dispatchers.IO) {
+          CipherBackend.followChannel(context, channel.id)
+        }
+        followFailed = null
+        trendingChannels = trendingChannels.filter { it.id != channel.id }
+        myChannels = listOf(followed) +
+          myChannels.filter { it.id != channel.id }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        followFailed = channel
+      } finally {
+        followBusy = false
+      }
+    }
+  }
+
   LaunchedEffect(Unit) {
     withContext(Dispatchers.IO) {
       runCatching { CipherBackend.refreshBetaStatus(context) }
@@ -131,22 +202,7 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
             .map { it.recipientId }.distinct().size
         }.getOrDefault(1)
       }
-      myChannels = withContext(Dispatchers.IO) {
-        runCatching { CipherBackend.myChannels(context) }
-          .getOrDefault(emptyList())
-      }
-      val mineIds = myChannels.map { it.id }.toSet()
-      val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
-      trendingChannels = withContext(Dispatchers.IO) {
-        runCatching { CipherBackend.discoverChannels(context, limit = 20) }
-          .getOrDefault(emptyList())
-      }.filter {
-        it.id !in mineIds && !it.following && !it.isMine &&
-          it.lastPostAtMillis >= weekAgo
-      }.sortedWith(
-        compareByDescending<CipherBackend.CipherChannel> { it.followerCount }
-          .thenByDescending { it.lastPostAtMillis }
-      ).take(3)
+      loadChannels()
     }
   }
   // One scrolling Updates page like WhatsApp: Status/stories first,
@@ -229,6 +285,28 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
           }
         }
       }
+      if (channelsError || followFailed != null) {
+        Row(
+          Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = stringResource(R.string.CipherChannel__error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f)
+          )
+          androidx.compose.material3.TextButton(
+            enabled = !channelsLoading && !followBusy,
+            onClick = {
+              val failed = followFailed
+              if (failed != null) followChannel(failed) else loadChannels()
+            }
+          ) {
+            Text(stringResource(R.string.CipherChannel__retry))
+          }
+        }
+      }
       myChannels.forEach { channel ->
         UpdatesChannelRow(channel) {
           context.startActivity(
@@ -249,19 +327,7 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
               context.startActivity(
                 ChannelsActivity.createIntent(context, channel.id))
             },
-            onFollow = {
-              scope.launch {
-                runCatching {
-                  withContext(Dispatchers.IO) {
-                    CipherBackend.followChannel(context, channel.id)
-                  }
-                }.onSuccess { followed ->
-                  trendingChannels =
-                    trendingChannels.filter { it.id != channel.id }
-                  myChannels = listOf(followed) + myChannels
-                }
-              }
-            }
+            onFollow = { followChannel(channel) }
           )
         }
       }
