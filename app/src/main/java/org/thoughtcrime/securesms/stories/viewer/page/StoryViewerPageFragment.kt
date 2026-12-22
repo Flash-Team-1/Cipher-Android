@@ -1398,7 +1398,9 @@ class StoryViewerPageFragment :
   companion object {
     private val TAG = Log.tag(StoryViewerPageFragment::class.java)
 
-    private val MAX_VIDEO_PLAYBACK_DURATION: Long = TimeUnit.SECONDS.toMillis(30)
+    // Cipher story videos are 90 seconds (Stories.MAX_VIDEO_DURATION_MILLIS);
+    // the viewer must not cut playback/progress at the old 30s cap.
+    private val MAX_VIDEO_PLAYBACK_DURATION: Long = TimeUnit.SECONDS.toMillis(90)
     private val MIN_GIF_LOOPS: Long = 3L
     private val MIN_GIF_PLAYBACK_DURATION = TimeUnit.SECONDS.toMillis(5)
     private val MIN_TEXT_STORY_PLAYBACK = TimeUnit.SECONDS.toMillis(3)
