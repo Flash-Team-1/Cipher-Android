@@ -332,27 +332,115 @@ object CipherBackend {
 
   // ------------------------------------------------------------------- REST
 
-  suspend fun rest(context: Context, method: String, path: String, body: String?, prefer: String? = null): String {
-    return try {
-      restOnce(context, method, path, body, prefer)
-    } catch (e: CipherSupabaseException) {
-      // Token rejected (rotated/expired early): force one refresh and retry
-      // instead of failing the first send after foregrounding.
-      if (e.statusCode != 401) throw e
-      runCatching { client(context).refreshSession(force = true) }.getOrElse { throw e }
-      restOnce(context, method, path, body, prefer)
-    } catch (e: java.io.IOException) {
-      // Transient network blip on a read: one quick retry. Writes are
-      // retried by their (idempotent) send jobs, never blindly here.
-      if (method != "GET") throw e
-      kotlinx.coroutines.delay(300)
-      restOnce(context, method, path, body, prefer)
+  /** Read-only RPCs that are safe to retry after a transient failure
+   *  (8.38.23). PostgREST reads in this app are POSTs, so the old
+   *  GET-only retry never covered them: one network blip turned
+   *  Explore / contacts refresh into a dead error screen even though
+   *  the server was healthy. ONLY add an RPC here after verifying it
+   *  has no server-side writes. Writes (create/send/follow/report/
+   *  set-*/delete-*, get-or-create like cipher_direct_conversation,
+   *  presence/view markers) are never retried here; their callers own
+   *  any retry so a request that actually landed is not duplicated. */
+  private val idempotentReadRpcs = setOf(
+    "cipher_backup_plan",
+    "cipher_billing_status",
+    "cipher_call_ice_servers",
+    "cipher_channel_owner_stats",
+    "cipher_discover_channels",
+    "cipher_get_channel",
+    "cipher_get_channel_info",
+    "cipher_group_join_info",
+    "cipher_group_member_changes",
+    "cipher_link_pairing_status",
+    "cipher_list_channel_admins",
+    "cipher_list_channel_followers",
+    "cipher_list_channel_posts",
+    "cipher_list_channel_question_responses",
+    "cipher_list_linked_devices",
+    "cipher_list_user_devices",
+    "cipher_my_beta_status",
+    "cipher_my_channels",
+    "cipher_my_contact_state",
+    "cipher_my_device_status",
+    "cipher_my_feature_flags",
+    "cipher_my_pending_groups",
+    "cipher_passkey_status",
+    "cipher_search_profiles",
+    "cipher_story_repost_info"
+  )
+
+  private fun isIdempotentRead(method: String, path: String): Boolean {
+    if (method == "GET") return true
+    if (method != "POST") return false
+    val rpc = path.substringBefore('?').removePrefix("/rest/v1/rpc/")
+    return rpc != path.substringBefore('?') && rpc in idempotentReadRpcs
+  }
+
+  /**
+   * [idempotent] marks POST RPCs that are safe to replay verbatim
+   * (read-only RPCs, get-or-create, membership/contact set-add, group
+   * create carrying a client_create_id). Only those get the transient
+   * retry; other writes are retried by their send jobs, never blindly.
+   */
+  suspend fun rest(
+    context: Context, method: String, path: String, body: String?,
+    prefer: String? = null, idempotent: Boolean = false,
+  ): String {
+    val client = client(context)
+    var refreshed = false
+    var retriedTransient = false
+    while (true) {
+      val token = try {
+        client.validAccessToken()
+      } catch (e: CipherSessionExpiredException) {
+        runCatching { SignalStore.account.isUnauthorizedReceived = true }
+        throw e
+      }
+      try {
+        return restOnce(context, method, path, body, prefer, token)
+      } catch (e: CipherSessionExpiredException) {
+        runCatching { SignalStore.account.isUnauthorizedReceived = true }
+        throw e
+      } catch (e: CipherSupabaseException) {
+        // Token rejected (rotated/expired early): force one refresh and
+        // retry instead of failing the first call after foregrounding.
+        // A dead refresh token surfaces as CipherSessionExpiredException
+        // (not masked as the original 401 / a network error); a refresh
+        // that cannot reach the server surfaces as its IOException.
+        if (e.statusCode == 401 && !refreshed) {
+          refreshed = true
+          try {
+            client.refreshSession(force = true, failedAccessToken = token)
+          } catch (expired: CipherSessionExpiredException) {
+            runCatching { SignalStore.account.isUnauthorizedReceived = true }
+            throw expired
+          }
+          continue
+        }
+        // PostgREST/gateway blip: same one-retry as a transport blip.
+        if ((method == "GET" || idempotent || isIdempotentRead(method, path)) && !retriedTransient &&
+          e.statusCode in setOf(429, 502, 503, 504)
+        ) {
+          retriedTransient = true
+          kotlinx.coroutines.delay(if (e.statusCode == 429) 1000 else 400)
+          continue
+        }
+        throw e
+      } catch (e: java.io.IOException) {
+        if ((method == "GET" || idempotent || isIdempotentRead(method, path)) && !retriedTransient) {
+          retriedTransient = true
+          kotlinx.coroutines.delay(400)
+          continue
+        }
+        throw e
+      }
     }
   }
 
-  private suspend fun restOnce(context: Context, method: String, path: String, body: String?, prefer: String? = null): String {
-    val client = client(context)
-    val token = client.validAccessToken()
+  private suspend fun restOnce(
+    context: Context, method: String, path: String, body: String?,
+    prefer: String? = null, token: String,
+  ): String {
     return withContext(Dispatchers.IO) {
       val builder = Request.Builder().url(CipherSupabaseConfig.url + path)
         .header("apikey", CipherSupabaseConfig.publishableKey)
@@ -381,7 +469,7 @@ object CipherBackend {
     // Server search RPC: any signed-in Cipher user can find any Cipher
     // username (exact first, then prefix), case/@ insensitive.
     val arr = JSONArray(rest(context, "POST", "/rest/v1/rpc/cipher_search_profiles",
-      JSONObject().put("p_query", clean).toString()))
+      JSONObject().put("p_query", clean).toString(), idempotent = true))
     for (i in 0 until arr.length()) {
       val row = arr.getJSONObject(i)
       if (row.optStringOrNull("username")?.equals(clean, ignoreCase = true) == true ||
@@ -6022,21 +6110,29 @@ object CipherBackend {
     context: Context, recipientId: RecipientId
   ): String? {
     val recipient = withContext(Dispatchers.IO) { Recipient.resolved(recipientId) }
+    var failure: java.io.IOException? = null
     val aci = recipient.aci.orElse(null)?.toString()
     if (aci != null) {
       val profile = runCatching {
         JSONArray(rest(context, "GET",
           "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,is_banned", null))
           .optJSONObject(0)
+      }.onFailure {
+        if (it is java.io.IOException) failure = it
       }.getOrNull()
       if (profile != null && !profile.optBoolean("is_banned")) return aci
     }
     val username = recipient.username.orElse(null)?.removePrefix("@")
     if (!username.isNullOrBlank()) {
-      val profile = runCatching { findProfileByUsername(context, username) }.getOrNull()
+      val profile = runCatching { findProfileByUsername(context, username) }
+        .onFailure {
+          if (it is java.io.IOException) failure = it
+        }.getOrNull()
       val found = profile?.optString("user_id")?.ifBlank { null }
       if (found != null && profile.optBoolean("is_banned") != true) return found
     }
+    // Lookup could not reach the server: retryable, not "not Cipher".
+    failure?.let { throw it }
     return null
   }
 
@@ -6121,7 +6217,7 @@ object CipherBackend {
     for (userId in toAdd) {
       rest(context, "POST", "/rest/v1/rpc/cipher_add_conversation_member",
         JSONObject().put("p_conversation_id", conv.id).put("p_user_id", userId)
-          .put("p_role", "member").toString())
+          .put("p_role", "member").toString(), idempotent = true)
     }
     // Verify against the server; a mirror/sync hiccup after a successful
     // add must not report the whole add as a network failure.
@@ -7780,7 +7876,7 @@ object CipherBackend {
    *  pending request to me accepts it server-side (mutual). */
   suspend fun addContactExplicit(context: Context, peerId: String) {
     rest(context, "POST", "/rest/v1/rpc/cipher_add_contact",
-      JSONObject().put("p_peer_id", peerId).toString())
+      JSONObject().put("p_peer_id", peerId).toString(), idempotent = true)
   }
 
   /** Sync MY contact relationships into the original contacts picker.
@@ -7795,7 +7891,7 @@ object CipherBackend {
     val uid = client(context).session?.userId ?: return
     nameCache.clear()
     val state = JSONObject(rest(context, "POST",
-      "/rest/v1/rpc/cipher_my_contact_state", "{}"))
+      "/rest/v1/rpc/cipher_my_contact_state", "{}", idempotent = true))
     fun profiles(key: String): List<JSONObject> {
       val arr = state.optJSONArray(key) ?: return emptyList()
       return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
@@ -8084,12 +8180,15 @@ object CipherBackend {
       }
     }
     val resolved = linkedSetOf<String>()
+    var resolutionFailure: java.io.IOException? = null
     for ((aci, username) in candidates) {
       if (aci != null && aci != selfId) {
         val profile = runCatching {
           JSONArray(rest(context, "GET",
             "/rest/v1/cipher_profiles?user_id=eq.$aci&select=user_id,is_banned", null))
             .optJSONObject(0)
+        }.onFailure {
+          if (it is java.io.IOException) resolutionFailure = it
         }.getOrNull()
         if (profile != null && !profile.optBoolean("is_banned")) {
           resolved.add(aci)
@@ -8097,12 +8196,21 @@ object CipherBackend {
         }
       }
       if (!username.isNullOrBlank()) {
-        val profile = runCatching { findProfileByUsername(context, username) }.getOrNull()
+        val profile = runCatching { findProfileByUsername(context, username) }
+          .onFailure {
+            if (it is java.io.IOException) resolutionFailure = it
+          }.getOrNull()
         val peerId = profile?.optString("user_id")?.ifBlank { null }
         if (peerId != null && peerId != selfId && profile.optBoolean("is_banned") != true) {
           resolved.add(peerId)
         }
       }
+    }
+    // A transient lookup failure is not "member has no Cipher account":
+    // fail retryable instead of creating the group without them (or
+    // blaming the selection when every lookup blipped).
+    if (resolutionFailure != null && resolved.size < memberRecipientIds.size) {
+      throw resolutionFailure!!
     }
     val memberIds = resolved.toList()
     if (memberIds.isEmpty() && memberRecipientIds.isNotEmpty()) {
@@ -8148,9 +8256,19 @@ object CipherBackend {
       // and reapplies photo/description/timer instead of duplicating it.
       throw java.io.IOException("الجروب اتعمل بس الصورة/الوصف لسه ما اتحفظوش، حاول تاني", e)
     }
-    val conv = listConversations(context).firstOrNull { it.id == convId }
-      ?: throw java.io.IOException("الجروب اتعمل بس لسه ما ظهرش في المزامنة، حاول تاني")
-    mirrorConversations(context, listOf(conv))
+    val conv = try {
+      listConversations(context).firstOrNull { it.id == convId }
+        ?: throw java.io.IOException("تم إنشاء المجموعة لكنها لم تظهر بعد في المزامنة، حاول مرة أخرى")
+    } catch (e: java.io.IOException) {
+      throw e
+    } catch (e: Exception) {
+      throw java.io.IOException("تم إنشاء المجموعة لكنها لم تظهر بعد في المزامنة، حاول مرة أخرى", e)
+    }
+    try {
+      mirrorConversations(context, listOf(conv))
+    } catch (e: Exception) {
+      throw java.io.IOException("تم إنشاء المجموعة لكنها لم تظهر بعد في المزامنة، حاول مرة أخرى", e)
+    }
     pendingPrefs.edit().remove(pendingKey).commit()
     return withContext(Dispatchers.IO) {
       val recipient = ensureGroupRecipient(context, conv)
@@ -8943,7 +9061,7 @@ object CipherBackend {
 
   suspend fun directConversation(context: Context, peerId: String): String {
     val text = rest(context, "POST", "/rest/v1/rpc/cipher_direct_conversation",
-      JSONObject().put("p_peer_id", peerId).toString())
+      JSONObject().put("p_peer_id", peerId).toString(), idempotent = true)
     return text.trim().trim('"')
   }
 
@@ -8957,7 +9075,10 @@ object CipherBackend {
       .put("p_description", description)
       .put("p_disappearing_timer", disappearingTimer.coerceAtLeast(0))
     if (!clientCreateId.isNullOrBlank()) body.put("p_client_create_id", clientCreateId)
-    val text = rest(context, "POST", "/rest/v1/rpc/cipher_create_conversation", body.toString())
+    // Replay-safe only with the client create id: the server returns
+    // the same group instead of creating a duplicate.
+    val text = rest(context, "POST", "/rest/v1/rpc/cipher_create_conversation",
+      body.toString(), idempotent = !clientCreateId.isNullOrBlank())
     return text.trim().trim('"')
   }
 

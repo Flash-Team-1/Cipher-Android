@@ -97,6 +97,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -562,25 +563,106 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
   var mine by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
   var discover by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
   var query by remember { mutableStateOf("") }
-  var loading by remember { mutableStateOf(true) }
-  var error by remember { mutableStateOf(false) }
+  // Each list loads and fails independently (8.38.23): one transient
+  // failure must not hide the other list, and a failed refresh keeps
+  // the already-shown (cached) rows with an error + Retry row instead
+  // of replacing the whole screen with a dead-end error.
+  var mineLoaded by remember { mutableStateOf(false) }
+  var discoverLoaded by remember { mutableStateOf(false) }
+  var loadingMine by remember { mutableStateOf(false) }
+  var loadingDiscover by remember { mutableStateOf(false) }
+  var mineError by remember { mutableStateOf(false) }
+  var discoverError by remember { mutableStateOf(false) }
+  var followFailed by remember { mutableStateOf<CipherBackend.CipherChannel?>(null) }
+  var followBusyId by remember { mutableStateOf<String?>(null) }
   var showCreate by remember { mutableStateOf(createChannel) }
+  // Sequence guards: only the newest request for each list may apply
+  // its result, so a slow earlier search can never overwrite a newer
+  // one (the debounce effect below also cancels the previous search).
+  var mineSeq by remember { mutableStateOf(0) }
+  var discoverSeq by remember { mutableStateOf(0) }
 
-  fun load() {
-    scope.launch {
-      loading = true; error = false
-      runCatching {
-        withContext(Dispatchers.IO) {
-          mine = CipherBackend.myChannels(context)
-          discover = CipherBackend.discoverChannels(context, query.ifBlank { null })
-        }
-      }.onFailure { error = true }
-      loading = false
+  suspend fun refreshMine() {
+    val seq = ++mineSeq
+    loadingMine = true
+    try {
+      val result = withContext(Dispatchers.IO) { CipherBackend.myChannels(context) }
+      if (seq == mineSeq) {
+        mine = result; mineLoaded = true; mineError = false
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      if (seq == mineSeq) mineError = true
+    } finally {
+      if (seq == mineSeq) loadingMine = false
     }
   }
+
+  suspend fun refreshDiscover(search: String) {
+    val seq = ++discoverSeq
+    loadingDiscover = true
+    try {
+      val result = withContext(Dispatchers.IO) {
+        CipherBackend.discoverChannels(context, search.ifBlank { null })
+      }
+      // Discard if a newer search started, or the text changed while
+      // this request was in flight (its debounced reload is pending).
+      if (seq == discoverSeq && search == query) {
+        discover = result; discoverLoaded = true; discoverError = false
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      if (seq == discoverSeq && search == query) discoverError = true
+    } finally {
+      if (seq == discoverSeq) loadingDiscover = false
+    }
+  }
+
+  fun load() {
+    scope.launch { refreshMine() }
+    scope.launch { refreshDiscover(query) }
+  }
+
+  fun follow(channel: CipherBackend.CipherChannel) {
+    if (followBusyId != null) return
+    scope.launch {
+      followBusyId = channel.id
+      try {
+        val followed = withContext(Dispatchers.IO) {
+          CipherBackend.followChannel(context, channel.id)
+        }
+        followFailed = null
+        // Apply the server result locally first, so a failed refresh
+        // afterwards cannot resurrect the Follow button for a channel
+        // that is already followed.
+        discover = discover.map { if (it.id == followed.id) followed else it }
+        if (mine.none { it.id == followed.id }) mine = listOf(followed) + mine
+        mineLoaded = true
+        load()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        followFailed = channel
+      } finally {
+        followBusyId = null
+      }
+    }
+  }
+
   LaunchedEffect(Unit) { load() }
+  var searchStarted by remember { mutableStateOf(false) }
   LaunchedEffect(query) {
-    if (query.isNotEmpty()) { delay(350); load() }
+    if (!searchStarted) {
+      searchStarted = true
+      return@LaunchedEffect
+    }
+    // Debounced search; clearing the text reloads the full list too
+    // (previously clearing left the filtered results on screen).
+    // Changing the text cancels this effect, aborting the stale load.
+    delay(350)
+    refreshDiscover(query)
   }
 
   Column(Modifier.fillMaxSize()) {
@@ -619,22 +701,66 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
         }
       }
     }
-    if (loading) {
+    if ((loadingMine || loadingDiscover) && !mineLoaded && !discoverLoaded &&
+      !mineError && !discoverError) {
+      // Initial load only: refreshes keep the lists on screen, and a
+      // finished-but-failed load always lands on error + Retry below,
+      // never on an endless spinner.
       Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
       }
-    } else if (error) {
-      Text(stringResource(R.string.CipherChannel__error),
-        modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error)
     } else {
       LazyColumn(Modifier.fillMaxSize()) {
+        if ((loadingMine || loadingDiscover) &&
+          (mineLoaded || discoverLoaded || mineError || discoverError)) {
+          item {
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+              contentAlignment = Alignment.Center) {
+              CircularProgressIndicator(Modifier.size(20.dp))
+            }
+          }
+        }
+        followFailed?.let { failed ->
+          item {
+            Row(
+              Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(stringResource(R.string.CipherChannel__error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f))
+              TextButton(enabled = followBusyId == null,
+                onClick = { follow(failed) }) {
+                Text(stringResource(R.string.CipherChannel__retry))
+              }
+              TextButton(onClick = { followFailed = null }) {
+                Text(stringResource(R.string.CipherChannel__cancel))
+              }
+            }
+          }
+        }
         item {
           Text(stringResource(R.string.CipherChannel__updates_section),
             fontSize = 22.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-          if (mine.isEmpty()) {
+          if (mineError) {
+            Row(
+              Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(stringResource(R.string.CipherChannel__error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f))
+              TextButton(enabled = !loadingMine,
+                onClick = { scope.launch { refreshMine() } }) {
+                Text(stringResource(R.string.CipherChannel__retry))
+              }
+            }
+          } else if (mineLoaded && mine.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_my),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -649,7 +775,21 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
             fontSize = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-          if (discover.isEmpty()) {
+          if (discoverError) {
+            Row(
+              Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(stringResource(R.string.CipherChannel__error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f))
+              TextButton(enabled = !loadingDiscover,
+                onClick = { scope.launch { refreshDiscover(query) } }) {
+                Text(stringResource(R.string.CipherChannel__retry))
+              }
+            }
+          } else if (discoverLoaded && discover.isEmpty()) {
             Text(stringResource(R.string.CipherChannel__empty_discover),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -660,15 +800,7 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
           ChannelRow(
             channel,
             onFollow = if (!channel.following && !channel.isMine) {
-              {
-                scope.launch {
-                  runCatching {
-                    withContext(Dispatchers.IO) {
-                      CipherBackend.followChannel(context, channel.id)
-                    }
-                  }.onSuccess { load() }
-                }
-              }
+              { follow(channel) }
             } else null
           ) { onOpen(channel) }
         }
