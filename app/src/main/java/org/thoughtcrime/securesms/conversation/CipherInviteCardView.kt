@@ -331,15 +331,21 @@ class CipherInviteCardView @JvmOverloads constructor(
     job?.cancel()
 
     kindLabel.setText(
-      if (match.kind == CipherInviteLink.Kind.GROUP) {
-        R.string.CipherInvite__group_invite
-      } else {
-        R.string.CipherInvite__channel_invite
+      when (match.kind) {
+        CipherInviteLink.Kind.GROUP -> R.string.CipherInvite__group_invite
+        CipherInviteLink.Kind.CHANNEL -> R.string.CipherInvite__channel_invite
+        CipherInviteLink.Kind.USER -> R.string.CipherInvite__user_invite
+        CipherInviteLink.Kind.STICKER -> R.string.CipherInvite__sticker_invite
       }
     )
     avatarImage.visibility = GONE
     avatarImage.setImageDrawable(null)
-    avatarInitial.text = if (match.kind == CipherInviteLink.Kind.GROUP) "G" else "C"
+    avatarInitial.text = when (match.kind) {
+      CipherInviteLink.Kind.GROUP -> "G"
+      CipherInviteLink.Kind.CHANNEL -> "C"
+      CipherInviteLink.Kind.USER -> "@"
+      CipherInviteLink.Kind.STICKER -> "S"
+    }
     descriptionLabel.visibility = GONE
 
     if (!previewAllowed) {
@@ -350,6 +356,7 @@ class CipherInviteCardView @JvmOverloads constructor(
     CipherInvitePreviewCache.get(context, match)?.let { cached ->
       preview = cached
       render(cached)
+      loadAvatar(cached, token)
       return
     }
 
@@ -485,22 +492,45 @@ class CipherInviteCardView @JvmOverloads constructor(
   }
 
   private fun renderReady(preview: CipherInvitePreview) {
-    nameLabel.text = preview.name
-    avatarInitial.text = preview.name.trim().firstOrNull()
-      ?.uppercase() ?: "C"
-    val countText = if (preview.kind == CipherInviteLink.Kind.GROUP) {
-      resources.getQuantityString(
-        R.plurals.CipherInvite__members,
-        preview.count.toInt(), preview.count.toInt()
-      )
-    } else {
-      resources.getQuantityString(
-        R.plurals.CipherInvite__followers,
-        preview.count.toInt(), preview.count.toInt()
-      )
+    // Never "Unknown": fall back to the handle, then the app name.
+    val displayName = preview.name.trim().ifBlank {
+      preview.handle?.let { "@$it" } ?: "Cipher"
     }
-    val metaParts = mutableListOf(countText)
+    nameLabel.text = displayName
+    avatarInitial.text = displayName.trim().firstOrNull()
+      ?.uppercase() ?: "C"
+    val metaParts = mutableListOf<String>()
+    when (preview.kind) {
+      CipherInviteLink.Kind.GROUP -> metaParts.add(
+        resources.getQuantityString(
+          R.plurals.CipherInvite__members,
+          preview.count.toInt(), preview.count.toInt()
+        )
+      )
+      CipherInviteLink.Kind.CHANNEL -> metaParts.add(
+        resources.getQuantityString(
+          R.plurals.CipherInvite__followers,
+          preview.count.toInt(), preview.count.toInt()
+        )
+      )
+      CipherInviteLink.Kind.STICKER -> metaParts.add(
+        resources.getQuantityString(
+          R.plurals.CipherInvite__stickers,
+          preview.count.toInt(), preview.count.toInt()
+        )
+      )
+      CipherInviteLink.Kind.USER -> Unit // @username below is the meta
+    }
     preview.handle?.let { metaParts.add("@$it") }
+    preview.author?.let { metaParts.add(it) }
+    // Badge state is server data (blue badge / written official
+    // label are separate flags); shown as text in the meta line so
+    // no badge artwork is redrawn here.
+    if (preview.officialLabel) {
+      metaParts.add(context.getString(R.string.CipherInvite__official))
+    } else if (preview.verified) {
+      metaParts.add(context.getString(R.string.CipherInvite__verified))
+    }
     if (preview.approval) {
       metaParts.add(context.getString(R.string.CipherInvite__approval_required))
     }
@@ -508,7 +538,7 @@ class CipherInviteCardView @JvmOverloads constructor(
       metaParts.add(context.getString(R.string.CipherInvite__announcement_only))
     }
     metaLabel.text = metaParts.joinToString(" · ")
-    metaLabel.visibility = VISIBLE
+    metaLabel.visibility = if (metaParts.isEmpty()) GONE else VISIBLE
 
     val description = preview.description?.trim().orEmpty()
     if (description.isNotEmpty()) {
@@ -527,6 +557,15 @@ class CipherInviteCardView @JvmOverloads constructor(
         setAction(R.string.CipherInvite__request_join, enabled = true, primary = true)
       preview.kind == CipherInviteLink.Kind.GROUP ->
         setAction(R.string.CipherInvite__join, enabled = true, primary = true)
+      preview.kind == CipherInviteLink.Kind.USER && preview.isSelf ->
+        setAction(R.string.CipherInvite__open_profile, enabled = true, primary = true)
+      preview.kind == CipherInviteLink.Kind.USER ->
+        setAction(R.string.CipherInvite__message, enabled = true, primary = true)
+      preview.kind == CipherInviteLink.Kind.STICKER &&
+        (preview.installed || preview.isMine) ->
+        setAction(R.string.CipherInvite__open_stickers, enabled = true, primary = true)
+      preview.kind == CipherInviteLink.Kind.STICKER ->
+        setAction(R.string.CipherInvite__install_stickers, enabled = true, primary = true)
       preview.isMine || preview.isAdmin ->
         setAction(R.string.CipherInvite__open_channel, enabled = true, primary = true)
       preview.following ->
@@ -568,8 +607,15 @@ class CipherInviteCardView @JvmOverloads constructor(
     scope.launch {
       val bytes = withContext(Dispatchers.IO) {
         runCatching {
-          if (preview.kind == CipherInviteLink.Kind.GROUP) {
+          if (preview.kind == CipherInviteLink.Kind.GROUP ||
+            preview.kind == CipherInviteLink.Kind.USER
+          ) {
+            // Group/user avatars: public bucket, and the server has
+            // already masked the path by photo privacy (a hidden
+            // photo arrives as no path, so only the initial shows).
             CipherBackend.downloadAvatarBytes(path)
+          } else if (preview.kind == CipherInviteLink.Kind.STICKER) {
+            CipherBackend.downloadCipherSticker(context.applicationContext, path)
           } else {
             // Channel avatars live in the private cipher-channels
             // bucket; storage RLS serves accepted beta only, which is
@@ -603,6 +649,8 @@ class CipherInviteCardView @JvmOverloads constructor(
         openBetaRequest()
       currentPreview.state != CipherInvitePreview.STATE_OK -> Unit
       currentMatch.kind == CipherInviteLink.Kind.GROUP -> openGroupJoin(currentMatch)
+      currentMatch.kind == CipherInviteLink.Kind.USER -> openUser(currentMatch)
+      currentMatch.kind == CipherInviteLink.Kind.STICKER -> openStickerPack(currentMatch)
       else -> openChannel(currentMatch, currentPreview)
     }
   }
@@ -621,6 +669,8 @@ class CipherInviteCardView @JvmOverloads constructor(
         openBetaRequest()
       currentPreview.state != CipherInvitePreview.STATE_OK -> Unit
       currentMatch.kind == CipherInviteLink.Kind.GROUP -> openGroupJoin(currentMatch)
+      currentMatch.kind == CipherInviteLink.Kind.USER -> openUser(currentMatch)
+      currentMatch.kind == CipherInviteLink.Kind.STICKER -> openStickerPack(currentMatch)
       currentPreview.following || currentPreview.isMine || currentPreview.isAdmin ->
         openChannel(currentMatch, currentPreview)
       else -> followChannel(currentMatch, currentPreview)
@@ -653,6 +703,38 @@ class CipherInviteCardView @JvmOverloads constructor(
     val channelId = preview.channelId ?: return
     runCatching {
       context.startActivity(ChannelsActivity.createIntent(context, channelId))
+    }
+  }
+
+  private fun openUser(match: CipherInviteLink.Match) {
+    CipherInvitePreviewCache.invalidate(context, match)
+    // Existing original flow, same as tapping a cipher u/ deep link:
+    // resolve the username on the Cipher server and open the direct
+    // chat (note-to-self for your own link). No new screen.
+    val username = match.ref ?: return
+    val appContext = context.applicationContext
+    scope.launch {
+      val opened = runCatching {
+        val recipientId = CipherBackend.resolveUsernameRecipient(appContext, username)
+        recipientId != null && CipherBackend.openDirectForRecipient(context, recipientId)
+      }.getOrDefault(false)
+      if (!opened) {
+        Toast.makeText(
+          context, R.string.CipherInvite__unavailable_title, Toast.LENGTH_SHORT
+        ).show()
+      }
+    }
+  }
+
+  private fun openStickerPack(match: CipherInviteLink.Match) {
+    CipherInvitePreviewCache.invalidate(context, match)
+    // Existing original sticker-pack preview/install flow, entered
+    // through its own deep link exactly as a tapped link would.
+    runCatching {
+      context.startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse(match.url))
+          .setPackage(context.packageName)
+      )
     }
   }
 
@@ -734,7 +816,17 @@ data class CipherInvitePreview(
   val following: Boolean = false,
   val isMine: Boolean = false,
   val isAdmin: Boolean = false,
-  val betaStatus: String? = null
+  val betaStatus: String? = null,
+  /** Blue badge (user/channel owner/sticker pack), server flag. */
+  val verified: Boolean = false,
+  /** Written official label (user/channel owner), separate flag. */
+  val officialLabel: Boolean = false,
+  /** Sticker pack already installed on this account. */
+  val installed: Boolean = false,
+  /** User card is the signed-in account itself. */
+  val isSelf: Boolean = false,
+  /** Sticker pack author display name. */
+  val author: String? = null
 ) {
   companion object {
     const val STATE_OK = "ok"
@@ -763,7 +855,8 @@ object CipherInvitePreviewCache {
 
   private val entries = LinkedHashMap<String, Entry>()
   private val inFlight = HashMap<String, Deferred<CipherInvitePreview>>()
-  private val avatars = LinkedHashMap<String, android.graphics.Bitmap>()
+  private val avatars =
+    LinkedHashMap<String, Pair<android.graphics.Bitmap, Long>>()
   private var accountTag: String? = null
 
   @Synchronized
@@ -779,11 +872,18 @@ object CipherInvitePreviewCache {
   }
 
   @Synchronized
-  fun avatar(path: String): android.graphics.Bitmap? = avatars[path]
+  fun avatar(path: String): android.graphics.Bitmap? {
+    val entry = avatars[path] ?: return null
+    if (System.currentTimeMillis() - entry.second > TTL_MS) {
+      avatars.remove(path)
+      return null
+    }
+    return entry.first
+  }
 
   @Synchronized
   fun putAvatar(path: String, bitmap: android.graphics.Bitmap) {
-    avatars[path] = bitmap
+    avatars[path] = bitmap to System.currentTimeMillis()
     while (avatars.size > MAX_ENTRIES) {
       avatars.remove(avatars.keys.first())
     }
@@ -827,6 +927,18 @@ object CipherInvitePreviewCache {
     entries.remove(key(match))
   }
 
+  /**
+   * Drop every cached preview/avatar. Call after a group/channel/
+   * profile rename or re-photo, a follow/join state change, or an
+   * admin badge change, so cards re-fetch instead of showing the
+   * old name/photo/count for up to [TTL_MS].
+   */
+  @Synchronized
+  fun invalidateAll() {
+    entries.clear()
+    avatars.clear()
+  }
+
   suspend fun load(
     context: Context,
     match: CipherInviteLink.Match
@@ -855,12 +967,95 @@ object CipherInvitePreviewCache {
   private suspend fun fetch(
     context: Context,
     match: CipherInviteLink.Match
-  ): CipherInvitePreview =
-    if (match.kind == CipherInviteLink.Kind.GROUP) {
-      fetchGroup(context, match)
-    } else {
-      fetchChannel(context, match)
+  ): CipherInvitePreview = when (match.kind) {
+    CipherInviteLink.Kind.GROUP -> fetchGroup(context, match)
+    CipherInviteLink.Kind.CHANNEL -> fetchChannel(context, match)
+    CipherInviteLink.Kind.USER -> fetchUser(context, match)
+    CipherInviteLink.Kind.STICKER -> fetchSticker(context, match)
+  }
+
+  /**
+   * Profile preview through the existing exact-username search RPC.
+   * The server masks avatar_path by the owner's photo privacy
+   * (everyone/contacts/nobody, official always visible), filters
+   * banned/blocked, and returns no phone/email. Fetching a preview
+   * adds nobody as a contact; only tapping Message does, through the
+   * existing u/ deep-link flow.
+   */
+  private suspend fun fetchUser(
+    context: Context,
+    match: CipherInviteLink.Match
+  ): CipherInvitePreview {
+    val username = match.ref.orEmpty()
+    val profile = CipherBackend.findProfileByUsername(context, username)
+      ?: return CipherInvitePreview(
+        match.kind, CipherInvitePreview.STATE_EXPIRED
+      )
+    fun text(key: String): String? =
+      if (profile.isNull(key)) null
+      else profile.optString(key).ifBlank { null }
+    val base = text("username") ?: username.substringBefore(".")
+    val discriminator = text("discriminator")
+    val handle = if (discriminator.isNullOrBlank()) base
+      else "$base.$discriminator"
+    return CipherInvitePreview(
+      kind = match.kind,
+      state = CipherInvitePreview.STATE_OK,
+      name = text("display_name") ?: handle,
+      description = text("about"),
+      avatarPath = text("avatar_path"),
+      handle = handle,
+      verified = profile.optBoolean("is_verified"),
+      officialLabel = profile.optBoolean("is_official_label") ||
+        profile.optBoolean("is_official"),
+      isSelf = CipherBackend.cachedUsername(context)
+        ?.equals(handle, ignoreCase = true) == true
+    )
+  }
+
+  /**
+   * Sticker-pack preview from the existing pack row. RLS already
+   * limits reads to published, non-suspended packs plus the owner's
+   * own drafts, so a private/deleted pack is simply not found and
+   * renders the expired card. The share key must match the current
+   * one, exactly as the original addstickers flow requires, so a
+   * reset link stops previewing too. Previewing installs nothing;
+   * tapping opens the original pack preview.
+   */
+  private suspend fun fetchSticker(
+    context: Context,
+    match: CipherInviteLink.Match
+  ): CipherInvitePreview {
+    val packId = match.ref.orEmpty()
+    val pack = CipherBackend.cipherStickerPackByLocalId(context, packId)
+      ?: return CipherInvitePreview(
+        match.kind, CipherInvitePreview.STATE_EXPIRED
+      )
+    if (!match.packKey.isNullOrBlank() && match.packKey != pack.shareKey) {
+      return CipherInvitePreview(match.kind, CipherInvitePreview.STATE_EXPIRED)
     }
+    if (pack.suspended || (!pack.published && !pack.mine)) {
+      return CipherInvitePreview(match.kind, CipherInvitePreview.STATE_EXPIRED)
+    }
+    val count = runCatching {
+      CipherBackend.listCipherStickers(context, pack.id).size
+    }.getOrDefault(0)
+    val installed = runCatching {
+      pack.id in CipherBackend.installedCipherPackIds(context)
+    }.getOrDefault(false)
+    return CipherInvitePreview(
+      kind = match.kind,
+      state = CipherInvitePreview.STATE_OK,
+      name = pack.title,
+      description = pack.description,
+      avatarPath = pack.coverPath,
+      count = count.toLong(),
+      author = pack.author,
+      verified = pack.isVerified,
+      installed = installed,
+      isMine = pack.mine
+    )
+  }
 
   private suspend fun fetchGroup(
     context: Context,
@@ -984,7 +1179,9 @@ object CipherInvitePreviewCache {
     following = row.optBoolean("following"),
     isMine = row.optBoolean("is_mine"),
     isAdmin = row.optBoolean("is_admin"),
-    betaStatus = row.optString("beta_status").ifBlank { null }
+    betaStatus = row.optString("beta_status").ifBlank { null },
+    verified = row.optBoolean("owner_is_verified"),
+    officialLabel = row.optBoolean("owner_is_official_label")
   )
 
   /** PostgREST answers 404 / PGRST202 for a function that does not

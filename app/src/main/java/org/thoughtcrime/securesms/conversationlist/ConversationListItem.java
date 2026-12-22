@@ -68,6 +68,7 @@ import org.thoughtcrime.securesms.components.TypingIndicatorView;
 import org.signal.emoji.EmojiStrings;
 import org.thoughtcrime.securesms.components.emoji.EmojiTextView;
 import org.thoughtcrime.securesms.contacts.paged.ContactSearchData;
+import org.thoughtcrime.securesms.conversation.CipherInviteLink;
 import org.thoughtcrime.securesms.conversation.MessageStyler;
 import org.thoughtcrime.securesms.conversationlist.model.ConversationSet;
 import org.thoughtcrime.securesms.database.MessageTypes;
@@ -319,7 +320,13 @@ public final class ConversationListItem extends ConstraintLayout implements Bind
     setSubjectViewText(null);
 
     fromView.setText(recipient.get(), recipient.get().getDisplayName(getContext()), null, false);
-    CharSequence snippet = SearchUtil.getHighlightedSpan(locale, searchStyleFactory, messageResult.getBodySnippet(), highlightSubstring, SearchUtil.MATCH_ALL);
+    CharSequence snippet = SearchUtil.getHighlightedSpan(locale, searchStyleFactory,
+        CipherInviteLink.replaceWithLabels(messageResult.getBodySnippet(),
+            getContext().getString(R.string.CipherInvite__group_invite),
+            getContext().getString(R.string.CipherInvite__channel_invite),
+            getContext().getString(R.string.CipherInvite__user_invite),
+            getContext().getString(R.string.CipherInvite__sticker_invite)),
+        highlightSubstring, SearchUtil.MATCH_ALL);
     snippet = createGroupMessageUpdateString(getContext(), snippet, messageResult.getMessageRecipient());
     setSubjectViewText(snippet);
 
@@ -709,7 +716,14 @@ public final class ConversationListItem extends ConstraintLayout implements Bind
       } else if (extra != null && extra.isPoll()) {
         return emphasisAdded(context, thread.getBody(), Glyph.POLL, defaultTint);
       } else {
-        SpannableStringBuilder sourceBody = new SpannableStringBuilder(thread.getBody());
+        // App links show as a short label in the snippet, never raw
+        // (group/sticker links carry a secret).
+        SpannableStringBuilder sourceBody = new SpannableStringBuilder(
+            CipherInviteLink.replaceWithLabels(thread.getBody(),
+                context.getString(R.string.CipherInvite__group_invite),
+                context.getString(R.string.CipherInvite__channel_invite),
+                context.getString(R.string.CipherInvite__user_invite),
+                context.getString(R.string.CipherInvite__sticker_invite)));
         MessageStyler.style(thread.getDate(), thread.getBodyRanges(), sourceBody);
 
         CharSequence              body      = StringUtil.replace(sourceBody, '\n', " ");

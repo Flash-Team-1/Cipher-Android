@@ -51,4 +51,20 @@
         <item quantity="many">+%1$d دعوة أخرى</item>
         <item quantity="other">+%1$d دعوة أخرى</item>
     </plurals>
+    <string name="CipherInvite__user_invite">حساب على Cipher</string>
+    <string name="CipherInvite__sticker_invite">حزمة ملصقات</string>
+    <string name="CipherInvite__message">مراسلة</string>
+    <string name="CipherInvite__open_profile">افتح المحادثة</string>
+    <string name="CipherInvite__install_stickers">ثبّت الملصقات</string>
+    <string name="CipherInvite__open_stickers">افتح حزمة الملصقات</string>
+    <string name="CipherInvite__verified">موثّق</string>
+    <string name="CipherInvite__official">رسمي</string>
+    <plurals name="CipherInvite__stickers">
+        <item quantity="zero">لا ملصقات</item>
+        <item quantity="one">ملصق واحد</item>
+        <item quantity="two">ملصقان</item>
+        <item quantity="few">%1$d ملصقات</item>
+        <item quantity="many">%1$d ملصقًا</item>
+        <item quantity="other">%1$d ملصق</item>
+    </plurals>
 </resources>
