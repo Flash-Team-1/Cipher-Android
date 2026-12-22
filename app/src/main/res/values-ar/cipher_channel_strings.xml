@@ -98,6 +98,7 @@
     <string name="CipherChannel__accounts_reached">الحسابات التي وصلها المحتوى</string>
     <string name="CipherChannel__net_follows">صافي المتابعات</string>
     <string name="CipherChannel__see_all">عرض الكل</string>
+    <string name="CipherChannel__see_less">عرض أقل</string>
     <string name="CipherChannel__media_links_title">الوسائط والروابط</string>
     <string name="CipherChannel__media_links_count">%1$d وسائط · %2$d روابط</string>
     <string name="CipherChannel__media_title">الوسائط</string>
@@ -175,4 +176,5 @@
     <string name="CipherChannel__other_reactors">آخرون: %1$d</string>
     <string name="CipherChannel__scroll_to_bottom">الانتقال إلى الأسفل</string>
     <string name="CipherChannel__text_post">نص</string>
+    <string name="CipherChannel__stories_section">القصص</string>
 </resources>

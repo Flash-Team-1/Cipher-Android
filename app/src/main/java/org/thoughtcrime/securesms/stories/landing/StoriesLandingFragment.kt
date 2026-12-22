@@ -59,7 +59,20 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
 
   companion object {
     private const val LIST_SMOOTH_SCROLL_TO_TOP_THRESHOLD = 25
+    private const val KEY_UPDATES_EXPANDED = "updates_stories_expanded"
   }
+
+  /**
+   * 8.38.28 Updates only: false shows the compact horizontal
+   * stories row, true (See all) expands the section to the full
+   * vertical story rows, including the Hidden stories header.
+   * Never read outside the channels-visible Updates page.
+   */
+  private var updatesExpanded: Boolean = false
+
+  /** Latest emitted state, so the See all toggle rebuilds from
+   *  current data instead of the snapshot it was bound with. */
+  private var lastState: StoriesLandingState? = null
 
   private lateinit var emptyNotice: View
 
@@ -105,10 +118,16 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
   }
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    updatesExpanded = savedInstanceState?.getBoolean(KEY_UPDATES_EXPANDED) ?: false
     super.onViewCreated(view, savedInstanceState)
 
     bannerView = ViewUtil.findStubById(view, R.id.banner_stub)
     initializeBanners()
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    outState.putBoolean(KEY_UPDATES_EXPANDED, updatesExpanded)
   }
 
   private fun initializeBanners() {
@@ -141,6 +160,8 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
     StoriesLandingItem.register(adapter)
     MyStoriesItem.register(adapter)
     ExpandHeader.register(adapter)
+    StoriesCompactHeader.register(adapter)
+    StoriesCompactRow.register(adapter)
 
     requireListener<Material3OnScrollHelperBinder>().bindScrollHelper(recyclerView!!, viewLifecycleOwner)
 
@@ -167,6 +188,7 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
     }
 
     viewModel.state.observe(viewLifecycleOwner) {
+      lastState = it
       if (it.loadingState == StoriesLandingState.LoadingState.LOADED) {
         adapter.submitList(getConfiguration(it).toMappingModelList())
         syncUpdatesSectionHeight()
@@ -198,14 +220,15 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
   }
 
   /**
-   * 8.38.25 Updates scroll fix. When Channels are visible this
-   * fragment sits inside the single scrolling Updates page
-   * (StoriesListPane), above the Channels section. It must occupy
-   * exactly the height of ALL its rows — My Stories, every story
-   * row and the hidden-stories header — so the outer page scrolls
-   * through all of them and nothing is clipped by the Channels
-   * heading below. The old fixed height (rows capped at 3 x 76.dp,
-   * while a real story row measured 96.dp) ate the second row.
+   * 8.38.25 Updates scroll fix, kept for 8.38.28. When Channels
+   * are visible this fragment sits inside the single scrolling
+   * Updates page (StoriesListPane), above the Channels section.
+   * It must occupy exactly the height of its content — the Status
+   * heading plus the one compact horizontal stories row, or, when
+   * expanded with See all, every full story row and the
+   * hidden-stories header — so the outer page scrolls through all
+   * of it and nothing is clipped by the Channels heading below,
+   * and no empty space is left under the compact row.
    *
    * The RecyclerView is measured with an unspecified height, which
    * makes the LinearLayoutManager measure every row at the real
@@ -267,35 +290,83 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
         !it.data.isHidden
       }
 
-      if (state.displayMyStoryItem) {
+      if (updatesLayout) {
+        // 8.38.28: Status heading + See all, then ONE compact
+        // horizontal row (Your story first, then every visible
+        // story) so Channels follow immediately below with no
+        // large empty space. See all expands this section in
+        // place to the full vertical rows below — the same rows,
+        // including the Hidden stories header, so hidden stories
+        // stay reachable there instead of breaking the row.
         customPref(
-          MyStoriesItem.Model(
-            lifecycleOwner = viewLifecycleOwner,
-            updatesLayout = updatesLayout,
+          StoriesCompactHeader.Model(
+            isExpanded = updatesExpanded,
             onClick = {
-              mainNavigationViewModel.onEvent(MainNavigationEvents.GoToCameraFirstStoryCapture)
+              updatesExpanded = !updatesExpanded
+              lastState?.let { current ->
+                adapter.submitList(getConfiguration(current).toMappingModelList())
+              }
+              syncUpdatesSectionHeight()
             }
           )
         )
+
+        if (!updatesExpanded) {
+          val cells = buildList {
+            // While searching, the row shows only matching stories.
+            if (state.displayMyStoryItem && state.searchQuery.isEmpty()) {
+              add(
+                StoriesCompactRow.Cell.MyStory(
+                  lifecycleOwner = viewLifecycleOwner,
+                  onClick = {
+                    mainNavigationViewModel.onEvent(MainNavigationEvents.GoToCameraFirstStoryCapture)
+                  }
+                )
+              )
+            }
+            stories.forEach { item ->
+              add(StoriesCompactRow.Cell.Story(item))
+            }
+          }
+          if (cells.isNotEmpty()) {
+            customPref(StoriesCompactRow.Model(cells))
+          }
+        }
       }
 
-      stories.forEach { item ->
-        customPref(item)
-      }
-
-      if (hidden.isNotEmpty()) {
-        customPref(
-          ExpandHeader.Model(
-            title = DSLSettingsText.from(R.string.StoriesLandingFragment__hidden_stories),
-            isExpanded = state.isHiddenContentVisible,
-            onClick = { viewModel.setHiddenContentVisible(it) }
+      // Full vertical rows: the original non-beta landing,
+      // and the Updates section expanded with See all.
+      if (!updatesLayout || updatesExpanded) {
+        if (state.displayMyStoryItem) {
+          customPref(
+            MyStoriesItem.Model(
+              lifecycleOwner = viewLifecycleOwner,
+              updatesLayout = updatesLayout,
+              onClick = {
+                mainNavigationViewModel.onEvent(MainNavigationEvents.GoToCameraFirstStoryCapture)
+              }
+            )
           )
-        )
-      }
+        }
 
-      if (state.isHiddenContentVisible) {
-        hidden.forEach { item ->
+        stories.forEach { item ->
           customPref(item)
+        }
+
+        if (hidden.isNotEmpty()) {
+          customPref(
+            ExpandHeader.Model(
+              title = DSLSettingsText.from(R.string.StoriesLandingFragment__hidden_stories),
+              isExpanded = state.isHiddenContentVisible,
+              onClick = { viewModel.setHiddenContentVisible(it) }
+            )
+          )
+        }
+
+        if (state.isHiddenContentVisible) {
+          hidden.forEach { item ->
+            customPref(item)
+          }
         }
       }
     }
