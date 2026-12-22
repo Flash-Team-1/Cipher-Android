@@ -24,6 +24,7 @@ import org.thoughtcrime.securesms.groups.GroupManager
 import org.thoughtcrime.securesms.profiles.AvatarHelper
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.supabase.CipherBackend
+import org.thoughtcrime.securesms.supabase.CipherSessionExpiredException
 import org.thoughtcrime.securesms.supabase.CipherSupabaseClient
 import java.io.IOException
 import java.util.concurrent.ExecutionException
@@ -96,6 +97,12 @@ class AddGroupDetailsRepository(
       GroupCreateResult.RetryableFailure
     } catch (e: GroupChangeException) {
       Log.w(TAG, "Unable to create group, group change failed", e)
+      GroupCreateResult.Failure
+    } catch (e: CipherSessionExpiredException) {
+      // Dead session is not a transient network failure; retrying the
+      // same tap cannot succeed until re-login (unauthorized state is
+      // flagged in CipherBackend.rest()).
+      Log.w(TAG, "Unable to create group, session expired", e)
       GroupCreateResult.Failure
     } catch (e: IOException) {
       Log.w(TAG, "Unable to create group, unknown IO", e)

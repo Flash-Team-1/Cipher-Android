@@ -157,4 +157,5 @@
     <string name="CipherChannel__share_to_my_status">Share to my status</string>
     <string name="CipherChannel__channel_subtitle">Channel • %1$d followers</string>
     <string name="CipherChannel__link_people">People with this link can view and follow this channel</string>
+    <string name="CipherChannel__retry">Retry</string>
 </resources>

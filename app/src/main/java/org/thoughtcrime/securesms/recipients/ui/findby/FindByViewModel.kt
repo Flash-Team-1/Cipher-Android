@@ -71,10 +71,17 @@ class FindByViewModel(
 
     val appContext = AppDependencies.application
     if (CipherSupabaseClient(appContext).isSignedIn) {
-      val recipientId = runBlocking {
-        runCatching { CipherBackend.resolveUsernameRecipient(appContext, username) }.getOrNull()
+      val lookup = runBlocking {
+        runCatching { CipherBackend.resolveUsernameRecipient(appContext, username) }
       }
-      return if (recipientId != null) FindByResult.Success(recipientId) else FindByResult.NotFound()
+      val recipientId = lookup.getOrNull()
+      return when {
+        recipientId != null -> FindByResult.Success(recipientId)
+        // Offline/5xx/dead session is not "no such user": original
+        // network-error screen, same as the upstream username path.
+        lookup.exceptionOrNull() is java.io.IOException -> FindByResult.NetworkError
+        else -> FindByResult.NotFound()
+      }
     }
 
     return when (val result = UsernameRepository.fetchAciForUsername(usernameString = username.removePrefix("@"))) {
@@ -93,10 +100,15 @@ class FindByViewModel(
 
     val appContext = AppDependencies.application
     if (CipherSupabaseClient(appContext).isSignedIn) {
-      val recipientId = runCatching {
+      val lookup = runCatching {
         CipherBackend.resolvePhoneRecipient(appContext, e164)
-      }.getOrNull()
-      return if (recipientId != null) FindByResult.Success(recipientId) else FindByResult.NotFound()
+      }
+      val recipientId = lookup.getOrNull()
+      return when {
+        recipientId != null -> FindByResult.Success(recipientId)
+        lookup.exceptionOrNull() is java.io.IOException -> FindByResult.NetworkError
+        else -> FindByResult.NotFound()
+      }
     }
     return FindByResult.NotFound()
   }

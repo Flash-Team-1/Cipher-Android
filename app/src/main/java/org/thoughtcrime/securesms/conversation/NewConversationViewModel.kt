@@ -167,10 +167,15 @@ class NewConversationViewModel : ViewModel() {
 
         is NetworkResult.NetworkError, is NetworkResult.StatusCodeError -> {
           Log.w(TAG, "Encountered network error while refreshing contacts.", result.getCause())
+          // Dead Cipher session: not a network problem, do not show the
+          // check-your-connection snackbar (unauthorized state flagged
+          // in CipherBackend.rest()).
+          val sessionExpired = generateSequence(result.getCause()) { it.cause }
+            .any { it is org.thoughtcrime.securesms.supabase.CipherSessionExpiredException }
           internalUiState.update {
             it.copy(
               isRefreshingContacts = false,
-              userMessage = Info.ContactsRefreshFailed
+              userMessage = if (sessionExpired) null else Info.ContactsRefreshFailed
             )
           }
         }
