@@ -12,12 +12,13 @@
     <string name="CipherChannel__handle_hint">Handle (e.g. flash_news)</string>
     <string name="CipherChannel__description_hint">Description (optional)</string>
     <string name="CipherChannel__followers">%1$d followers</string>
+    <string name="CipherChannel__follower_one">1 follower</string>
     <string name="CipherChannel__follow">Follow</string>
     <string name="CipherChannel__following">Following</string>
     <string name="CipherChannel__unfollow">Unfollow</string>
     <string name="CipherChannel__notify">Notifications</string>
     <string name="CipherChannel__notify_summary">Get notified about new posts in this channel</string>
-    <string name="CipherChannel__post_hint">Write an update…</string>
+    <string name="CipherChannel__post_hint">Message</string>
     <string name="CipherChannel__post">Post</string>
     <string name="CipherChannel__photo">Photo</string>
     <string name="CipherChannel__video">Video</string>

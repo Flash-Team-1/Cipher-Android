@@ -133,6 +133,9 @@ import org.thoughtcrime.securesms.conversation.CipherInviteLink
 import org.thoughtcrime.securesms.conversation.CipherInvitePreviewCache
 import org.thoughtcrime.securesms.conversation.cipherMarkdownRendered
 import org.thoughtcrime.securesms.supabase.CipherBackend
+import com.google.accompanist.drawablepainter.rememberDrawablePainter
+import org.signal.emoji.EmojiProvider
+import org.thoughtcrime.securesms.keyvalue.SignalStore
 import java.io.ByteArrayOutputStream
 import java.text.DateFormat
 import java.util.Date
@@ -185,6 +188,29 @@ class ChannelsActivity : PassphraseRequiredActivity() {
         onClose = { finish() })
       }
     }
+  }
+}
+
+/** Signal emoji artwork exactly as group chat renders it
+ *  (EmojiProvider sprite), never the plain system emoji font.
+ *  Unknown emoji fall back to text like the original keyboard. */
+@Composable
+private fun ChannelEmoji(emoji: String, size: androidx.compose.ui.unit.Dp,
+                         modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val preferSystem = SignalStore.settings.isPreferSystemEmoji
+  val drawable = remember(emoji, preferSystem) {
+    if (emoji.isEmpty()) null
+    else EmojiProvider.getEmojiDrawable(context, emoji, true)
+  }
+  if (drawable != null) {
+    androidx.compose.foundation.Image(
+      painter = rememberDrawablePainter(drawable),
+      contentDescription = emoji,
+      modifier = modifier.size(size))
+  } else if (emoji.isNotEmpty()) {
+    Text(emoji, fontSize = size.value.sp, maxLines = 1,
+      modifier = modifier.size(size))
   }
 }
 
@@ -1366,6 +1392,7 @@ private fun ChannelDetailScreen(
         LazyColumn(
           state = listState,
           modifier = Modifier.fillMaxSize(),
+          verticalArrangement = Arrangement.Bottom,
           contentPadding = androidx.compose.foundation.layout.PaddingValues(
             top = 8.dp, bottom = 12.dp)
         ) {
@@ -1692,8 +1719,10 @@ private fun ChannelChatHeader(
           fontWeight = FontWeight.Medium, maxLines = 1,
           overflow = TextOverflow.Ellipsis)
         Text(
-          stringResource(R.string.CipherChannel__followers,
-            channel.followerCount.toInt()) +
+          (if (channel.followerCount == 1L)
+            stringResource(R.string.CipherChannel__follower_one)
+          else stringResource(R.string.CipherChannel__followers,
+            channel.followerCount.toInt())) +
             if (channel.isAdmin) " · " + stringResource(
               if (channel.isMine) R.string.CipherChannel__owner
               else R.string.CipherChannel__admin_badge) else "",
@@ -1757,7 +1786,7 @@ private fun ChannelFollowBar(
   Row(
     Modifier.fillMaxWidth()
       .background(MaterialTheme.colorScheme.background)
-      .navigationBarsPadding().imePadding()
+      .navigationBarsPadding()
       .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1898,15 +1927,12 @@ private fun ChannelPostItem(
       .padding(top = if (clusteredWithPrev) 1.dp else 4.dp)
   ) {
     Row(
-      Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp),
+      Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp),
       verticalAlignment = Alignment.Bottom
     ) {
-      // Group gutter: 28dp avatar beside the last bubble of a
-      // cluster, empty slot beside the rest.
-      Box(Modifier.size(28.dp)) {
-        if (!clusteredWithNext) ChannelAvatarImage(channel, 28)
-      }
-      Spacer(Modifier.width(8.dp))
+      // Channel posts are from the channel itself (header already
+      // shows it): no repeated name/avatar gutter like WhatsApp
+      // channels, bubbles start at the chat margin.
       Box {
         // Swipe-to-reply affordance behind the bubble.
         if (onSwipeReply != null && dragOffsetPx > 0f) {
@@ -1972,13 +1998,6 @@ private fun ChannelPostItem(
             Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
           ) {
-            if (!clusteredWithPrev) {
-              // Group sender name, first bubble of the cluster only.
-              Text(channel.name, fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
             if (post.kind == "question" || post.kind == "quiz") {
               Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -2007,7 +2026,41 @@ private fun ChannelPostItem(
             if (post.kind == "video" && post.mediaPath != null) {
               ChannelVideo(post.id, post.mediaPath)
             }
-            if (post.kind == "poll" || post.kind == "quiz") {
+            if (post.kind == "poll") {
+              // Literal original group-chat PollComponent.
+              val pollRecord = remember(post) {
+                var voterSeq = 1L
+                org.thoughtcrime.securesms.polls.PollRecord(
+                  id = 0L, question = "",
+                  pollOptions = post.pollOptions.mapIndexed { index, option ->
+                    val voters = (0 until option.votes.coerceAtMost(1000L).toInt()).map {
+                      org.thoughtcrime.securesms.polls.Voter(voterSeq++, 1)
+                    }
+                    org.thoughtcrime.securesms.polls.PollOption(
+                      id = index.toLong(), text = option.text, voters = voters,
+                      voteState = if (post.myVote == option.id)
+                        org.thoughtcrime.securesms.polls.VoteState.ADDED
+                      else org.thoughtcrime.securesms.polls.VoteState.NONE)
+                  },
+                  allowMultipleVotes = false, hasEnded = false,
+                  authorId = 0L, messageId = 0L)
+              }
+              AndroidView(
+                factory = { ctx -> androidx.compose.ui.platform.ComposeView(ctx) },
+                update = { composeView ->
+                  org.thoughtcrime.securesms.conversation.setContent(
+                    composeView, pollRecord, false, -1,
+                    onViewVotes = { onReactionPill() },
+                    onToggleVote = { option, _ ->
+                      post.pollOptions.getOrNull(option.id.toInt())?.let {
+                        onVote(it.id)
+                      }
+                    })
+                },
+                modifier = Modifier.fillMaxWidth()
+              )
+            }
+            if (post.kind == "quiz") {
               val total = post.pollOptions.sumOf { it.votes }.coerceAtLeast(1)
               post.pollOptions.forEachIndexed { index, option ->
                 val pct = (option.votes * 100 / total).toInt()
@@ -2130,22 +2183,21 @@ private fun ChannelPostItem(
             // Bubble footer like the original: intrinsic width at
             // the bubble's bottom end, 12sp meta, time last. Views
             // are owner/admin only.
-            Row(Modifier.align(Alignment.End),
+            Row(Modifier.align(Alignment.End).padding(start = if (totalReactions > 0) 56.dp else 0.dp),
               verticalAlignment = Alignment.CenterVertically) {
               if (channel.isAdmin) {
                 Icon(SignalIcons.Visible.imageVector, contentDescription = null,
                   tint = MaterialTheme.colorScheme.onSurfaceVariant,
                   modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.CipherChannel__views, post.viewCount.toInt()),
+                Text(post.viewCount.toInt().toString(),
                   fontSize = 12.sp,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                   modifier = Modifier.padding(start = 4.dp))
               }
               Icon(SignalIcons.Forward.imageVector, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp).padding(start = 8.dp))
-              Text(stringResource(R.string.CipherChannel__forwards_count,
-                post.forwardCount.toInt()),
+                modifier = Modifier.size(16.dp).padding(start = 2.dp))
+              Text(post.forwardCount.toInt().toString(),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp))
@@ -2173,30 +2225,46 @@ private fun ChannelPostItem(
             }
           }
         }
-        // Reaction counts pill overlapping the bubble corner, like
-        // chat. Tapping it opens the reaction detail sheet (not the
-        // long-press menu); reacting itself is long-press.
-        if (totalReactions > 0) {
-          Surface(
-            onClick = onReactionPill,
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(50),
-            shadowElevation = 3.dp,
-            modifier = Modifier.align(Alignment.BottomStart)
-              .padding(start = 10.dp)
-              .graphicsLayer { translationY = 10.dp.toPx() }
-          ) {
-            Text(
-              post.reactions.filter { it.count > 0 }
-                .joinToString(" ") { it.emoji } + " $totalReactions",
-              style = MaterialTheme.typography.labelMedium,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-            )
-          }
-        }
       }
     }
-    if (totalReactions > 0) Spacer(Modifier.height(12.dp))
+    // Original group-chat reaction pill (ReactionsConversationView
+    // + reactions_pill.xml): Signal emoji artwork, per-emoji pills,
+    // end-aligned under the bubble with reserved height, so it can
+    // never overlap the views/forwards footer.
+    if (totalReactions > 0) {
+      val reactionRecords = remember(post.reactions, post.myReaction, post.id) {
+        val out = mutableListOf<org.thoughtcrime.securesms.database.model.ReactionRecord>()
+        var seq = 0L
+        post.reactions.filter { it.count > 0 }.forEach { reaction ->
+          val n = reaction.count.coerceAtMost(1000L).toInt()
+          for (i in 0 until n) {
+            val author = if (i == 0 && reaction.emoji == post.myReaction) {
+              org.thoughtcrime.securesms.recipients.Recipient.self().id
+            } else org.signal.core.models.recipients.RecipientId.UNKNOWN
+            out += org.thoughtcrime.securesms.database.model.ReactionRecord(
+              reaction.emoji, author,
+              post.createdAtMillis - seq, post.createdAtMillis - seq)
+            seq++
+          }
+        }
+        out
+      }
+      Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 21.dp),
+          horizontalArrangement = Arrangement.End) {
+        AndroidView(
+          factory = { ctx ->
+            org.thoughtcrime.securesms.reactions.ReactionsConversationView(ctx).apply {
+              layoutParams = android.view.ViewGroup.MarginLayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+              setOnClickListener { onReactionPill() }
+            }
+          },
+          update = { view -> view.setReactions(reactionRecords) }
+        )
+      }
+      Spacer(Modifier.height(4.dp))
+    }
   }
 
   if (respondOpen) {
@@ -2353,7 +2421,7 @@ private fun ChannelPostActionOverlay(
                 .graphicsLayer { scaleX = scale; scaleY = scale }
             ) {
               Box(contentAlignment = Alignment.Center) {
-                Text(emoji, fontSize = 24.sp)
+                ChannelEmoji(emoji, 28.dp)
               }
             }
           }
@@ -2497,9 +2565,13 @@ private fun ChannelReactionDetailSheet(
               MaterialTheme.colorScheme.primaryContainer
             } else MaterialTheme.colorScheme.surfaceVariant
           ) {
-            Text("${reaction.emoji} ${reaction.count}",
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              ChannelEmoji(reaction.emoji, 18.dp)
+              Spacer(Modifier.width(6.dp))
+              Text("${reaction.count}",
               style = MaterialTheme.typography.labelLarge,
               modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            }
           }
         }
       }
@@ -2521,7 +2593,7 @@ private fun ChannelReactionDetailSheet(
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          Text(post.myReaction.orEmpty(), fontSize = 22.sp)
+          ChannelEmoji(post.myReaction.orEmpty(), 22.dp)
         }
       }
       if (others > 0) {
@@ -2672,7 +2744,7 @@ private fun RespondSheet(
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   ) {
     Column(
-      Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+      Modifier.fillMaxWidth().navigationBarsPadding()
         .padding(horizontal = 20.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2999,7 +3071,7 @@ private fun ChannelComposer(
   Column(
     Modifier.fillMaxWidth()
       .background(MaterialTheme.colorScheme.background)
-      .navigationBarsPadding().imePadding()
+      .navigationBarsPadding()
   ) {
   if (failed) {
     Text(stringResource(R.string.CipherChannel__error),
@@ -3039,117 +3111,97 @@ private fun ChannelComposer(
       }
     }
   }
-  Row(
-    Modifier.fillMaxWidth()
-      .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-    verticalAlignment = Alignment.Bottom
-  ) {
-    Surface(
-      color = MaterialTheme.colorScheme.surfaceVariant,
-      shape = RoundedCornerShape(20.dp),
-      modifier = Modifier.weight(1f)
-    ) {
-      Row(verticalAlignment = Alignment.Bottom) {
-        IconButton(onClick = {
-          showEmojiPanel = !showEmojiPanel
-          if (showEmojiPanel) keyboard?.hide()
-        }) {
-          Icon(
-            if (showEmojiPanel) SignalIcons.Keyboard.imageVector
-            else SignalIcons.Emoji.imageVector,
-            contentDescription = stringResource(R.string.CipherChannel__emoji),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
-          if (text.isEmpty()) {
-            Text(stringResource(R.string.CipherChannel__post_hint),
-              style = MaterialTheme.typography.bodyLarge,
-              color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-          BasicTextField(
-            value = text,
-            visualTransformation = if (CipherBackend.formattingVisible(context)) {
-              CipherMarkdownPreviewTransformation
-            } else {
-              androidx.compose.ui.text.input.VisualTransformation.None
-            },
-            onValueChange = { text = it },
-            maxLines = 6,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-              color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth()
-              .onFocusChanged { if (it.isFocused) showEmojiPanel = false }
-          )
-        }
-        if (text.isEmpty()) {
-          IconButton(onClick = { launchCamera() }) {
-            Icon(SignalIcons.Camera.imageVector,
-              contentDescription = stringResource(R.string.CipherChannel__camera),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-        }
-      }
-    }
-    Spacer(Modifier.width(8.dp))
-    // The separate circular blue button beside the compose bubble:
-    // Attach (+) while empty, Send with text, morphing with the
-    // same scale/fade as the chat send button.
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-      Column {
-      AnimatedVisibility(
-        visible = canPost || busy,
-        enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
-        exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f)
-      ) {
-        Surface(
-          shape = CircleShape,
-          color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(48.dp)
-        ) {
-          // IconButton fills the circle so its bounded ripple is
-          // exactly the send circle, never a square.
-          IconButton(enabled = !busy, onClick = { send() },
-            modifier = Modifier.size(48.dp)) {
-            if (busy) {
-              CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(20.dp))
-            } else {
-              Icon(SignalIcons.Send.imageVector,
-                contentDescription = stringResource(R.string.CipherChannel__post),
-                tint = MaterialTheme.colorScheme.onPrimary)
-            }
-          }
-        }
-      }
-      }
-      Column {
-      AnimatedVisibility(
-        visible = !canPost && !busy,
-        enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
-        exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f)
-      ) {
-        Surface(
-          shape = CircleShape,
-          color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(48.dp)
-        ) {
-          IconButton(onClick = {
-            showEmojiPanel = false
-            showAttachSheet = true
-          }, modifier = Modifier.size(48.dp)) {
-            Icon(SignalIcons.Plus.imageVector,
-              contentDescription = stringResource(R.string.CipherChannel__attach),
-              tint = MaterialTheme.colorScheme.onPrimary)
-          }
-        }
-      }
-      }
-    }
+  // Literal original group/private chat input: InputPanel inflated
+  // from conversation_input_panel.xml (compose pill, ComposeText
+  // with Signal emoji + formatting, emoji toggle, quick camera,
+  // AnimatingToggle attach + -> SendButton morph). Only channel
+  // wiring differs: attach opens Poll/Quiz/Question sheet, send
+  // posts to the channel, no voice kind on the server so the mic
+  // toggle is hidden instead of a dead button.
+  val sendRef = rememberUpdatedState { send() }
+  val attachRef = rememberUpdatedState {
+    showEmojiPanel = false; showAttachSheet = true
   }
-  // Original emoji panel in place under the composer, expanding
-  // like the chat keyboard sheet instead of a modal.
+  val cameraRef = rememberUpdatedState { launchCamera() }
+  val emojiToggleRef = rememberUpdatedState {
+    showEmojiPanel = !showEmojiPanel
+    if (showEmojiPanel) keyboard?.hide()
+  }
+  AndroidView(
+    factory = { ctx ->
+      val panel = android.view.LayoutInflater.from(ctx).inflate(
+        R.layout.conversation_input_panel, null, false)
+        as org.thoughtcrime.securesms.components.InputPanel
+      val composeText = panel.findViewById<org.thoughtcrime.securesms.components.ComposeText>(
+        R.id.embedded_text_editor)
+      composeText.hint = ctx.getString(R.string.CipherChannel__post_hint)
+      if (textState.value.isNotEmpty()) composeText.setDraftText(textState.value)
+      composeText.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun afterTextChanged(s: android.text.Editable?) {
+          val value = s?.toString().orEmpty()
+          if (textState.value != value) textState.value = value
+        }
+      })
+      composeText.setOnFocusChangeListener { _, hasFocus ->
+        if (hasFocus) showEmojiPanel = false
+      }
+      panel.findViewById<android.view.View>(R.id.quick_audio_toggle)
+        ?.visibility = android.view.View.GONE
+      panel.findViewById<android.view.View>(R.id.attach_button)
+        .setOnClickListener { attachRef.value() }
+      panel.findViewById<android.view.View>(R.id.send_button)
+        .setOnClickListener { sendRef.value() }
+      panel.setListener(object :
+        org.thoughtcrime.securesms.components.InputPanel.Listener {
+        override fun onRecorderStarted() {}
+        override fun onRecorderLocked() {}
+        override fun onRecorderSaveDraft() {}
+        override fun onRecorderFinished() {}
+        override fun onRecorderCanceled(byUser: Boolean) {}
+        override fun onRecorderPermissionRequired() {}
+        override fun onRecorderAlreadyInUse() {}
+        override fun onEmojiToggle() { emojiToggleRef.value() }
+        override fun onLinkPreviewCanceled() {}
+        override fun onStickerSuggestionSelected(
+          sticker: org.thoughtcrime.securesms.database.model.StickerRecord) {}
+        override fun onQuoteChanged(id: Long,
+          author: org.signal.core.models.recipients.RecipientId) {}
+        override fun onQuoteCleared() {}
+        override fun onQuoteClicked(quoteId: Long,
+          authorId: org.signal.core.models.recipients.RecipientId) {}
+        override fun onEnterEditMode() {}
+        override fun onExitEditMode() {}
+        override fun onQuickCameraToggleClicked() { cameraRef.value() }
+        override fun onVoiceNoteDraftPlay(audioUri: android.net.Uri, progress: Double) {}
+        override fun onVoiceNoteDraftPause(audioUri: android.net.Uri) {}
+        override fun onVoiceNoteDraftSeekTo(audioUri: android.net.Uri, progress: Double) {}
+        override fun onVoiceNoteDraftDelete(audioUri: android.net.Uri) {}
+      })
+      panel.tag = composeText
+      panel
+    },
+    update = { panel ->
+      val composeText = panel.tag as
+        org.thoughtcrime.securesms.components.ComposeText
+      if (composeText.text?.toString().orEmpty() != textState.value) {
+        composeText.setDraftText(textState.value)
+      }
+      val toggle = panel.findViewById<org.thoughtcrime.securesms.components.AnimatingToggle>(
+        R.id.button_toggle)
+      val target = panel.findViewById<android.view.View>(
+        if (textState.value.isNotBlank() || busy) R.id.send_button
+        else R.id.attach_button)
+      toggle.display(target)
+      panel.findViewById<android.view.View>(R.id.send_button).isEnabled = !busy
+      panel.findViewById<android.view.View>(R.id.quick_camera_toggle)
+        ?.visibility = if (textState.value.isEmpty())
+          android.view.View.VISIBLE else android.view.View.GONE
+    },
+    modifier = Modifier.fillMaxWidth()
+  )
+  // Original emoji panel in place under the composer.
   AnimatedVisibility(
     visible = showEmojiPanel,
     enter = expandVertically(tween(250)) + fadeIn(tween(200)),
@@ -3211,7 +3263,7 @@ private fun ChannelComposer(
           AttachmentGridItem(SignalIcons.Chat, R.string.CipherChannel__question) {
             showAttachSheet = false; createMode = ComposerMode.Question
           }
-          Spacer(Modifier.size(76.dp))
+          Spacer(Modifier.width(84.dp).height(96.dp))
         }
         Spacer(Modifier.height(24.dp))
       }
@@ -3236,7 +3288,7 @@ private fun AttachmentGridItem(
     horizontalAlignment = Alignment.CenterHorizontally,
     // Clip before clickable: press ripple stays in the rounded
     // item bounds instead of a square over icon and label.
-    modifier = Modifier.size(76.dp)
+    modifier = Modifier.width(84.dp).heightIn(min = 96.dp)
       .clip(RoundedCornerShape(16.dp)).clickable { onClick() }
       .padding(vertical = 4.dp)
   ) {
@@ -3251,7 +3303,9 @@ private fun AttachmentGridItem(
     }
     Text(stringResource(labelRes),
       style = MaterialTheme.typography.labelLarge,
-      modifier = Modifier.padding(top = 6.dp))
+      textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+      maxLines = 2,
+      modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
   }
 }
 
@@ -3284,7 +3338,7 @@ private fun CreateChannelPostSheet(
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   ) {
     Column(
-      Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+      Modifier.fillMaxWidth().navigationBarsPadding()
         .padding(horizontal = 20.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
