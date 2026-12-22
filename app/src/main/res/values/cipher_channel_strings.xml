@@ -158,4 +158,16 @@
     <string name="CipherChannel__channel_subtitle">Channel • %1$d followers</string>
     <string name="CipherChannel__link_people">People with this link can view and follow this channel</string>
     <string name="CipherChannel__retry">Retry</string>
+    <string name="CipherChannel__copy">Copy</string>
+    <string name="CipherChannel__select">Select</string>
+    <string name="CipherChannel__selected_count">%1$d selected</string>
+    <string name="CipherChannel__info">Info</string>
+    <string name="CipherChannel__post_info">Post info</string>
+    <string name="CipherChannel__save">Save</string>
+    <string name="CipherChannel__saved_to_gallery">Saved to gallery</string>
+    <string name="CipherChannel__unread_posts">%1$d unread posts</string>
+    <string name="CipherChannel__tap_to_remove">Tap to remove</string>
+    <string name="CipherChannel__other_reactors">%1$d others</string>
+    <string name="CipherChannel__scroll_to_bottom">Scroll to bottom</string>
+    <string name="CipherChannel__text_post">Text</string>
 </resources>

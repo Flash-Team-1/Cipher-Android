@@ -45,6 +45,11 @@ object StoriesLandingItem {
 
   class Model(
     val data: StoriesLandingItemData,
+    // False in the WhatsApp-style Updates page, whose status rows
+    // are avatar + name + time only. The tall preview thumbnail on
+    // the right (a solid blue block for a text story) belongs to
+    // the original stories landing page and stays there.
+    val showStoryPreview: Boolean = true,
     val onAvatarClick: () -> Unit,
     val onRowClick: (Model, View) -> Unit,
     val onHideStory: (Model) -> Unit,
@@ -68,7 +73,8 @@ object StoriesLandingItem {
         !hasThumbChange(newItem) &&
         !hasSelfProfileChange(newItem) &&
         (data.sendingCount == newItem.data.sendingCount && data.failureCount == newItem.data.failureCount) &&
-        data.storyViewState == newItem.data.storyViewState
+        data.storyViewState == newItem.data.storyViewState &&
+        showStoryPreview == newItem.showStoryPreview
     }
 
     private fun hasSelfProfileChange(newItem: Model): Boolean {
@@ -145,6 +151,24 @@ object StoriesLandingItem {
     private val addToStoriesView: View = itemView.findViewById(R.id.add_to_story)
 
     override fun bind(model: Model) {
+      // Without the preview thumbnail the row is avatar-height, so
+      // give it the same vertical breathing room as a channel row;
+      // with the thumbnail the original row geometry is untouched.
+      val verticalPadding = if (model.showStoryPreview) {
+        0
+      } else {
+        (8 * context.resources.displayMetrics.density).toInt()
+      }
+      itemView.setPadding(
+        itemView.paddingStart, verticalPadding,
+        itemView.paddingEnd, verticalPadding
+      )
+      storyOutline.visible = model.showStoryPreview
+      storyPreview.visible = model.showStoryPreview
+      if (!model.showStoryPreview) {
+        storyBlur.visible = false
+        storyMulti.visible = false
+      }
       presentDateOrStatus(model)
       setUpClickListeners(model)
 
@@ -172,13 +196,16 @@ object StoriesLandingItem {
       }
 
       clearGlide()
-      storyBlur.visible = blur != null
-      if (blur != null) {
+      storyBlur.visible = model.showStoryPreview && blur != null
+      if (model.showStoryPreview && blur != null) {
         Glide.with(storyBlur).load(blur).into(storyBlur)
       }
 
       @Suppress("CascadeIf")
-      if (record.storyType.isTextStory) {
+      if (!model.showStoryPreview) {
+        storyPreview.visible = false
+        storyBlur.visible = false
+      } else if (record.storyType.isTextStory) {
         storyBlur.visible = false
         val storyTextPostModel = StoryTextPostModel.parseFrom(record)
         Glide.with(storyPreview)
@@ -188,7 +215,7 @@ object StoriesLandingItem {
           .dontAnimate()
           .into(storyPreview)
       } else if (thumbnail != null) {
-        storyBlur.visible = blur != null
+        storyBlur.visible = model.showStoryPreview && blur != null
         Glide.with(storyPreview)
           .load(DecryptableUri(thumbnail))
           .addListener(HideBlurAfterLoadListener())
@@ -197,7 +224,7 @@ object StoriesLandingItem {
           .into(storyPreview)
       }
 
-      if (model.data.secondaryStory != null) {
+      if (model.showStoryPreview && model.data.secondaryStory != null) {
         val secondaryRecord = model.data.secondaryStory.messageRecord as MmsMessageRecord
         val secondaryThumb = secondaryRecord.slideDeck.thumbnailSlide?.uri
         storyOutline.setBackgroundColor(ContextCompat.getColor(context, R.color.signal_background_primary))
@@ -272,7 +299,9 @@ object StoriesLandingItem {
 
     private fun setUpClickListeners(model: Model) {
       itemView.setOnClickListener {
-        model.onRowClick(model, storyPreview)
+        // The preview view is gone in the Updates layout, so the
+        // story viewer transition anchors on the avatar instead.
+        model.onRowClick(model, if (model.showStoryPreview) storyPreview else avatarView)
       }
 
       if (model.data.storyRecipient.isMyStory) {
@@ -308,7 +337,10 @@ object StoriesLandingItem {
     private fun displayContext(model: Model) {
       itemView.isSelected = true
       model.onLockList()
-      StoryContextMenu.show(context, itemView, storyPreview, model) {
+      StoryContextMenu.show(
+        context, itemView,
+        if (model.showStoryPreview) storyPreview else avatarView, model
+      ) {
         itemView.isSelected = false
         model.onUnlockList()
       }
