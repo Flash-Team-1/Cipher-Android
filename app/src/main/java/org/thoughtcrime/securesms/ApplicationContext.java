@@ -66,6 +66,8 @@ import org.thoughtcrime.securesms.supabase.CipherMode;
 import org.thoughtcrime.securesms.avatar.AvatarPickerStorage;
 import org.thoughtcrime.securesms.backup.v2.BackupRepository;
 import org.thoughtcrime.securesms.clockskew.ClockSkewDetector;
+import org.thoughtcrime.securesms.crypto.InvalidPassphraseException;
+import org.thoughtcrime.securesms.crypto.MasterSecretUtil;
 import org.thoughtcrime.securesms.components.AssistantScreenSecurityObserver;
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppPaymentsRepository;
 import org.thoughtcrime.securesms.contacts.index.ContactIndexRepository;
@@ -490,8 +492,20 @@ public class ApplicationContext extends Application implements AppForegroundObse
       Log.i(TAG, "Detected a new install that doesn't have passphrases disabled -- assuming bad initialization.");
       AppInitialization.onRepairFirstEverAppLaunch(this);
     } else if (!SignalStore.settings().getPassphraseDisabled() && VersionTracker.getDaysSinceFirstInstalled(this) < 912) {
-      Log.i(TAG, "Detected a not-recent install that doesn't have passphrases disabled -- disabling now.");
-      SignalStore.settings().setPassphraseDisabled(true);
+      // Cipher: only flip passphraseDisabled when the master secret really
+      // decrypts with the unencrypted passphrase. Flipping it blindly while
+      // a real passphrase protects the secret made screen-lock unlock crash
+      // after a correct device PIN, with no passphrase entry shown.
+      try {
+        if (MasterSecretUtil.getMasterSecret(this, MasterSecretUtil.UNENCRYPTED_PASSPHRASE) != null) {
+          Log.i(TAG, "Detected a not-recent install that doesn't have passphrases disabled -- disabling now.");
+          SignalStore.settings().setPassphraseDisabled(true);
+        } else {
+          Log.w(TAG, "Master secret not unencrypted; keeping passphrase enabled.");
+        }
+      } catch (InvalidPassphraseException e) {
+        Log.w(TAG, "Master secret protected by a real passphrase; keeping passphrase enabled.");
+      }
     }
   }
 
