@@ -400,6 +400,10 @@ fun CipherPhoneAuthFlow(
       when (result.optString("status")) {
         "verified", "linked" -> {
           finished = true
+          // Hand the challenge to the caller so it can confirm the
+          // exchange once the session exists (finish_exchange recording).
+          result.put("challenge_id", id)
+          if (secret.isNotBlank()) result.put("poll_secret", secret)
           onVerified(result)
         }
         "expired", "locked", "superseded", "failed" -> {
@@ -811,7 +815,8 @@ fun CipherAddUsernameFlow(
   busy: Boolean,
   error: String?,
   onSkip: () -> Unit,
-  onUsername: (String) -> Unit
+  onUsername: (String) -> Unit,
+  onErrorDismiss: () -> Unit = {}
 ) {
   var state by remember { mutableStateOf(AddUsernameState()) }
   AddUsernameScreen(
@@ -827,7 +832,7 @@ fun CipherAddUsernameFlow(
             value.first().isDigit() -> AddUsernameState.ValidationError.CANNOT_START_WITH_DIGIT
             !value.all { it.isLetterOrDigit() || it == '_' } ->
               AddUsernameState.ValidationError.INVALID_CHARACTERS
-            value in setOf("cipher", "official", "admin", "support", "flashteam", "signal") ->
+            value in setOf("cipher", "official", "admin", "support", "flashteam", "signal", "cipherofficial") ->
               AddUsernameState.ValidationError.NOT_AVAILABLE
             else -> null
           }
@@ -853,7 +858,7 @@ fun CipherAddUsernameFlow(
     Dialogs.SimpleMessageDialog(
       message = it,
       dismiss = androidx.compose.ui.res.stringResource(android.R.string.ok),
-      onDismiss = {}
+      onDismiss = onErrorDismiss
     )
   }
 }
