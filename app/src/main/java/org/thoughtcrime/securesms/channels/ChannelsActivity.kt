@@ -15,6 +15,22 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -868,6 +884,69 @@ private fun CreateChannelDialog(
   )
 }
 
+/** One rendered row of the channel chat list. */
+private sealed interface ChannelChatRow {
+  data class Day(val key: String, val millis: Long) : ChannelChatRow
+  data class Unread(val count: Int) : ChannelChatRow
+  data class Post(
+    val post: CipherBackend.CipherChannelPost,
+    val clusteredWithPrev: Boolean,
+    val clusteredWithNext: Boolean
+  ) : ChannelChatRow
+}
+
+/**
+ * Builds chat rows from posts in ascending (oldest first) order, the
+ * same order a private/group conversation renders: date pills above
+ * each day, the unread divider above the first unread post, newest
+ * post last at the bottom.
+ */
+private fun buildChannelChatRows(
+  posts: List<CipherBackend.CipherChannelPost>,
+  unreadDividerPostId: String?,
+  unreadCount: Int
+): List<ChannelChatRow> {
+  val rows = mutableListOf<ChannelChatRow>()
+  var lastDay: String? = null
+  posts.forEachIndexed { index, post ->
+    val day = DateFormat.getDateInstance(DateFormat.MEDIUM)
+      .format(Date(post.createdAtMillis))
+    if (day != lastDay) {
+      lastDay = day
+      rows += ChannelChatRow.Day("day-$day-${post.id}", post.createdAtMillis)
+    }
+    if (post.id == unreadDividerPostId && unreadCount > 0) {
+      rows += ChannelChatRow.Unread(unreadCount)
+    }
+    // Group-chat clustering: consecutive posts from the channel on
+    // the same day within an hour collapse like consecutive group
+    // messages from one sender.
+    fun clusteredWith(other: CipherBackend.CipherChannelPost?) =
+      other != null &&
+        DateFormat.getDateInstance(DateFormat.MEDIUM)
+          .format(Date(other.createdAtMillis)) == day &&
+        kotlin.math.abs(post.createdAtMillis -
+          other.createdAtMillis) <= 60L * 60L * 1000L
+    rows += ChannelChatRow.Post(
+      post = post,
+      clusteredWithPrev = clusteredWith(posts.getOrNull(index - 1)),
+      clusteredWithNext = clusteredWith(posts.getOrNull(index + 1))
+    )
+  }
+  return rows
+}
+
+/**
+ * Channel chat with the same behaviour as a Cipher private/group
+ * conversation: posts ascend oldest-to-newest with the newest at
+ * the bottom, the chat opens at the bottom (or at the first unread
+ * post), older history loads as you scroll up, new posts arrive at
+ * the bottom with the list placement animation (auto-scroll when
+ * already at the bottom, a scroll-to-bottom button with a count
+ * when reading history), long-press opens the reaction pill + chat
+ * action menu as an overlay over a dimmed chat, and tapping the
+ * reaction counts pill opens the reaction detail sheet.
+ */
 @Composable
 private fun ChannelDetailScreen(
   initial: CipherBackend.CipherChannel,
@@ -879,8 +958,12 @@ private fun ChannelDetailScreen(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var channel by remember { mutableStateOf(initial) }
+  // Always ascending: oldest first, newest last (bottom), like chat.
+  // The server returns newest-first pages; every fetch is reversed.
   var posts by remember { mutableStateOf<List<CipherBackend.CipherChannelPost>>(emptyList()) }
   var loading by remember { mutableStateOf(true) }
+  var loadingOlder by remember { mutableStateOf(false) }
+  var hasMore by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf(false) }
   var notice by remember { mutableStateOf<String?>(null) }
   var showReport by remember { mutableStateOf<String?>(null) } // postId or "" = channel
@@ -888,27 +971,32 @@ private fun ChannelDetailScreen(
   var searching by remember { mutableStateOf(searchMode) }
   var replyQuote by remember { mutableStateOf<String?>(null) }
   var replyNonce by remember { mutableStateOf(0) }
+  var unreadDividerPostId by remember { mutableStateOf<String?>(null) }
+  var unreadDividerCount by remember { mutableStateOf(0) }
+  var initialScrolled by remember { mutableStateOf(false) }
+  var newBelowCount by remember { mutableStateOf(0) }
+  var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+  var menuPostId by remember { mutableStateOf<String?>(null) }
+  var menuBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
+  var reactionsPostId by remember { mutableStateOf<String?>(null) }
+  var infoPostId by remember { mutableStateOf<String?>(null) }
+  var respondPostId by remember { mutableStateOf<String?>(null) }
+  val listState = rememberLazyListState()
   val clipboard = LocalClipboardManager.current
   val reported = stringResource(R.string.CipherChannel__report_sent)
   val linkCopied = stringResource(R.string.CipherChannel__link_copied)
+  val savedLabel = stringResource(R.string.CipherChannel__saved_to_gallery)
 
-  fun load() {
-    scope.launch {
-      loading = true; error = false
-      runCatching {
-        withContext(Dispatchers.IO) {
-          posts = CipherBackend.channelPosts(context, channel.id,
-            query = postQuery.ifBlank { null })
-          // Unique view counts (server ignores owner + repeats).
-          CipherBackend.markChannelPostsViewed(context, posts.map { it.id })
-        }
-      }.onFailure { error = true }
-      loading = false
-    }
+  val rows = remember(posts, unreadDividerPostId, unreadDividerCount) {
+    buildChannelChatRows(posts, unreadDividerPostId, unreadDividerCount)
   }
-  LaunchedEffect(channel.id) { load() }
-  LaunchedEffect(postQuery) {
-    if (postQuery.isNotEmpty()) { delay(350); load() }
+  val atBottom by remember {
+    derivedStateOf {
+      val info = listState.layoutInfo
+      info.totalItemsCount == 0 ||
+        (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >=
+          info.totalItemsCount - 2
+    }
   }
 
   fun act(block: suspend () -> Unit) {
@@ -921,28 +1009,260 @@ private fun ChannelDetailScreen(
     posts = posts.map { if (it.id == updated.id) updated else it }
   }
 
+  fun scrollToBottom(animated: Boolean) {
+    if (rows.isEmpty()) return
+    scope.launch {
+      if (animated) listState.animateScrollToItem(rows.lastIndex)
+      else listState.scrollToItem(rows.lastIndex)
+      newBelowCount = 0
+    }
+  }
+
+  /** First load / search load. Opens at the first unread post when
+   *  there is one, otherwise at the bottom, like a conversation. */
+  fun load() {
+    scope.launch {
+      loading = true; error = false
+      runCatching {
+        withContext(Dispatchers.IO) {
+          val page = CipherBackend.channelPosts(context, channel.id,
+            query = postQuery.ifBlank { null })
+          // Unique view counts (server ignores owner + repeats).
+          CipherBackend.markChannelPostsViewed(context, page.map { it.id })
+          page
+        }
+      }.onSuccess { page ->
+        posts = page.reversed()
+        hasMore = postQuery.isBlank() && page.size >= 50
+        if (!searching && unreadDividerPostId == null &&
+          channel.unreadCount > 0 && posts.isNotEmpty()) {
+          val unread = channel.unreadCount.toInt()
+            .coerceAtMost(posts.size)
+          unreadDividerCount = unread
+          unreadDividerPostId = posts[posts.size - unread].id
+        }
+        initialScrolled = false
+      }.onFailure { error = true }
+      loading = false
+    }
+  }
+
+  /** Silent refresh while the chat is open: merges the newest page
+   *  (new posts, reactions, views, deletions) without replacing the
+   *  list or losing the scroll position. */
+  fun silentRefresh(forceScrollBottom: Boolean = false) {
+    if (searching) return
+    scope.launch {
+      runCatching {
+        withContext(Dispatchers.IO) {
+          val page = CipherBackend.channelPosts(context, channel.id)
+          CipherBackend.markChannelPostsViewed(context, page.map { it.id })
+          page
+        }
+      }.onSuccess { page ->
+        val fetched = page.reversed()
+        val fetchedIds = fetched.map { it.id }.toSet()
+        val cutoff = fetched.firstOrNull()?.createdAtMillis ?: Long.MAX_VALUE
+        val knownIds = posts.map { it.id }.toSet()
+        val newPosts = fetched.filter { it.id !in knownIds }
+        // Keep loaded history older than the fetched page; inside the
+        // page range the server copy wins (reactions/views/deletes).
+        val merged = (posts.filter {
+          it.createdAtMillis < cutoff && it.id !in fetchedIds
+        } + fetched).sortedBy { it.createdAtMillis }
+        val wasAtBottom = atBottom
+        posts = merged
+        if (newPosts.isNotEmpty()) {
+          if (forceScrollBottom || wasAtBottom) {
+            newBelowCount = 0
+            scope.launch {
+              // Let the new row compose, then glide to it like chat.
+              delay(60)
+              val target = buildChannelChatRows(
+                merged, unreadDividerPostId, unreadDividerCount).lastIndex
+              if (target >= 0) listState.animateScrollToItem(target)
+            }
+          } else {
+            newBelowCount += newPosts.size
+          }
+        } else if (forceScrollBottom) {
+          scope.launch {
+            delay(60)
+            val target = buildChannelChatRows(
+              merged, unreadDividerPostId, unreadDividerCount).lastIndex
+            if (target >= 0) listState.animateScrollToItem(target)
+          }
+        }
+      }
+    }
+  }
+
+  /** Older history, loaded as the user scrolls up; the scroll
+   *  position is preserved by shifting the first visible index by
+   *  the number of rows prepended. */
+  fun loadOlder() {
+    if (loadingOlder || !hasMore || searching || posts.isEmpty()) return
+    val oldest = posts.first()
+    val firstIndex = listState.firstVisibleItemIndex
+    val firstOffset = listState.firstVisibleItemScrollOffset
+    val rowsBefore = rows.size
+    loadingOlder = true
+    scope.launch {
+      runCatching {
+        withContext(Dispatchers.IO) {
+          CipherBackend.channelPosts(context, channel.id,
+            beforeMillis = oldest.createdAtMillis)
+        }
+      }.onSuccess { page ->
+        val older = page.reversed()
+          .filter { known -> posts.none { it.id == known.id } }
+        hasMore = page.size >= 50
+        if (older.isNotEmpty()) {
+          val merged = older + posts
+          posts = merged
+          val addedRows = buildChannelChatRows(
+            merged, unreadDividerPostId, unreadDividerCount).size - rowsBefore
+          if (addedRows > 0) {
+            scope.launch {
+              listState.scrollToItem(firstIndex + addedRows, firstOffset)
+            }
+          }
+        }
+      }
+      loadingOlder = false
+    }
+  }
+
+  // Long-lived effects below must call the latest closures, not the
+  // ones captured on first composition (stale posts/atBottom).
+  val currentLoadOlder by rememberUpdatedState { loadOlder() }
+  val currentSilentRefresh by rememberUpdatedState { silentRefresh() }
+
+  LaunchedEffect(channel.id) { load() }
+  LaunchedEffect(postQuery) {
+    if (postQuery.isNotEmpty()) { delay(350); load() }
+  }
+  // Open at the unread divider or the bottom once posts render.
+  LaunchedEffect(rows.size, loading) {
+    if (!loading && !initialScrolled && rows.isNotEmpty()) {
+      val unreadIndex = rows.indexOfFirst { it is ChannelChatRow.Unread }
+      listState.scrollToItem(
+        if (unreadIndex >= 0) unreadIndex else rows.lastIndex)
+      initialScrolled = true
+    }
+  }
+  // History loads upward near the top, like a conversation.
+  LaunchedEffect(listState, hasMore, searching) {
+    snapshotFlow { listState.firstVisibleItemIndex }.collect { index ->
+      if (index <= 1) currentLoadOlder()
+    }
+  }
+  // New posts / reactions arrive while the chat is open. The channel
+  // tables are not on the realtime socket yet, so this polls the
+  // newest page silently; the merge above keeps scroll + animation.
+  LaunchedEffect(channel.id, searching) {
+    while (true) {
+      delay(5_000)
+      if (!loading) currentSilentRefresh()
+    }
+  }
+  LaunchedEffect(atBottom) {
+    if (atBottom) newBelowCount = 0
+  }
+
+  fun savePostPhoto(post: CipherBackend.CipherChannelPost) {
+    val path = post.mediaPath ?: return
+    act {
+      val bytes = CipherBackend.downloadChannelMedia(context, path)
+      val name = "cipher-channel-${post.id.take(8)}.jpg"
+      val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE,
+          post.mediaMime ?: "image/jpeg")
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+          put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+            android.os.Environment.DIRECTORY_PICTURES + "/Cipher")
+        }
+      }
+      val uri = context.contentResolver.insert(
+        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+      if (uri != null) {
+        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        notice = savedLabel
+      }
+    }
+  }
+
   Column(Modifier.fillMaxSize()
     .background(MaterialTheme.colorScheme.background)) {
-    ChannelChatHeader(
-      channel = channel,
-      onBack = onBack,
-      onOpenInfo = { onOpenInfo(channel) },
-      onToggleNotify = {
-        val value = !channel.notify
-        act {
-          CipherBackend.setChannelNotify(context, channel.id, value)
-          channel = channel.copy(notify = value)
+    if (selectedIds.isNotEmpty()) {
+      // Selection bar in the header's place, like chat multi-select.
+      Row(
+        Modifier.fillMaxWidth()
+          .background(MaterialTheme.colorScheme.background)
+          .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        IconButton(onClick = { selectedIds = emptySet() }) {
+          Icon(SignalIcons.X.imageVector, contentDescription =
+            stringResource(R.string.CipherChannel__cancel))
         }
-      },
-      onCopyLink = {
-        clipboard.setText(AnnotatedString(
-          CipherBackend.channelDeepLink(channel.id)))
-        notice = linkCopied
-      },
-      onShare = { shareChannelLink(context, channel) },
-      onSearch = { searching = true },
-      onReport = if (channel.isAdmin) null else ({ showReport = "" })
-    )
+        Text(
+          stringResource(R.string.CipherChannel__selected_count,
+            selectedIds.size),
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.weight(1f))
+        IconButton(onClick = {
+          val text = posts.filter { it.id in selectedIds }
+            .mapNotNull { it.body }.joinToString("\n\n")
+          if (text.isNotBlank()) clipboard.setText(AnnotatedString(text))
+          selectedIds = emptySet()
+        }) {
+          Icon(SignalIcons.Copy.imageVector, contentDescription =
+            stringResource(R.string.CipherChannel__copy))
+        }
+        IconButton(onClick = {
+          shareChannelLink(context, channel)
+          selectedIds = emptySet()
+        }) {
+          Icon(SignalIcons.Forward.imageVector, contentDescription =
+            stringResource(R.string.CipherChannel__forward))
+        }
+        if (channel.isAdmin) {
+          IconButton(onClick = {
+            val ids = selectedIds
+            selectedIds = emptySet()
+            posts = posts.filter { it.id !in ids }
+            act { ids.forEach { CipherBackend.deleteChannelPost(context, it) } }
+          }) {
+            Icon(SignalIcons.Trash.imageVector, contentDescription =
+              stringResource(R.string.CipherChannel__delete_post),
+              tint = MaterialTheme.colorScheme.error)
+          }
+        }
+      }
+    } else {
+      ChannelChatHeader(
+        channel = channel,
+        onBack = onBack,
+        onOpenInfo = { onOpenInfo(channel) },
+        onToggleNotify = {
+          val value = !channel.notify
+          act {
+            CipherBackend.setChannelNotify(context, channel.id, value)
+            channel = channel.copy(notify = value)
+          }
+        },
+        onCopyLink = {
+          clipboard.setText(AnnotatedString(
+            CipherBackend.channelDeepLink(channel.id)))
+          notice = linkCopied
+        },
+        onShare = { shareChannelLink(context, channel) },
+        onSearch = { searching = true },
+        onReport = if (channel.isAdmin) null else ({ showReport = "" })
+      )
+    }
 
     if (channel.status == "suspended") {
       Text(stringResource(R.string.CipherChannel__suspended),
@@ -980,7 +1300,10 @@ private fun ChannelDetailScreen(
             )
           }
           IconButton(
-            onClick = { searching = false; postQuery = "" },
+            onClick = {
+              searching = false
+              if (postQuery.isNotEmpty()) { postQuery = ""; load() }
+            },
             modifier = Modifier.size(24.dp)
           ) {
             Icon(SignalIcons.X.imageVector, contentDescription =
@@ -996,12 +1319,18 @@ private fun ChannelDetailScreen(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
     if (error) {
-      Text(stringResource(R.string.CipherChannel__error),
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+      Row(verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(stringResource(R.string.CipherChannel__error),
+          color = MaterialTheme.colorScheme.error,
+          modifier = Modifier.weight(1f))
+        TextButton(onClick = { load() }) {
+          Text(stringResource(R.string.CipherChannel__retry))
+        }
+      }
     }
 
-    if (loading) {
+    if (loading && posts.isEmpty()) {
       Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
       }
@@ -1033,62 +1362,133 @@ private fun ChannelDetailScreen(
         Spacer(Modifier.weight(1f))
       }
     } else {
-      LazyColumn(
-        Modifier.fillMaxWidth().weight(1f),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-          top = 8.dp, bottom = 12.dp)
-      ) {
-        var lastDay: String? = null
-        posts.forEachIndexed { index, post ->
-          val day = DateFormat.getDateInstance(DateFormat.MEDIUM)
-            .format(Date(post.createdAtMillis))
-          if (day != lastDay) {
-            lastDay = day
-            item(key = "day-$day-${post.id}") {
-              DateDivider(post.createdAtMillis)
+      Box(Modifier.fillMaxWidth().weight(1f)) {
+        LazyColumn(
+          state = listState,
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            top = 8.dp, bottom = 12.dp)
+        ) {
+          rows.forEach { row ->
+            when (row) {
+              is ChannelChatRow.Day -> item(key = row.key) {
+                DateDivider(row.millis)
+              }
+              is ChannelChatRow.Unread -> item(key = "unread-divider") {
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                  contentAlignment = Alignment.Center) {
+                  Surface(shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(
+                      stringResource(R.string.CipherChannel__unread_posts,
+                        row.count),
+                      fontSize = 13.sp,
+                      color = MaterialTheme.colorScheme.onPrimaryContainer,
+                      modifier = Modifier.padding(
+                        horizontal = 12.dp, vertical = 6.dp))
+                  }
+                }
+              }
+              is ChannelChatRow.Post -> {
+                val post = row.post
+                item(key = post.id) {
+                  ChannelPostItem(
+                    channel = channel, post = post,
+                    clusteredWithPrev = row.clusteredWithPrev,
+                    clusteredWithNext = row.clusteredWithNext,
+                    selected = post.id in selectedIds,
+                    selecting = selectedIds.isNotEmpty(),
+                    respondOpen = respondPostId == post.id,
+                    onRespondOpenChange = { open ->
+                      respondPostId = if (open) post.id else null
+                    },
+                    onToggleSelect = {
+                      selectedIds = if (post.id in selectedIds) {
+                        selectedIds - post.id
+                      } else selectedIds + post.id
+                    },
+                    onLongPress = { bounds ->
+                      if (selectedIds.isNotEmpty()) {
+                        selectedIds = if (post.id in selectedIds) {
+                          selectedIds - post.id
+                        } else selectedIds + post.id
+                      } else {
+                        menuBounds = bounds
+                        menuPostId = post.id
+                      }
+                    },
+                    onReactionPill = { reactionsPostId = post.id },
+                    onSwipeReply = when {
+                      channel.isAdmin -> ({
+                        replyQuote = (post.body ?: "").lineSequence()
+                          .take(3).joinToString("\n") { "> $it" } + "\n"
+                        replyNonce++
+                      })
+                      post.kind == "question" && channel.following ->
+                        ({ respondPostId = post.id })
+                      else -> null
+                    },
+                    onVote = { optionId ->
+                      act { replacePost(CipherBackend.voteChannelPoll(context, post.id, optionId)) }
+                    },
+                    onAnswer = { body ->
+                      act { replacePost(CipherBackend.answerChannelQuestion(context, post.id, body)) }
+                    },
+                    onDeleteAnswer = {
+                      act { replacePost(CipherBackend.deleteChannelQuestionResponse(context, post.id)) }
+                    },
+                    onOpenResponses = { onOpenResponses(post) },
+                    modifier = Modifier.animateItem()
+                  )
+                }
+              }
             }
           }
-          // Group-chat clustering: consecutive posts from the
-          // channel on the same day within an hour collapse like
-          // consecutive group messages from one sender.
-          fun clusteredWith(other: CipherBackend.CipherChannelPost?) =
-            other != null &&
-              DateFormat.getDateInstance(DateFormat.MEDIUM)
-                .format(Date(other.createdAtMillis)) == day &&
-              kotlin.math.abs(post.createdAtMillis -
-                other.createdAtMillis) <= 60L * 60L * 1000L
-          item(key = post.id) {
-            ChannelPostItem(
-              channel = channel, post = post,
-              clusteredWithPrev = clusteredWith(posts.getOrNull(index - 1)),
-              clusteredWithNext = clusteredWith(posts.getOrNull(index + 1)),
-              onReact = { emoji ->
-                act { replacePost(CipherBackend.reactChannelPost(context, post.id, emoji)) }
-              },
-              onVote = { optionId ->
-                act { replacePost(CipherBackend.voteChannelPoll(context, post.id, optionId)) }
-              },
-              onDelete = if (channel.isAdmin) {
-                { act { CipherBackend.deleteChannelPost(context, post.id); load() } }
-              } else null,
-              onReport = { showReport = post.id },
-              onAnswer = { body ->
-                act { replacePost(CipherBackend.answerChannelQuestion(context, post.id, body)) }
-              },
-              onDeleteAnswer = {
-                act { replacePost(CipherBackend.deleteChannelQuestionResponse(context, post.id)) }
-              },
-              onOpenResponses = { onOpenResponses(post) },
-              onForward = {
-                shareChannelLink(context, channel)
-                act { replacePost(CipherBackend.forwardChannelPost(context, post.id)) }
-              },
-              onReplyQuote = { body ->
-                replyQuote = body.lineSequence().take(3)
-                  .joinToString("\n") { "> $it" } + "\n"
-                replyNonce++
+        }
+        if (loadingOlder) {
+          CircularProgressIndicator(
+            modifier = Modifier.align(Alignment.TopCenter)
+              .padding(top = 12.dp).size(24.dp))
+        }
+        // Scroll-to-bottom affordance, like a conversation: appears
+        // while reading history, badged with posts that arrived
+        // below in the meantime.
+        AnimatedVisibility(
+          visible = !atBottom,
+          enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
+          exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f),
+          modifier = Modifier.align(Alignment.BottomEnd)
+            .padding(end = 16.dp, bottom = 16.dp)
+        ) {
+          Box {
+            Surface(
+              onClick = { scrollToBottom(animated = true) },
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surface,
+              shadowElevation = 6.dp,
+              modifier = Modifier.size(48.dp)
+            ) {
+              Box(contentAlignment = Alignment.Center) {
+                Icon(SignalIcons.ChevronRight.imageVector,
+                  contentDescription = stringResource(
+                    R.string.CipherChannel__scroll_to_bottom),
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.size(26.dp).rotate(90f))
               }
-            )
+            }
+            if (newBelowCount > 0) {
+              Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopEnd)
+                  .offset(x = 4.dp, y = (-4).dp)
+              ) {
+                Text(newBelowCount.toString(),
+                  style = MaterialTheme.typography.labelMedium,
+                  color = MaterialTheme.colorScheme.onPrimary,
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+              }
+            }
           }
         }
       }
@@ -1101,7 +1501,7 @@ private fun ChannelDetailScreen(
       androidx.compose.runtime.key(replyNonce) {
         ChannelComposer(channel.id, initialText = replyQuote ?: "") {
           replyQuote = null
-          load()
+          silentRefresh(forceScrollBottom = true)
         }
       }
     } else {
@@ -1129,6 +1529,96 @@ private fun ChannelDetailScreen(
     }
   }
 
+  // Long-press overlay: reaction pill + chat action menu over the
+  // dimmed chat, anchored to the pressed bubble (see
+  // ChannelPostActionOverlay). Pin/Star are not offered: the server
+  // has no pinned/starred channel post yet, and a dead row would be
+  // a fake feature.
+  val menuPost = posts.firstOrNull { it.id == menuPostId }
+  if (menuPost != null) {
+    ChannelPostActionOverlay(
+      channel = channel,
+      post = menuPost,
+      bounds = menuBounds,
+      onDismiss = { menuPostId = null },
+      onReact = { emoji ->
+        menuPostId = null
+        act { replacePost(CipherBackend.reactChannelPost(context, menuPost.id, emoji)) }
+      },
+      onReply = when {
+        channel.isAdmin -> ({
+          menuPostId = null
+          replyQuote = (menuPost.body ?: "").lineSequence().take(3)
+            .joinToString("\n") { "> $it" } + "\n"
+          replyNonce++
+        })
+        menuPost.kind == "question" && channel.following -> ({
+          menuPostId = null
+          respondPostId = menuPost.id
+        })
+        else -> null
+      },
+      replyLabelRes = if (channel.isAdmin) {
+        R.string.CipherChannel__reply_response
+      } else R.string.CipherChannel__respond,
+      onViewResponses = if (channel.isAdmin && menuPost.kind == "question") {
+        { menuPostId = null; onOpenResponses(menuPost) }
+      } else null,
+      onForward = {
+        menuPostId = null
+        shareChannelLink(context, channel)
+        act { replacePost(CipherBackend.forwardChannelPost(context, menuPost.id)) }
+      },
+      onCopy = if (!menuPost.body.isNullOrBlank()) {
+        {
+          menuPostId = null
+          clipboard.setText(AnnotatedString(menuPost.body))
+        }
+      } else null,
+      onSave = if (menuPost.kind == "photo" && menuPost.mediaPath != null) {
+        { menuPostId = null; savePostPhoto(menuPost) }
+      } else null,
+      onSelect = {
+        menuPostId = null
+        selectedIds = setOf(menuPost.id)
+      },
+      onInfo = {
+        menuPostId = null
+        infoPostId = menuPost.id
+      },
+      onDelete = if (channel.isAdmin) {
+        {
+          menuPostId = null
+          posts = posts.filter { it.id != menuPost.id }
+          act { CipherBackend.deleteChannelPost(context, menuPost.id) }
+        }
+      } else null,
+      onReport = if (!channel.isAdmin) {
+        { menuPostId = null; showReport = menuPost.id }
+      } else null
+    )
+  }
+
+  posts.firstOrNull { it.id == reactionsPostId }?.let { post ->
+    ChannelReactionDetailSheet(
+      channel = channel,
+      post = post,
+      onDismiss = { reactionsPostId = null },
+      onRemoveMine = {
+        reactionsPostId = null
+        act { replacePost(CipherBackend.reactChannelPost(context, post.id, null)) }
+      }
+    )
+  }
+
+  posts.firstOrNull { it.id == infoPostId }?.let { post ->
+    ChannelPostInfoSheet(
+      channel = channel,
+      post = post,
+      onDismiss = { infoPostId = null }
+    )
+  }
+
   showReport?.let { postId ->
     ReportDialog(
       onDismiss = { showReport = null },
@@ -1142,9 +1632,7 @@ private fun ChannelDetailScreen(
       }
     )
   }
-
 }
-
 
 /**
  * Channel header exactly like a normal Cipher conversation header:
@@ -1342,37 +1830,43 @@ private fun ReportDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
  * surfaceVariant bubble, wrap-content width, 18dp radius collapsing
  * to 4dp on the clustered start side, sender name on the first
  * bubble of a cluster, 28dp avatar beside the last, 12sp footer
- * with the time (plus admin-only views / forwards). Reactions are
- * NOT always visible: long-press opens the same emoji reaction
- * container as normal Cipher chat plus the chat action menu under
- * the bubble (reply/quote, forward, copy, view responses,
- * delete/report as the role allows). Only the reaction counts pill
- * stays on the bubble. Followers cannot reply; Respond exists only
- * on question posts, as before.
+ * with the time (plus admin-only views / forwards). Long-press is
+ * handled by the chat-level overlay (reaction pill + action menu
+ * over a dimmed chat, like normal Cipher chat); tapping the
+ * reaction counts pill opens the reaction detail sheet; swiping
+ * the bubble replies (owner/admin quote, or Respond on a question
+ * post for followers). Followers cannot reply otherwise.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChannelPostItem(
   channel: CipherBackend.CipherChannel,
   post: CipherBackend.CipherChannelPost,
   clusteredWithPrev: Boolean = false,
   clusteredWithNext: Boolean = false,
-  onReact: (String?) -> Unit,
+  selected: Boolean = false,
+  selecting: Boolean = false,
+  respondOpen: Boolean = false,
+  onRespondOpenChange: (Boolean) -> Unit = {},
+  onToggleSelect: () -> Unit = {},
+  onLongPress: (android.graphics.Rect?) -> Unit = {},
+  onReactionPill: () -> Unit = {},
+  onSwipeReply: (() -> Unit)? = null,
   onVote: (String) -> Unit,
-  onDelete: (() -> Unit)?,
-  onReport: () -> Unit,
   onAnswer: (String) -> Unit,
   onDeleteAnswer: () -> Unit,
   onOpenResponses: () -> Unit,
-  onForward: () -> Unit,
-  onReplyQuote: (String) -> Unit
+  modifier: Modifier = Modifier
 ) {
-  var menuOpen by remember(post.id) { mutableStateOf(false) }
-  var respondOpen by remember(post.id) { mutableStateOf(false) }
   val haptics = LocalHapticFeedback.current
-  val clipboard = LocalClipboardManager.current
+  val density = LocalDensity.current
   val totalReactions = post.reactions.sumOf { it.count }
-  val canReact = channel.reactionsEnabled && channel.allowedReactions.isNotEmpty()
+  var bubbleBounds by remember(post.id) {
+    mutableStateOf<android.graphics.Rect?>(null)
+  }
+  var dragOffsetPx by remember(post.id) { mutableStateOf(0f) }
+  val swipeThresholdPx = with(density) { 72.dp.toPx() }
+  val swipeMaxPx = with(density) { 96.dp.toPx() }
 
   // Original received-bubble corners: 18dp, collapsing to 4dp on
   // the start side where this bubble joins its cluster.
@@ -1383,22 +1877,437 @@ private fun ChannelPostItem(
     bottomStart = if (clusteredWithNext) 4.dp else 18.dp
   )
   val wideKind = post.kind == "poll" || post.kind == "quiz" ||
-    post.kind == "question" || post.kind == "photo"
+    post.kind == "question" || post.kind == "photo" || post.kind == "video"
   Column(
-    Modifier.fillMaxWidth()
+    modifier.fillMaxWidth()
       .padding(top = if (clusteredWithPrev) 1.dp else 4.dp)
   ) {
-    // Long-press reaction container, same style as normal Cipher chat.
-    AnimatedVisibility(
-      visible = menuOpen && canReact,
-      enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.8f),
-      exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.85f)
+    Row(
+      Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp),
+      verticalAlignment = Alignment.Bottom
     ) {
+      // Group gutter: 28dp avatar beside the last bubble of a
+      // cluster, empty slot beside the rest.
+      Box(Modifier.size(28.dp)) {
+        if (!clusteredWithNext) ChannelAvatarImage(channel, 28)
+      }
+      Spacer(Modifier.width(8.dp))
+      Box {
+        // Swipe-to-reply affordance behind the bubble.
+        if (onSwipeReply != null && dragOffsetPx > 0f) {
+          Icon(
+            SignalIcons.Reply.imageVector, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterStart)
+              .size(24.dp)
+              .graphicsLayer {
+                alpha = (dragOffsetPx / swipeThresholdPx).coerceIn(0f, 1f)
+              }
+          )
+        }
+        Surface(
+          color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+          } else MaterialTheme.colorScheme.surfaceVariant,
+          shape = bubbleShape,
+          modifier = Modifier
+            .widthIn(min = if (wideKind) 240.dp else 0.dp, max = 340.dp)
+            .graphicsLayer { translationX = dragOffsetPx }
+            .onGloballyPositioned { coords ->
+              val pos = coords.positionInRoot()
+              bubbleBounds = android.graphics.Rect(
+                pos.x.toInt(), pos.y.toInt(),
+                (pos.x + coords.size.width).toInt(),
+                (pos.y + coords.size.height).toInt())
+            }
+            // Clip before combinedClickable so the press ripple is
+            // bounded by the bubble shape, corners included.
+            .clip(bubbleShape)
+            .then(
+              if (onSwipeReply != null && !selecting) {
+                Modifier.pointerInput(post.id) {
+                  detectHorizontalDragGestures(
+                    onDragEnd = {
+                      if (dragOffsetPx >= swipeThresholdPx) {
+                        haptics.performHapticFeedback(
+                          HapticFeedbackType.LongPress)
+                        onSwipeReply()
+                      }
+                      dragOffsetPx = 0f
+                    },
+                    onDragCancel = { dragOffsetPx = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                      dragOffsetPx = (dragOffsetPx + dragAmount)
+                        .coerceIn(0f, swipeMaxPx)
+                      change.consume()
+                    }
+                  )
+                }
+              } else Modifier
+            )
+            .combinedClickable(
+              onClick = { if (selecting) onToggleSelect() },
+              onLongClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onLongPress(bubbleBounds)
+              }
+            )
+        ) {
+          Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+          ) {
+            if (!clusteredWithPrev) {
+              // Group sender name, first bubble of the cluster only.
+              Text(channel.name, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (post.kind == "question" || post.kind == "quiz") {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                  if (post.kind == "question") SignalIcons.Chat.imageVector
+                  else SignalIcons.CheckCircle.imageVector,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(18.dp)
+                )
+                Text(
+                  stringResource(
+                    if (post.kind == "question") R.string.CipherChannel__question
+                    else R.string.CipherChannel__quiz),
+                  style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.padding(start = 6.dp)
+                )
+              }
+            }
+            post.body?.let {
+              InviteAwareText(it, style = MaterialTheme.typography.bodyLarge)
+            }
+            if (post.kind == "photo" && post.mediaPath != null) {
+              ChannelPhoto(post.mediaPath)
+            }
+            if (post.kind == "video" && post.mediaPath != null) {
+              ChannelVideo(post.id, post.mediaPath)
+            }
+            if (post.kind == "poll" || post.kind == "quiz") {
+              val total = post.pollOptions.sumOf { it.votes }.coerceAtLeast(1)
+              post.pollOptions.forEachIndexed { index, option ->
+                val pct = (option.votes * 100 / total).toInt()
+                val isCorrect = post.kind == "quiz" &&
+                  post.quizCorrectPosition == index
+                val answered = post.myVote != null
+                val showPct = answered || channel.isAdmin
+                val fill by animateFloatAsState(
+                  targetValue = if (showPct) pct / 100f else 0f,
+                  animationSpec = tween(450), label = "pollFill$index"
+                )
+                Surface(
+                  onClick = { onVote(option.id) },
+                  enabled = post.kind == "poll" || !answered,
+                  color = when {
+                    isCorrect && (channel.isAdmin || answered) ->
+                      MaterialTheme.colorScheme.primaryContainer
+                    post.myVote == option.id ->
+                      MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.surface
+                  },
+                  shape = RoundedCornerShape(12.dp),
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  Box {
+                    if (fill > 0f) {
+                      Box(
+                        Modifier.matchParentSize()
+                          .fillMaxWidth(fill)
+                          .clip(RoundedCornerShape(12.dp))
+                      ) {
+                        Surface(
+                          color = MaterialTheme.colorScheme.primary
+                            .copy(alpha = 0.18f),
+                          modifier = Modifier.fillMaxSize()
+                        ) {}
+                      }
+                    }
+                    Row(
+                      Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                    ) {
+                      Text(option.text, modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge)
+                      if (isCorrect && (channel.isAdmin || answered)) {
+                        Icon(SignalIcons.Check.imageVector, contentDescription =
+                          stringResource(R.string.CipherChannel__quiz_correct),
+                          tint = MaterialTheme.colorScheme.primary,
+                          modifier = Modifier.size(20.dp).padding(end = 4.dp))
+                      } else if (post.kind == "quiz" && answered &&
+                        post.myVote == option.id) {
+                        Icon(SignalIcons.X.imageVector, contentDescription =
+                          stringResource(R.string.CipherChannel__quiz_wrong),
+                          tint = MaterialTheme.colorScheme.error,
+                          modifier = Modifier.size(20.dp).padding(end = 4.dp))
+                      }
+                      if (showPct) {
+                        Text("$pct%", style = MaterialTheme.typography.bodyMedium,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      }
+                    }
+                  }
+                }
+              }
+              if (post.kind == "quiz" && post.myVote != null &&
+                post.quizCorrectPosition != null) {
+                val correctId = post.pollOptions
+                  .getOrNull(post.quizCorrectPosition)?.id
+                Text(
+                  stringResource(
+                    if (post.myVote == correctId) R.string.CipherChannel__quiz_correct
+                    else R.string.CipherChannel__quiz_wrong),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = if (post.myVote == correctId)
+                    MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.error
+                )
+              }
+            }
+            if (post.kind == "question") {
+              if (channel.isAdmin) {
+                Surface(
+                  onClick = onOpenResponses,
+                  color = MaterialTheme.colorScheme.surface,
+                  shape = RoundedCornerShape(12.dp),
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Text(stringResource(R.string.CipherChannel__view_responses),
+                      style = MaterialTheme.typography.bodyLarge,
+                      fontWeight = FontWeight.SemiBold,
+                      modifier = Modifier.weight(1f))
+                    Surface(shape = CircleShape,
+                      color = MaterialTheme.colorScheme.primaryContainer) {
+                      Text((post.responseCount ?: 0).toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
+                    }
+                    Icon(SignalIcons.ChevronRight.imageVector,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
+                }
+              } else if (channel.following) {
+                QuestionAnswerBox(
+                  post = post,
+                  onRespond = { onRespondOpenChange(true) },
+                  onDeleteAnswer = onDeleteAnswer
+                )
+              } else {
+                Text(stringResource(R.string.CipherChannel__follow_to_answer),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+            // Bubble footer like the original: intrinsic width at
+            // the bubble's bottom end, 12sp meta, time last. Views
+            // are owner/admin only.
+            Row(Modifier.align(Alignment.End),
+              verticalAlignment = Alignment.CenterVertically) {
+              if (channel.isAdmin) {
+                Icon(SignalIcons.Visible.imageVector, contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.CipherChannel__views, post.viewCount.toInt()),
+                  fontSize = 12.sp,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.padding(start = 4.dp))
+              }
+              Icon(SignalIcons.Forward.imageVector, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp).padding(start = 8.dp))
+              Text(stringResource(R.string.CipherChannel__forwards_count,
+                post.forwardCount.toInt()),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp))
+              Spacer(Modifier.width(16.dp))
+              Text(DateFormat.getTimeInstance(DateFormat.SHORT)
+                .format(Date(post.createdAtMillis)),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
+        }
+        if (selecting) {
+          Surface(
+            shape = CircleShape,
+            color = if (selected) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.surface,
+            shadowElevation = 3.dp,
+            modifier = Modifier.align(Alignment.TopEnd)
+              .offset(x = 8.dp, y = (-8).dp).size(24.dp)
+          ) {
+            if (selected) {
+              Icon(SignalIcons.Check.imageVector, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.padding(4.dp))
+            }
+          }
+        }
+        // Reaction counts pill overlapping the bubble corner, like
+        // chat. Tapping it opens the reaction detail sheet (not the
+        // long-press menu); reacting itself is long-press.
+        if (totalReactions > 0) {
+          Surface(
+            onClick = onReactionPill,
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(50),
+            shadowElevation = 3.dp,
+            modifier = Modifier.align(Alignment.BottomStart)
+              .padding(start = 10.dp)
+              .graphicsLayer { translationY = 10.dp.toPx() }
+          ) {
+            Text(
+              post.reactions.filter { it.count > 0 }
+                .joinToString(" ") { it.emoji } + " $totalReactions",
+              style = MaterialTheme.typography.labelMedium,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+          }
+        }
+      }
+    }
+    if (totalReactions > 0) Spacer(Modifier.height(12.dp))
+  }
+
+  if (respondOpen) {
+    RespondSheet(
+      post = post,
+      onDismiss = { onRespondOpenChange(false) },
+      onSend = { body ->
+        onRespondOpenChange(false)
+        onAnswer(body)
+      },
+      onDeleteAnswer = if (post.myResponse != null) {
+        { onRespondOpenChange(false); onDeleteAnswer() }
+      } else null
+    )
+  }
+}
+
+/**
+ * Long-press overlay exactly like normal Cipher chat: the chat dims,
+ * the emoji reaction pill pops above the pressed bubble with the
+ * staggered emoji scale-in, and the chat action menu (Reply /
+ * Forward / Copy / Save / Select / Info / Delete or Report, gated
+ * by role and post kind) sits under it. Nothing is inserted into
+ * the list, so the chat never reflows under the finger.
+ */
+@Composable
+private fun ChannelPostActionOverlay(
+  channel: CipherBackend.CipherChannel,
+  post: CipherBackend.CipherChannelPost,
+  bounds: android.graphics.Rect?,
+  onDismiss: () -> Unit,
+  onReact: (String?) -> Unit,
+  onReply: (() -> Unit)?,
+  replyLabelRes: Int,
+  onViewResponses: (() -> Unit)?,
+  onForward: () -> Unit,
+  onCopy: (() -> Unit)?,
+  onSave: (() -> Unit)?,
+  onSelect: () -> Unit,
+  onInfo: () -> Unit,
+  onDelete: (() -> Unit)?,
+  onReport: (() -> Unit)?
+) {
+  val canReact = channel.reactionsEnabled &&
+    channel.allowedReactions.isNotEmpty()
+  var shown by remember(post.id) { mutableStateOf(false) }
+  LaunchedEffect(post.id) { shown = true }
+  val progress by animateFloatAsState(
+    targetValue = if (shown) 1f else 0f,
+    animationSpec = tween(200), label = "postOverlay")
+
+  val menuRows = buildList<Triple<SignalIcons, Int, Boolean>> {
+    if (onReply != null) add(Triple(SignalIcons.Reply, replyLabelRes, false))
+    if (onViewResponses != null) {
+      add(Triple(SignalIcons.Chat, R.string.CipherChannel__view_responses, false))
+    }
+    add(Triple(SignalIcons.Forward, R.string.CipherChannel__forward, false))
+    if (onCopy != null) add(Triple(SignalIcons.Copy, R.string.CipherChannel__copy, false))
+    if (onSave != null) add(Triple(SignalIcons.Save, R.string.CipherChannel__save, false))
+    add(Triple(SignalIcons.CheckCircle, R.string.CipherChannel__select, false))
+    add(Triple(SignalIcons.Info, R.string.CipherChannel__info, false))
+    if (onDelete != null) {
+      add(Triple(SignalIcons.Trash, R.string.CipherChannel__delete_post, true))
+    }
+    if (onReport != null) {
+      add(Triple(SignalIcons.ErrorCircleOutline, R.string.CipherChannel__report, true))
+    }
+  }
+  val menuActions = buildList<() -> Unit> {
+    if (onReply != null) add(onReply)
+    if (onViewResponses != null) add(onViewResponses)
+    add(onForward)
+    if (onCopy != null) add(onCopy)
+    if (onSave != null) add(onSave)
+    add(onSelect)
+    add(onInfo)
+    if (onDelete != null) add(onDelete)
+    if (onReport != null) add(onReport)
+  }
+
+  var overlayOrigin by remember(post.id) {
+    mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+  }
+  BoxWithConstraints(
+    Modifier.fillMaxSize()
+      .onGloballyPositioned { overlayOrigin = it.positionInRoot() }
+      .background(Color.Black.copy(alpha = 0.35f * progress))
+      .clickable(
+        interactionSource = remember {
+          androidx.compose.foundation.interaction.MutableInteractionSource()
+        },
+        indication = null
+      ) { onDismiss() }
+  ) {
+    val density = LocalDensity.current
+    val screenW = with(density) { maxWidth.toPx() }
+    val screenH = with(density) { maxHeight.toPx() }
+    val margin = with(density) { 8.dp.toPx() }
+    val pillH = with(density) { 54.dp.toPx() }
+    val menuW = with(density) { 260.dp.toPx() }
+    val menuH = with(density) { (menuRows.size * 48 + 12).dp.toPx() }
+    val anchorLeft = (bounds?.left ?: margin.toInt()).toFloat() - overlayOrigin.x
+    val anchorTop = (bounds?.top ?: (screenH / 3).toInt()).toFloat() - overlayOrigin.y
+    val anchorBottom = (bounds?.bottom ?: (screenH / 2).toInt()).toFloat() - overlayOrigin.y
+    val x = anchorLeft.coerceIn(margin, (screenW - menuW - margin)
+      .coerceAtLeast(margin))
+    val pillY = if (anchorTop - pillH - margin >= margin) {
+      anchorTop - pillH - margin
+    } else anchorBottom + margin
+    val menuY = if (pillY + pillH + margin + menuH <= screenH - margin) {
+      pillY + pillH + margin
+    } else (anchorTop - menuH - margin).coerceAtLeast(margin)
+
+    if (canReact) {
       Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(50),
         shadowElevation = 6.dp,
-        modifier = Modifier.padding(start = 44.dp, bottom = 6.dp)
+        modifier = Modifier.offset {
+          androidx.compose.ui.unit.IntOffset(x.toInt(), pillY.toInt())
+        }.graphicsLayer {
+          alpha = progress
+          val s = 0.8f + 0.2f * progress
+          scaleX = s; scaleY = s
+          transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
+        }
       ) {
         Row(
           Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1408,15 +2317,12 @@ private fun ChannelPostItem(
           channel.allowedReactions.forEachIndexed { index, emoji ->
             val applied = post.myReaction == emoji
             val scale by animateFloatAsState(
-              targetValue = if (menuOpen) 1f else 0.6f,
+              targetValue = if (shown) 1f else 0.6f,
               animationSpec = tween(220, delayMillis = index * 35),
               label = "reactionEmoji$index"
             )
             Surface(
-              onClick = {
-                onReact(if (applied) null else emoji)
-                menuOpen = false
-              },
+              onClick = { onReact(if (applied) null else emoji) },
               shape = CircleShape,
               color = if (applied) MaterialTheme.colorScheme.primaryContainer
                 else Color.Transparent,
@@ -1432,332 +2338,189 @@ private fun ChannelPostItem(
       }
     }
 
-    Row(
-      Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp),
-      verticalAlignment = Alignment.Bottom
-    ) {
-      // Group gutter: 28dp avatar beside the last bubble of a
-      // cluster, empty slot beside the rest.
-      Box(Modifier.size(28.dp)) {
-        if (!clusteredWithNext) ChannelAvatarImage(channel, 28)
-      }
-      Spacer(Modifier.width(8.dp))
-      Box {
-      Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = bubbleShape,
-        modifier = Modifier
-          .widthIn(min = if (wideKind) 260.dp else 0.dp, max = 340.dp)
-          // Clip before combinedClickable so the press ripple is
-          // bounded by the bubble shape, corners included.
-          .clip(bubbleShape)
-          .combinedClickable(
-            onClick = { if (menuOpen) menuOpen = false },
-            onLongClick = {
-              haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-              menuOpen = true
-            }
-          )
-      ) {
-        Column(
-          Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          if (!clusteredWithPrev) {
-            // Group sender name, first bubble of the cluster only.
-            Text(channel.name, fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.primary,
-              maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
-          if (post.kind == "question" || post.kind == "quiz") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(
-                if (post.kind == "question") SignalIcons.Chat.imageVector
-                else SignalIcons.CheckCircle.imageVector,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-              )
-              Text(
-                stringResource(
-                  if (post.kind == "question") R.string.CipherChannel__question
-                  else R.string.CipherChannel__quiz),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 6.dp)
-              )
-            }
-          }
-          post.body?.let {
-            InviteAwareText(it, style = MaterialTheme.typography.bodyLarge)
-          }
-          if (post.kind == "photo" && post.mediaPath != null) {
-            ChannelPhoto(post.mediaPath)
-          }
-          if (post.kind == "video") {
-            Text("▶ " + stringResource(R.string.CipherChannel__video_post),
-              style = MaterialTheme.typography.bodyLarge,
-              color = MaterialTheme.colorScheme.primary)
-          }
-          if (post.kind == "poll" || post.kind == "quiz") {
-            val total = post.pollOptions.sumOf { it.votes }.coerceAtLeast(1)
-            post.pollOptions.forEachIndexed { index, option ->
-              val pct = (option.votes * 100 / total).toInt()
-              val isCorrect = post.kind == "quiz" &&
-                post.quizCorrectPosition == index
-              val answered = post.myVote != null
-              val showPct = answered || channel.isAdmin
-              val fill by animateFloatAsState(
-                targetValue = if (showPct) pct / 100f else 0f,
-                animationSpec = tween(450), label = "pollFill$index"
-              )
-              Surface(
-                onClick = { onVote(option.id) },
-                enabled = post.kind == "poll" || !answered,
-                color = when {
-                  isCorrect && (channel.isAdmin || answered) ->
-                    MaterialTheme.colorScheme.primaryContainer
-                  post.myVote == option.id ->
-                    MaterialTheme.colorScheme.secondaryContainer
-                  else -> MaterialTheme.colorScheme.surface
-                },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-              ) {
-                Box {
-                  if (fill > 0f) {
-                    Box(
-                      Modifier.matchParentSize()
-                        .fillMaxWidth(fill)
-                        .clip(RoundedCornerShape(12.dp))
-                    ) {
-                      Surface(
-                        color = MaterialTheme.colorScheme.primary
-                          .copy(alpha = 0.18f),
-                        modifier = Modifier.fillMaxSize()
-                      ) {}
-                    }
-                  }
-                  Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                  ) {
-                    Text(option.text, modifier = Modifier.weight(1f),
-                      style = MaterialTheme.typography.bodyLarge)
-                    if (isCorrect && (channel.isAdmin || answered)) {
-                      Icon(SignalIcons.Check.imageVector, contentDescription =
-                        stringResource(R.string.CipherChannel__quiz_correct),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp).padding(end = 4.dp))
-                    } else if (post.kind == "quiz" && answered &&
-                      post.myVote == option.id) {
-                      Icon(SignalIcons.X.imageVector, contentDescription =
-                        stringResource(R.string.CipherChannel__quiz_wrong),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp).padding(end = 4.dp))
-                    }
-                    if (showPct) {
-                      Text("$pct%", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                  }
-                }
-              }
-            }
-            if (post.kind == "quiz" && post.myVote != null &&
-              post.quizCorrectPosition != null) {
-              val correctId = post.pollOptions
-                .getOrNull(post.quizCorrectPosition)?.id
-              Text(
-                stringResource(
-                  if (post.myVote == correctId) R.string.CipherChannel__quiz_correct
-                  else R.string.CipherChannel__quiz_wrong),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (post.myVote == correctId)
-                  MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.error
-              )
-            }
-          }
-          if (post.kind == "question") {
-            if (channel.isAdmin) {
-              Surface(
-                onClick = onOpenResponses,
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-              ) {
-                Row(
-                  Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  Text(stringResource(R.string.CipherChannel__view_responses),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f))
-                  Surface(shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer) {
-                    Text((post.responseCount ?: 0).toString(),
-                      style = MaterialTheme.typography.labelLarge,
-                      color = MaterialTheme.colorScheme.onPrimaryContainer,
-                      modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
-                  }
-                  Icon(SignalIcons.ChevronRight.imageVector,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-              }
-            } else if (channel.following) {
-              QuestionAnswerBox(
-                post = post,
-                onRespond = { respondOpen = true },
-                onDeleteAnswer = onDeleteAnswer
-              )
-            } else {
-              Text(stringResource(R.string.CipherChannel__follow_to_answer),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-          }
-          // Bubble footer like the original: intrinsic width at
-          // the bubble's bottom end, 12sp meta, time last.
-          Row(Modifier.align(Alignment.End),
-            verticalAlignment = Alignment.CenterVertically) {
-            if (channel.isAdmin) {
-              Icon(SignalIcons.Visible.imageVector, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp))
-              Text(stringResource(R.string.CipherChannel__views, post.viewCount.toInt()),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp))
-            }
-            Icon(SignalIcons.Forward.imageVector, contentDescription = null,
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(16.dp).padding(start = 8.dp))
-            Text(stringResource(R.string.CipherChannel__forwards_count,
-              post.forwardCount.toInt()),
-              fontSize = 12.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(start = 4.dp))
-            Spacer(Modifier.width(16.dp))
-            Text(DateFormat.getTimeInstance(DateFormat.SHORT)
-              .format(Date(post.createdAtMillis)),
-              fontSize = 12.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
+    Surface(
+      color = MaterialTheme.colorScheme.surface,
+      shape = RoundedCornerShape(16.dp),
+      shadowElevation = 6.dp,
+      modifier = Modifier.width(260.dp)
+        .offset {
+          androidx.compose.ui.unit.IntOffset(x.toInt(), menuY.toInt())
         }
-      }
-      // Reaction counts pill overlapping the bubble corner (counts
-      // only — reacting itself is long-press, like normal chat).
-      if (totalReactions > 0) {
-        Surface(
-          onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            menuOpen = true
-          },
-          color = MaterialTheme.colorScheme.surface,
-          shape = RoundedCornerShape(50),
-          shadowElevation = 3.dp,
-          modifier = Modifier.align(Alignment.BottomStart)
-            .padding(start = 10.dp)
-            .graphicsLayer { translationY = 10.dp.toPx() }
-        ) {
+        .graphicsLayer {
+          alpha = progress
+          val s = 0.92f + 0.08f * progress
+          scaleX = s; scaleY = s
+          transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+        }
+    ) {
+      Column(Modifier.clip(RoundedCornerShape(16.dp))
+        .padding(vertical = 6.dp)) {
+        if (!channel.reactionsEnabled) {
           Text(
-            post.reactions.filter { it.count > 0 }
-              .joinToString(" ") { it.emoji } + " $totalReactions",
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            stringResource(R.string.CipherChannel__reactions_off_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
           )
         }
-      }
-      }
-    }
-    if (totalReactions > 0) Spacer(Modifier.height(12.dp))
-
-    // Chat action menu under the bubble, role-gated like normal chat.
-    AnimatedVisibility(
-      visible = menuOpen,
-      enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.92f),
-      exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.95f)
-    ) {
-      Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 6.dp,
-        modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)
-          .padding(start = 44.dp, top = 6.dp)
-      ) {
-        // Clip so first/last row ripples stay inside the menu's
-        // rounded corners.
-        Column(Modifier.clip(RoundedCornerShape(16.dp))
-          .padding(vertical = 6.dp)) {
-          if (!channel.reactionsEnabled) {
-            Text(
-              stringResource(R.string.CipherChannel__reactions_off_note),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-          }
-          if (channel.isAdmin) {
-            PostMenuRow(SignalIcons.Reply, R.string.CipherChannel__reply_response) {
-              menuOpen = false
-              onReplyQuote(post.body ?: "")
-            }
-          } else if (post.kind == "question" && channel.following) {
-            PostMenuRow(SignalIcons.Reply, R.string.CipherChannel__respond) {
-              menuOpen = false
-              respondOpen = true
-            }
-          }
-          if (channel.isAdmin && post.kind == "question") {
-            PostMenuRow(SignalIcons.Chat, R.string.CipherChannel__view_responses) {
-              menuOpen = false
-              onOpenResponses()
-            }
-          }
-          PostMenuRow(SignalIcons.Forward, R.string.CipherChannel__forward) {
-            menuOpen = false
-            onForward()
-          }
-          if (!post.body.isNullOrBlank()) {
-            PostMenuRow(SignalIcons.Copy, R.string.CipherChannel__copy_link) {
-              menuOpen = false
-              clipboard.setText(AnnotatedString(post.body))
-            }
-          }
-          if (onDelete != null) {
-            PostMenuRow(SignalIcons.Trash, R.string.CipherChannel__delete_post,
-              danger = true) {
-              menuOpen = false
-              onDelete()
-            }
-          } else {
-            PostMenuRow(SignalIcons.ErrorCircleOutline,
-              R.string.CipherChannel__report, danger = true) {
-              menuOpen = false
-              onReport()
-            }
+        menuRows.forEachIndexed { index, (icon, labelRes, danger) ->
+          PostMenuRow(icon, labelRes, danger = danger) {
+            menuActions[index]()
           }
         }
       }
     }
   }
+}
 
-  if (respondOpen) {
-    RespondSheet(
-      post = post,
-      onDismiss = { respondOpen = false },
-      onSend = { body ->
-        respondOpen = false
-        onAnswer(body)
-      },
-      onDeleteAnswer = if (post.myResponse != null) {
-        { respondOpen = false; onDeleteAnswer() }
-      } else null
-    )
+/**
+ * Reaction detail sheet like chat: All + per-emoji count chips, then
+ * who reacted. The server returns counts and your own reaction only
+ * (followers are private to one another), so other reactors are an
+ * aggregate count row, never names/numbers/usernames.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChannelReactionDetailSheet(
+  channel: CipherBackend.CipherChannel,
+  post: CipherBackend.CipherChannelPost,
+  onDismiss: () -> Unit,
+  onRemoveMine: () -> Unit
+) {
+  var filter by remember(post.id) { mutableStateOf<String?>(null) }
+  val total = post.reactions.sumOf { it.count }
+  val shownTotal = if (filter == null) total else {
+    post.reactions.firstOrNull { it.emoji == filter }?.count ?: 0
+  }
+  val mineShown = post.myReaction != null &&
+    (filter == null || filter == post.myReaction)
+  val others = (shownTotal - if (mineShown) 1 else 0).coerceAtLeast(0)
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  ) {
+    Column(
+      Modifier.fillMaxWidth().navigationBarsPadding()
+        .padding(horizontal = 20.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+      Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        Surface(
+          onClick = { filter = null },
+          shape = RoundedCornerShape(50),
+          color = if (filter == null) {
+            MaterialTheme.colorScheme.primaryContainer
+          } else MaterialTheme.colorScheme.surfaceVariant
+        ) {
+          Text(
+            stringResource(R.string.CipherChannel__filter_all) + " · $total",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+        post.reactions.filter { it.count > 0 }.forEach { reaction ->
+          Surface(
+            onClick = { filter = reaction.emoji },
+            shape = RoundedCornerShape(50),
+            color = if (filter == reaction.emoji) {
+              MaterialTheme.colorScheme.primaryContainer
+            } else MaterialTheme.colorScheme.surfaceVariant
+          ) {
+            Text("${reaction.emoji} ${reaction.count}",
+              style = MaterialTheme.typography.labelLarge,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+          }
+        }
+      }
+      if (mineShown) {
+        Row(
+          Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable { onRemoveMine() }
+            .padding(vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Icon(SignalIcons.PersonCircle.imageVector, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(40.dp))
+          Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(stringResource(R.string.CipherChannel__you_label),
+              style = MaterialTheme.typography.bodyLarge,
+              fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.CipherChannel__tap_to_remove),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Text(post.myReaction.orEmpty(), fontSize = 22.sp)
+        }
+      }
+      if (others > 0) {
+        Row(
+          Modifier.fillMaxWidth().padding(vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Icon(SignalIcons.PersonCircle.imageVector, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(40.dp))
+          Text(
+            stringResource(R.string.CipherChannel__other_reactors, others.toInt()),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).padding(start = 12.dp))
+          Text(filter ?: post.reactions.firstOrNull { it.count > 0 }
+            ?.emoji.orEmpty(), fontSize = 22.sp)
+        }
+      }
+      Spacer(Modifier.height(12.dp))
+    }
+  }
+}
+
+/** Post info sheet (the chat Info action): kind, date/time, and the
+ *  channel counters. Views stay owner/admin only. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChannelPostInfoSheet(
+  channel: CipherBackend.CipherChannel,
+  post: CipherBackend.CipherChannelPost,
+  onDismiss: () -> Unit
+) {
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  ) {
+    Column(
+      Modifier.fillMaxWidth().navigationBarsPadding()
+        .padding(horizontal = 20.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+      Text(stringResource(R.string.CipherChannel__post_info),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold)
+      val kindLabel = stringResource(when (post.kind) {
+        "photo" -> R.string.CipherChannel__photo
+        "video" -> R.string.CipherChannel__video
+        "poll" -> R.string.CipherChannel__poll
+        "quiz" -> R.string.CipherChannel__quiz
+        "question" -> R.string.CipherChannel__question
+        else -> R.string.CipherChannel__text_post
+      })
+      InfoRow(SignalIcons.Info, kindLabel,
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+          .format(Date(post.createdAtMillis)))
+      if (channel.isAdmin) {
+        InfoRow(SignalIcons.Visible,
+          stringResource(R.string.CipherChannel__stats_views),
+          post.viewCount.toString())
+      }
+      InfoRow(SignalIcons.Forward,
+        stringResource(R.string.CipherChannel__forward),
+        post.forwardCount.toString())
+      InfoRow(SignalIcons.Favorite,
+        stringResource(R.string.CipherChannel__stats_reactions),
+        post.reactions.sumOf { it.count }.toString())
+      Spacer(Modifier.height(12.dp))
+    }
   }
 }
 
@@ -1902,12 +2665,19 @@ private fun RespondSheet(
   }
 }
 
+/**
+ * Channel photo like a chat photo: fills the bubble width, tap opens
+ * it full-screen. (The original media viewer is bound to message
+ * attachments, so this is the same tap-to-open behaviour over the
+ * downloaded channel media.)
+ */
 @Composable
 private fun ChannelPhoto(mediaPath: String) {
   val context = LocalContext.current
   var bitmap by remember(mediaPath) {
     mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
   }
+  var open by remember(mediaPath) { mutableStateOf(false) }
   LaunchedEffect(mediaPath) {
     bitmap = withContext(Dispatchers.IO) {
       runCatching {
@@ -1916,9 +2686,104 @@ private fun ChannelPhoto(mediaPath: String) {
       }.getOrNull()
     }
   }
-  bitmap?.let {
-    Image(it, contentDescription = null, contentScale = ContentScale.FillWidth,
-      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
+  bitmap?.let { image ->
+    Image(image, contentDescription = null, contentScale = ContentScale.FillWidth,
+      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .clickable { open = true })
+    if (open) {
+      androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }) {
+        Box(Modifier.fillMaxSize().clickable { open = false },
+          contentAlignment = Alignment.Center) {
+          Image(image, contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth())
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Channel video like a chat video: thumbnail frame with the play
+ * button over it, tap plays in place full-screen. The bytes are
+ * cached to a private file once (the private bucket needs the auth
+ * token, so there is no streamable URL).
+ */
+@Composable
+private fun ChannelVideo(postId: String, mediaPath: String) {
+  val context = LocalContext.current
+  var thumbnail by remember(mediaPath) {
+    mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+  }
+  var videoFile by remember(mediaPath) { mutableStateOf<java.io.File?>(null) }
+  var open by remember(mediaPath) { mutableStateOf(false) }
+  LaunchedEffect(mediaPath) {
+    val file = withContext(Dispatchers.IO) {
+      runCatching {
+        val dir = java.io.File(context.cacheDir, "cipher-channel-media")
+        dir.mkdirs()
+        val target = java.io.File(dir, postId)
+        if (!target.exists() || target.length() == 0L) {
+          target.writeBytes(
+            CipherBackend.downloadChannelMedia(context, mediaPath))
+        }
+        target
+      }.getOrNull()
+    }
+    videoFile = file
+    if (file != null) {
+      thumbnail = withContext(Dispatchers.IO) {
+        runCatching {
+          val retriever = android.media.MediaMetadataRetriever()
+          try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.getFrameAtTime(0)?.asImageBitmap()
+          } finally {
+            retriever.release()
+          }
+        }.getOrNull()
+      }
+    }
+  }
+  Box(
+    Modifier.fillMaxWidth().height(200.dp)
+      .clip(RoundedCornerShape(12.dp))
+      .background(MaterialTheme.colorScheme.surface)
+      .clickable(enabled = videoFile != null) { open = true },
+    contentAlignment = Alignment.Center
+  ) {
+    thumbnail?.let { image ->
+      Image(image, contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize())
+    }
+    Surface(shape = CircleShape,
+      color = Color.Black.copy(alpha = 0.45f),
+      modifier = Modifier.size(56.dp)) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(SignalIcons.Play.imageVector,
+          contentDescription = stringResource(R.string.CipherChannel__video),
+          tint = Color.White, modifier = Modifier.size(30.dp))
+      }
+    }
+  }
+  if (open && videoFile != null) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }) {
+      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AndroidView(
+          factory = { ctx ->
+            android.widget.VideoView(ctx).apply {
+              setVideoPath(videoFile!!.absolutePath)
+              val controller = android.widget.MediaController(ctx)
+              controller.setAnchorView(this)
+              setMediaController(controller)
+              setOnPreparedListener { it.start() }
+            }
+          },
+          modifier = Modifier.fillMaxWidth().height(320.dp)
+        )
+      }
+    }
   }
 }
 
@@ -1927,14 +2792,20 @@ private enum class ComposerMode { Poll, Quiz, Question }
 /**
  * Owner/admin composer exactly like the Cipher conversation input
  * panel: surfaceVariant compose bubble (radius 20dp, 12dp margins)
- * with emoji / attach / camera inside, circular send beside it,
- * and the quoted post shown as a quote strip on top of the compose
- * bubble like the original quote view. Attach opens the attachment
- * grid sheet (Camera / Gallery / Poll / Quiz / Question); Poll,
- * Quiz and Question each open their own Create sheet. Media
- * uploads to the private cipher-channels bucket first; the post
- * RPC validates the path belongs to this owner + channel before
- * anything is visible.
+ * with the emoji toggle and camera inside, and the separate
+ * circular blue button beside it that is Attach (+) while the field
+ * is empty and morphs to Send once there is text, like chat. The
+ * emoji toggle opens the original EmojiKeyboardView panel in place
+ * under the composer (not a modal sheet), with the same expand
+ * animation; Attach opens the attachment grid sheet (Gallery /
+ * Camera / Poll / Quiz / Question — the post kinds the server
+ * accepts; File/voice/sticker/GIF posts need a server kind first).
+ * The quoted post shows as a quote strip on top of the compose
+ * bubble like the original quote view. Media uploads to the private
+ * cipher-channels bucket first; the post RPC validates the path
+ * belongs to this owner + channel before anything is visible. A
+ * failed post keeps its text and shows the error with the field
+ * still editable, so sending again is the retry.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1945,6 +2816,7 @@ private fun ChannelComposer(
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val keyboard = LocalSoftwareKeyboardController.current
   // Reply/quote arrives as leading "> " lines (see onReplyQuote);
   // show it as the original quote strip, not raw text in the field,
   // and prepend it again when the post is sent.
@@ -1954,23 +2826,25 @@ private fun ChannelComposer(
         .takeWhile { it.startsWith("> ") }
         .joinToString("\n") { it.removePrefix("> ") })
   }
-  var text by remember {
+  val textState = rememberSaveable {
     mutableStateOf(
       initialText.lineSequence()
         .dropWhile { it.startsWith("> ") }
         .joinToString("\n").trimStart('\n'))
   }
+  var text by textState
   fun fullText() =
     if (quote.isBlank()) text
     else quote.lineSequence().joinToString("\n") { "> $it" } +
       "\n" + text
   var busy by remember { mutableStateOf(false) }
+  var failed by remember { mutableStateOf(false) }
   var showAttachSheet by remember { mutableStateOf(false) }
-  var showEmojiSheet by remember { mutableStateOf(false) }
+  var showEmojiPanel by remember { mutableStateOf(false) }
   var createMode by remember { mutableStateOf<ComposerMode?>(null) }
 
   fun postMediaBytes(bytes: ByteArray, mime: String, kind: String) {
-    busy = true
+    busy = true; failed = false
     scope.launch {
       runCatching {
         withContext(Dispatchers.IO) {
@@ -1980,6 +2854,7 @@ private fun ChannelComposer(
             mediaPath = path, mediaMime = mime, mediaSize = bytes.size.toLong())
         }
       }.onSuccess { text = ""; quote = ""; onPosted() }
+        .onFailure { failed = true }
       busy = false
     }
   }
@@ -1990,7 +2865,7 @@ private fun ChannelComposer(
       mime.startsWith("video/") -> "video"
       else -> return
     }
-    busy = true
+    busy = true; failed = false
     scope.launch {
       val bytes = withContext(Dispatchers.IO) {
         runCatching {
@@ -1998,30 +2873,56 @@ private fun ChannelComposer(
         }.getOrNull()
       }
       busy = false
-      if (bytes != null) postMediaBytes(bytes, mime, kind)
+      if (bytes != null) postMediaBytes(bytes, mime, kind) else failed = true
     }
   }
+  // Full-resolution camera capture into the external cache (the
+  // FileProvider paths the app already declares), not a thumbnail.
+  var cameraFile by remember { mutableStateOf<java.io.File?>(null) }
   val cameraLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.TakePicturePreview()) { bitmap ->
-    if (bitmap != null) {
-      val out = ByteArrayOutputStream()
-      bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
-      postMediaBytes(out.toByteArray(), "image/jpeg", "photo")
+    ActivityResultContracts.TakePicture()) { success ->
+    val file = cameraFile
+    if (success && file != null && file.length() > 0) {
+      busy = true
+      scope.launch {
+        val bytes = withContext(Dispatchers.IO) {
+          runCatching { file.readBytes() }.getOrNull()
+        }
+        busy = false
+        if (bytes != null) postMediaBytes(bytes, "image/jpeg", "photo")
+        else failed = true
+      }
     }
+  }
+  fun launchCamera() {
+    val dir = context.externalCacheDir ?: context.cacheDir
+    val file = java.io.File(dir, "cipher-channel-${System.currentTimeMillis()}.jpg")
+    cameraFile = file
+    val uri = androidx.core.content.FileProvider.getUriForFile(
+      context, context.packageName + ".fileprovider", file)
+    cameraLauncher.launch(uri)
   }
   val galleryPicker = rememberLauncherForActivityResult(
-    ActivityResultContracts.GetContent()) { uri -> if (uri != null) postMedia(uri) }
+    ActivityResultContracts.PickVisualMedia()) { uri ->
+    if (uri != null) postMedia(uri)
+  }
+  fun launchGallery() {
+    galleryPicker.launch(
+      androidx.activity.result.PickVisualMediaRequest(
+        ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+  }
 
   val canPost = !busy && text.isNotBlank()
   fun send() {
     if (!canPost) return
-    busy = true
+    busy = true; failed = false
     scope.launch {
       runCatching {
         withContext(Dispatchers.IO) {
           CipherBackend.createChannelPost(context, channelId, "text", fullText())
         }
       }.onSuccess { text = ""; quote = ""; onPosted() }
+        .onFailure { failed = true }
       busy = false
     }
   }
@@ -2031,6 +2932,12 @@ private fun ChannelComposer(
       .background(MaterialTheme.colorScheme.background)
       .navigationBarsPadding().imePadding()
   ) {
+  if (failed) {
+    Text(stringResource(R.string.CipherChannel__error),
+      color = MaterialTheme.colorScheme.error,
+      style = MaterialTheme.typography.bodyMedium,
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+  }
   if (quote.isNotBlank()) {
     // Original quote view above the compose bubble.
     Surface(
@@ -2074,8 +2981,13 @@ private fun ChannelComposer(
       modifier = Modifier.weight(1f)
     ) {
       Row(verticalAlignment = Alignment.Bottom) {
-        IconButton(onClick = { showEmojiSheet = true }) {
-          Icon(SignalIcons.Emoji.imageVector,
+        IconButton(onClick = {
+          showEmojiPanel = !showEmojiPanel
+          if (showEmojiPanel) keyboard?.hide()
+        }) {
+          Icon(
+            if (showEmojiPanel) SignalIcons.Keyboard.imageVector
+            else SignalIcons.Emoji.imageVector,
             contentDescription = stringResource(R.string.CipherChannel__emoji),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -2098,15 +3010,11 @@ private fun ChannelComposer(
               color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.fillMaxWidth()
+              .onFocusChanged { if (it.isFocused) showEmojiPanel = false }
           )
         }
-        IconButton(onClick = { showAttachSheet = true }) {
-          Icon(SignalIcons.Plus.imageVector,
-            contentDescription = stringResource(R.string.CipherChannel__attach),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         if (text.isEmpty()) {
-          IconButton(onClick = { cameraLauncher.launch(null) }) {
+          IconButton(onClick = { launchCamera() }) {
             Icon(SignalIcons.Camera.imageVector,
               contentDescription = stringResource(R.string.CipherChannel__camera),
               tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2114,22 +3022,25 @@ private fun ChannelComposer(
         }
       }
     }
-    AnimatedVisibility(
-      visible = canPost || busy,
-      enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
-      exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f)
-    ) {
-      Row {
-        Spacer(Modifier.width(8.dp))
+    Spacer(Modifier.width(8.dp))
+    // The separate circular blue button beside the compose bubble:
+    // Attach (+) while empty, Send with text, morphing with the
+    // same scale/fade as the chat send button.
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+      AnimatedVisibility(
+        visible = canPost || busy,
+        enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
+        exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f)
+      ) {
         Surface(
           shape = CircleShape,
           color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(44.dp)
+          modifier = Modifier.size(48.dp)
         ) {
           // IconButton fills the circle so its bounded ripple is
           // exactly the send circle, never a square.
           IconButton(enabled = !busy, onClick = { send() },
-            modifier = Modifier.size(44.dp)) {
+            modifier = Modifier.size(48.dp)) {
             if (busy) {
               CircularProgressIndicator(
                 color = MaterialTheme.colorScheme.onPrimary,
@@ -2142,7 +3053,59 @@ private fun ChannelComposer(
           }
         }
       }
+      AnimatedVisibility(
+        visible = !canPost && !busy,
+        enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.7f),
+        exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.7f)
+      ) {
+        Surface(
+          shape = CircleShape,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(48.dp)
+        ) {
+          IconButton(onClick = {
+            showEmojiPanel = false
+            showAttachSheet = true
+          }, modifier = Modifier.size(48.dp)) {
+            Icon(SignalIcons.Plus.imageVector,
+              contentDescription = stringResource(R.string.CipherChannel__attach),
+              tint = MaterialTheme.colorScheme.onPrimary)
+          }
+        }
+      }
     }
+  }
+  // Original emoji panel in place under the composer, expanding
+  // like the chat keyboard sheet instead of a modal.
+  AnimatedVisibility(
+    visible = showEmojiPanel,
+    enter = expandVertically(tween(250)) + fadeIn(tween(200)),
+    exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
+  ) {
+    val panelHeightPx = with(LocalDensity.current) { 300.dp.roundToPx() }
+    AndroidView(
+      factory = { ctx ->
+        org.thoughtcrime.securesms.components.emoji.EmojiKeyboardView(ctx)
+          .apply {
+            emojiEventListener = object : org.signal.emoji.EmojiEventListener {
+              override fun onEmojiSelected(emoji: String?) {
+                if (!emoji.isNullOrEmpty()) textState.value += emoji
+              }
+              override fun onKeyEvent(keyEvent: android.view.KeyEvent?) {
+                val current = textState.value
+                if (keyEvent?.action == android.view.KeyEvent.ACTION_DOWN &&
+                  current.isNotEmpty()) {
+                  val cut = Character.offsetByCodePoints(
+                    current, current.length, -1)
+                  textState.value = current.substring(0, cut)
+                }
+              }
+            }
+            show(panelHeightPx, false)
+          }
+      },
+      modifier = Modifier.fillMaxWidth().height(300.dp)
+    )
   }
   }
 
@@ -2156,11 +3119,11 @@ private fun ChannelComposer(
       Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceEvenly) {
-          AttachmentGridItem(SignalIcons.Camera, R.string.CipherChannel__camera) {
-            showAttachSheet = false; cameraLauncher.launch(null)
-          }
           AttachmentGridItem(SignalIcons.Photo, R.string.CipherChannel__gallery) {
-            showAttachSheet = false; galleryPicker.launch("*/*")
+            showAttachSheet = false; launchGallery()
+          }
+          AttachmentGridItem(SignalIcons.Camera, R.string.CipherChannel__camera) {
+            showAttachSheet = false; launchCamera()
           }
           AttachmentGridItem(SignalIcons.TextSquare, R.string.CipherChannel__poll) {
             showAttachSheet = false; createMode = ComposerMode.Poll
@@ -2176,39 +3139,6 @@ private fun ChannelComposer(
             showAttachSheet = false; createMode = ComposerMode.Question
           }
           Spacer(Modifier.size(76.dp))
-        }
-        Spacer(Modifier.height(24.dp))
-      }
-    }
-  }
-
-  if (showEmojiSheet) {
-    ModalBottomSheet(
-      onDismissRequest = { showEmojiSheet = false },
-      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-      Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(stringResource(R.string.CipherChannel__emoji),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold)
-        val emojis = listOf(
-          "😀", "😂", "😍", "🤔", "😮", "😢", "😡", "👍",
-          "👎", "👏", "🙏", "🔥", "❤️", "🎉", "💯", "👀",
-          "🚀", "⭐", "✅", "❌", "⚡", "🌙", "☀️", "💡"
-        )
-        emojis.chunked(8).forEach { rowEmojis ->
-          Row(Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly) {
-            rowEmojis.forEach { emoji ->
-              Surface(onClick = { text += emoji },
-                shape = CircleShape, color = Color.Transparent,
-                modifier = Modifier.size(44.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                  Text(emoji, fontSize = 26.sp)
-                }
-              }
-            }
-          }
         }
         Spacer(Modifier.height(24.dp))
       }

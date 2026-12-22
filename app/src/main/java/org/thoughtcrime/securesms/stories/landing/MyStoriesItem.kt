@@ -22,9 +22,17 @@ object MyStoriesItem {
 
   class Model(
     val lifecycleOwner: LifecycleOwner,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    // True in the WhatsApp-style Updates page: match the story
+    // rows' vertical padding there (see StoriesLandingItem).
+    val updatesLayout: Boolean = false
   ) : PreferenceModel<Model>() {
     override fun areItemsTheSame(newItem: Model): Boolean = true
+
+    override fun areContentsTheSame(newItem: Model): Boolean {
+      return super.areContentsTheSame(newItem) &&
+        updatesLayout == newItem.updatesLayout
+    }
   }
 
   private class ViewHolder(itemView: View) : MappingViewHolder<Model>(itemView) {
@@ -40,6 +48,15 @@ object MyStoriesItem {
     }
 
     override fun bind(model: Model) {
+      val verticalPadding = if (model.updatesLayout) {
+        (8 * context.resources.displayMetrics.density).toInt()
+      } else {
+        0
+      }
+      itemView.setPadding(
+        itemView.paddingStart, verticalPadding,
+        itemView.paddingEnd, verticalPadding
+      )
       itemView.setOnClickListener { model.onClick() }
       observeRecipient(model.lifecycleOwner, Recipient.self())
     }

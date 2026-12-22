@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.view.ViewCompat
@@ -79,6 +80,7 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
 
   override fun onResume() {
     super.onResume()
+    syncUpdatesSectionHeight()
     viewModel.isTransitioningToAnotherScreen = false
     initializeSearchAction()
     viewModel.markStoriesRead()
@@ -119,6 +121,9 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
         if (bannerView.resolved()) {
           bannerView.get().addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             recyclerView?.setPadding(0, bottom - top, 0, 0)
+            // The banner adds top padding to the list; in the
+            // Updates page the section height must grow with it.
+            syncUpdatesSectionHeight()
           }
           recyclerView?.clipToPadding = false
         }
@@ -142,9 +147,29 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
     lifecycleDisposable.bindTo(viewLifecycleOwner)
     emptyNotice = requireView().findViewById(R.id.empty_notice)
 
+    // 8.38.25: in the WhatsApp-style Updates page this fragment is a
+    // section of one outer scroll, so it must size itself to its
+    // full measured content whenever rows are inserted, removed or
+    // changed, and when its width changes (rotation, split pane).
+    adapter.registerAdapterDataObserver(object : AdapterDataObserver() {
+      override fun onChanged() = syncUpdatesSectionHeight()
+      override fun onItemRangeInserted(positionStart: Int, itemCount: Int) =
+        syncUpdatesSectionHeight()
+      override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) =
+        syncUpdatesSectionHeight()
+      override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) =
+        syncUpdatesSectionHeight()
+    })
+    recyclerView?.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+      if (right - left != oldRight - oldLeft) {
+        syncUpdatesSectionHeight()
+      }
+    }
+
     viewModel.state.observe(viewLifecycleOwner) {
       if (it.loadingState == StoriesLandingState.LoadingState.LOADED) {
         adapter.submitList(getConfiguration(it).toMappingModelList())
+        syncUpdatesSectionHeight()
         // In the WhatsApp-style Updates layout the stories section is
         // squeezed above Channels; the centered empty notice would
         // overlap the My Stories row, and WA shows no such text there.
@@ -172,7 +197,60 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
     })
   }
 
+  /**
+   * 8.38.25 Updates scroll fix. When Channels are visible this
+   * fragment sits inside the single scrolling Updates page
+   * (StoriesListPane), above the Channels section. It must occupy
+   * exactly the height of ALL its rows — My Stories, every story
+   * row and the hidden-stories header — so the outer page scrolls
+   * through all of them and nothing is clipped by the Channels
+   * heading below. The old fixed height (rows capped at 3 x 76.dp,
+   * while a real story row measured 96.dp) ate the second row.
+   *
+   * The RecyclerView is measured with an unspecified height, which
+   * makes the LinearLayoutManager measure every row at the real
+   * width and font scale, and that exact height is applied to the
+   * fragment root. Nested scrolling is disabled so a drag starting
+   * on a story row scrolls the whole Updates page, not this list.
+   * Outside Updates (non-beta) the original full-height, internally
+   * scrolling landing page is restored untouched.
+   */
+  private fun syncUpdatesSectionHeight() {
+    val recycler = recyclerView ?: return
+    val root = view ?: return
+    val context = context ?: return
+    if (!CipherBackend.channelsVisible(context)) {
+      recycler.isNestedScrollingEnabled = true
+      val params = root.layoutParams
+      if (params != null && params.height != ViewGroup.LayoutParams.MATCH_PARENT) {
+        params.height = ViewGroup.LayoutParams.MATCH_PARENT
+        root.layoutParams = params
+      }
+      return
+    }
+    recycler.isNestedScrollingEnabled = false
+    recycler.post {
+      if (!isAdded || recycler.width <= 0) {
+        return@post
+      }
+      recycler.measure(
+        View.MeasureSpec.makeMeasureSpec(recycler.width, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+      )
+      val contentHeight = recycler.measuredHeight
+      val params = root.layoutParams ?: return@post
+      if (contentHeight > 0 && params.height != contentHeight) {
+        params.height = contentHeight
+        root.layoutParams = params
+      }
+    }
+  }
+
   private fun getConfiguration(state: StoriesLandingState): DSLConfiguration {
+    // WhatsApp Updates rows have no story-preview thumbnail on the
+    // right; the original landing page keeps it. Decided once per
+    // list build so every row agrees.
+    val updatesLayout = CipherBackend.channelsVisible(requireContext())
     return configure {
       val (stories, hidden) = state.storiesLandingItems.filter {
         if (state.searchQuery.isNotEmpty()) {
@@ -184,7 +262,7 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
           true
         }
       }.map {
-        createStoryLandingItem(it)
+        createStoryLandingItem(it, updatesLayout)
       }.partition {
         !it.data.isHidden
       }
@@ -193,6 +271,7 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
         customPref(
           MyStoriesItem.Model(
             lifecycleOwner = viewLifecycleOwner,
+            updatesLayout = updatesLayout,
             onClick = {
               mainNavigationViewModel.onEvent(MainNavigationEvents.GoToCameraFirstStoryCapture)
             }
@@ -222,9 +301,10 @@ class StoriesLandingFragment : DSLSettingsFragment(layoutId = R.layout.stories_l
     }
   }
 
-  private fun createStoryLandingItem(data: StoriesLandingItemData): StoriesLandingItem.Model {
+  private fun createStoryLandingItem(data: StoriesLandingItemData, updatesLayout: Boolean): StoriesLandingItem.Model {
     return StoriesLandingItem.Model(
       data = data,
+      showStoryPreview = !updatesLayout,
       onRowClick = { model, preview ->
         openStoryViewer(model, preview, false)
       },
