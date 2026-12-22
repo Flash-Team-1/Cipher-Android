@@ -47,7 +47,7 @@ data class CipherSession(
   val expiresAtEpochSeconds: Long,
 )
 
-class CipherSupabaseException(val statusCode: Int, message: String) : IOException(message)
+open class CipherSupabaseException(val statusCode: Int, message: String) : IOException(message)
 
 /** Refresh token rejected (invalid_grant / revoked / no session): the
  *  session is dead, this is NOT a network failure. Callers must not map
