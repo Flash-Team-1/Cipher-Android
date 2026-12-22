@@ -146,6 +146,11 @@
     <string name="CipherChannel__allow_reactions">السماح بالتفاعلات</string>
     <string name="CipherChannel__allowed_reactions">التفاعلات المسموح بها</string>
     <string name="CipherChannel__reactions_off_note">التفاعلات متوقفة في هذه القناة.</string>
+    <string name="CipherChannel__reactions_which">ما التفاعلات التي يمكن للمتابعين إرسالها؟</string>
+    <string name="CipherChannel__reactions_any_emoji">أي رمز تعبيري</string>
+    <string name="CipherChannel__reactions_default_only">الافتراضية فقط (👍 ❤️ 😂 😮 😢 🙏)</string>
+    <string name="CipherChannel__reactions_none">لا شيء</string>
+    <string name="CipherChannel__reactions_more">المزيد من التفاعلات</string>
     <string name="CipherChannel__share_link">مشاركة الرابط</string>
     <string name="CipherChannel__qr_code">رمز الاستجابة السريعة</string>
     <string name="CipherChannel__emoji">الرموز التعبيرية</string>

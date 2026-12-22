@@ -146,6 +146,11 @@
     <string name="CipherChannel__allow_reactions">Allow reactions</string>
     <string name="CipherChannel__allowed_reactions">Allowed reactions</string>
     <string name="CipherChannel__reactions_off_note">Reactions are turned off for this channel.</string>
+    <string name="CipherChannel__reactions_which">Which reactions can followers send</string>
+    <string name="CipherChannel__reactions_any_emoji">Any emoji</string>
+    <string name="CipherChannel__reactions_default_only">Default only (👍 ❤️ 😂 😮 😢 🙏)</string>
+    <string name="CipherChannel__reactions_none">None</string>
+    <string name="CipherChannel__reactions_more">More reactions</string>
     <string name="CipherChannel__share_link">Share link</string>
     <string name="CipherChannel__qr_code">QR code</string>
     <string name="CipherChannel__emoji">Emoji</string>
