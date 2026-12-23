@@ -110,4 +110,29 @@
     <string name="cipher_primary_claim_failed">تعذّر تأكيد جلسة هذا الجهاز. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="cipher_profile_save_failed">تعذّر حفظ ملفك الشخصي. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="cipher_device_publish_failed">تعذّر تجهيز هذا الجهاز لحسابك. تحقق من الاتصال وحاول مرة أخرى.</string>
+
+    <!-- Cipher Login مجاني ويُثبَّت مباشرة: تجاوز كل نصوص الشراء المتبقية
+         في هذه الشاشة حتى لا يظهر أي ذكر لمتجر خارجي في أي نسخة. -->
+    <string name="SignalLoginPaymentScreen__unavailable">غير متاح</string>
+    <string name="SignalLoginPaymentScreen__retry">إعادة المحاولة</string>
+    <string name="SignalLoginPaymentScreen__already_paid">متاح بالفعل</string>
+    <string name="SignalLoginPaymentScreen__learn_more">اعرف المزيد</string>
+    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">يبقى معرّف حسابك ومفتاح الاسترداد ملكًا لك</string>
+    <string name="SignalLoginPaymentScreen__google_play_is_required">Cipher Login غير متاح حاليًا</string>
+    <string name="SignalLoginPaymentScreen__update_google_play_services">Cipher Login غير متاح حاليًا</string>
+    <string name="SignalLoginPaymentScreen__google_play_services_missing">Cipher Login غير متاح حاليًا</string>
+    <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Cipher Login غير متاح حاليًا</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">لا يمكن إنشاء Cipher Login في هذا الإصدار حاليًا. حاول لاحقًا، أو سجّل الدخول باستخدام Cipher Login موجود.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">لا يمكن إنشاء Cipher Login على هذا الجهاز حاليًا. حاول لاحقًا، أو سجّل الدخول باستخدام Cipher Login موجود.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Login غير متاح حاليًا. حاول لاحقًا، أو سجّل الدخول باستخدام Cipher Login موجود.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Login غير متاح حاليًا. حاول لاحقًا، أو سجّل الدخول باستخدام Cipher Login موجود.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Cipher Login غير متاح حاليًا. حاول لاحقًا، أو سجّل الدخول باستخدام Cipher Login موجود.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Cipher Login غير متاح حاليًا. حاول لاحقًا، أو سجّل الدخول باستخدام Cipher Login موجود.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Login غير متاح حاليًا. حاول لاحقًا، أو سجّل الدخول باستخدام Cipher Login موجود.</string>
+    <string name="SignalLoginPaymentScreen__install_play_services">حسنًا</string>
+    <string name="SignalLoginPaymentScreen__open_play_store">حسنًا</string>
+    <string name="SignalLoginPaymentScreen__update">حسنًا</string>
+    <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">ما يزال Cipher Login الخاص بك قيد الإنشاء. انتظر قليلًا.</string>
+    <string name="SignalLoginPaymentScreen__this_receipt_credential_is_invalid">بيانات Cipher Login هذه غير صالحة.</string>
+    <string name="SignalLoginPaymentScreen__paste_a_receipt_credential">الصق بيانات Cipher Login</string>
 </resources>
