@@ -17,6 +17,7 @@ import com.google.i18n.phonenumbers.NumberParseException
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import java.io.IOException
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -85,7 +86,15 @@ import org.thoughtcrime.securesms.R
  */
 object CipherPhoneAuth {
 
-  private val http = OkHttpClient()
+  // Same timeouts as the rest of the Cipher backend client. The OkHttp
+  // defaults (10s) are too short for an Edge Function cold start on a
+  // slow mobile network: the config request timed out before it ever
+  // reached the server and the Cipher Login card died as Unavailable.
+  private val http = OkHttpClient.Builder()
+    .connectTimeout(20, TimeUnit.SECONDS)
+    .readTimeout(60, TimeUnit.SECONDS)
+    .writeTimeout(60, TimeUnit.SECONDS)
+    .build()
 
   private suspend fun call(context: Context, body: JSONObject, authed: Boolean = false): JSONObject {
     suspend fun attempt(token: String): JSONObject = withContext(Dispatchers.IO) {
@@ -161,8 +170,71 @@ object CipherPhoneAuth {
     return if (result.optString("status") == "found") result.optJSONObject("profile") else null
   }
 
-  suspend fun cipherLoginConfig(context: Context): JSONObject =
-    call(context, JSONObject().put("action", "cipher_login_config"))
+  /**
+   * Cipher Login server config (enabled / fee_enabled). The Edge
+   * Function is the primary route; transient failures (network, 5xx,
+   * 429) are retried, and if it still cannot be reached the same
+   * config is read through the anon-executable PostgREST RPC
+   * cipher_login_status, the path the rest of the app already uses
+   * against this project. Only a failure of both routes throws, so
+   * a free server config enables the free card on a sideloaded build
+   * instead of collapsing to Unavailable. The server stays
+   * authoritative: enabled=false or fee_enabled=true from either
+   * route closes new registration, and create re-checks server-side.
+   */
+  suspend fun cipherLoginConfig(context: Context): JSONObject {
+    var lastError: IOException? = null
+    for (attempt in 0 until 3) {
+      try {
+        return normalizeLoginConfig(
+          call(context, JSONObject().put("action", "cipher_login_config"))
+        )
+      } catch (e: CipherSupabaseException) {
+        lastError = e
+        // An explicit 4xx answer (other than rate limiting) will not
+        // change on retry; go straight to the RPC route.
+        if (e.statusCode in 400..499 && e.statusCode != 429) break
+      } catch (e: IOException) {
+        lastError = e
+      }
+      if (attempt < 2) delay(800L * (attempt + 1))
+    }
+    return try {
+      normalizeLoginConfig(cipherLoginStatusRpc())
+    } catch (e: IOException) {
+      throw lastError ?: e
+    }
+  }
+
+  /** Anon RPC read of the same config row; no session exists yet. */
+  private suspend fun cipherLoginStatusRpc(): JSONObject = withContext(Dispatchers.IO) {
+    val request = Request.Builder()
+      .url("${CipherSupabaseConfig.url}/rest/v1/rpc/cipher_login_status")
+      .header("apikey", CipherSupabaseConfig.publishableKey)
+      .header("content-type", "application/json")
+      .header("authorization", "Bearer ${CipherSupabaseConfig.publishableKey}")
+      .post("{}".toRequestBody("application/json".toMediaType()))
+      .build()
+    http.newCall(request).execute().use { response ->
+      val text = response.body?.string().orEmpty()
+      val json = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+      if (!response.isSuccessful) {
+        throw CipherSupabaseException(
+          response.code,
+          json.optString("message").ifBlank { "cipher_login_status_${response.code}" }
+        )
+      }
+      json
+    }
+  }
+
+  /** Accept the flat config object, or one nested under config/status. */
+  private fun normalizeLoginConfig(json: JSONObject): JSONObject {
+    if (json.has("enabled")) return json
+    return json.optJSONObject("config")
+      ?: json.optJSONObject("status")
+      ?: json
+  }
 
   suspend fun cipherLoginCreate(context: Context): JSONObject =
     call(
@@ -626,9 +698,16 @@ fun CipherPhoneAuthFlow(
 /**
  * Cipher Login: register without a phone number in the original Signal
  * Login screens (payment/info/manual-save/credential-entry), free now.
- * The server config decides enabled/fee; no price or payment is shown
- * while the fee is disabled. Account ID + recovery key are issued by
- * Cipher's server; the recovery key is stored only as a hash there.
+ * The server config decides enabled/fee; no price, payment, or Google
+ * Play step is shown while the fee is disabled, in any distribution
+ * flavor (play/website/github) of a sideloaded build. A failed config
+ * fetch is retryable, never a terminal "Unavailable" card; only an
+ * explicit server answer (enabled=false, or a future fee_enabled=true
+ * before a payment route exists) closes new registration, and tapping
+ * the card then explains that in Cipher wording. Restoring an existing
+ * Cipher Login is never gated by the config. Account ID + recovery key
+ * are issued by Cipher's server; the recovery key is stored only as a
+ * hash there.
  */
 @Composable
 fun CipherLoginFlow(
@@ -647,19 +726,45 @@ fun CipherLoginFlow(
     )
   }
   var created by remember { mutableStateOf<JSONObject?>(null) }
+  // True only when the server explicitly answered that new Cipher Login
+  // registration is closed (disabled, or fee enabled with no payment
+  // route yet). A fetch failure must never set this.
+  var configUnavailable by remember { mutableStateOf(false) }
+  var configLoading by remember { mutableStateOf(false) }
+  var showLearnMore by remember { mutableStateOf(false) }
   var credentialState by remember {
     mutableStateOf(SignalLoginCredentialEntryState(mode = SignalLoginCredentialEntryState.Mode.Login))
   }
 
-  LaunchedEffect(Unit) {
-    val config = runCatching { CipherPhoneAuth.cipherLoginConfig(context) }.getOrNull()
-    paymentState = if (config?.optBoolean("enabled") == true && !config.optBoolean("fee_enabled")) {
-      paymentState.copy(price = SignalLoginPaymentState.Price.Available(
-        context.getString(R.string.cipher_login_free)))
-    } else {
-      paymentState.copy(price = SignalLoginPaymentState.Price.Unavailable)
+  fun loadConfig() {
+    if (configLoading) return
+    configLoading = true
+    paymentState = paymentState.copy(
+      price = SignalLoginPaymentState.Price.Loading,
+      dialogs = paymentState.dialogs.copy(purchaseUnavailable = false)
+    )
+    scope.launch {
+      try {
+        val config = runCatching { CipherPhoneAuth.cipherLoginConfig(context) }.getOrNull()
+        val free = config?.optBoolean("enabled") == true && !config.optBoolean("fee_enabled")
+        configUnavailable = config != null && !free
+        paymentState = paymentState.copy(
+          price = when {
+            // Network/server failure: the card offers its original
+            // retry button instead of dying as "Unavailable".
+            config == null -> SignalLoginPaymentState.Price.TransientError
+            free -> SignalLoginPaymentState.Price.Available(
+              context.getString(R.string.cipher_login_free))
+            else -> SignalLoginPaymentState.Price.Unavailable
+          }
+        )
+      } finally {
+        configLoading = false
+      }
     }
   }
+
+  LaunchedEffect(Unit) { loadConfig() }
 
   fun startCreate() {
     paymentState = paymentState.copy(showSpinner = true)
@@ -670,10 +775,27 @@ fun CipherLoginFlow(
           paymentState = paymentState.copy(showSpinner = false)
           stage = "info"
         }
-        .onFailure {
+        .onFailure { error ->
+          // The server is authoritative at create time too: if it now
+          // reports registration closed / a fee due, close the card
+          // with the Cipher explanation instead of a network error.
+          val message = error.message.orEmpty().lowercase()
+          val serverClosed = listOf(
+            "fee", "payment", "purchase", "not_enabled", "disabled", "unavailable"
+          ).any { message.contains(it) }
+          if (serverClosed) configUnavailable = true
           paymentState = paymentState.copy(
             showSpinner = false,
-            dialogs = paymentState.dialogs.copy(networkError = true)
+            price = if (serverClosed) {
+              SignalLoginPaymentState.Price.Unavailable
+            } else {
+              paymentState.price
+            },
+            dialogs = if (serverClosed) {
+              paymentState.dialogs.copy(purchaseUnavailable = true)
+            } else {
+              paymentState.dialogs.copy(networkError = true)
+            }
           )
         }
     }
@@ -700,10 +822,15 @@ fun CipherLoginFlow(
           if (result.optString("status") == "verified") onVerified(result)
           else credentialState = credentialState.copy(areCredentialsIncorrect = true)
         }
-        .onFailure {
+        .onFailure { error ->
+          val message = error.message.orEmpty().lowercase()
+          val incorrect = listOf(
+            "invalid", "incorrect", "not_found", "unauthorized"
+          ).any { message.contains(it) }
           credentialState = credentialState.copy(
             isLoggingIn = false,
-            loginError = SignalLoginError.NetworkError
+            areCredentialsIncorrect = incorrect,
+            loginError = if (incorrect) null else SignalLoginError.NetworkError
           )
         }
     }
@@ -715,8 +842,13 @@ fun CipherLoginFlow(
       onEvent = { event ->
         when (event) {
           SignalLoginPaymentScreenEvents.BackClicked -> onBack()
-          is SignalLoginPaymentScreenEvents.OptionSelected ->
+          is SignalLoginPaymentScreenEvents.OptionSelected -> {
             paymentState = paymentState.copy(selectedOption = event.option)
+            if (event.option == SignalLoginPaymentState.Option.Purchase && configUnavailable) {
+              paymentState = paymentState.copy(
+                dialogs = paymentState.dialogs.copy(purchaseUnavailable = true))
+            }
+          }
           SignalLoginPaymentScreenEvents.ContinueClicked -> {
             if (paymentState.selectedOption == SignalLoginPaymentState.Option.ExistingLogin) {
               credentialState = SignalLoginCredentialEntryState(
@@ -724,11 +856,30 @@ fun CipherLoginFlow(
               stage = "credentials"
             } else if (paymentState.price is SignalLoginPaymentState.Price.Available) {
               startCreate()
+            } else if (configUnavailable) {
+              paymentState = paymentState.copy(
+                dialogs = paymentState.dialogs.copy(purchaseUnavailable = true))
             }
           }
+          SignalLoginPaymentScreenEvents.PriceRetryClicked -> loadConfig()
+          SignalLoginPaymentScreenEvents.Foregrounded -> {
+            // Returning to the app re-checks a closed/failed card, so a
+            // server config flip (free registration reopened) applies
+            // without restarting registration. An available free card
+            // is left exactly as it is.
+            if (paymentState.price !is SignalLoginPaymentState.Price.Available &&
+              !paymentState.showSpinner && created == null
+            ) {
+              loadConfig()
+            }
+          }
+          SignalLoginPaymentScreenEvents.LearnMoreClicked -> showLearnMore = true
           SignalLoginPaymentScreenEvents.NetworkErrorDialogDismissed ->
             paymentState = paymentState.copy(
               dialogs = paymentState.dialogs.copy(networkError = false))
+          SignalLoginPaymentScreenEvents.PurchaseUnavailableDialogDismissed ->
+            paymentState = paymentState.copy(
+              dialogs = paymentState.dialogs.copy(purchaseUnavailable = false))
           else -> Unit
         }
       }
@@ -801,6 +952,15 @@ fun CipherLoginFlow(
           else -> Unit
         }
       }
+    )
+  }
+
+  if (showLearnMore) {
+    Dialogs.SimpleMessageDialog(
+      message = stringResource(
+        R.string.SignalLoginPaymentScreen__register_without_a_phone_number),
+      dismiss = stringResource(android.R.string.ok),
+      onDismiss = { showLearnMore = false }
     )
   }
 }

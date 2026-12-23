@@ -90,4 +90,36 @@
     <string name="cipher_primary_claim_failed">Could not confirm the session of this device. Check your connection and try again.</string>
     <string name="cipher_profile_save_failed">Could not save your profile. Check your connection and try again.</string>
     <string name="cipher_device_publish_failed">Could not set up this device for your account. Check your connection and try again.</string>
+
+    <!-- Cipher Login is free and sideloaded: override every remaining
+         original purchase/external-store string on this screen so no store
+         wording can surface in any flavor or route. -->
+    <string name="SignalLoginPaymentScreen__signal_login">Cipher Login</string>
+    <string name="SignalLoginPaymentScreen__unavailable">Unavailable</string>
+    <string name="SignalLoginPaymentScreen__retry">Try again</string>
+    <string name="SignalLoginPaymentScreen__already_paid">Already available</string>
+    <string name="SignalLoginPaymentScreen__learn_more">Learn more</string>
+    <string name="SignalLoginPaymentScreen__i_have_a_signal_login">I have a Cipher Login</string>
+    <string name="SignalLoginPaymentScreen__use_your_existing_account_key">Use your existing account key</string>
+    <string name="SignalLoginPaymentScreen__no_phone_number_needed">No phone number needed</string>
+    <string name="SignalLoginPaymentScreen__username_for_messaging_and_calls">A username for messaging and calls</string>
+    <string name="SignalLoginPaymentScreen__login_and_restore_your_account">Log in and restore your account</string>
+    <string name="SignalLoginPaymentScreen__thanks_for_supporting_signal">Your account ID and recovery key stay yours</string>
+    <string name="SignalLoginPaymentScreen__google_play_is_required">Cipher Login is not available right now</string>
+    <string name="SignalLoginPaymentScreen__update_google_play_services">Cipher Login is not available right now</string>
+    <string name="SignalLoginPaymentScreen__google_play_services_missing">Cipher Login is not available right now</string>
+    <string name="SignalLoginPaymentScreen__google_play_services_are_updating">Cipher Login is not available right now</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_in_this_version">Cipher Login cannot be created in this version right now. Try again later, or log in with an existing Cipher Login.</string>
+    <string name="SignalLoginPaymentScreen__you_cant_purchase_a_signal_login_on_this_device">Cipher Login cannot be created on this device right now. Try again later, or log in with an existing Cipher Login.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_update_google_play_services">Cipher Login is not available right now. Try again later, or log in with an existing Cipher Login.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_google_play_services_needs_to_be_installed">Cipher Login is not available right now. Try again later, or log in with an existing Cipher Login.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_wait_for_google_play_services">Cipher Login is not available right now. Try again later, or log in with an existing Cipher Login.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_enable_google_play_services">Cipher Login is not available right now. Try again later, or log in with an existing Cipher Login.</string>
+    <string name="SignalLoginPaymentScreen__to_purchase_a_signal_login_sign_into_the_google_play_store">Cipher Login is not available right now. Try again later, or log in with an existing Cipher Login.</string>
+    <string name="SignalLoginPaymentScreen__install_play_services">OK</string>
+    <string name="SignalLoginPaymentScreen__open_play_store">OK</string>
+    <string name="SignalLoginPaymentScreen__update">OK</string>
+    <string name="SignalLoginPaymentScreen__your_payment_is_still_processing">Your Cipher Login is still being created. Please wait a moment.</string>
+    <string name="SignalLoginPaymentScreen__this_receipt_credential_is_invalid">This Cipher Login is invalid.</string>
+    <string name="SignalLoginPaymentScreen__paste_a_receipt_credential">Paste a Cipher Login credential</string>
 </resources>
