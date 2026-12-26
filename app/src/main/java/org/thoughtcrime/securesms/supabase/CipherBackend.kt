@@ -369,7 +369,133 @@ object CipherBackend {
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
   private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-  fun client(context: Context) = CipherSupabaseClient(context)
+  fun client(context: Context): CipherSupabaseClient {
+    // App-start hook (8.38.32): the first backend touch in the
+    // process starts the permanent-session keeper timer.
+    ensureSessionKeeper(context)
+    return CipherSupabaseClient(context)
+  }
+
+  // ------------------------------------------------- permanent session
+  // After sign-in the session must never die silently, hang, or log
+  // the user out: a daemon keeper refreshes silently 5 minutes
+  // before expiry (timer + app start + foreground + connectivity
+  // return), single-flight through CipherSupabaseClient's mutex.
+  // Network failure keeps the session and all local data and retries
+  // with backoff forever. The ONLY routes to the original login are
+  // explicit user sign-out, an approved new primary session, an
+  // admin ban, and a definitively revoked refresh token (which is
+  // how the approved-primary/ban revocations arrive) -- all through
+  // the existing session-ended path, data preserved.
+  @Volatile private var sessionKeeperStarted = false
+  @Volatile private var sessionKeeperWakeRequested = false
+  @Volatile private var explicitSignOutInProgress = false
+
+  fun ensureSessionKeeper(context: Context) {
+    if (sessionKeeperStarted) return
+    val appContext = context.applicationContext
+    synchronized(this) {
+      if (sessionKeeperStarted) return
+      sessionKeeperStarted = true
+    }
+    Thread { sessionKeeperLoop(appContext) }
+      .apply { isDaemon = true; name = "cipher-session-keeper" }.start()
+  }
+
+  /** Foreground / connectivity return: check the session now instead
+   *  of waiting for the timer or a backoff sleep to finish. */
+  fun requestSessionKeeperCheck(context: Context) {
+    ensureSessionKeeper(context)
+    sessionKeeperWakeRequested = true
+  }
+
+  private fun sessionKeeperSleep(millis: Long) {
+    val deadline = System.currentTimeMillis() + millis
+    while (!sessionKeeperWakeRequested) {
+      val remaining = deadline - System.currentTimeMillis()
+      if (remaining <= 0) return
+      Thread.sleep(remaining.coerceAtMost(1_000L))
+    }
+  }
+
+  private fun sessionKeeperLoop(appContext: Context) {
+    var backoffMillis = 5_000L
+    while (true) {
+      try {
+        val client = client(appContext)
+        client.retryPendingSessionPersist()
+        val session = client.session
+        if (session == null) {
+          // Signed out (explicitly or session ended): idle, never
+          // resurrect, never route anywhere. A later sign-in is
+          // picked up on the next tick.
+          sessionKeeperWakeRequested = false
+          sessionKeeperSleep(2_000L)
+          continue
+        }
+        val nowSeconds = System.currentTimeMillis() / 1000
+        val refreshAtSeconds = if (session.expiresAtEpochSeconds == 0L) {
+          nowSeconds
+        } else {
+          session.expiresAtEpochSeconds - 300
+        }
+        if (!sessionKeeperWakeRequested && nowSeconds < refreshAtSeconds) {
+          sessionKeeperSleep(
+            ((refreshAtSeconds - nowSeconds) * 1_000L).coerceIn(1_000L, 60_000L))
+          continue
+        }
+        sessionKeeperWakeRequested = false
+        try {
+          runBlocking { client.refreshSession() }
+          backoffMillis = 5_000L
+          runCatching { SignalStore.account.isUnauthorizedReceived = false }
+        } catch (e: CipherSessionExpiredException) {
+          // Definitive revocation (approved new primary / ban):
+          // original session-ended login, local data preserved.
+          if (!explicitSignOutInProgress) {
+            onPrimarySessionEnded(appContext, "expired")
+          }
+          sessionKeeperSleep(5_000L)
+        } catch (e: Exception) {
+          // Offline / 429 / 5xx: keep session + last data, retry
+          // with backoff. Never a logout, never a hang: the wake
+          // flag (foreground/connectivity) interrupts the sleep.
+          sessionKeeperSleep(backoffMillis)
+          backoffMillis = (backoffMillis * 2).coerceAtMost(300_000L)
+          sessionKeeperWakeRequested = true
+        }
+      } catch (e: Exception) {
+        sessionKeeperSleep(5_000L)
+      }
+    }
+  }
+
+  /** Dead session found by any path (8.38.32): route to the original
+   *  session-ended dialog + login instead of the invisible
+   *  unauthorized flag (its banner is disabled for Cipher accounts,
+   *  so flag-only meant a silently hanging dead session). No-op
+   *  during explicit sign-out and after the session already ended,
+   *  so parallel callers cannot stack dialogs. Local chats, stories,
+   *  channels, profile and caches are preserved. */
+  fun onSessionExpired(context: Context) {
+    if (explicitSignOutInProgress) return
+    if (client(context).session == null) return
+    onPrimarySessionEnded(context, "expired")
+  }
+
+  /** Global 401/403 helper for direct (non-[rest]) requests:
+   *  refresh once, retry the original request once; dead session
+   *  routes to the original login, transient failure keeps the
+   *  session and surfaces as its IOException. */
+  suspend fun <T> withSessionRetry(
+    context: Context,
+    block: suspend (String) -> T,
+  ): T = try {
+    client(context).withFreshSessionRetry(block)
+  } catch (e: CipherSessionExpiredException) {
+    onSessionExpired(context)
+    throw e
+  }
 
   private val storySyncMutex = Mutex()
   // One sticker-pack materialization at a time: preview, catalog sync and
@@ -683,41 +809,38 @@ object CipherBackend {
   ): String {
     val client = client(context)
     var refreshed = false
-    var retriedTransient = false
+    var transientAttempts = 0
     while (true) {
       val token = try {
         client.validAccessToken()
       } catch (e: CipherSessionExpiredException) {
-        runCatching { SignalStore.account.isUnauthorizedReceived = true }
+        onSessionExpired(context)
         throw e
       }
       try {
         return restOnce(context, method, path, body, prefer, token)
       } catch (e: CipherSessionExpiredException) {
-        runCatching { SignalStore.account.isUnauthorizedReceived = true }
+        onSessionExpired(context)
         throw e
       } catch (e: CipherSupabaseException) {
-        // Token rejected (401, rotated/expired early) or beta gate
-        // (403/42501) on a read-only RPC: force ONE session refresh
-        // and retry with the fresh JWT instead of failing -- or, for
-        // the beta gate, instead of hiding Channels from an accepted
-        // account whose cached token/session went stale (8.38.31).
-        // Writes are never replayed for a beta gate. A dead refresh
-        // token surfaces as CipherSessionExpiredException (not masked
-        // as the original 401/403 or a network error) so the caller
-        // can show the session-ended path; a refresh that cannot
-        // reach the server (offline/429/5xx) surfaces as its
-        // IOException, so the caller keeps the generic error + Retry
-        // and neither hides Channels nor ends the session.
-        val betaGate = isBetaGateError(e)
-        if (!refreshed && (e.statusCode == 401 ||
-            (betaGate && isIdempotentRead(method, path)))) {
+        // ANY 401/403 (8.38.32, superseding the 8.38.31 beta-gate
+        // read-only scope): force ONE single-flight session refresh
+        // and retry the original request once with the fresh JWT.
+        // A 401/403 request was rejected, not applied, so replaying
+        // a write cannot duplicate it; a beta gate that survives the
+        // fresh-JWT retry still reaches the caller as a real
+        // non-beta, exactly as in 8.38.31. A dead refresh token
+        // routes to the original session-ended login; a refresh that
+        // cannot reach the server (offline/429/5xx) surfaces as its
+        // IOException, keeping the session, the beta cache and all
+        // local data, with the caller's existing error + Retry.
+        if (!refreshed && (e.statusCode == 401 || e.statusCode == 403)) {
           refreshed = true
-          if (betaGate) logRestFailure(e)
+          if (isBetaGateError(e)) logRestFailure(e)
           try {
             client.refreshSession(force = true, failedAccessToken = token)
           } catch (expired: CipherSessionExpiredException) {
-            runCatching { SignalStore.account.isUnauthorizedReceived = true }
+            onSessionExpired(context)
             throw expired
           } catch (refreshError: java.io.IOException) {
             logRestFailure(refreshError)
@@ -725,20 +848,28 @@ object CipherBackend {
           }
           continue
         }
-        // PostgREST/gateway blip: same one-retry as a transport blip.
-        if ((method == "GET" || idempotent || isIdempotentRead(method, path)) && !retriedTransient &&
+        // PostgREST/gateway blip on a safe-to-replay read: backoff
+        // retry, session and last data untouched. Writes are never
+        // blindly replayed after a transient failure (the request
+        // may have landed); their jobs/callers own that retry.
+        if ((method == "GET" || idempotent || isIdempotentRead(method, path)) &&
+          transientAttempts < 3 &&
           e.statusCode in setOf(429, 502, 503, 504)
         ) {
-          retriedTransient = true
-          kotlinx.coroutines.delay(if (e.statusCode == 429) 1000 else 400)
+          transientAttempts++
+          kotlinx.coroutines.delay(
+            when (transientAttempts) { 1 -> 400L; 2 -> 1_200L; else -> 3_000L })
           continue
         }
         logRestFailure(e)
         throw e
       } catch (e: java.io.IOException) {
-        if ((method == "GET" || idempotent || isIdempotentRead(method, path)) && !retriedTransient) {
-          retriedTransient = true
-          kotlinx.coroutines.delay(400)
+        if ((method == "GET" || idempotent || isIdempotentRead(method, path)) &&
+          transientAttempts < 3
+        ) {
+          transientAttempts++
+          kotlinx.coroutines.delay(
+            when (transientAttempts) { 1 -> 400L; 2 -> 1_200L; else -> 3_000L })
           continue
         }
         throw e
@@ -948,7 +1079,7 @@ object CipherBackend {
    *  local session is cleared by [onPrimarySessionEnded], which is
    *  also a no-op if a parallel list already handled it. */
   fun onChannelsSessionExpired(context: Context) {
-    onPrimarySessionEnded(context, "expired")
+    onSessionExpired(context)
   }
 
   data class CipherChannel(
@@ -1225,18 +1356,19 @@ object CipherBackend {
       "video/mp4" -> "mp4"; else -> "jpg"
     }
     val path = "$uid/$channelId/${UUID.randomUUID()}.$ext"
-    val token = client(context).validAccessToken()
-    withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-channels/$path")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token")
-        .header("Content-Type", mime)
-        .post(bytes.toRequestBody(mime.toMediaType()))
-        .build()
-      http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) {
-          throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+    withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-channels/$path")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .header("Content-Type", mime)
+          .post(bytes.toRequestBody(mime.toMediaType()))
+          .build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) {
+            throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+          }
         }
       }
     }
@@ -1249,18 +1381,19 @@ object CipherBackend {
     require(mediaPath.matches(Regex("[A-Za-z0-9._/-]+")) && !mediaPath.contains("..")) {
       "Invalid channel media path"
     }
-    val token = client(context).validAccessToken()
-    return withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-channels/$mediaPath")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token")
-        .build()
-      http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) {
-          throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+    return withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-channels/$mediaPath")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) {
+            throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+          }
+          response.body?.bytes() ?: throw IllegalStateException("Empty channel media")
         }
-        response.body?.bytes() ?: throw IllegalStateException("Empty channel media")
       }
     }
   }
@@ -1680,19 +1813,22 @@ object CipherBackend {
       else -> "jpg"
     }
     val path = "$uid/avatar.$ext"
-    val token = client(context).validAccessToken()
-    withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$path")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token")
-        .header("x-upsert", "true")
-        .header("Content-Type", contentType ?: "image/jpeg")
-        .post(data.toRequestBody((contentType ?: "image/jpeg").toMediaType()))
-        .build()
-      http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+    withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$path")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .header("x-upsert", "true")
+          .header("Content-Type", contentType ?: "image/jpeg")
+          .post(data.toRequestBody((contentType ?: "image/jpeg").toMediaType()))
+          .build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        }
       }
+    }
+    withContext(Dispatchers.IO) {
       AvatarHelper.setAvatar(context, Recipient.self().id, ByteArrayInputStream(data))
       SignalDatabase.recipients.setProfileAvatar(Recipient.self().id, path, true)
       Recipient.self().live().refresh()
@@ -1838,6 +1974,11 @@ object CipherBackend {
     if (!force && now - lastSyncAt < 25_000) return false
     val profile = syncProfileInternal(context)
     if (profile?.optBoolean("is_banned") == true) {
+      // Admin ban (8.38.32): original session-ended login, local
+      // data preserved, instead of a silently hanging banned session.
+      if (!explicitSignOutInProgress) {
+        onPrimarySessionEnded(context, "banned")
+      }
       throw IllegalStateException("هذا الحساب محظور من إدارة Cipher")
     }
     // Messages first: prekey/contact/resend housekeeping must never sit
@@ -1862,6 +2003,7 @@ object CipherBackend {
   private val realtimeLock = Any()
   @Volatile private var realtimeSocket: WebSocket? = null
   @Volatile private var realtimeUserId: String? = null
+  @Volatile private var realtimeToken: String? = null
   @Volatile private var realtimeConnected = false
   @Volatile private var realtimeJoinSentAt = 0L
   @Volatile private var realtimeLastMessageAt = 0L
@@ -1896,6 +2038,9 @@ object CipherBackend {
   @JvmStatic
   fun onForeground(context: Context) {
     val appContext = context.applicationContext
+    // Permanent session: foreground always wakes the keeper, even
+    // when the sync warm-up below coalesces this resume away.
+    requestSessionKeeperCheck(appContext)
     registerConnectivityCallback(appContext)
     // Startup: the original local chat list must render before any Cipher
     // network/sync/profile/story/presence work competes for the database
@@ -1957,6 +2102,8 @@ object CipherBackend {
   }
 
   private fun onConnectivityRestored(context: Context) {
+    // Network is back: refresh/retry now, not after the backoff.
+    requestSessionKeeperCheck(context)
     realtimeBackoffMs = 1_000L
     touchPresenceAsync(context, online = true)
     // Half-open socket (join never answered / silent for over a minute):
@@ -2347,21 +2494,38 @@ object CipherBackend {
               continue
             }
           }
-          if (session.expiresAtEpochSeconds in 1..(now / 1000 + 90)) {
-            val refreshed = runCatching {
-              runBlocking { client(appContext).refreshSession() }
-            }.getOrNull()
-            if (refreshed != null) {
-              runCatching {
-                socket.send(
-                  JSONObject().put("topic", "realtime:cipher-live")
-                    .put("event", "access_token")
-                    .put("payload", JSONObject().put("access_token", refreshed.accessToken))
-                    .put("ref", "token-$heartbeatRef").toString()
-                )
+          // Push the current JWT whenever it rotated (keeper timer,
+          // 401/403 helper, foreground) or is inside the proactive
+          // 5-minute window. A transient refresh failure keeps the
+          // socket and the session and retries next loop; only a
+          // definitive revocation ends the session (8.38.32).
+          val liveSession = client(appContext).session
+          if (liveSession != null &&
+            (liveSession.accessToken != realtimeToken ||
+              liveSession.expiresAtEpochSeconds in 1..(now / 1000 + 300))
+          ) {
+            try {
+              val refreshed = runBlocking {
+                client(appContext).refreshSession()
               }
-            } else {
+              if (refreshed.accessToken != realtimeToken) {
+                realtimeToken = refreshed.accessToken
+                runCatching {
+                  socket.send(
+                    JSONObject().put("topic", "realtime:cipher-live")
+                      .put("event", "access_token")
+                      .put("payload", JSONObject()
+                        .put("access_token", refreshed.accessToken))
+                      .put("ref", "token-$heartbeatRef").toString()
+                  )
+                }
+              }
+            } catch (e: CipherSessionExpiredException) {
+              onSessionExpired(appContext)
               stopRealtime()
+            } catch (e: Exception) {
+              // Offline/5xx: keep socket, session and last data.
+              requestSessionKeeperCheck(appContext)
             }
           }
           if (realtimeConnected) realtimeBackoffMs = 1_000L
@@ -2371,10 +2535,19 @@ object CipherBackend {
         if (socket != null) stopRealtime()
         // (Re)connect with the signed-in user's JWT; RLS decides which
         // rows this socket may see, exactly like REST.
-        val token = runCatching {
+        val token = try {
           runBlocking { client(appContext).validAccessToken() }
-        }.getOrNull()
+        } catch (e: CipherSessionExpiredException) {
+          // Definitive revocation: original login, not a reconnect
+          // loop hanging on a dead session forever.
+          onSessionExpired(appContext)
+          Thread.sleep(5_000L)
+          continue
+        } catch (e: Exception) {
+          null
+        }
         if (token == null) {
+          // Transient: keep session + last data, backoff reconnect.
           Thread.sleep(realtimeBackoffMs)
           realtimeBackoffMs = (realtimeBackoffMs * 2).coerceAtMost(5_000L)
           continue
@@ -2405,6 +2578,7 @@ object CipherBackend {
           .put("ref", "1")
           .put("join_ref", "1")
         realtimeUserId = session.userId
+        realtimeToken = token
         realtimeJoinSentAt = System.currentTimeMillis()
         realtimeLastMessageAt = realtimeJoinSentAt
         lastHeartbeatAt = System.currentTimeMillis()
@@ -3257,6 +3431,10 @@ object CipherBackend {
   }
 
   suspend fun logout(context: Context) {
+    // Explicit user sign-out: no session-ended dialog, no keeper
+    // resurrection while the cleanup calls below run.
+    explicitSignOutInProgress = true
+    try {
     runCatching {
       val uid = client(context).session?.userId
       if (uid != null) {
@@ -3275,6 +3453,9 @@ object CipherBackend {
     }
     runCatching { client(context).signOut() }
     clearLocalCipherState(context)
+    } finally {
+      explicitSignOutInProgress = false
+    }
   }
 
   @JvmStatic
@@ -7915,19 +8096,20 @@ object CipherBackend {
           else -> "jpg" to "image/jpeg"
         }
         avatarPath = "$uid/group-$convId-${System.currentTimeMillis()}.$extension"
-        val token = client(context).validAccessToken()
-        withContext(Dispatchers.IO) {
-          val request = Request.Builder()
-            .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$avatarPath")
-            .header("apikey", CipherSupabaseConfig.publishableKey)
-            .header("Authorization", "Bearer $token")
-            .header("x-upsert", "true")
-            .header("Content-Type", mime)
-            .post(avatar.toRequestBody(mime.toMediaType()))
-            .build()
-          http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-              throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        withSessionRetry(context) { token ->
+          withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+              .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-avatars/$avatarPath")
+              .header("apikey", CipherSupabaseConfig.publishableKey)
+              .header("Authorization", "Bearer $token")
+              .header("x-upsert", "true")
+              .header("Content-Type", mime)
+              .post(avatar.toRequestBody(mime.toMediaType()))
+              .build()
+            http.newCall(request).execute().use { response ->
+              if (!response.isSuccessful) {
+                throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+              }
             }
           }
         }
@@ -8712,28 +8894,25 @@ object CipherBackend {
       val objectName = UUID.nameUUIDFromBytes(
         "cipher-story:$clientStoryId".toByteArray(Charsets.UTF_8)
       ).toString()
-      val token = runCatching { client(context).validAccessToken() }.getOrNull() ?: return false
-      withContext(Dispatchers.IO) {
-        fun upload(authToken: String): Int {
+      // 401/403: refresh once + retry the upload once. A dead
+      // session routes to the original login (withSessionRetry)
+      // instead of silently returning false forever; a transient
+      // failure keeps the session and the send job retries.
+      withSessionRetry(context) { token ->
+        withContext(Dispatchers.IO) {
           val request = Request.Builder()
             .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/$uid/$objectName")
             .header("apikey", CipherSupabaseConfig.publishableKey)
-            .header("Authorization", "Bearer $authToken")
+            .header("Authorization", "Bearer $token")
             .header("Content-Type", "application/octet-stream")
             .header("x-upsert", "true")
             .post(encrypted.toRequestBody("application/octet-stream".toMediaType()))
             .build()
-          return http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful && response.code != 401) {
+          http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
               throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
             }
-            response.code
           }
-        }
-        if (upload(token) == 401) {
-          val refreshed = runBlocking { client(context).refreshSession(force = true).accessToken }
-          val code = upload(refreshed)
-          if (code == 401) throw CipherSupabaseException(401, "Session expired")
         }
       }
       val payload = JSONObject()
@@ -9066,16 +9245,17 @@ object CipherBackend {
         displayBody = payload.optString("caption")
         if (!isMine || map.getLong("s_$storyId", -1L) <= 0) {
           attachments = runCatching {
-            val token = client(context).validAccessToken()
-            val encrypted = withContext(Dispatchers.IO) {
-              val request = Request.Builder()
-                .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/${row.optString("media_path")}")
-                .header("apikey", CipherSupabaseConfig.publishableKey)
-                .header("Authorization", "Bearer $token")
-                .get().build()
-              http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw CipherSupabaseException(response.code, "")
-                response.body?.bytes() ?: ByteArray(0)
+            val encrypted = withSessionRetry(context) { token ->
+              withContext(Dispatchers.IO) {
+                val request = Request.Builder()
+                  .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stories/${row.optString("media_path")}")
+                  .header("apikey", CipherSupabaseConfig.publishableKey)
+                  .header("Authorization", "Bearer $token")
+                  .get().build()
+                http.newCall(request).execute().use { response ->
+                  if (!response.isSuccessful) throw CipherSupabaseException(response.code, "")
+                  response.body?.bytes() ?: ByteArray(0)
+                }
               }
             }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -10132,23 +10312,24 @@ object CipherBackend {
     context: Context, packId: String, bytes: ByteArray, emoji: String?, sortOrder: Int
   ): CipherStickerItem {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    val token = client(context).session?.accessToken ?: throw IllegalStateException("Not signed in")
     if (bytes.size > 1024 * 1024) throw IllegalStateException("Sticker is larger than 1 MB")
     // Animated stickers are APNG (image/png); static stickers are WebP.
     val isPng = bytes.size >= 4 && bytes[0] == 0x89.toByte() &&
       bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
     val mime = if (isPng) "image/png" else "image/webp"
     val objectPath = "$uid/$packId/${java.util.UUID.randomUUID()}.${if (isPng) "png" else "webp"}"
-    withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token")
-        .header("Content-Type", mime)
-        .post(bytes.toRequestBody(mime.toMediaType()))
-        .build()
-      http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+    withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .header("Content-Type", mime)
+          .post(bytes.toRequestBody(mime.toMediaType()))
+          .build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        }
       }
     }
     val out = stickerRpc(context, "cipher_sticker_add", JSONObject()
@@ -10159,21 +10340,21 @@ object CipherBackend {
       r.optString("object_path"), r.optInt("sort_order"))
   }
 
-  suspend fun downloadCipherSticker(context: Context, objectPath: String): ByteArray {
-    val token = client(context).session?.accessToken ?: throw IllegalStateException("Not signed in")
-    return withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token")
-        .build()
-      http.newBuilder().callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
-        .newCall(request).execute().use { response ->
-          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
-          response.body?.bytes() ?: ByteArray(0)
-        }
+  suspend fun downloadCipherSticker(context: Context, objectPath: String): ByteArray =
+    withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-stickers/$objectPath")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .build()
+        http.newBuilder().callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
+          .newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+            response.body?.bytes() ?: ByteArray(0)
+          }
+      }
     }
-  }
 
   /**
    * Materialize a Cipher pack into the original local sticker tables.
@@ -10904,18 +11085,19 @@ object CipherBackend {
       javax.crypto.spec.GCMParameterSpec(128, iv))
     val blob = iv + cipher.doFinal(plain)
     val path = "$uid/backup.bin"
-    val token = client(context).validAccessToken()
-    withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$path")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token")
-        .header("x-upsert", "true")
-        .header("Content-Type", "application/octet-stream")
-        .post(blob.toRequestBody("application/octet-stream".toMediaType()))
-        .build()
-      http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+    withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$path")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .header("x-upsert", "true")
+          .header("Content-Type", "application/octet-stream")
+          .post(blob.toRequestBody("application/octet-stream".toMediaType()))
+          .build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+        }
       }
     }
     val recorded = rest(context, "POST", "/rest/v1/rpc/cipher_record_backup",
@@ -10933,15 +11115,16 @@ object CipherBackend {
    *  chats/messages/media from the Cipher server (original restore). */
   suspend fun restoreBackup(context: Context): JSONObject {
     val uid = client(context).session?.userId ?: throw IllegalStateException("Not signed in")
-    val token = client(context).validAccessToken()
-    val blob = withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$uid/backup.bin")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token").build()
-      http.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
-        response.body?.bytes() ?: throw IllegalStateException("Empty backup")
+    val blob = withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$uid/backup.bin")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token").build()
+        http.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+          response.body?.bytes() ?: throw IllegalStateException("Empty backup")
+        }
       }
     }
     val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
@@ -10956,14 +11139,19 @@ object CipherBackend {
   suspend fun deleteBackup(context: Context) {
     val uid = client(context).session?.userId ?: return
     runCatching { rest(context, "DELETE", "/rest/v1/cipher_backups?user_id=eq.$uid", null, "return=minimal") }
-    val token = runCatching { client(context).validAccessToken() }.getOrNull() ?: return
-    withContext(Dispatchers.IO) {
-      runCatching {
-        val request = Request.Builder()
-          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$uid/backup.bin")
-          .header("apikey", CipherSupabaseConfig.publishableKey)
-          .header("Authorization", "Bearer $token").delete().build()
-        http.newCall(request).execute().close()
+    runCatching {
+      withSessionRetry(context) { token ->
+        withContext(Dispatchers.IO) {
+          val request = Request.Builder()
+            .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-backups/$uid/backup.bin")
+            .header("apikey", CipherSupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer $token").delete().build()
+          http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+              throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+            }
+          }
+        }
       }
     }
     backendPrefs(context).edit().remove("backup_last_at").remove("backup_size").apply()
@@ -11223,20 +11411,21 @@ object CipherBackend {
    *  only ever happens server-side after verified webhook/capture. */
   suspend fun startPaymentCheckout(context: Context, sku: String, provider: String = "kashier"): String {
     val order = createPaymentOrder(context, sku, provider)
-    val token = client(context).validAccessToken()
-    return withContext(Dispatchers.IO) {
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/functions/v1/cipher-payments/checkout")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer $token")
-        .header("Content-Type", "application/json")
-        .post(JSONObject().put("order_id", order.getString("id")).toString()
-          .toRequestBody(jsonType))
-        .build()
-      http.newCall(request).execute().use { response ->
-        val text = response.body?.string().orEmpty()
-        if (!response.isSuccessful) throw CipherSupabaseException(response.code, text)
-        JSONObject(text).getString("checkout_url")
+    return withSessionRetry(context) { token ->
+      withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/functions/v1/cipher-payments/checkout")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .header("Content-Type", "application/json")
+          .post(JSONObject().put("order_id", order.getString("id")).toString()
+            .toRequestBody(jsonType))
+          .build()
+        http.newCall(request).execute().use { response ->
+          val text = response.body?.string().orEmpty()
+          if (!response.isSuccessful) throw CipherSupabaseException(response.code, text)
+          JSONObject(text).getString("checkout_url")
+        }
       }
     }
   }

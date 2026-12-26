@@ -3,6 +3,7 @@ package org.thoughtcrime.securesms.supabase
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,6 +19,7 @@ import org.json.JSONObject
 import org.thoughtcrime.securesms.BuildConfig
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Cipher backend adapter for the dedicated Cipher Supabase project.
@@ -76,9 +78,10 @@ class CipherSupabaseClient(context: Context) {
     authRequest("signup", JSONObject().put("email", email).put("password", password))
 
   suspend fun signIn(email: String, password: String): CipherSession {
+    val generation = SESSION_GENERATION.get()
     val body = JSONObject().put("email", email).put("password", password)
     val json = authRequest("token?grant_type=password", body)
-    return saveSession(json)
+    return saveSession(json, generation)
   }
 
   /**
@@ -87,51 +90,144 @@ class CipherSupabaseClient(context: Context) {
    * storage and provisioning path as email sign-in.
    */
   suspend fun verifyTokenHash(type: String, tokenHash: String): CipherSession {
+    // Phone login and Cipher Login both land here: same atomic,
+    // confirmed session persistence as every other sign-in (8.38.32).
+    val generation = SESSION_GENERATION.get()
     val body = JSONObject().put("type", type).put("token_hash", tokenHash)
     val json = authRequest("verify", body)
-    return saveSession(json)
+    return saveSession(json, generation)
   }
 
+  /**
+   * Single-flight silent refresh (8.38.32). All callers share
+   * [REFRESH_MUTEX], so parallel 401/403s, the proactive keeper timer
+   * and foreground checks rotate the refresh token exactly once.
+   * Transient failures (offline, 429, 5xx, unknown 403) propagate as
+   * IOException and NEVER end the session; only a definitive auth
+   * rejection (invalid/rotated-away/revoked refresh token, banned
+   * user) becomes [CipherSessionExpiredException], and only after
+   * re-checking whether another instance already persisted a newer
+   * token (rotation race) instead of re-presenting a used token.
+   */
   suspend fun refreshSession(
     force: Boolean = false,
     failedAccessToken: String? = null,
   ): CipherSession =
     REFRESH_MUTEX.withLock {
-      // Another client instance may already have rotated the token.
-      loadSession()?.let { session = it }
+      adoptPersistedSession()
+      retryPendingSessionPersist()
       val current = session ?: throw CipherSessionExpiredException("No Cipher Supabase session")
-      // Refresh only near expiry (or when forced after a 401): polling
-      // must not storm the auth endpoint, and refresh-token rotation
-      // makes parallel refreshes fail each other, hence the shared mutex.
       val nowSeconds = System.currentTimeMillis() / 1000
-      if (!force && current.expiresAtEpochSeconds > nowSeconds + 120) return@withLock current
-      // Forced after a 401, but another instance already rotated past
-      // the token that failed: reuse it instead of rotating again.
-      // Every extra rotation is another chance to lose the new refresh
-      // token (process death) and trip reuse detection.
+      // Proactive window: refresh 5 minutes before expiry, not at the
+      // last minute, so a slow network cannot strand the session.
+      if (!force && current.expiresAtEpochSeconds > nowSeconds + 300) return@withLock current
+      // Forced after a 401/403, but another caller already rotated
+      // past the token that failed: reuse it instead of rotating again.
       if (force && failedAccessToken != null &&
         current.accessToken != failedAccessToken &&
         current.expiresAtEpochSeconds > nowSeconds + 60
       ) return@withLock current
-      val body = JSONObject().put("refresh_token", current.refreshToken)
-      val json = try {
-        authRequest("token?grant_type=refresh_token", body)
-      } catch (e: CipherSupabaseException) {
-        // invalid_grant (rotated-away/revoked/expired refresh token):
-        // session is dead. 429/5xx stay transient, plain IOException
-        // (offline) propagates as a network failure.
-        if (e.statusCode == 400 || e.statusCode == 401) {
+      // A genuine 403 (beta gate, RLS, ban) retries with the token a
+      // forced refresh just minted; do not rotate again for every
+      // repeated 403 in a polling loop.
+      if (force && current.accessToken == lastForcedRefreshToken &&
+        System.currentTimeMillis() - lastForcedRefreshAtMillis < 20_000
+      ) return@withLock current
+      val generation = SESSION_GENERATION.get()
+      var refreshToken = current.refreshToken
+      var attempt = 0
+      while (true) {
+        attempt++
+        val json = try {
+          authRequest("token?grant_type=refresh_token",
+            JSONObject().put("refresh_token", refreshToken))
+        } catch (e: CipherSupabaseException) {
+          if (!isDefinitiveRefreshFailure(e)) throw e
+          if (attempt == 1) {
+            // Another instance may have rotated and persisted while
+            // this request was in flight; adopt that token and retry
+            // with it. Never re-present the same rejected token:
+            // reuse detection could revoke the whole session family.
+            delay(1_200)
+            adoptPersistedSession()
+            val newer = loadSession()?.takeIf {
+              it.userId == current.userId && it.refreshToken != refreshToken
+            } ?: session?.takeIf {
+              it.userId == current.userId && it.refreshToken != refreshToken
+            }
+            if (newer != null) {
+              refreshToken = newer.refreshToken
+              continue
+            }
+          }
           throw CipherSessionExpiredException(e.message ?: "Cipher session expired")
         }
-        throw e
+        val saved = saveSession(json, generation, expectedUserId = current.userId)
+        if (force) {
+          lastForcedRefreshToken = saved.accessToken
+          lastForcedRefreshAtMillis = System.currentTimeMillis()
+        }
+        return@withLock saved
       }
-      saveSession(json)
+      @Suppress("UNREACHABLE_CODE")
+      throw IllegalStateException("unreachable")
     }
 
-  /** Drop the local session without a server call (account deleted). */
+  private fun isDefinitiveRefreshFailure(e: CipherSupabaseException): Boolean {
+    val message = e.message.orEmpty().lowercase()
+    if (message.contains("invalid_grant") ||
+      message.contains("invalid refresh token") ||
+      message.contains("refresh_token_not_found") ||
+      message.contains("session_not_found") ||
+      message.contains("already used") ||
+      message.contains("user_banned") ||
+      message.contains("user is banned")
+    ) return true
+    // Existing behaviour for the auth endpoint's own rejections.
+    // A generic 403 (gateway/WAF) stays transient: keep the session.
+    return e.statusCode == 400 || e.statusCode == 401
+  }
+
+  /**
+   * Global 401/403 helper (8.38.32): run [block] with a valid token;
+   * on 401/403 force ONE single-flight refresh and retry the original
+   * request once with the fresh JWT. A 401/403 request was rejected,
+   * not applied, so replaying it cannot duplicate a write. A dead
+   * refresh surfaces as [CipherSessionExpiredException]; a transient
+   * refresh failure surfaces as its IOException and the session and
+   * all local data stay exactly as they are.
+   */
+  suspend fun <T> withFreshSessionRetry(block: suspend (String) -> T): T {
+    val token = validAccessToken()
+    return try {
+      block(token)
+    } catch (e: CipherSupabaseException) {
+      if (e is CipherSessionExpiredException ||
+        (e.statusCode != 401 && e.statusCode != 403)
+      ) throw e
+      val refreshed = refreshSession(force = true, failedAccessToken = token)
+      block(refreshed.accessToken)
+    }
+  }
+
+  /** Drop the local session without a server call (account deleted,
+   *  approved new primary, admin ban). Bumps the generation first so
+   *  an in-flight refresh can never resurrect the cleared session. */
   fun clearLocalSession() {
-    session = null
-    prefs.edit().clear().commit()
+    synchronized(SESSION_LOCK) {
+      SESSION_GENERATION.incrementAndGet()
+      pendingPersistSession = null
+      session = null
+      clearPrefsConfirmed()
+    }
+  }
+
+  private fun clearPrefsConfirmed() {
+    repeat(3) {
+      if (prefs.edit().clear().commit() &&
+        prefs.getString(KEY_ACCESS_TOKEN, null) == null
+      ) return
+    }
   }
 
   /** Forgot password: Supabase sends a reset email. */
@@ -145,7 +241,13 @@ class CipherSupabaseClient(context: Context) {
   }
 
   suspend fun signOut() {
+    // Explicit user sign-out only. Invalidate in-flight refreshes
+    // first so their late save cannot resurrect this session.
     val current = session
+    synchronized(SESSION_LOCK) {
+      SESSION_GENERATION.incrementAndGet()
+      pendingPersistSession = null
+    }
     if (current != null) {
       runCatching {
         request(
@@ -156,8 +258,10 @@ class CipherSupabaseClient(context: Context) {
         )
       }
     }
-    session = null
-    prefs.edit().clear().commit()
+    synchronized(SESSION_LOCK) {
+      session = null
+      clearPrefsConfirmed()
+    }
   }
 
   // ------------------------------------------------- MFA (TOTP) + account
@@ -166,7 +270,7 @@ class CipherSupabaseClient(context: Context) {
   // Auth, so there is deliberately no fake passkey path here.
 
   private suspend fun authed(method: String, path: String, body: JSONObject? = null): JSONObject =
-    request(method, path, body, validAccessToken())
+    withFreshSessionRetry { token -> request(method, path, body, token) }
 
   suspend fun enrollTotp(friendlyName: String): JSONObject =
     authed("POST", "/auth/v1/factors",
@@ -215,52 +319,138 @@ class CipherSupabaseClient(context: Context) {
   private suspend fun authRequest(path: String, body: JSONObject): JSONObject =
     request(method = "POST", path = "/auth/v1/$path", body = body, accessToken = null)
 
-  private fun saveSession(json: JSONObject): CipherSession {
+  /**
+   * Persist a session atomically and confirm the write (8.38.32):
+   * all four fields in one editor, commit(), then read back and
+   * compare, retrying the commit. The refresh token just rotated
+   * server-side; losing this write to process death would leave the
+   * revoked token on disk and the next refresh would read as reuse.
+   * If the disk write still fails, the rotated session stays in
+   * memory as [pendingPersistSession] and is re-persisted on the
+   * next keeper tick / token use; an older persisted session is
+   * never adopted over it. A generation mismatch (explicit sign-out
+   * or a newer sign-in while this request was in flight) drops the
+   * save instead of resurrecting the old session.
+   */
+  private fun saveSession(
+    json: JSONObject,
+    generation: Long = SESSION_GENERATION.get(),
+    expectedUserId: String? = null,
+  ): CipherSession {
     val user = json.optJSONObject("user")
     // Some auth responses carry expires_in without expires_at; storing
     // 0 made validAccessToken() treat the token as never-expiring.
     val expiresAt = json.optLong("expires_at", 0L).takeIf { it > 0 }
       ?: (System.currentTimeMillis() / 1000 + json.optLong("expires_in", 3600L))
     val created = CipherSession(
-      accessToken = json.getString("access_token"),
-      refreshToken = json.getString("refresh_token"),
-      userId = user?.optString("id")?.ifBlank { null } ?: session?.userId.orEmpty(),
+      accessToken = json.optString("access_token"),
+      refreshToken = json.optString("refresh_token"),
+      userId = user?.optString("id")?.ifBlank { null }
+        ?: expectedUserId ?: session?.userId.orEmpty(),
       expiresAtEpochSeconds = expiresAt,
     )
-    session = created
-    // commit(), not apply(): the refresh token just rotated server-side.
-    // Losing this write to process death leaves the revoked token on
-    // disk and the next refresh reads as token reuse.
-    prefs.edit()
-      .putString(KEY_ACCESS_TOKEN, created.accessToken)
-      .putString(KEY_REFRESH_TOKEN, created.refreshToken)
-      .putString(KEY_USER_ID, created.userId)
-      .putLong(KEY_EXPIRES_AT, created.expiresAtEpochSeconds)
-      .commit()
+    if (created.accessToken.isBlank() || created.refreshToken.isBlank() ||
+      created.userId.isBlank()
+    ) {
+      // Malformed auth response: transient, keep the old session.
+      throw CipherSupabaseException(502, "cipher_auth_incomplete_response")
+    }
+    synchronized(SESSION_LOCK) {
+      if (generation != SESSION_GENERATION.get()) {
+        return session ?: throw CipherSessionExpiredException("Cipher session ended")
+      }
+      session = created
+      pendingPersistSession =
+        if (persistSessionConfirmed(created)) null else created
+      // Invalidate any refresh/sign-in still holding the old
+      // generation; its late save must not overwrite this session.
+      SESSION_GENERATION.incrementAndGet()
+    }
     return created
   }
 
+  private fun persistSessionConfirmed(created: CipherSession): Boolean {
+    repeat(3) {
+      val committed = prefs.edit()
+        .putString(KEY_ACCESS_TOKEN, created.accessToken)
+        .putString(KEY_REFRESH_TOKEN, created.refreshToken)
+        .putString(KEY_USER_ID, created.userId)
+        .putLong(KEY_EXPIRES_AT, created.expiresAtEpochSeconds)
+        .commit()
+      if (committed && loadSession() == created) return true
+    }
+    return false
+  }
+
+  /** Re-persist a rotated session whose confirmed write failed. */
+  fun retryPendingSessionPersist() {
+    val pending = pendingPersistSession ?: return
+    synchronized(SESSION_LOCK) {
+      if (pendingPersistSession == pending &&
+        persistSessionConfirmed(pending)
+      ) {
+        pendingPersistSession = null
+      }
+    }
+  }
+
   private fun loadSession(): CipherSession? {
-    val access = prefs.getString(KEY_ACCESS_TOKEN, null) ?: return null
-    val refresh = prefs.getString(KEY_REFRESH_TOKEN, null) ?: return null
-    val userId = prefs.getString(KEY_USER_ID, null) ?: return null
+    val access = prefs.getString(KEY_ACCESS_TOKEN, null)?.ifBlank { null }
+      ?: return null
+    val refresh = prefs.getString(KEY_REFRESH_TOKEN, null)?.ifBlank { null }
+      ?: return null
+    val userId = prefs.getString(KEY_USER_ID, null)?.ifBlank { null }
+      ?: return null
     return CipherSession(access, refresh, userId, prefs.getLong(KEY_EXPIRES_AT, 0L))
   }
 
-  suspend fun validAccessToken(): String {
-    // Instances are created per call site and can outlive a rotation by
-    // another instance; adopt the persisted session when it changed.
-    loadSession()?.let { persisted ->
-      if (persisted.refreshToken != session?.refreshToken) session = persisted
+  /**
+   * Adopt the persisted session when another instance rotated it,
+   * and drop the in-memory copy when it was cleared elsewhere
+   * (explicit sign-out / session ended). Never adopt an older
+   * persisted session over a newer in-memory rotation whose disk
+   * write is still pending.
+   */
+  private fun adoptPersistedSession() {
+    val persisted = loadSession()
+    val current = session
+    if (persisted == null) {
+      if (pendingPersistSession == null) session = null
+      return
     }
+    if (current == null) {
+      if (pendingPersistSession == null) session = persisted
+      return
+    }
+    if (persisted.refreshToken == current.refreshToken) {
+      if (persisted.expiresAtEpochSeconds > current.expiresAtEpochSeconds) {
+        session = persisted
+      }
+      return
+    }
+    if (pendingPersistSession != null) return
+    if (persisted.expiresAtEpochSeconds >= current.expiresAtEpochSeconds) {
+      session = persisted
+    }
+  }
+
+  suspend fun validAccessToken(): String {
+    adoptPersistedSession()
+    retryPendingSessionPersist()
     val current = session ?: throw CipherSessionExpiredException("Sign in to Cipher Supabase first")
     val nowSeconds = System.currentTimeMillis() / 1000
     // expiresAt == 0 (legacy save without expiry) means unknown, not
-    // never-expires: refresh once instead of sending a stale token
-    // until some path happens to handle its 401.
+    // never-expires: refresh once instead of sending a stale token.
+    // 5-minute proactive window, same as the keeper timer.
     if (current.expiresAtEpochSeconds != 0L &&
-      current.expiresAtEpochSeconds > nowSeconds + 60
+      current.expiresAtEpochSeconds > nowSeconds + 300
     ) {
+      return current.accessToken
+    }
+    // Offline near expiry: do not pay a refresh connect-timeout on
+    // every request. The keeper retries with backoff; forced
+    // 401/403 refreshes bypass this cooldown.
+    if (System.currentTimeMillis() - lastTransientRefreshFailureAtMillis < 30_000) {
       return current.accessToken
     }
     return try {
@@ -268,9 +458,11 @@ class CipherSupabaseClient(context: Context) {
     } catch (e: CipherSessionExpiredException) {
       throw e
     } catch (e: IOException) {
-      // Refresh unreachable (offline/5xx): let the server judge the
-      // current token; rest()'s 401 path force-refreshes and surfaces
-      // the real network error if it is still unreachable.
+      lastTransientRefreshFailureAtMillis = System.currentTimeMillis()
+      // Refresh unreachable (offline/5xx): keep the session and let
+      // the server judge the current token; the caller's 401/403
+      // path force-refreshes and surfaces the real network error if
+      // it is still unreachable. Never a logout.
       current.accessToken
     }
   }
@@ -407,16 +599,10 @@ class CipherSupabaseClient(context: Context) {
   suspend fun rpc(functionName: String, args: JSONObject): JSONObject =
     JSONObject(rpcRaw(functionName, args).ifBlank { "{}" })
 
-  private suspend fun rpcRaw(functionName: String, args: JSONObject): String {
-    val token = validAccessToken()
-    return try {
+  private suspend fun rpcRaw(functionName: String, args: JSONObject): String =
+    withFreshSessionRetry { token ->
       requestRaw("POST", "/rest/v1/rpc/$functionName", args.toString(), token)
-    } catch (e: CipherSupabaseException) {
-      if (e.statusCode != 401 || e is CipherSessionExpiredException) throw e
-      val refreshed = refreshSession(force = true, failedAccessToken = token)
-      requestRaw("POST", "/rest/v1/rpc/$functionName", args.toString(), refreshed.accessToken)
     }
-  }
 
   private suspend fun restArray(
     method: String,
@@ -424,13 +610,8 @@ class CipherSupabaseClient(context: Context) {
     body: JSONArray?,
     prefer: String? = null,
   ): JSONArray {
-    val token = validAccessToken()
-    val text = try {
+    val text = withFreshSessionRetry { token ->
       requestRaw(method, path, body?.toString(), token, prefer)
-    } catch (e: CipherSupabaseException) {
-      if (e.statusCode != 401 || e is CipherSessionExpiredException) throw e
-      val refreshed = refreshSession(force = true, failedAccessToken = token)
-      requestRaw(method, path, body?.toString(), refreshed.accessToken, prefer)
     }
     return if (text.isBlank()) JSONArray() else JSONArray(text)
   }
@@ -444,41 +625,37 @@ class CipherSupabaseClient(context: Context) {
     encryptedBytes: ByteArray,
   ): JSONObject {
     val path = "$conversationId/$objectName"
-    suspend fun uploadOnce(): String = withContext(Dispatchers.IO) {
+    suspend fun uploadOnce(token: String): String = withContext(Dispatchers.IO) {
       val request = Request.Builder()
         .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-encrypted-media/$path")
         .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer ${validAccessToken()}")
+        .header("Authorization", "Bearer $token")
         // Deterministic object names make retries idempotent.
         .header("x-upsert", "true")
         .post(encryptedBytes.toRequestBody(OCTET_STREAM))
         .build()
       executeForText(request, MEDIA_HTTP)
     }
-    val text = try {
-      uploadOnce()
-    } catch (e: CipherSupabaseException) {
-      if (e.statusCode != 401) throw e
-      refreshSession(force = true)
-      uploadOnce()
-    }
+    val text = withFreshSessionRetry { token -> uploadOnce(token) }
     return JSONObject(text.ifBlank { "{}" })
   }
 
   suspend fun downloadEncryptedAttachment(conversationId: String, objectName: String): ByteArray =
-    withContext(Dispatchers.IO) {
-      val path = "$conversationId/$objectName"
-      val request = Request.Builder()
-        .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-encrypted-media/$path")
-        .header("apikey", CipherSupabaseConfig.publishableKey)
-        .header("Authorization", "Bearer ${validAccessToken()}")
-        .get()
-        .build()
-      MEDIA_HTTP.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) {
-          throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+    withFreshSessionRetry { token ->
+      withContext(Dispatchers.IO) {
+        val path = "$conversationId/$objectName"
+        val request = Request.Builder()
+          .url("${CipherSupabaseConfig.url}/storage/v1/object/cipher-encrypted-media/$path")
+          .header("apikey", CipherSupabaseConfig.publishableKey)
+          .header("Authorization", "Bearer $token")
+          .get()
+          .build()
+        MEDIA_HTTP.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) {
+            throw CipherSupabaseException(response.code, response.body?.string().orEmpty())
+          }
+          response.body?.bytes() ?: ByteArray(0)
         }
-        response.body?.bytes() ?: ByteArray(0)
       }
     }
 
@@ -575,12 +752,14 @@ class CipherSupabaseClient(context: Context) {
 
   /** List object paths under a prefix (own folder) in a bucket. */
   suspend fun listStoragePaths(bucket: String, prefix: String): List<String> {
-    val text = requestRaw(
-      method = "POST",
-      path = "/storage/v1/object/list/$bucket",
-      body = JSONObject().put("prefix", prefix).put("limit", 1000).toString(),
-      accessToken = validAccessToken(),
-    )
+    val text = withFreshSessionRetry { token ->
+      requestRaw(
+        method = "POST",
+        path = "/storage/v1/object/list/$bucket",
+        body = JSONObject().put("prefix", prefix).put("limit", 1000).toString(),
+        accessToken = token,
+      )
+    }
     val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
     return (0 until arr.length()).mapNotNull { i ->
       val name = arr.getJSONObject(i).optString("name")
@@ -591,16 +770,24 @@ class CipherSupabaseClient(context: Context) {
   /** Delete objects by path in a bucket (Storage API, RLS enforced). */
   suspend fun deleteStoragePaths(bucket: String, paths: List<String>) {
     if (paths.isEmpty()) return
-    requestRaw(
-      method = "DELETE",
-      path = "/storage/v1/object/$bucket",
-      body = JSONObject().put("prefixes", JSONArray(paths)).toString(),
-      accessToken = validAccessToken(),
-    )
+    withFreshSessionRetry { token ->
+      requestRaw(
+        method = "DELETE",
+        path = "/storage/v1/object/$bucket",
+        body = JSONObject().put("prefixes", JSONArray(paths)).toString(),
+        accessToken = token,
+      )
+    }
   }
 
   companion object {
     private val REFRESH_MUTEX = Mutex()
+    private val SESSION_LOCK = Any()
+    private val SESSION_GENERATION = AtomicLong(0)
+    @Volatile private var pendingPersistSession: CipherSession? = null
+    @Volatile private var lastForcedRefreshToken: String? = null
+    @Volatile private var lastForcedRefreshAtMillis = 0L
+    @Volatile private var lastTransientRefreshFailureAtMillis = 0L
     private const val PREFS_NAME = "cipher_supabase_session"
     private const val KEY_ACCESS_TOKEN = "access_token"
     private const val KEY_REFRESH_TOKEN = "refresh_token"
