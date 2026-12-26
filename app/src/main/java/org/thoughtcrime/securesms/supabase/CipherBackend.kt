@@ -457,7 +457,8 @@ object CipherBackend {
           }
           sessionKeeperSleep(5_000L)
         } catch (e: Exception) {
-          // Offline / 429 / 5xx: keep session + last data, retry
+          // Offline / 402 exceed_egress_quota / 429 / 5xx: keep
+          // session + last data, retry
           // with backoff. Never a logout, never a hang: the wake
           // flag (foreground/connectivity) interrupts the sleep.
           sessionKeeperSleep(backoffMillis)
@@ -495,6 +496,29 @@ object CipherBackend {
   } catch (e: CipherSessionExpiredException) {
     onSessionExpired(context)
     throw e
+  } catch (e: CipherSupabaseException) {
+    // 402 exceed_egress_quota / 429 / network: session and last
+    // data stay, caller keeps its existing error + Retry and the
+    // keeper retries refresh with backoff. Only explicit
+    // account_banned / session_revoked codes go to original login.
+    onBannedOrRevokedCode(context, e)
+    throw e
+  }
+
+  /** Translate ONLY explicit account_banned / session_revoked
+   *  server codes to the original session-ended login. Quota
+   *  (402), rate-limit (429) and network failures never reach here
+   *  as a logout. */
+  private fun onBannedOrRevokedCode(context: Context, e: Throwable) {
+    if (explicitSignOutInProgress) return
+    val message = e.message.orEmpty().lowercase()
+    val status = when {
+      message.contains("account_banned") -> "banned"
+      message.contains("session_revoked") -> "revoked"
+      else -> return
+    }
+    if (client(context).session == null) return
+    onPrimarySessionEnded(context, status)
   }
 
   private val storySyncMutex = Mutex()
@@ -848,13 +872,17 @@ object CipherBackend {
           }
           continue
         }
-        // PostgREST/gateway blip on a safe-to-replay read: backoff
-        // retry, session and last data untouched. Writes are never
-        // blindly replayed after a transient failure (the request
-        // may have landed); their jobs/callers own that retry.
-        if ((method == "GET" || idempotent || isIdempotentRead(method, path)) &&
-          transientAttempts < 3 &&
-          e.statusCode in setOf(429, 502, 503, 504)
+        // 402 exceed_egress_quota: the restricted project rejected
+        // the request at the gateway, it was not applied, so any
+        // method may replay after backoff; session and last data
+        // stay, never a logout. 429/5xx backoff only on
+        // safe-to-replay reads; other writes are never blindly
+        // replayed after a transient failure (the request may have
+        // landed), their jobs/callers own that retry.
+        if (transientAttempts < 3 &&
+          (e.statusCode == 402 ||
+            ((method == "GET" || idempotent || isIdempotentRead(method, path)) &&
+              e.statusCode in setOf(429, 502, 503, 504)))
         ) {
           transientAttempts++
           kotlinx.coroutines.delay(
@@ -862,6 +890,7 @@ object CipherBackend {
           continue
         }
         logRestFailure(e)
+        onBannedOrRevokedCode(context, e)
         throw e
       } catch (e: java.io.IOException) {
         if ((method == "GET" || idempotent || isIdempotentRead(method, path)) &&
