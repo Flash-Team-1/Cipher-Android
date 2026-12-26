@@ -101,6 +101,21 @@ class Api(private val ctx: Context) {
   fun hasStoredSession(): Boolean =
     !prefs.getString("refresh", null).isNullOrBlank()
 
+  // Transient = keep the stored session and retry later, never log out:
+  // network failures, 402 exceed_egress_quota, 429 and 5xx.
+  fun isTransientFailure(e: Throwable): Boolean {
+    if (e is java.io.IOException) return true
+    if (e is HttpException && (e.code == 402 || e.code == 429 || e.code >= 500)) {
+      return true
+    }
+    val raw = e.message.orEmpty()
+    return raw.contains("exceed_egress_quota", ignoreCase = true) ||
+      raw.contains("network", ignoreCase = true) ||
+      raw.contains("Unable to resolve host", ignoreCase = true) ||
+      raw.contains("Failed to connect", ignoreCase = true) ||
+      raw.contains("timeout", ignoreCase = true)
+  }
+
   private fun clearSession() {
     accessToken = null; userId = null; expiresAtMillis = 0L
     prefs.edit().clear().commit()
@@ -118,10 +133,14 @@ class Api(private val ctx: Context) {
     if (e !is HttpException) return false
     if (e.code !in listOf(400, 401, 403)) return false
     val m = e.message.orEmpty().lowercase()
+    // Only a definitive revocation/ban returns to the original Login
+    // screen. 402 (exceed_egress_quota), 429, 5xx and network failures
+    // never reach here as definitive: they keep the session and retry.
     return listOf("invalid_grant", "refresh_token_not_found",
       "refresh token not found", "invalid refresh token",
-      "session_not_found", "session not found", "user_not_found",
-      "user_banned", "refresh_token_already_used").any { m.contains(it) }
+      "session_not_found", "session not found", "session_revoked",
+      "user_not_found", "user_banned", "account_banned",
+      "refresh_token_already_used").any { m.contains(it) }
   }
 
   private fun refreshSessionLocked(): RefreshResult {
@@ -940,7 +959,8 @@ private fun AdminApp() {
       raw.contains("email_login_closed_use_phone") ->
         t("سجّل دخولك برقم هاتفك المرتبط",
           "Sign in with your linked phone number")
-      raw.contains("UnknownHost", ignoreCase = true) ||
+      api.isTransientFailure(e) ||
+        raw.contains("UnknownHost", ignoreCase = true) ||
         raw.contains("Unable to resolve host", ignoreCase = true) ||
         raw.contains("Failed to connect", ignoreCase = true) ||
         raw.contains("timeout", ignoreCase = true) ||
@@ -1031,26 +1051,23 @@ private fun AdminApp() {
     // failure at startup retries instead of dropping to Login; Login is
     // reached only with no stored session, a definitive revocation, or
     // the unauthorized-account path inside enterAdmin().
+    var retryDelayMs = 5_000L
     while (true) {
       val done = runCatching {
         val restored = withContext(Dispatchers.IO) { api.restore() }
         if (restored) enterAdmin() else screen = Screen.Login
         true
       }.getOrElse { e ->
-        val raw = e.message.orEmpty()
-        val transient = raw.contains("network", ignoreCase = true) ||
-          raw.contains("Unable to resolve host", ignoreCase = true) ||
-          raw.contains("Failed to connect", ignoreCase = true) ||
-          raw.contains("timeout", ignoreCase = true) ||
-          e is java.io.IOException
-        if (transient && withContext(Dispatchers.IO) { api.hasStoredSession() }) {
+        if (api.isTransientFailure(e) &&
+            withContext(Dispatchers.IO) { api.hasStoredSession() }) {
           false
         } else {
           screen = Screen.Login; true
         }
       }
       if (done) break
-      delay(5_000L)
+      delay(retryDelayMs)
+      retryDelayMs = (retryDelayMs * 2).coerceAtMost(60_000L)
     }
   }
 
@@ -1670,7 +1687,8 @@ private fun AdminPhoneFlow(
               val raw = it.message.orEmpty()
               status = when {
                 raw.contains("تيليجرام") || raw.contains("Telegram verification") -> raw
-                raw.contains("UnknownHost", ignoreCase = true) ||
+                raw.contains("exceed_egress_quota", ignoreCase = true) ||
+                  raw.contains("UnknownHost", ignoreCase = true) ||
                   raw.contains("Unable to resolve host", ignoreCase = true) ||
                   raw.contains("Failed to connect", ignoreCase = true) ||
                   raw.contains("timeout", ignoreCase = true) ||
