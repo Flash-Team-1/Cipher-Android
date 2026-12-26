@@ -116,17 +116,14 @@ object CipherPhoneAuth {
         json
       }
     }
+    // Unauthed login / Cipher Login: no session exists yet, a
+    // 401/403 is a login answer, never a session refresh.
     if (!authed) return attempt(CipherSupabaseConfig.publishableKey)
-    val client = CipherBackend.client(context)
-    val token = client.validAccessToken()
-    return try {
-      attempt(token)
-    } catch (e: CipherSupabaseException) {
-      // Stale/rotated access token: one forced refresh + retry, same
-      // as CipherBackend.rest(). Dead session propagates typed.
-      if (e.statusCode != 401 || e is CipherSessionExpiredException) throw e
-      attempt(client.refreshSession(force = true, failedAccessToken = token).accessToken)
-    }
+    // Authed link/find/admin (8.38.32): global helper -- 401/403
+    // refresh once + retry the original call once; dead session
+    // routes to the original login; transient failure keeps the
+    // session and all local data.
+    return CipherBackend.withSessionRetry(context) { token -> attempt(token) }
   }
 
   suspend fun config(context: Context): JSONObject =
