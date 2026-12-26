@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import java.io.ByteArrayOutputStream
 import org.thoughtcrime.securesms.R
 import android.util.Base64
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -634,6 +635,42 @@ object CipherBackend {
     return rpc != path.substringBefore('?') && rpc in idempotentReadRpcs
   }
 
+  /** Beta gate (8.38.31): PostgREST 403 with SQLSTATE 42501 from
+   *  private.cipher_require_beta(). This alone does NOT prove the
+   *  account is non-beta: a stale/rotated JWT can produce it for an
+   *  accepted account, so [rest] force-refreshes the session once and
+   *  retries a channel read with the fresh JWT before any caller may
+   *  hide Channels. Only a beta gate that survives that fresh-JWT
+   *  retry reaches the UI, and only then is it a real non-beta. */
+  fun isBetaGateError(e: Throwable): Boolean {
+    val ex = e as? CipherSupabaseException ?: return false
+    if (ex.statusCode != 403) return false
+    val message = ex.message.orEmpty()
+    return message.contains("42501") ||
+      message.contains("accepted beta", ignoreCase = true)
+  }
+
+  /** Dead session (refresh token rejected / no session), distinct
+   *  from a transient network failure: callers must route this to
+   *  the original session-ended / re-login path, never to the
+   *  generic connection error, and must not hide Channels or clear
+   *  the beta cache for it. */
+  fun isSessionExpiredError(e: Throwable): Boolean =
+    e is CipherSessionExpiredException
+
+  /** Status + PostgREST code only. Never the token, never the body:
+   *  the body can carry server detail that does not belong in logs. */
+  private fun logRestFailure(e: Throwable) {
+    val ex = e as? CipherSupabaseException
+    val code = ex?.let {
+      runCatching {
+        JSONObject(it.message.orEmpty()).optString("code").ifBlank { null }
+      }.getOrNull()
+    }
+    Log.w("CipherBackend",
+      "rest failed status=${ex?.statusCode ?: -1} code=${code ?: "none"}")
+  }
+
   /**
    * [idempotent] marks POST RPCs that are safe to replay verbatim
    * (read-only RPCs, get-or-create, membership/contact set-add, group
@@ -660,18 +697,31 @@ object CipherBackend {
         runCatching { SignalStore.account.isUnauthorizedReceived = true }
         throw e
       } catch (e: CipherSupabaseException) {
-        // Token rejected (rotated/expired early): force one refresh and
-        // retry instead of failing the first call after foregrounding.
-        // A dead refresh token surfaces as CipherSessionExpiredException
-        // (not masked as the original 401 / a network error); a refresh
-        // that cannot reach the server surfaces as its IOException.
-        if (e.statusCode == 401 && !refreshed) {
+        // Token rejected (401, rotated/expired early) or beta gate
+        // (403/42501) on a read-only RPC: force ONE session refresh
+        // and retry with the fresh JWT instead of failing -- or, for
+        // the beta gate, instead of hiding Channels from an accepted
+        // account whose cached token/session went stale (8.38.31).
+        // Writes are never replayed for a beta gate. A dead refresh
+        // token surfaces as CipherSessionExpiredException (not masked
+        // as the original 401/403 or a network error) so the caller
+        // can show the session-ended path; a refresh that cannot
+        // reach the server (offline/429/5xx) surfaces as its
+        // IOException, so the caller keeps the generic error + Retry
+        // and neither hides Channels nor ends the session.
+        val betaGate = isBetaGateError(e)
+        if (!refreshed && (e.statusCode == 401 ||
+            (betaGate && isIdempotentRead(method, path)))) {
           refreshed = true
+          if (betaGate) logRestFailure(e)
           try {
             client.refreshSession(force = true, failedAccessToken = token)
           } catch (expired: CipherSessionExpiredException) {
             runCatching { SignalStore.account.isUnauthorizedReceived = true }
             throw expired
+          } catch (refreshError: java.io.IOException) {
+            logRestFailure(refreshError)
+            throw refreshError
           }
           continue
         }
@@ -683,6 +733,7 @@ object CipherBackend {
           kotlinx.coroutines.delay(if (e.statusCode == 429) 1000 else 400)
           continue
         }
+        logRestFailure(e)
         throw e
       } catch (e: java.io.IOException) {
         if ((method == "GET" || idempotent || isIdempotentRead(method, path)) && !retriedTransient) {
@@ -878,6 +929,27 @@ object CipherBackend {
    *  cohort here (and server-side), never expose channels to stable. */
   fun channelsVisible(context: Context): Boolean =
     cachedBetaOptedIn(context) && isFeatureEnabled(context, "channels")
+
+  /** Drop the stale beta cache after a beta gate that survived the
+   *  forced session refresh + fresh-JWT retry in [rest] (8.38.31):
+   *  the fresh identity really is not accepted, so Channels hides
+   *  instead of showing a misleading connection error. Other cached
+   *  flags and all local data are preserved. Never call this for a
+   *  stale-token beta gate or a dead/transient session. */
+  fun clearBetaCache(context: Context) {
+    cacheBetaState(context, "none",
+      cachedFeatureFlags(context) - setOf("channels", "business_channels"))
+  }
+
+  /** Channels load found the session dead even after the forced
+   *  refresh in [rest] (8.38.31): reuse the original session-ended
+   *  dialog + re-login activity instead of a connection error.
+   *  Local data and the beta cache are preserved -- only the dead
+   *  local session is cleared by [onPrimarySessionEnded], which is
+   *  also a no-op if a parallel list already handled it. */
+  fun onChannelsSessionExpired(context: Context) {
+    onPrimarySessionEnded(context, "expired")
+  }
 
   data class CipherChannel(
     val id: String, val handle: String, val name: String,
