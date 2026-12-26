@@ -136,6 +136,31 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
     scope.launch {
       channelsLoading = true
       var failed = false
+      // 8.38.31: a beta gate reaching here already survived the
+      // forced session refresh + fresh-JWT retry in
+      // CipherBackend.rest(), so the fresh identity really is not
+      // beta-accepted: clear the stale cache and hide the section
+      // (original Stories page remains), with no connection error.
+      // A dead session instead keeps the section, the rows and the
+      // beta cache exactly as they are and routes to the original
+      // session-ended / re-login path. Neither is a connection
+      // error, and neither runs the second list.
+      var terminal = false
+      fun handleTerminal(e: Exception): Boolean = when {
+        CipherBackend.isBetaGateError(e) -> {
+          CipherBackend.clearBetaCache(context)
+          channelsVisible = false
+          myChannels = emptyList()
+          trendingChannels = emptyList()
+          followFailed = null
+          true
+        }
+        CipherBackend.isSessionExpiredError(e) -> {
+          CipherBackend.onChannelsSessionExpired(context)
+          true
+        }
+        else -> false
+      }
       try {
         myChannels = withContext(Dispatchers.IO) {
           CipherBackend.myChannels(context)
@@ -144,27 +169,29 @@ fun StoriesListPane(modifier: Modifier = Modifier) {
         channelsLoading = false
         throw e
       } catch (e: Exception) {
-        failed = true
+        if (handleTerminal(e)) terminal = true else failed = true
       }
-      val mineIds = myChannels.map { it.id }.toSet()
-      val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
-      try {
-        trendingChannels = withContext(Dispatchers.IO) {
-          CipherBackend.discoverChannels(context, limit = 20)
-        }.filter {
-          it.id !in mineIds && !it.following && !it.isMine &&
-            it.lastPostAtMillis >= weekAgo
-        }.sortedWith(
-          compareByDescending<CipherBackend.CipherChannel> { it.followerCount }
-            .thenByDescending { it.lastPostAtMillis }
-        ).take(3)
-      } catch (e: kotlinx.coroutines.CancellationException) {
-        channelsLoading = false
-        throw e
-      } catch (e: Exception) {
-        failed = true
+      if (!terminal) {
+        val mineIds = myChannels.map { it.id }.toSet()
+        val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        try {
+          trendingChannels = withContext(Dispatchers.IO) {
+            CipherBackend.discoverChannels(context, limit = 20)
+          }.filter {
+            it.id !in mineIds && !it.following && !it.isMine &&
+              it.lastPostAtMillis >= weekAgo
+          }.sortedWith(
+            compareByDescending<CipherBackend.CipherChannel> { it.followerCount }
+              .thenByDescending { it.lastPostAtMillis }
+          ).take(3)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          channelsLoading = false
+          throw e
+        } catch (e: Exception) {
+          if (handleTerminal(e)) terminal = true else failed = true
+        }
       }
-      channelsError = failed
+      channelsError = failed && !terminal
       channelsLoading = false
     }
   }
