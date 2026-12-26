@@ -175,7 +175,21 @@ class CipherSupabaseClient(context: Context) {
 
   private fun isDefinitiveRefreshFailure(e: CipherSupabaseException): Boolean {
     val message = e.message.orEmpty().lowercase()
-    if (message.contains("invalid_grant") ||
+    // Supabase project restriction (402 exceed_egress_quota) and
+    // rate limiting block auth/token/REST without touching the
+    // session: keep session + last data, keeper retries with
+    // backoff, NEVER logout/dead (8.38.32 server finding).
+    if (e.statusCode == 402 || e.statusCode == 429 ||
+      message.contains("exceed_egress_quota") ||
+      message.contains("quota") ||
+      message.contains("rate limit") ||
+      message.contains("too many requests")
+    ) return false
+    // Only explicit ban/revocation codes (plus a definitively
+    // rejected refresh token) translate to the original login.
+    if (message.contains("account_banned") ||
+      message.contains("session_revoked") ||
+      message.contains("invalid_grant") ||
       message.contains("invalid refresh token") ||
       message.contains("refresh_token_not_found") ||
       message.contains("session_not_found") ||
