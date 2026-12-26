@@ -294,6 +294,20 @@ private fun ChannelsRoot(deepLinkChannelId: String?, createChannel: Boolean = fa
   var allowed by remember { mutableStateOf<Boolean?>(null) }
   var screen by remember { mutableStateOf<ChannelsScreen>(ChannelsScreen.Home) }
 
+  // 8.38.31: a beta gate reaching here already survived the forced
+  // session refresh + fresh-JWT retry in CipherBackend.rest(), so
+  // clear the stale beta cache and close instead of showing a
+  // connection error. A dead session keeps cache/data and routes
+  // to the original session-ended / re-login path.
+  fun handleBetaGateLost() {
+    CipherBackend.clearBetaCache(context)
+    allowed = false
+    onClose()
+  }
+  fun handleSessionExpired() {
+    CipherBackend.onChannelsSessionExpired(context)
+  }
+
   LaunchedEffect(Unit) {
     // Server-authoritative re-check: a stale cache or a direct intent
     // must not let a pending/rejected/removed user in.
@@ -305,11 +319,20 @@ private fun ChannelsRoot(deepLinkChannelId: String?, createChannel: Boolean = fa
     if (allowed == false) {
       onClose()
     } else if (deepLinkChannelId != null) {
-      runCatching {
-        withContext(Dispatchers.IO) {
+      try {
+        val channel = withContext(Dispatchers.IO) {
           CipherBackend.getChannel(context, deepLinkChannelId)
         }
-      }.onSuccess { screen = ChannelsScreen.Detail(it) }
+        screen = ChannelsScreen.Detail(channel)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        when {
+          CipherBackend.isBetaGateError(e) -> handleBetaGateLost()
+          CipherBackend.isSessionExpiredError(e) -> handleSessionExpired()
+          else -> Unit
+        }
+      }
     }
   }
 
@@ -427,6 +450,8 @@ private fun ChannelsRoot(deepLinkChannelId: String?, createChannel: Boolean = fa
           ChannelMembersScreen(mb.channel, mb.admins)
         }
         else -> ChannelsHomeScreen(createChannel = createChannel,
+          onBetaGateLost = { handleBetaGateLost() },
+          onSessionExpired = { handleSessionExpired() },
           onOpen = { screen = ChannelsScreen.Detail(it) })
       }
     }
@@ -602,7 +627,12 @@ private fun ChannelAvatar(name: String) {
 }
 
 @Composable
-private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBackend.CipherChannel) -> Unit) {
+private fun ChannelsHomeScreen(
+  createChannel: Boolean = false,
+  onBetaGateLost: () -> Unit = {},
+  onSessionExpired: () -> Unit = {},
+  onOpen: (CipherBackend.CipherChannel) -> Unit
+) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var mine by remember { mutableStateOf<List<CipherBackend.CipherChannel>>(emptyList()) }
@@ -638,7 +668,17 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      if (seq == mineSeq) mineError = true
+      if (seq == mineSeq) when {
+        // Post-refresh beta gate / dead session: no generic error,
+        // rows already shown are preserved (8.38.31).
+        CipherBackend.isBetaGateError(e) -> {
+          mineError = false; onBetaGateLost()
+        }
+        CipherBackend.isSessionExpiredError(e) -> {
+          mineError = false; onSessionExpired()
+        }
+        else -> mineError = true
+      }
     } finally {
       if (seq == mineSeq) loadingMine = false
     }
@@ -659,7 +699,15 @@ private fun ChannelsHomeScreen(createChannel: Boolean = false, onOpen: (CipherBa
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      if (seq == discoverSeq && search == query) discoverError = true
+      if (seq == discoverSeq && search == query) when {
+        CipherBackend.isBetaGateError(e) -> {
+          discoverError = false; onBetaGateLost()
+        }
+        CipherBackend.isSessionExpiredError(e) -> {
+          discoverError = false; onSessionExpired()
+        }
+        else -> discoverError = true
+      }
     } finally {
       if (seq == discoverSeq) loadingDiscover = false
     }
