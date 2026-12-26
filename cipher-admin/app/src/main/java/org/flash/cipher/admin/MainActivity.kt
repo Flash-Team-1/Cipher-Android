@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -74,55 +75,138 @@ private val SignalBlueDark = Color(0xFFB6C5FA)
 private fun ar(): Boolean = Locale.getDefault().language == "ar"
 private fun t(arText: String, enText: String): String = if (ar()) arText else enText
 
+private const val REFRESH_WINDOW_MS = 5 * 60_000L
+
 class Api(private val ctx: Context) {
-  var accessToken: String? = null
-  var userId: String? = null
-  private var expiresAtMillis: Long = 0L
+  @Volatile var accessToken: String? = null
+  @Volatile var userId: String? = null
+  @Volatile private var expiresAtMillis: Long = 0L
   private val refreshLock = Any()
   private val prefs get() = ctx.getSharedPreferences("cipher_admin", Context.MODE_PRIVATE)
 
-  private class AuthExpiredException(message: String) : IllegalStateException(message)
+  private class AuthExpiredException(message: String, val code: Int = 401) :
+    IllegalStateException(message)
+  private class HttpException(val code: Int, message: String) :
+    IllegalStateException(message)
+
+  // Permanent session: signing out happens only by the user's own choice
+  // (signOut) or a definitive server revocation of the refresh token.
+  // Network errors, timeouts, 429 and 5xx are TRANSIENT: the stored
+  // session is kept untouched and refresh is retried later.
+  private enum class RefreshResult { SUCCESS, NO_SESSION, REVOKED, TRANSIENT }
 
   private fun sessionExpiredMessage(): String =
     t("انتهت الجلسة، سجّل دخولك مرة أخرى", "Your session expired. Please sign in again.")
 
-  private fun refreshSessionLocked(): Boolean {
-    val refresh = prefs.getString("refresh", null)?.ifBlank { null } ?: return false
-    return runCatching {
-      applySession(JSONObject(callOnce("POST", "/auth/v1/token?grant_type=refresh_token",
-        JSONObject().put("refresh_token", refresh).toString(), auth = false)))
-      true
-    }.getOrDefault(false)
+  fun hasStoredSession(): Boolean =
+    !prefs.getString("refresh", null).isNullOrBlank()
+
+  private fun clearSession() {
+    accessToken = null; userId = null; expiresAtMillis = 0L
+    prefs.edit().clear().commit()
   }
 
-  private fun refreshSession(): Boolean = synchronized(refreshLock) { refreshSessionLocked() }
+  private fun loadPersistedSession() {
+    if (accessToken == null) {
+      accessToken = prefs.getString("access", null)?.ifBlank { null }
+      userId = prefs.getString("user_id", null)?.ifBlank { null }
+      expiresAtMillis = prefs.getLong("expires_at_millis", 0L)
+    }
+  }
+
+  private fun isDefinitiveRevocation(e: Throwable): Boolean {
+    if (e !is HttpException) return false
+    if (e.code !in listOf(400, 401, 403)) return false
+    val m = e.message.orEmpty().lowercase()
+    return listOf("invalid_grant", "refresh_token_not_found",
+      "refresh token not found", "invalid refresh token",
+      "session_not_found", "session not found", "user_not_found",
+      "user_banned", "refresh_token_already_used").any { m.contains(it) }
+  }
+
+  private fun refreshSessionLocked(): RefreshResult {
+    val refresh = prefs.getString("refresh", null)?.ifBlank { null }
+      ?: return RefreshResult.NO_SESSION
+    return try {
+      applySession(JSONObject(callOnce("POST", "/auth/v1/token?grant_type=refresh_token",
+        JSONObject().put("refresh_token", refresh).toString(), auth = false)))
+      RefreshResult.SUCCESS
+    } catch (e: Throwable) {
+      if (isDefinitiveRevocation(e)) {
+        clearSession(); RefreshResult.REVOKED
+      } else RefreshResult.TRANSIENT
+    }
+  }
+
+  // Single-flight: callers that failed with the same (now replaced) token
+  // coalesce onto the one refresh that already happened instead of
+  // rotating the refresh token again.
+  private fun refreshSession(failedToken: String? = null): RefreshResult =
+    synchronized(refreshLock) {
+      if (failedToken != null && accessToken != null &&
+          accessToken != failedToken &&
+          (expiresAtMillis == 0L ||
+            System.currentTimeMillis() < expiresAtMillis - REFRESH_WINDOW_MS)) {
+        RefreshResult.SUCCESS
+      } else refreshSessionLocked()
+    }
 
   private fun ensureFreshSession() {
+    loadPersistedSession()
     if (accessToken != null && expiresAtMillis > 0 &&
-        System.currentTimeMillis() >= expiresAtMillis - 60_000L) {
-      if (!refreshSession()) {
-        accessToken = null; userId = null; expiresAtMillis = 0L
-        prefs.edit().clear().apply()
-        throw IllegalStateException(sessionExpiredMessage())
+        System.currentTimeMillis() >= expiresAtMillis - REFRESH_WINDOW_MS) {
+      when (refreshSession(failedToken = accessToken)) {
+        RefreshResult.SUCCESS -> Unit
+        // Transient failure: keep the session and let the request itself
+        // run (the access token may still be valid inside the window);
+        // a 401/403 then goes through refresh-and-retry below.
+        RefreshResult.TRANSIENT -> Unit
+        RefreshResult.NO_SESSION, RefreshResult.REVOKED ->
+          throw IllegalStateException(sessionExpiredMessage())
       }
     }
   }
 
+  // Proactive silent refresh even while the app sits idle, so the access
+  // token is renewed before expiry instead of only on the next request.
+  init {
+    Thread {
+      while (true) {
+        runCatching {
+          Thread.sleep(30_000L)
+          loadPersistedSession()
+          if (accessToken != null && expiresAtMillis > 0 &&
+              System.currentTimeMillis() >= expiresAtMillis - REFRESH_WINDOW_MS) {
+            refreshSession(failedToken = accessToken)
+          }
+        }
+      }
+    }.apply { isDaemon = true; name = "cipher-admin-session-refresh"; start() }
+  }
+
   private fun call(method: String, path: String, body: String?, auth: Boolean = true): String {
     if (auth) ensureFreshSession()
+    val sentToken = accessToken
     return try {
       callOnce(method, path, body, auth)
     } catch (e: AuthExpiredException) {
-      if (!auth || !refreshSession()) {
-        accessToken = null; userId = null; expiresAtMillis = 0L
-        prefs.edit().clear().apply()
-        throw IllegalStateException(sessionExpiredMessage())
+      if (!auth) throw IllegalStateException(sessionExpiredMessage())
+      when (refreshSession(failedToken = sentToken)) {
+        RefreshResult.SUCCESS -> Unit
+        // Keep the stored session; surface the existing network message.
+        RefreshResult.TRANSIENT ->
+          throw IllegalStateException("network refresh failed")
+        RefreshResult.NO_SESSION, RefreshResult.REVOKED ->
+          throw IllegalStateException(sessionExpiredMessage())
       }
-      // A 401/JWT-expired response means the original request was rejected
+      // A 401/403 auth response means the original request was rejected
       // before it ran, so retrying it once cannot duplicate announcements.
       try {
         callOnce(method, path, body, auth)
       } catch (e2: AuthExpiredException) {
+        // A repeated 403 is a permission answer, not an expired session:
+        // keep the session and surface the server's own message.
+        if (e2.code == 403) throw IllegalStateException(e2.message)
         throw IllegalStateException(sessionExpiredMessage())
       }
     }
@@ -146,11 +230,12 @@ class Api(private val ctx: Context) {
       val msg = runCatching { JSONObject(text).optString("message") }.getOrNull()
         ?.ifBlank { null } ?: runCatching { JSONObject(text).optString("msg") }.getOrNull()
         ?.ifBlank { null } ?: text.ifBlank { "HTTP $code" }
-      if (auth && (code == 401 || msg.contains("JWT expired", ignoreCase = true) ||
+      if (auth && (code == 401 || code == 403 ||
+          msg.contains("JWT expired", ignoreCase = true) ||
           msg.contains("token is expired", ignoreCase = true))) {
-        throw AuthExpiredException(msg)
+        throw AuthExpiredException(msg, code)
       }
-      throw IllegalStateException(msg)
+      throw HttpException(code, msg)
     }
     return text
   }
@@ -166,7 +251,15 @@ class Api(private val ctx: Context) {
       else -> 0L
     }
     val rotated = json.optString("refresh_token")
-    if (rotated.isNotBlank()) prefs.edit().putString("refresh", rotated).apply()
+    // commit(), not apply(): a rotated refresh token must be on disk
+    // before anything else runs, or a process kill right after rotation
+    // would leave the already-consumed token stored and end the session.
+    val edit = prefs.edit()
+      .putString("access", accessToken)
+      .putString("user_id", userId)
+      .putLong("expires_at_millis", expiresAtMillis)
+    if (rotated.isNotBlank()) edit.putString("refresh", rotated)
+    edit.commit()
   }
 
   fun login(email: String, password: String) {
@@ -220,12 +313,28 @@ class Api(private val ctx: Context) {
   fun unlinkPhone(userId: String): JSONObject =
     JSONObject(rpc("cipher_admin_unlink_phone", JSONObject().put("p_user_id", userId)))
 
-  fun restore(): Boolean = refreshSession()
+  // Startup: a persisted access token still outside the refresh window
+  // restores with no network at all. Near/past expiry refreshes silently;
+  // a transient failure still counts as restored (session kept, the
+  // first request retries refresh) so being offline never signs out.
+  fun restore(): Boolean {
+    loadPersistedSession()
+    if (!hasStoredSession()) return false
+    if (accessToken != null && expiresAtMillis > 0 &&
+        System.currentTimeMillis() < expiresAtMillis - REFRESH_WINDOW_MS) {
+      return true
+    }
+    return when (refreshSession(failedToken = accessToken)) {
+      RefreshResult.SUCCESS, RefreshResult.TRANSIENT -> true
+      RefreshResult.NO_SESSION, RefreshResult.REVOKED -> false
+    }
+  }
 
   fun signOut() {
     runCatching { callOnce("POST", "/auth/v1/logout", "{}") }
-    accessToken = null; userId = null; expiresAtMillis = 0L
-    prefs.edit().clear().apply()
+    // Under the refresh lock so an in-flight silent refresh cannot
+    // resurrect the session after the user's own sign-out.
+    synchronized(refreshLock) { clearSession() }
   }
 
   fun myProfile(): JSONObject? {
@@ -306,11 +415,17 @@ class Api(private val ctx: Context) {
     synchronized(stickerImageCache) { stickerImageCache[objectPath] }
       ?.let { return it }
     ensureFreshSession()
+    val sentToken = accessToken
     val bitmap = try {
       downloadStickerImageOnce(objectPath)
     } catch (e: AuthExpiredException) {
-      if (!refreshSession()) throw IllegalStateException(sessionExpiredMessage())
-      downloadStickerImageOnce(objectPath)
+      when (refreshSession(failedToken = sentToken)) {
+        RefreshResult.SUCCESS -> downloadStickerImageOnce(objectPath)
+        // Offline/transient: keep the session, placeholder for now.
+        RefreshResult.TRANSIENT -> null
+        RefreshResult.NO_SESSION, RefreshResult.REVOKED ->
+          throw IllegalStateException(sessionExpiredMessage())
+      }
     }
     if (bitmap != null) {
       synchronized(stickerImageCache) { stickerImageCache[objectPath] = bitmap }
@@ -376,7 +491,7 @@ class Api(private val ctx: Context) {
     }
     conn.connectTimeout = 20000; conn.readTimeout = 30000
     val code = conn.responseCode
-    if (code == 401) throw AuthExpiredException("JWT expired")
+    if (code == 401 || code == 403) throw AuthExpiredException("JWT expired", code)
     if (code !in 200..299) {
       runCatching { conn.errorStream?.close() }
       return null
@@ -665,16 +780,22 @@ class Api(private val ctx: Context) {
 
   fun uploadAnnouncementPhoto(uri: Uri, clientId: String, index: Int): JSONObject {
     ensureFreshSession()
+    val sentToken = accessToken
     return try {
       uploadAnnouncementPhotoOnce(uri, clientId, index)
     } catch (e: AuthExpiredException) {
-      if (!refreshSession()) {
-        accessToken = null; userId = null; expiresAtMillis = 0L
-        prefs.edit().clear().apply()
-        throw IllegalStateException(sessionExpiredMessage())
+      when (refreshSession(failedToken = sentToken)) {
+        RefreshResult.SUCCESS -> Unit
+        RefreshResult.TRANSIENT ->
+          throw IllegalStateException("network refresh failed")
+        RefreshResult.NO_SESSION, RefreshResult.REVOKED ->
+          throw IllegalStateException(sessionExpiredMessage())
       }
       try { uploadAnnouncementPhotoOnce(uri, clientId, index) }
-      catch (e2: AuthExpiredException) { throw IllegalStateException(sessionExpiredMessage()) }
+      catch (e2: AuthExpiredException) {
+        if (e2.code == 403) throw IllegalStateException(e2.message)
+        throw IllegalStateException(sessionExpiredMessage())
+      }
     }
   }
 
@@ -702,8 +823,9 @@ class Api(private val ctx: Context) {
     val code = conn.responseCode
     if (code !in 200..299) {
       val msg = conn.errorStream?.bufferedReader()?.readText().orEmpty()
-      if (code == 401 || msg.contains("JWT expired", ignoreCase = true)) {
-        throw AuthExpiredException(msg)
+      if (code == 401 || code == 403 ||
+          msg.contains("JWT expired", ignoreCase = true)) {
+        throw AuthExpiredException(msg, code)
       }
       throw IllegalStateException(msg.ifBlank { "HTTP $code" })
     }
@@ -905,10 +1027,31 @@ private fun AdminApp() {
   }
 
   LaunchedEffect(Unit) {
-    runCatching {
-      val restored = withContext(Dispatchers.IO) { api.restore() }
-      if (restored) enterAdmin() else screen = Screen.Login
-    }.onFailure { screen = Screen.Login }
+    // Permanent session: with a stored session, a transient (network)
+    // failure at startup retries instead of dropping to Login; Login is
+    // reached only with no stored session, a definitive revocation, or
+    // the unauthorized-account path inside enterAdmin().
+    while (true) {
+      val done = runCatching {
+        val restored = withContext(Dispatchers.IO) { api.restore() }
+        if (restored) enterAdmin() else screen = Screen.Login
+        true
+      }.getOrElse { e ->
+        val raw = e.message.orEmpty()
+        val transient = raw.contains("network", ignoreCase = true) ||
+          raw.contains("Unable to resolve host", ignoreCase = true) ||
+          raw.contains("Failed to connect", ignoreCase = true) ||
+          raw.contains("timeout", ignoreCase = true) ||
+          e is java.io.IOException
+        if (transient && withContext(Dispatchers.IO) { api.hasStoredSession() }) {
+          false
+        } else {
+          screen = Screen.Login; true
+        }
+      }
+      if (done) break
+      delay(5_000L)
+    }
   }
 
   fun act(block: suspend () -> Unit) {
