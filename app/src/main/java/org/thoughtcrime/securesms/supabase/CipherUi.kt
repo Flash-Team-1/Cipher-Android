@@ -108,6 +108,11 @@ private fun Context.t(ar: String, en: String): String = if (isArabic()) ar else 
 /** Maps any internal/server error to a plain localized message. Raw JSON,
  *  error codes and exception text must never reach the user. */
 private fun Context.cipherFriendlyError(error: Throwable): String {
+  // Server restriction (402 quota / 503) first: honest service-limit
+  // wording, never network/session wording. Session untouched.
+  if (CipherPhoneAuth.isServiceUnavailable(error)) {
+    return getString(R.string.cipher_service_temporarily_unavailable)
+  }
   val raw = error.message.orEmpty()
   return when {
     raw.contains("cipher_username_taken") ->
