@@ -11,6 +11,7 @@
     <string name="VerificationCodeScreen__call_me_instead">Get a new code</string>
     <string name="VerificationCodeScreen__call_me_available_in">Code expires in %1$02d:%2$02d</string>
 
+    <string name="cipher_service_temporarily_unavailable">Cipher has temporarily reached its server limit, so registration cannot continue right now. This is not a problem with your connection or your account. Please try again later.</string>
     <string name="cipher_phone_not_configured">Telegram verification has not been activated yet. Phone sign-in is not available right now; you can register without a number with Cipher Login instead.</string>
     <string name="cipher_phone_whatsapp_missing">WhatsApp is not installed on this device. Install WhatsApp, or register without a number with Cipher Login.</string>
     <string name="cipher_phone_telegram_missing">Telegram is not installed on this device. Install Telegram, or register without a number with Cipher Login.</string>

@@ -10,6 +10,7 @@
     <string name="VerificationCodeScreen__call_me_instead">الحصول على رمز جديد</string>
     <string name="VerificationCodeScreen__call_me_available_in">ينتهي الرمز خلال %1$02d:%2$02d</string>
 
+    <string name="cipher_service_temporarily_unavailable">بلغ خادم Cipher حدّه مؤقتًا، ولذلك لا يمكن متابعة التسجيل الآن. ليست المشكلة في اتصالك أو حسابك. يُرجى المحاولة مرة أخرى لاحقًا.</string>
     <string name="cipher_phone_not_configured">لم يُفعَّل التحقق عبر تيليغرام بعد. تسجيل الدخول برقم الهاتف غير متاح حاليًا؛ يمكنك التسجيل دون رقم باستخدام Cipher Login بدلًا من ذلك.</string>
     <string name="cipher_phone_whatsapp_missing">واتساب غير مثبّت على هذا الجهاز. ثبّت واتساب، أو سجّل دون رقم باستخدام Cipher Login.</string>
     <string name="cipher_phone_telegram_missing">تيليغرام غير مثبّت على هذا الجهاز. ثبّت تيليغرام، أو سجّل دون رقم باستخدام Cipher Login.</string>

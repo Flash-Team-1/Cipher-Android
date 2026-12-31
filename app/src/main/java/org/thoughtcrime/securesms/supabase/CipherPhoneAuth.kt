@@ -110,7 +110,9 @@ object CipherPhoneAuth {
         if (!response.isSuccessful) {
           throw CipherSupabaseException(
             response.code,
-            json.optString("error").ifBlank { "phone_auth_${response.code}" }
+            json.optString("error").ifBlank { json.optString("code") }
+              .ifBlank { json.optString("message") }
+              .ifBlank { "phone_auth_${response.code}" }
           )
         }
         json
@@ -125,6 +127,18 @@ object CipherPhoneAuth {
     // session and all local data.
     return CipherBackend.withSessionRetry(context) { token -> attempt(token) }
   }
+
+  /**
+   * Server-side restriction / service down (402 quota, 503 gateway):
+   * not the user's connection and not their account. Registration and
+   * Cipher Login show the honest service-limit dialog for this instead
+   * of the original network-error dialog, and never close registration
+   * or mark credentials incorrect because of it. Sessions untouched.
+   */
+  internal fun isServiceUnavailable(e: Throwable): Boolean =
+    e is CipherSupabaseException && (e.statusCode == 402 || e.statusCode == 503 ||
+      e.message.orEmpty().contains("exceed_egress_quota") ||
+      e.message.orEmpty().contains("quota", ignoreCase = true))
 
   suspend fun config(context: Context): JSONObject =
     call(context, JSONObject().put("action", "config"))
@@ -218,7 +232,9 @@ object CipherPhoneAuth {
       if (!response.isSuccessful) {
         throw CipherSupabaseException(
           response.code,
-          json.optString("message").ifBlank { "cipher_login_status_${response.code}" }
+          json.optString("error").ifBlank { json.optString("code") }
+            .ifBlank { json.optString("message") }
+            .ifBlank { "cipher_login_status_${response.code}" }
         )
       }
       json
@@ -356,6 +372,8 @@ fun CipherPhoneAuthFlow(
   var finished by remember { mutableStateOf(false) }
 
   val notConfiguredMessage = stringResource(R.string.cipher_phone_not_configured)
+  val serviceUnavailableMessage =
+    stringResource(R.string.cipher_service_temporarily_unavailable)
   val telegramMissingMessage = stringResource(R.string.cipher_phone_telegram_missing)
   val expiredMessage = stringResource(R.string.cipher_phone_code_expired)
   val rejectedMessage = stringResource(R.string.cipher_phone_rejected)
@@ -417,7 +435,27 @@ fun CipherPhoneAuthFlow(
     phoneState = phoneState.copy(showSpinner = true)
     scope.launch {
       try {
-        val config = CipherPhoneAuth.config(context)
+        // Config is a read: bounded retry on transient failure only
+        // (IOException / 429 / 5xx, 800/1600ms). A 402 restriction
+        // will not clear in seconds and must not be hammered; it goes
+        // straight to the honest service dialog below. The start POST
+        // is never blind-replayed (challenge creation).
+        var configResult: JSONObject? = null
+        var configError: IOException? = null
+        for (attempt in 0 until 3) {
+          try {
+            configResult = CipherPhoneAuth.config(context)
+            configError = null
+            break
+          } catch (e: CipherSupabaseException) {
+            configError = e
+            if (e.statusCode != 429 && e.statusCode !in 500..599) break
+          } catch (e: IOException) {
+            configError = e
+          }
+          if (attempt < 2) delay(800L * (attempt + 1))
+        }
+        val config = configResult ?: throw (configError ?: IOException("config"))
         if (!config.optBoolean("enabled")) {
           phoneState = phoneState.copy(showSpinner = false)
           codeError = notConfiguredMessage
@@ -442,6 +480,9 @@ fun CipherPhoneAuthFlow(
             phoneState.dialogs.copy(rateLimitedRetryAfter = 60.seconds)
           } else if (e.message == "not_configured") {
             codeError = notConfiguredMessage
+            phoneState.dialogs
+          } else if (CipherPhoneAuth.isServiceUnavailable(e)) {
+            codeError = serviceUnavailableMessage
             phoneState.dialogs
           } else {
             phoneState.dialogs.copy(networkError = true)
@@ -729,6 +770,9 @@ fun CipherLoginFlow(
   var configUnavailable by remember { mutableStateOf(false) }
   var configLoading by remember { mutableStateOf(false) }
   var showLearnMore by remember { mutableStateOf(false) }
+  var serviceError by remember { mutableStateOf(false) }
+  val serviceUnavailableMessage =
+    stringResource(R.string.cipher_service_temporarily_unavailable)
   var credentialState by remember {
     mutableStateOf(SignalLoginCredentialEntryState(mode = SignalLoginCredentialEntryState.Mode.Login))
   }
@@ -773,6 +817,14 @@ fun CipherLoginFlow(
           stage = "info"
         }
         .onFailure { error ->
+          // Server restriction (402 quota / 503) first: honest service
+          // dialog, price/card unchanged -- never close registration
+          // on quota (its message can contain "unavailable").
+          if (CipherPhoneAuth.isServiceUnavailable(error)) {
+            serviceError = true
+            paymentState = paymentState.copy(showSpinner = false)
+            return@onFailure
+          }
           // The server is authoritative at create time too: if it now
           // reports registration closed / a fee due, close the card
           // with the Cipher explanation instead of a network error.
@@ -820,6 +872,14 @@ fun CipherLoginFlow(
           else credentialState = credentialState.copy(areCredentialsIncorrect = true)
         }
         .onFailure { error ->
+          // Server restriction first: not wrong credentials, not the
+          // user's network.
+          if (CipherPhoneAuth.isServiceUnavailable(error)) {
+            serviceError = true
+            credentialState = credentialState.copy(
+              isLoggingIn = false, areCredentialsIncorrect = false, loginError = null)
+            return@onFailure
+          }
           val message = error.message.orEmpty().lowercase()
           val incorrect = listOf(
             "invalid", "incorrect", "not_found", "unauthorized"
@@ -949,6 +1009,14 @@ fun CipherLoginFlow(
           else -> Unit
         }
       }
+    )
+  }
+
+  if (serviceError) {
+    Dialogs.SimpleMessageDialog(
+      message = serviceUnavailableMessage,
+      dismiss = stringResource(android.R.string.ok),
+      onDismiss = { serviceError = false }
     )
   }
 
